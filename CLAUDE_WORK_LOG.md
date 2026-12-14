@@ -311,3 +311,13 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 - **Not tested:** real DataStore (API access off), 2+ players, mobile/console, balance.
 - **Approval:** Stages 3–7 await the user's approval. ForgeGUI credits: 0.
 - **Rollback:** `git revert` this commit to restore Stage 3. In Studio, reinstall Stage 3 from the previous commit's `src/*/Farming` with the old sync script, or restore place version 15.
+
+### 2026-12-14T22:06:24+01:00 [Europe/Rome] — START — Stage 2 finish, central-hub map, Stages 8–9 (session S2-8-9-map-opus)
+
+- **User:** approved Stages 3–7 (D-067). Asked to finish Stage 2 (D-068), move the plaza, shops, Arena and Selling Market into one central hub ringed by crop plots (D-069), and build Stages 8–9, stopping before 10 (D-070).
+- **Coordination:** origin/main = 0c2f770. The other collaborator has pushed nothing for Stage 2; their ACTIVE_WORK row is marked superseded. They must pull before continuing.
+- **Plan:**
+  1. Stage 2: a real profile store with session locking, schema version and migrations; an in-memory DataStore stand-in for Studio so the same code path is tested; data definitions; diagnostics and a test runner.
+  2. Map v2.0: generator rewrite of the layout only. Lot and stall names are kept, so the gameplay code keeps working.
+  3. Stage 8: eggs at the Egg/Pet shop for Coins, odds shown, hatching, pet inventory, equip, favourite/lock.
+  4. Stage 9: Worker pet slots and farming bonuses with caps.
