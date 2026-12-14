@@ -20,6 +20,25 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 - **Git checkpoint:** None created; this was a ZIP documentation package without verified Git metadata.
 - **Rollback:** Restore the original ZIP or revert the documentation/configuration changes listed above. Do not roll back independent changes made by another Claude after this package is opened.
 
+### 2026-12-14T16:51:45+01:00 [Europe/Rome] — COMPLETE — shared GitHub sync instructions
+
+- **Session/source:** Claude chat session, at the user's request.
+- **Files changed:** `CLAUDE.md` (new section "Shared GitHub sync"), `CLAUDE_WORK_LOG.md` (this entry).
+- **What/why:** Both collaborators' Claude sessions should pull before work, then commit and push, so each sees what the other did.
+- **Prior state:** `CLAUDE.md` required checking the other Claude's work but did not require pushing.
+- **Tests:** Documentation only; diff inspected. The sync routine has not been run from either collaborator's computer.
+- **Approval/stage:** Stage 1 status unchanged. ForgeGUI credits spent: 0.
+- **Git checkpoint:** the commit containing this entry. **Rollback:** `git revert` that commit.
+
+### 2026-12-14T16:53:17+01:00 [Europe/Rome] — COMPLETE — automatic sync and already-done check
+
+- **Session/source:** Claude chat session, at the user's request.
+- **Files changed:** `CLAUDE.md` (sync section, items 5-6), `.claude/settings.json` (SessionStart hook running `git pull --ff-only`), `CLAUDE_WORK_LOG.md`.
+- **Prior state:** sync steps existed; no explicit already-done/half-done check and no hook. `settings.json` held only the model alias.
+- **Tests:** settings JSON parsed; hook not yet run inside Claude Code on either computer.
+- **Approval/stage:** Stage 1 unchanged. ForgeGUI credits spent: 0.
+- **Git checkpoint:** the commit containing this entry. **Rollback:** `git revert` that commit.
+
 ### 2026-12-14T17:05:03+01:00 [Europe/Rome] — CHANGE — Roblox Studio MCP server registered (environment setup)
 
 - **Session/source:** Claude Code main session (Opus), at the user's request (pasted MCP config).
@@ -93,3 +112,17 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
   - View 03 (south hub) was recaptured after v1.3 and is current.
 - **Approval:** Awaiting user approval of the Stage 1 greybox. Stage 2 not started. ForgeGUI credits: 0.
 - **Rollback:** Restore place version 8 (v1.2) or 7 (empty) from version history. Git: revert the v1.3 commit.
+
+### 2026-12-14T18:02:15+01:00 [Europe/Rome] — CHANGE — merged GitHub origin/main into local main (session S1-fixes-opus)
+
+- **Request:** User approved the merge ("Yes, merge") after the histories were found to have diverged. Local had 76ef810 and 29c70ce (Stage 1). origin/main had 92bdf1b and 02d2a8b (shared GitHub sync instructions and a SessionStart pull hook from another Claude session).
+- **How:** `git merge --no-ff origin/main`; no force, reset or rebase.
+  - `CLAUDE.md` and `.claude/settings.json` merged automatically.
+  - The only conflict was in `CLAUDE_WORK_LOG.md`, where both sides had added entries at the end. It was resolved by keeping every entry from both sides, in time order (the remote's 16:51 and 16:53 entries before the local 17:05+ entries).
+- **Checks:**
+  - No conflict markers remain.
+  - Diffs against both parents show no removed lines in the work log.
+  - `.claude/settings.json` parses as JSON.
+  - Stage 1 files were not touched by the remote commits.
+- **Push:** attempted after this merge; result recorded in the next entry or in the session report.
+- **Rollback:** `git reset --hard 29c70ce` locally, only before pushing and only with the user's OK. After pushing, `git revert -m 1 <merge>`.
