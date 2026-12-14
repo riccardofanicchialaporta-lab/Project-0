@@ -1,63 +1,93 @@
-# Stage 2 ↔ Stage 3 interface contract
+# Stage 2 ↔ Gameplay interface contract
 
-**Why this exists:** Stage 2 (technical foundation and player data) and Stage 3 (crop plots, seed, planting) are being built at the same time by two collaborators (D-063). This file is the seam between them, so neither has to edit the other's files.
+**Why this exists:** Stage 2 (technical foundation and player data) is being built by the other collaborator while the main session builds the gameplay stages: Stage 3 (planting) and Stages 4–7 (growth, harvest/sell/shop, Player Level/XP/Welcome Boost, farm expansion) (D-063, D-066). This file is the seam between the two, so neither has to edit the other's files.
 
-**Status:** proposal written by the Stage 3 session (S3-planting-opus) on 2026-12-14. The Stage 2 session should confirm or amend it here, and log that in `CLAUDE_WORK_LOG.md`.
+**Status:** proposal written by the main session. Revised 2026-12-14 for Stages 4–7: it now covers Coins, crop inventory and progression too. The Stage 2 session should confirm or amend it here, and log that in `CLAUDE_WORK_LOG.md`. **Please read this before building Coins or inventory in Stage 2**, so we don't end up with two Coin systems.
 
 ## Who owns what
 
 | Owner | Repo paths | Studio locations |
 |---|---|---|
-| Stage 3 (Farming) | `src/server/Farming/`, `src/shared/Farming/`, `src/client/Farming/` | `ServerScriptService.Farming`, `ReplicatedStorage.Shared.Farming`, `StarterPlayer.StarterPlayerScripts.Farming`, the `PlantingTiles` folder inside each `Workspace.NightgardenMap.CropFarmDistrict.CropPlot_NN` |
+| Gameplay (main session) | `src/server/Gameplay/`, `src/shared/Gameplay/`, `src/client/Gameplay/` | `ServerScriptService.Gameplay`, `ReplicatedStorage.Shared.Gameplay`, `StarterPlayer.StarterPlayerScripts.Gameplay`, the `PlantingTiles` folder inside each `Workspace.NightgardenMap.CropFarmDistrict.CropPlot_NN` |
 | Stage 2 (Foundation) | Everything else under `src/`, the Rojo/project file, the player-data/profile module, the shared remotes/service framework, the HUD shell | Everything else in `ServerScriptService`, `ReplicatedStorage`, `StarterPlayerScripts`, `StarterGui` |
 
-Repo → Studio mapping used by Stage 3 (Stage 2 may adopt or change it in the project file):
+The Stage 3 code that used to live in `src/*/Farming/` moved into `src/*/Gameplay/` in the Stage 4–7 work.
+
+Repo → Studio mapping (Stage 2 may adopt or change it in the project file):
 - `src/server/X` → `ServerScriptService.X`
 - `src/shared/X` → `ReplicatedStorage.Shared.X`
 - `src/client/X` → `StarterPlayer.StarterPlayerScripts.X`
+- Sub-folders become Folders.
 - `*.server.luau` = Script, `*.client.luau` = LocalScript, other `.luau` = ModuleScript.
 
-Until a Rojo workflow exists, `tools/sync_farming_to_studio.py` prints Luau that installs the Farming files into Studio. The repo copy is the source of truth.
+Until a Rojo workflow exists, `tools/sync_gameplay_to_studio.py` prints Luau that installs the Gameplay files into Studio. The repo copy is the source of truth.
 
-## What Stage 3 needs from Stage 2
+## What Gameplay needs from Stage 2
 
-Stage 3 reads and writes player data **only** through `ServerScriptService.Farming.FarmingDataAdapter`. Today that adapter has its own temporary storage. When Stage 2's profile system exists, only the adapter changes, and it should call Stage 2 with this shape:
+Gameplay reads and writes player data **only** through `ServerScriptService.Gameplay.Data.PlayerDataBridge`. Today that bridge has its own temporary storage. When Stage 2's profile system exists, only the bridge changes, and it should call Stage 2 with this shape:
 
 ```lua
--- Stage 2 provides (names may change; update the adapter, not the farming code):
-PlayerData.WaitForProfile(player: Player): Profile?  -- nil if loading failed; farming stays read-only
+-- Stage 2 provides (names may change; update the bridge, not the gameplay code):
+PlayerData.WaitForProfile(player: Player): Profile?  -- nil if loading failed; gameplay stays read-only
 PlayerData.Get(player: Player): Profile?             -- nil while loading or after leave
-Profile.Data.farming : FarmingData                   -- Stage 2 includes this key in its schema with the default below
+Profile.Data.farming     : FarmingData               -- Stage 2 includes these three keys in its schema,
+Profile.Data.economy     : EconomyData               -- with the defaults below, and saves them
+Profile.Data.progression : ProgressionData
 PlayerData.MarkDirty(player: Player)                 -- or equivalent; Stage 2 owns when and how it saves
+PlayerData.IsNewPlayer(player: Player): boolean      -- true only on a brand-new profile (Welcome Boost)
 ```
 
-Stage 2 owns saving, retries, session locking/duplicate-session protection and schema migration. Stage 3 never calls DataStoreService once Stage 2's system is merged.
+Stage 2 owns saving, retries, session locking/duplicate-session protection and schema migration. Gameplay never calls DataStoreService once Stage 2's system is merged.
 
-## The farming data shape (Stage 3 owns its contents)
+## Data shapes (Gameplay owns their contents)
 
 ```lua
 FarmingData = {
-	version = 1,
-	starterSeedsGranted = false,          -- true after the one-time starter grant
-	seeds = { Emberroot = 0 },               -- seed counts by crop id
-	tiles = {                             -- keyed by tile index as a string ("1".."6")
-		-- ["3"] = { crop = "Emberroot", plantedAt = 1797268000 }  -- os.time() on the server
+	version = 2,
+	starterSeedsGranted = false,
+	seeds = { Emberroot = 0 },             -- seed counts by crop id
+	expansionTier = 0,                     -- 0 = starter only, 1 = T1 bought, 2 = T2 bought
+	lastSeenAt = 0,                        -- server os.time() at last save (offline growth cap)
+	tiles = {                              -- keyed by tile index as a string ("1".."16")
+		-- ["3"] = { crop = "Emberroot", plantedAt = t, readyAt = t + 120, size = "Large", mutation = "None" }
 	},
+}
+
+EconomyData = {
+	version = 1,
+	coins = 0,
+	inventory = {                          -- harvested crops, stacked; key = "crop|size|mutation"
+		-- ["Emberroot|Large|None"] = { crop = "Emberroot", size = "Large", mutation = "None", count = 2, favorite = false }
+	},
+}
+
+ProgressionData = {
+	version = 1,
+	level = 1,
+	xp = 0,                                -- XP inside the current level
+	rewardsGrantedThrough = 1,             -- level rewards are granted exactly once per level
+	welcomeBoost = { granted = false, remaining = 0 },  -- seconds of active time left
 }
 ```
 
-Default for a new player: `{ version = 1, starterSeedsGranted = false, seeds = {}, tiles = {} }`. Stage 3 grants 3 Emberroot seeds once, then sets `starterSeedsGranted = true`.
+Tiles are stored against the **player's farm**, not against a map lot number. A player may get a different Crop Plot lot in another server, and their crops follow them.
 
-Tiles are stored against the **player's farm**, not against a map lot number. A player may get a different Crop Plot lot in a different server, and their crops follow them.
-
-## Coins and inventory
-
-Stage 3 does not touch Coins and needs no general inventory. Seeds live in `farming.seeds` for now. If Stage 2 builds a general inventory and wants seeds there, agree it here first. Stage 5 (shop and economy) will need that decision.
+**Coins:** Gameplay owns `economy.coins` and every change to it (selling, the seed shop, expansion purchases, level rewards). Stage 2 should store this section rather than build a second Coin balance. If Stage 2 wants Coins somewhere else, change it here first; then only the bridge changes.
 
 ## Remotes
 
-Stage 3 uses no client→server remotes. Planting goes through `ProximityPrompt.Triggered`, which fires on the server with the real Player. There is one server→client RemoteEvent, `ReplicatedStorage.Shared.Farming.FarmingNotice`, for feedback messages only. When Stage 2's remotes framework exists, Stage 3 can move to it.
+Remotes live in `ReplicatedStorage.Shared.Gameplay.Remotes`, created by the server.
+- **Server → client:**
+  - `Notice(text)`.
+  - `State(snapshot)`: coins, seeds, inventory, level, XP, next reward, boost time, expansion tier. Display only.
+  - `ExpansionOffer(offer)`.
+- **Client → server** (all validated on the server: types, string length, rate limits, ownership):
+  - `ToggleFavorite(stackKey: string)`
+  - `ExpansionAnswer(offerId: string, accept: boolean)`
+- Everything else (plant, harvest, buy seed, sell, open the expansion offer) goes through `ProximityPrompt` triggers. They fire on the server with the real Player.
+
+When Stage 2's remotes framework exists, Gameplay can move to it.
 
 ## Temporary storage (until Stage 2 merges)
 
-The adapter uses DataStore `Nightgarden_Stage3Temp_v1`, key `u_<UserId>`, with UpdateAsync. It loads on join and saves on leave, on BindToClose and every 60 s. It has **no** session locking. It is test data only, must not ship, and is discarded when the adapter switches to Stage 2. If Studio API access is off, the adapter keeps data in memory and logs a warning; farming works but nothing persists.
+The bridge uses DataStore `Nightgarden_GameplayTemp_v1`, key `u_<UserId>`, with UpdateAsync. It loads on join and saves on leave, on BindToClose and every 60 s. It has **no** session locking. It is test data only, must not ship, and is discarded when the bridge switches to Stage 2. If Studio API access is off, the bridge keeps data in memory and logs a warning; gameplay works but nothing persists.

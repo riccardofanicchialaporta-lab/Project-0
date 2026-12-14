@@ -264,3 +264,19 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 
 - The user installed GitHub CLI and signed in. Fetched first (no new remote commits), then pushed `02d2a8b..ff8993e` to origin/main: Stage 1 v1.2–v1.4, the merge, walk speed, Stage 1 approval, and Stage 3 including the Emberroot rename.
 - Local and origin/main are now in sync. The collaborator building Stage 2 should pull and read `docs/STAGE2_STAGE3_CONTRACT.md` first.
+
+### 2026-12-14T19:04:53+01:00 [Europe/Rome] — START — Stages 4–7 (session S47-gameplay-opus)
+
+- **Request (user):** "do stages 4-7 but good. dont rush. do them well. and yes for now have place holders for the economy". Stage 2 is still with the other collaborator (D-063). Stage 3 is not yet formally approved. The user chose to continue to 4–7; recorded as D-066.
+- **Coordination:** origin/main = ab870a1, nothing new from the collaborator. Studio API access (DataStores) still OFF. Studio HTTP to GitHub is blocked, so code is installed by paste with checksum checks.
+- **Plan:**
+  - Restructure the Stage 3 code into one ownership area, `Gameplay`:
+    - `src/server/Gameplay/{Data,Farming,Economy,Progression}`
+    - `src/shared/Gameplay`
+    - `src/client/Gameplay`
+  - Single entry script; all placeholder numbers in one Config.
+  - Stage 4: server-time growth with stages, size and mutation rolled at planting, offline cap, maturity once.
+  - Stage 5: harvest, crop inventory stacks with favourites, Sell All at the Market Square, Seed Shop.
+  - Stage 6: Player Level/XP with anti-farm cap, one-time 10-minute Welcome Boost, once-only level rewards, unlock flags.
+  - Stage 7: two expansion tiers bought at the Farm Expansion stall with a confirmation dialog, with level and Coin gates.
+- **Contract:** `docs/STAGE2_STAGE3_CONTRACT.md` updated to cover economy (coins and inventory) and progression sections, so Stage 2 does not build a conflicting Coins structure.
