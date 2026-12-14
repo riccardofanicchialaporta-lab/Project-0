@@ -29,3 +29,12 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 - **Tests:** Documentation only; diff inspected. The sync routine has not been run from either collaborator's computer.
 - **Approval/stage:** Stage 1 status unchanged. ForgeGUI credits spent: 0.
 - **Git checkpoint:** the commit containing this entry. **Rollback:** `git revert` that commit.
+
+### 2026-12-14T16:53:17+01:00 [Europe/Rome] — COMPLETE — automatic sync and already-done check
+
+- **Session/source:** Claude chat session, at the user's request.
+- **Files changed:** `CLAUDE.md` (sync section, items 5-6), `.claude/settings.json` (SessionStart hook running `git pull --ff-only`), `CLAUDE_WORK_LOG.md`.
+- **Prior state:** sync steps existed; no explicit already-done/half-done check and no hook. `settings.json` held only the model alias.
+- **Tests:** settings JSON parsed; hook not yet run inside Claude Code on either computer.
+- **Approval/stage:** Stage 1 unchanged. ForgeGUI credits spent: 0.
+- **Git checkpoint:** the commit containing this entry. **Rollback:** `git revert` that commit.

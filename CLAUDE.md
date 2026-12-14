@@ -80,6 +80,12 @@ The project is shared between two people through `https://github.com/riccardofan
 2. **When starting a meaningful task:** record it in those two files, then commit and push that entry right away so the other Claude can see it.
 3. **When finishing:** update the work log, commit and push, then confirm the push succeeded. If it failed, say so.
 4. **If the histories have diverged or both sides changed the same thing:** stop and ask the user. Never force-push, reset or overwrite the other person's work.
+5. **This is automatic.** Do the steps above on every task without being asked.
+6. **Check whether the task is already done or in progress** before starting it, using the work log, `docs/ACTIVE_WORK.md` and recent commits:
+   - Already done: give it a quick check (not a full review), then tell the user. Do not redo it.
+   - Half done: quickly check what is there, then continue from it instead of starting over.
+   - The other session has it marked as active: tell the user and do not edit the same files.
+   The thorough verification rules for high-impact changes still apply to them.
 
 ## 0. First-run startup protocol — execute automatically
 
