@@ -1,5 +1,5 @@
 --[[
-	Nightgarden — Stage 1 greybox map generator (v1.3)
+	Nightgarden — Stage 1 greybox map generator (v1.4)
 	Run in Roblox Studio (Edit DataModel) via the Studio MCP `execute_luau` tool or the Command Bar.
 
 	* Idempotent: deletes and rebuilds ONLY Workspace.NightgardenMap. Nothing else is touched,
@@ -16,7 +16,7 @@ if existing then existing:Destroy() end
 local root = Instance.new("Folder")
 root.Name = MAP
 root:SetAttribute("Stage", "1-greybox")
-root:SetAttribute("GeneratorVersion", "1.3")
+root:SetAttribute("GeneratorVersion", "1.4")
 root:SetAttribute("ProvisionalServerSize", 8)
 root.Parent = workspace
 
@@ -67,6 +67,11 @@ local COL = {
 	contested = Color3.fromRGB(245, 140, 40),
 	clearing = Color3.fromRGB(150, 160, 110),
 	ridge = Color3.fromRGB(125, 140, 95),
+	cover = Color3.fromRGB(140, 130, 115),
+	trunk = Color3.fromRGB(95, 70, 45),
+	leaves = Color3.fromRGB(70, 130, 70),
+	wilds = Color3.fromRGB(120, 140, 100),
+	boundaryWall = Color3.fromRGB(90, 90, 100),
 }
 
 local NOCOLLIDE = { CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false }
@@ -183,6 +188,24 @@ end
 local function ridge(parent, cx, cz)
 	mk(parent, "Ridge_A", Vector3.new(20, 3, 12), CFrame.new(cx, 1.5, cz - 6), COL.ridge, nil, "WedgePart")
 	mk(parent, "Ridge_B", Vector3.new(20, 3, 12), CFrame.new(cx, 1.5, cz + 6) * CFrame.Angles(0, math.pi, 0), COL.ridge, nil, "WedgePart")
+end
+
+-- Placeholder fight props (v1.4, user request): plain anchored Parts only — no scripts,
+-- no destructibility, no tuning. Exact cover sizes are provisional until combat playtests.
+local function coverWall(parent, x, z, yawDeg) -- 12 long, 6 high, 2 thick
+	mk(parent, "CoverWall", Vector3.new(12, 6, 2), CFrame.new(x, 3, z) * CFrame.Angles(0, math.rad(yawDeg or 0), 0), COL.cover)
+end
+local function rampProp(parent, x, z, yawDeg) -- climbable wedge 10 wide, 5 high, 14 long
+	mk(parent, "Ramp", Vector3.new(10, 5, 14), CFrame.new(x, 2.5, z) * CFrame.Angles(0, math.rad(yawDeg or 0), 0), COL.cover, nil, "WedgePart")
+end
+local function platformProp(parent, x, z, yawDeg) -- 12x4x12 low platform with a ramp up one side
+	local cf = CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(yawDeg or 0), 0)
+	mk(parent, "LowPlatform", Vector3.new(12, 4, 12), cf * CFrame.new(0, 2, 0), COL.cover)
+	mk(parent, "PlatformRamp", Vector3.new(12, 4, 10), cf * CFrame.new(0, 2, 11) * CFrame.Angles(0, math.pi, 0), COL.cover, nil, "WedgePart")
+end
+local function tree(parent, x, z)
+	mk(parent, "TreeTrunk", Vector3.new(10, 2, 2), CFrame.new(x, 5, z) * CFrame.Angles(0, 0, math.pi / 2), COL.trunk, { Shape = Enum.PartType.Cylinder })
+	mk(parent, "TreeCanopy", Vector3.new(10, 10, 10), CFrame.new(x, 13, z), COL.leaves, { Shape = Enum.PartType.Ball, CanCollide = false })
 end
 
 ------------------------------------------------------------------------------------------
@@ -337,6 +360,21 @@ flat(route, "OpenField_South", -110, 265, 110, 335, 0.3, COL.clearing)
 ridge(route, -55, 310)
 ridge(route, 55, 310)
 groundLabel(route, "OPEN FIELD — traversal / movement space (future)", gAt(0, 280), 120, 14)
+-- v1.4 fight props in the clearings and the open field (cargo lanes and roads stay clear)
+for _, sd in ipairs({ -1, 1 }) do
+	coverWall(route, 322 * sd, -258, 90)
+	tree(route, 337 * sd, -325)
+	tree(route, 305 * sd, -318)
+	coverWall(route, 250 * sd, -40, 90)
+	tree(route, 335 * sd, -20)
+end
+coverWall(route, -85, 292, 0)
+coverWall(route, 85, 292, 0)
+platformProp(route, 0, 312, 0)
+rampProp(route, -25, 300, 90)
+rampProp(route, 25, 300, -90)
+tree(route, -100, 325)
+tree(route, 100, 325)
 route.Parent = root
 task.wait()
 
@@ -494,10 +532,10 @@ arena.Name = "ArenaDistrict"
 flat(arena, "DistrictGround", 22, 22, 255, 255, 0.3, COL.arenaGround)
 flat(arena, "Queue_Casual", 44, 56, 72, 84, 0.5, COL.casual)
 flat(arena, "Queue_TeamCustom", 44, 118, 72, 158, 0.5, COL.team)
-flat(arena, "Queue_Ranked", 44, 192, 72, 220, 0.5, COL.ranked)
+flat(arena, "Queue_Ranked_ToSeparateServer", 44, 192, 72, 220, 0.5, COL.ranked)
 groundLabel(arena, "CASUAL QUEUE", gAt(58, 70), 26, 6, Color3.fromRGB(20, 80, 30))
 groundLabel(arena, "TEAM / CUSTOM QUEUE", gAt(58, 138), 26, 6, Color3.fromRGB(110, 90, 10))
-groundLabel(arena, "RANKED QUEUE (opt-in)", gAt(58, 206), 26, 6, Color3.fromRGB(70, 30, 110))
+groundLabel(arena, "RANKED QUEUE → separate Ranked server (future)", gAt(58, 206), 28, 9, Color3.fromRGB(70, 30, 110))
 flat(arena, "ArenaInteriorFloor", 105, 50, 245, 230, 0.45, COL.arenaGround)
 local AH = 14
 local function wall(name, x1, z1, x2, z2)
@@ -521,14 +559,73 @@ flat(arena, "Boundary_W", 150, 62, 151, 198, 0.66, COL.boundary)
 flat(arena, "Boundary_E", 237, 62, 238, 198, 0.66, COL.boundary)
 mk(arena, "SpectatorStand", Vector3.new(88, 4, 20), CFrame.new(194, 2, 216), COL.arenaWall)
 mk(arena, "SpectatorRamp", Vector3.new(20, 4, 10), CFrame.new(145, 2, 216) * CFrame.Angles(0, math.pi / 2, 0), COL.arenaWall, nil, "WedgePart")
-label(arena, "ARENA — Casual · Ranked · Team", Vector3.new(175, 32, 130), 56, 9, 6000, Color3.fromRGB(50, 30, 90))
+label(arena, "ARENA — Casual · Team · Custom", Vector3.new(175, 32, 130), 56, 9, 6000, Color3.fromRGB(50, 30, 90))
+label(arena, "RANKED: separate server", Vector3.new(58, 16, 206), 26, 5, 1500, Color3.fromRGB(70, 30, 110))
 groundLabel(arena, "MATCH FLOOR (1v1 · 2v2 · 3v3 · custom)", gAt(194, 130), 70, 10)
 groundLabel(arena, "CASUAL WAITING", gAt(124, 85), 28, 5)
 groundLabel(arena, "TEAM / CUSTOM PARTY", gAt(124, 140), 30, 5)
-groundLabel(arena, "RANKED WAITING", gAt(124, 195), 28, 5)
+groundLabel(arena, "RANKED HANDOFF (teleport, future)", gAt(124, 195), 30, 7)
 groundLabel(arena, "SPECTATORS", CFrame.new(194, 4.05, 216), 30, 6)
 groundLabel(arena, "ARENA EXIT", gAt(175, 30, 90), 30, 10)
 arena.Parent = root
+task.wait()
+
+------------------------------------------------------------------------------------------
+-- 6b. Wilds combat belt (v1.4, user request): a band around the whole map set aside for
+-- fighting, filled with placeholder cover, ramps, low platforms and trees, closed by a
+-- boundary wall. Combat rules for it (who may be attacked) remain an open decision.
+------------------------------------------------------------------------------------------
+local wilds = Instance.new("Model")
+wilds.Name = "WildsCombatBelt"
+local IN_X, OUT_X, IN_N, OUT_N, IN_S, OUT_S = 360, 430, -740, -810, 350, 420
+flat(wilds, "Ground_North", -OUT_X, OUT_N, OUT_X, IN_N, 0.25, COL.wilds)
+flat(wilds, "Ground_South", -OUT_X, IN_S, OUT_X, OUT_S, 0.25, COL.wilds)
+flat(wilds, "Ground_West", -OUT_X, IN_N, -IN_X, IN_S, 0.25, COL.wilds)
+flat(wilds, "Ground_East", IN_X, IN_N, OUT_X, IN_S, 0.25, COL.wilds)
+overlay(wilds, "CombatZone_North", -OUT_X, OUT_N, OUT_X, IN_N, COL.contested, 0.8)
+overlay(wilds, "CombatZone_South", -OUT_X, IN_S, OUT_X, OUT_S, COL.contested, 0.8)
+overlay(wilds, "CombatZone_West", -OUT_X, IN_N, -IN_X, IN_S, COL.contested, 0.8)
+overlay(wilds, "CombatZone_East", IN_X, IN_N, OUT_X, IN_S, COL.contested, 0.8)
+local BW, BT = 16, 4 -- 4 thick: 2-stud walls left gaps in the pathfinding navmesh (v1.4 test)
+mk(wilds, "BoundaryWall_North", Vector3.new(2 * OUT_X + 2 * BT, BW, BT), CFrame.new(0, BW / 2, OUT_N - BT / 2), COL.boundaryWall)
+mk(wilds, "BoundaryWall_South", Vector3.new(2 * OUT_X + 2 * BT, BW, BT), CFrame.new(0, BW / 2, OUT_S + BT / 2), COL.boundaryWall)
+mk(wilds, "BoundaryWall_West", Vector3.new(BT, BW, OUT_S - OUT_N), CFrame.new(-OUT_X - BT / 2, BW / 2, (OUT_N + OUT_S) / 2), COL.boundaryWall)
+mk(wilds, "BoundaryWall_East", Vector3.new(BT, BW, OUT_S - OUT_N), CFrame.new(OUT_X + BT / 2, BW / 2, (OUT_N + OUT_S) / 2), COL.boundaryWall)
+-- deterministic prop pattern along each side (no randomness, so rebuilds are identical)
+local kinds = { "tree", "cover", "ramp", "tree", "platform", "cover", "tree" }
+local k = 0
+local function place(x, z, alongX)
+	k += 1
+	local kind = kinds[(k - 1) % #kinds + 1]
+	local yaw = (alongX and 0 or 90) + ((k % 2 == 0) and 90 or 0)
+	if kind == "tree" then
+		tree(wilds, x, z)
+	elseif kind == "cover" then
+		coverWall(wilds, x, z, yaw)
+	elseif kind == "ramp" then
+		rampProp(wilds, x, z, yaw)
+	else
+		platformProp(wilds, x, z, yaw)
+	end
+end
+local midN, midS, midW, midE = (IN_N + OUT_N) / 2, (IN_S + OUT_S) / 2, -(IN_X + OUT_X) / 2, (IN_X + OUT_X) / 2
+local flipOff = 1
+for x = -OUT_X + 20, OUT_X - 20, 36 do
+	flipOff = -flipOff
+	place(x, midN + 18 * flipOff, true)
+	place(x, midS - 18 * flipOff, true)
+end
+task.wait()
+for z = IN_N + 30, IN_S - 30, 36 do
+	flipOff = -flipOff
+	place(midW + 18 * flipOff, z, false)
+	place(midE - 18 * flipOff, z, false)
+end
+groundLabel(wilds, "WILDS — COMBAT ZONE (rules TBD)", gAt(0, midN), 160, 20, Color3.fromRGB(120, 60, 10))
+groundLabel(wilds, "WILDS — COMBAT ZONE (rules TBD)", gAt(0, midS), 160, 20, Color3.fromRGB(120, 60, 10))
+groundLabel(wilds, "WILDS — COMBAT ZONE (rules TBD)", gAt(midW, -195, 90), 160, 20, Color3.fromRGB(120, 60, 10))
+groundLabel(wilds, "WILDS — COMBAT ZONE (rules TBD)", gAt(midE, -195, -90), 160, 20, Color3.fromRGB(120, 60, 10))
+wilds.Parent = root
 task.wait()
 
 ------------------------------------------------------------------------------------------

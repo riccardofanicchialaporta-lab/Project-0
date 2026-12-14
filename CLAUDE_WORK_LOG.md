@@ -136,3 +136,37 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
   - Re-label the Ranked queue and Ranked waiting area as a handoff to a separate Ranked server. Casual, Team and Custom stay in the in-world Arena.
   - Record the user's Ranked decision (D-059) and update GDD/MAP_SPEC/Combat instructions. No ranked server, teleport or matchmaking code (Stage 1 greybox only).
 - **Files:** `tools/stage1_greybox/build_greybox.luau`, `docs/MAP_SPEC.md`, `docs/DECISIONS.md`, `docs/GAME_DESIGN.md`, `systems/Combat/CLAUDE.md`, `CLAUDE.md` (decision bullet), `docs/PROJECT_STATUS.md`, `docs/ACTIVE_WORK.md`, `docs/stage1_views/`, this log. Studio: rebuild `Workspace.NightgardenMap`.
+
+### 2026-12-14T18:10:10+01:00 [Europe/Rome] — CHANGE + VERIFICATION + COMPLETE — Wilds combat belt + Ranked on separate server (session S1-props-opus)
+
+- **Request:** user asked for fight props (walls, ramps, trees) around the map and for Ranked to run on a separate server from Casual.
+- **Prior state:** generator v1.3, 713 parts. The Arena had in-world Casual and Ranked queues, and D-051 preferred the same server for all Arena play.
+- **Changes:**
+  - Generator v1.4 (`tools/stage1_greybox/build_greybox.luau`):
+    - New `WildsCombatBelt` model: a 70-stud band around the map with a contested overlay and labels.
+    - Boundary wall 16 high and 4 thick. The first version, 2 thick, left gaps in the pathfinding mesh, so it was thickened.
+    - 104 placeholder fight props: trees, cover walls, ramps, low platforms.
+    - Fight props in the route clearings and the south Open Field.
+    - Ranked queue and waiting area relabelled as a handoff to a separate server.
+  - Studio: Workspace.NightgardenMap patched with code identical to the file. Saved as place version 11 (not published).
+- **Decisions:** D-059 (Ranked on a separate server) and D-060 (Wilds combat belt) recorded as user-approved. GDD 9.0.2, `systems/Combat/CLAUDE.md` and the root `CLAUDE.md` decision list updated to match.
+- **Files:**
+  - Generator and design: `tools/stage1_greybox/build_greybox.luau`, `docs/MAP_SPEC.md`, `docs/DECISIONS.md`, `docs/GAME_DESIGN.md`, `systems/Combat/CLAUDE.md`, `CLAUDE.md`.
+  - Status and logs: `docs/PROJECT_STATUS.md`, `docs/ACTIVE_WORK.md`, `CLAUDE_WORK_LOG.md`.
+  - Views: `docs/stage1_views/01_topdown_full_map.jpg` (recaptured), `11_v14_ground_wilds_east.jpg`, `12_v14_ground_ranked_pad.jpg`.
+- **Tests (Edit-mode PathfindingService and spatial queries):**
+  - Reachability: 24/24 targets, including all four belt sides.
+  - Worst farm→market path: 289 studs, unchanged.
+  - Locked Animal Farm: NoPath. Outside the boundary: NoPath.
+  - Raycast sweep along the north wall: 0 gaps.
+  - Props on roads, lanes or the Market Square: none.
+  - Overlapping tall parts: only existing building walls meeting at corners (intended).
+  - 0 unanchored parts, 0 scripts. 919 parts.
+- **Not tested:** multi-client play, mobile/console camera inside the belt.
+- **Known issues and open decisions:**
+  - The belt's combat rules are open.
+  - Ranked server implementation is deferred to the Arena stage: teleport, matchmaking, and carrying player/pet state across.
+  - Max Players still needs setting to 8 by the user.
+  - Push to GitHub blocked (no credentials on this Mac).
+- **Approval:** Stage 1 still awaiting user approval. ForgeGUI credits spent: 0.
+- **Rollback:** `git revert` this commit. In Studio, rerun the v1.3 generator from commit 29c70ce, or restore place version 9.

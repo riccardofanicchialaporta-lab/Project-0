@@ -52,7 +52,7 @@ All service locations are visual placeholders in Stage 1. No purchase pads, shop
 
 ### E. Arena District
 - A clearly identifiable Arena building/space.
-- Separate reserved entry/queue spaces for Casual and Ranked.
+- Separate reserved entry/queue spaces for Casual and Ranked. Ranked matches are played on a separate Ranked server (D-059); the in-world Ranked queue is the handoff point.
 - Room for team formats and custom challenge formats.
 - Optional spectator/viewing area if it fits without dominating the world.
 - Safe entry/exit route to the central plaza.
@@ -74,6 +74,7 @@ All service locations are visual placeholders in Stage 1. No purchase pads, shop
 - Room for future ramps, low platforms, and movement testing spaces.
 - Avoid narrow paths that would make double-jump, dash, slide, or team movement unusable.
 - Do not build movement obstacles or abilities yet; reserve the space.
+- **Wilds combat belt (D-060):** surround the whole map with a band set aside for fighting, using placeholder cover walls, ramps, low platforms and trees, closed by a boundary wall. Place fight props in the open clearings and open field too, keeping roads and cargo lanes clear.
 
 ## 3. Conceptual layout
 
@@ -187,3 +188,14 @@ Built 2026-12-14 in Studio place "Project 0" (placeId 112854852280222) as `Works
 - **Walk times (pathfinding, 16 studs/s):** every crop plot → nearest market counter 198–289 studs / 12–18 s (v1.2: 29–38 s); spawn → market 376 studs / 23.5 s. Every farm→market path crosses a contested approach and none passes through the safe plaza (verified for all 8 plots).
 - **Merge areas:** Pet Merge and Animal Merge stations in the Service Row are the shared stations; each Animal plot also reserves a personal merge pad. Which one is used (or both) is a later-stage decision.
 - **Label convention:** area labels are painted on the ground so they never block the camera, enlarged in v1.3 (expansion labels run along their strips); plot ground labels read from the plot's own road (south-row text appears upside-down in a north-up top-down view by design). Billboard labels sit high (y 18–54).
+
+### v1.4 additions (2026-12-14, session S1-props-opus — provisional, awaiting approval)
+
+| Element | Implemented (studs, provisional) |
+|---|---|
+| Wilds combat belt | 70-stud band around the whole map: x ±360..±430, north z −740..−810, south z 350..420. Orange contested overlay, label "WILDS — COMBAT ZONE (rules TBD)" on each side. |
+| Boundary wall | 16 high, 4 thick, on the outer edge of the belt; players cannot leave the map (pathfinding confirms NoPath outside). |
+| Fight props (belt) | 104 props in a fixed repeating pattern every 36 studs, staggered: trees (trunk 10 high, canopy 10 wide, canopy non-colliding), cover walls 12×6×2, ramps 10 wide × 5 high × 14 long, low platforms 12×4×12 with a ramp. |
+| Fight props (inner) | Cover walls and trees in the four route clearings, plus walls, a platform, two ramps and two trees in the south Open Field. None on any road, lane or the Market Square (tested). |
+| Arena / Ranked | Ranked queue pad renamed `Queue_Ranked_ToSeparateServer`, labelled "RANKED QUEUE → separate Ranked server (future)"; Ranked waiting area relabelled "RANKED HANDOFF (teleport, future)"; Arena sign now "Casual · Team · Custom". No server, teleport or matchmaking code (Stage 1). |
+| Part count | 919 (v1.3: 713). |
