@@ -126,3 +126,13 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
   - Stage 1 files were not touched by the remote commits.
 - **Push:** attempted after this merge; result recorded in the next entry or in the session report.
 - **Rollback:** `git reset --hard 29c70ce` locally, only before pushing and only with the user's OK. After pushing, `git revert -m 1 <merge>`.
+
+### 2026-12-14T18:03:42+01:00 [Europe/Rome] — START — combat props belt + Ranked on separate server (session S1-props-opus)
+
+- **Request (user):** "The map should be surrounded with props like walls ramps trees where its specifically for people to fight. Ranked should be on another server and not the same server as casual."
+- **Coordination:** origin/main fetched: no new remote commits (02d2a8b). No other active session. Local is 3 commits ahead (push blocked: no GitHub login on this Mac).
+- **Plan:**
+  - Generator v1.4. Add a "Wilds" combat belt around the whole map with placeholder fight props (cover walls, ramps, low platforms, trees) and an outer boundary wall. Add the same props to the existing clearings and the south open field. Keep the cargo lanes clear.
+  - Re-label the Ranked queue and Ranked waiting area as a handoff to a separate Ranked server. Casual, Team and Custom stay in the in-world Arena.
+  - Record the user's Ranked decision (D-059) and update GDD/MAP_SPEC/Combat instructions. No ranked server, teleport or matchmaking code (Stage 1 greybox only).
+- **Files:** `tools/stage1_greybox/build_greybox.luau`, `docs/MAP_SPEC.md`, `docs/DECISIONS.md`, `docs/GAME_DESIGN.md`, `systems/Combat/CLAUDE.md`, `CLAUDE.md` (decision bullet), `docs/PROJECT_STATUS.md`, `docs/ACTIVE_WORK.md`, `docs/stage1_views/`, this log. Studio: rebuild `Workspace.NightgardenMap`.
