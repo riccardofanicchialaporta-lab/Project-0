@@ -72,6 +72,15 @@ For high-impact changes—map geometry/layout, shared controls, architecture, pl
 
 For Stage 1, perform a second review of the entire greybox against `docs/MAP_SPEC.md`, recheck scale/navigation/collision/spawn/plot access/expansion footprints/multiplayer spacing where the environment permits, and show labelled views before stopping for approval.
 
+## Shared GitHub sync — both collaborators' Claude sessions
+
+The project is shared between two people through `https://github.com/riccardofanicchialaporta-lab/Project-0`. A Claude session only sees the other person's work after it has been pushed there.
+
+1. **Before any task:** run `git fetch`, then bring in new commits without discarding local work (`git pull --ff-only`). Read the newest entries in `CLAUDE_WORK_LOG.md` and `docs/ACTIVE_WORK.md`.
+2. **When starting a meaningful task:** record it in those two files, then commit and push that entry right away so the other Claude can see it.
+3. **When finishing:** update the work log, commit and push, then confirm the push succeeded. If it failed, say so.
+4. **If the histories have diverged or both sides changed the same thing:** stop and ask the user. Never force-push, reset or overwrite the other person's work.
+
 ## 0. First-run startup protocol — execute automatically
 
 When this repository is opened in Claude Code, do not wait for the user to explain the project again. The root `CLAUDE.md` is the project entry point. Follow this startup protocol on the first task in a new project session:

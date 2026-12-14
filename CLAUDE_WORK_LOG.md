@@ -19,3 +19,13 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 - **Approval/stage:** Existing Stage 1 greybox map remains the only authorized implementation task. No gameplay system was started. No ForgeGUI assets were generated and no ForgeGUI credits were spent.
 - **Git checkpoint:** None created; this was a ZIP documentation package without verified Git metadata.
 - **Rollback:** Restore the original ZIP or revert the documentation/configuration changes listed above. Do not roll back independent changes made by another Claude after this package is opened.
+
+### 2026-12-14T16:51:45+01:00 [Europe/Rome] — COMPLETE — shared GitHub sync instructions
+
+- **Session/source:** Claude chat session, at the user's request.
+- **Files changed:** `CLAUDE.md` (new section "Shared GitHub sync"), `CLAUDE_WORK_LOG.md` (this entry).
+- **What/why:** Both collaborators' Claude sessions should pull before work, then commit and push, so each sees what the other did.
+- **Prior state:** `CLAUDE.md` required checking the other Claude's work but did not require pushing.
+- **Tests:** Documentation only; diff inspected. The sync routine has not been run from either collaborator's computer.
+- **Approval/stage:** Stage 1 status unchanged. ForgeGUI credits spent: 0.
+- **Git checkpoint:** the commit containing this entry. **Rollback:** `git revert` that commit.
