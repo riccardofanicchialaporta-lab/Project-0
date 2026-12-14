@@ -197,3 +197,33 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
   - ProximityPrompt planting, validated on the server.
   - Planted state saved per player and tile through `FarmingDataAdapter`. It is temporary until Stage 2's profile system lands.
   - No growth, harvest, coins or shop (Stages 4–5).
+
+### 2026-12-14T18:44:21+01:00 [Europe/Rome] — CHANGE + VERIFICATION + COMPLETE — Stage 3 planting (session S3-planting-opus)
+
+- **Built (new files):**
+  - `src/shared/Farming/CropDefinitions.luau`
+  - `src/server/Farming/FarmingDataAdapter.luau`, `FarmPlots.luau`, `Planting.luau`, `FarmingService.server.luau`
+  - `src/client/Farming/FarmingNotices.client.luau`
+  - `tools/sync_farming_to_studio.py`
+  - `docs/STAGE2_STAGE3_CONTRACT.md`
+  - `docs/stage1_views/13_s3_plot01_planted.jpg`
+- **Changed:** `CLAUDE.md` (current priority), `docs/PROJECT_STATUS.md`, `docs/ACTIVE_WORK.md`, this log.
+- **Studio:** `ServerScriptService.Farming`, `ReplicatedStorage.Shared.Farming` and `StarterPlayerScripts.Farming` installed; checksums match the repo for all 6 files. Tiles are built at runtime, so the map generator is unchanged. Saved as place version 14 (not published).
+- **Behaviour:**
+  - One Crop Plot per player, with 6 tiles and a 3-Carrot starter grant.
+  - Planting goes through a ProximityPrompt. The server checks ownership, distance, tile state, seeds, rate limit and input types.
+  - State is saved per player and tile through the adapter.
+  - There is no client→server remote. FarmingNotice is server→client only.
+  - Studio-only test hook `ServerStorage.FarmingTestHook` (not visible to clients).
+- **Tests:**
+  - 11/11 server cases pass.
+  - Simulated rejoin restores 3 crops and 0 seeds without granting starter seeds again.
+  - Client prompt visibility is correct.
+  - A real prompt hold reached the server and returned the no-seeds notice.
+- **Not tested:**
+  - True DataStore persistence: Studio API access is off and the user must enable it.
+  - Two players at once.
+  - Mobile/console.
+- **Known issues:** temporary storage has no session lock (Stage 2's job). The Stage 1 ground label at the plot entrance sits close to the back tile row (cosmetic).
+- **Approval:** Stage 3 awaiting user approval. ForgeGUI credits spent: 0.
+- **Rollback:** delete the three Farming folders in Studio (or restore place version 12) and revert this commit.

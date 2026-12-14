@@ -144,7 +144,9 @@ See `.claude/rules/staged-development-workflow.md`.
 
 ## 4. Current task boundary
 
-**Current priority: Stage 1 — full-world map / greybox only.**
+**Current priority (updated 2026-12-14, D-062/D-063): Stage 1 is approved. Stage 2 (technical foundation and player data) is being built by the other collaborator, and Stage 3 (crop plots, seed, planting) by the main session, in parallel. The seam is `docs/STAGE2_STAGE3_CONTRACT.md`. Do not start Stage 4+ without approval.** The Stage 1 brief below is kept for reference.
+
+**Stage 1 brief (completed): full-world map / greybox only.**
 
 Read `docs/MAP_SPEC.md` and `docs/DEVELOPMENT_ROADMAP.md`. Build the actual rough layout for the complete planned world: central spawn/social plaza; personal starter Crop Farm plots and outward expansion footprints; future locked Animal Farm properties with reserved pens/production/merge areas and their own expansion footprints; seed, egg/pet, animal, selling, upgrade, pet collection, pet merge, and animal merge locations; Arena with Casual/Ranked/team queue space; farm-to-market transport route; safe-zone placeholders; friend/visitor access points; and broad movement-ready paths.
 

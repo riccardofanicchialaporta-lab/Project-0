@@ -119,3 +119,30 @@ For each actual work session, append to the relevant changelog and report:
 - Every meaningful change is recorded with an exact timestamp in the single root `CLAUDE_WORK_LOG.md`. Do not create one new CLAUDE/log file per change.
 - Before each task and commit, check `docs/ACTIVE_WORK.md`, the work log, Git state, and shared remote updates for work by the other Claude.
 - High-impact work requires independent double-checking and evidence; see `.claude/rules/testing.md`.
+
+
+## Stage 3 — crop plots, seed, planting (2026-12-14T18:44:21+01:00, session S3-planting-opus) — implemented and tested, awaiting user approval
+
+Built in parallel with Stage 2, which is being done by the other collaborator (D-063).
+- **Plots:** each joining player gets a free Crop Plot lot (lowest number first). An owner sign shows "<name>'s Farm".
+- **Tiles:** 6 planting tiles (12×12, 3×2) inside each starter area, with a "Plant Carrot" ProximityPrompt.
+- **Seeds:** one crop, Carrot, with a one-time starter grant of 3 seeds.
+- **Server checks:** owner, data loaded, distance, tile free, seeds available, rate limit, type/bounds/NaN on every input.
+- **Saving:** planted state is saved per player and tile through `FarmingDataAdapter` (temporary storage until Stage 2's profile system).
+- **Feedback:** notices for every outcome. Prompts are hidden on other players' farms and on occupied tiles.
+- **Code:** `src/server|shared|client/Farming/`. Installed in Studio with matching checksums for all 6 files. Place version 14 (not published).
+
+**Tests (Studio playtest, server-side test hook plus a real client prompt):**
+- 11/11 cases pass: too far, bad index (0, 7, 1.5, string, NaN, inf), bad crop, nil plot, someone else's plot, plant ok (seeds 3→2, sprout shown), occupied, rapid repeat rate-limited, plant until 0 seeds, no seeds, leave-and-rejoin.
+- After rejoin: same plot, same 3 crops, 0 seeds, starter seeds not granted again.
+- Client: own empty tiles prompt-enabled, own planted tiles disabled, 0 prompts enabled on other lots.
+- A real prompt hold reached the server and returned the no-seeds notice.
+
+**Not tested:**
+- Real DataStore persistence across a true rejoin. Studio API access is off (error 7), so data stayed in memory. The user must enable Game Settings → Security → "Enable Studio Access to API Services".
+- Two players at once.
+- Mobile/console prompts.
+
+**Known limits:**
+- Temporary storage has no session locking. Stage 2 provides that.
+- The sprout text shows "planted" only; growth is Stage 4.
