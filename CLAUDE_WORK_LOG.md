@@ -181,3 +181,19 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 - **Files:** `tools/stage1_greybox/build_greybox.luau`, `docs/DECISIONS.md`, `docs/PROJECT_STATUS.md`, `CLAUDE_WORK_LOG.md`.
 - **Next:** the user asked for Stage 3. The roadmap requires Stage 2 (player data and persistence) first, and Stage 3's exit test depends on it. The user has been asked to choose; no gameplay code written yet.
 - **Rollback:** set CharacterWalkSpeed back to 16 and revert this commit.
+
+### 2026-12-14T18:37:38+01:00 [Europe/Rome] — START — Stage 3: crop plots, seed, planting (session S3-planting-opus)
+
+- **Request:** user approved working on Stage 3 here while their friend (the other collaborator) builds Stage 2 (technical foundation and player data) in parallel. Recorded as D-063. This is a user-approved exception to the one-stage-at-a-time rule.
+- **Coordination:** origin/main has no new commits. Local is 6 commits ahead; push is blocked by missing GitHub credentials, so the friend cannot see this yet. Studio has no game scripts yet. Studio API access to DataStores is OFF (error 7).
+- **Ownership split to avoid overlap:**
+  - Stage 3 (this session) owns everything named Farming: `src/server/Farming/`, `src/shared/Farming/`, `src/client/Farming/`, and in Studio `ServerScriptService.Farming`, `ReplicatedStorage.Shared.Farming`, `StarterPlayerScripts.Farming`.
+  - Stage 2 (friend) owns the player-data and profile system, the shared remotes/service framework, the HUD shell, and the project/Rojo structure.
+  - The seam between them is `docs/STAGE2_STAGE3_CONTRACT.md`.
+- **Plan:**
+  - One crop (Carrot) and 6 planting tiles in each starter Crop Plot.
+  - Server assigns a Crop Plot to each player on join.
+  - Starter grant of 3 Carrot seeds.
+  - ProximityPrompt planting, validated on the server.
+  - Planted state saved per player and tile through `FarmingDataAdapter`. It is temporary until Stage 2's profile system lands.
+  - No growth, harvest, coins or shop (Stages 4–5).
