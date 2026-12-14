@@ -53,7 +53,7 @@ local function makeTile(folder: Folder, starter: BasePart, plotId: number, index
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "PlantPrompt"
-	prompt.ActionText = "Plant Carrot"
+	prompt.ActionText = "Plant " .. CropDefinitions.FirstCrop
 	prompt.ObjectText = string.format("Soil %d", index)
 	prompt.HoldDuration = 0.3
 	prompt.MaxActivationDistance = 10

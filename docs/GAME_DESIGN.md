@@ -137,6 +137,16 @@ Players buy seeds, plant them in available plots, wait for growth, harvest matur
 
 Initial release target: approximately four or five crop types. This is a scope target, not a requirement to generate a large content catalogue before the loop works.
 
+**Crop names use fantasy names (Approved, D-065), in the light, cool fantasy tone of 1.1.1.** Each name hints at a real crop plus one fantasy twist. **Emberroot** (Basic, an ember-glowing root) is the first crop and is implemented in Stage 3. The rest of the launch set below is **Provisional**: names and categories may change when the crops are designed in Stage 5.
+
+| Name | Category | Idea |
+|---|---|---|
+| Emberroot | Basic | Root vegetable with a faint ember glow (implemented) |
+| Duskgrain | Basic | Dark wheat that shimmers at night |
+| Thornberry | Fruit | Berries on a spiny, armoured bush |
+| Stormgourd | Rare | Heavy gourd with crackling blue veins |
+| Voidbloom | Special | Black flower with a glowing core |
+
 ## 4.2 Crop categories
 
 Initial conceptual categories:

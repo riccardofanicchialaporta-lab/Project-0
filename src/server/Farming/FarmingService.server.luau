@@ -27,7 +27,8 @@ end
 -- Seed count on the player, so a HUD (Stage 2's shell) can show it. Display only.
 local function publishSeeds(player: Player)
 	local data = Adapter.Get(player)
-	player:SetAttribute("Seeds_Carrot", data and (data.seeds.Carrot or 0) or 0)
+	local crop = CropDefinitions.FirstCrop
+	player:SetAttribute("Seeds_" .. crop, data and (data.seeds[crop] or 0) or 0)
 end
 
 FarmPlots.BuildAllTiles()
@@ -54,7 +55,8 @@ local function onPlayerAdded(player: Player)
 	end
 	FarmPlots.RenderFarm(plotId, data.tiles)
 	player:SetAttribute("CropPlotId", plotId)
-	local msg = string.format("Your farm: Crop Plot %02d. Carrot seeds: %d", plotId, data.seeds.Carrot or 0)
+	local crop = CropDefinitions.FirstCrop
+	local msg = string.format("Your farm: Crop Plot %02d. %s seeds: %d", plotId, crop, data.seeds[crop] or 0)
 	if readOnly then
 		msg ..= " (farm data failed to load: planting paused)"
 	elseif not Adapter.IsPersistent() then
@@ -82,7 +84,7 @@ game:GetService("ProximityPromptService").PromptTriggered:Connect(function(promp
 	if not tile or not tile:IsA("BasePart") then
 		return
 	end
-	local result = Planting.TryPlant(player, tile:GetAttribute("PlotId"), tile:GetAttribute("TileIndex"), "Carrot")
+	local result = Planting.TryPlant(player, tile:GetAttribute("PlotId"), tile:GetAttribute("TileIndex"), CropDefinitions.FirstCrop)
 	if result.ok then
 		publishSeeds(player)
 	end

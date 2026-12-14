@@ -238,3 +238,24 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
   - `CLAUDE.md`: decision bullet.
 - **No code or Studio changes.** Placeholder visuals and the "Carrot" name stay until the presentation phase.
 - **Rollback:** revert this commit.
+
+### 2026-12-14T18:47:16+01:00 [Europe/Rome] — CHANGE + VERIFICATION — fantasy crop names; Carrot renamed to Emberroot (D-065)
+
+- **Request (user):** "use fantasy names for the crops".
+- **Code (repo and Studio, checksums match):**
+  - `src/shared/Farming/CropDefinitions.luau`: crop id/name Emberroot, ember colour, `FirstCrop` constant.
+  - `src/server/Farming/FarmPlots.luau`: prompt text comes from `FirstCrop`.
+  - `src/server/Farming/FarmingService.server.luau`: no hard-coded crop name; the player attribute is now `Seeds_Emberroot`.
+- **Docs:**
+  - `docs/STAGE2_STAGE3_CONTRACT.md` (data example).
+  - `docs/GAME_DESIGN.md` 4.1: launch crop names table, with Emberroot implemented and the rest provisional.
+  - `docs/DECISIONS.md` (D-065), `docs/PROJECT_STATUS.md`.
+- **Tests (playtest):**
+  - The prompt reads "Plant Emberroot". Starter grant 3. Planting works (3→2).
+  - The old id "Carrot" is rejected as bad_crop.
+  - The sprout label shows "Emberroot — planted".
+  - Simulated rejoin restores the crop and 2 seeds.
+  - Saved as place version 15 (not published).
+- **Note:** old temporary data with "Carrot" entries is dropped by `normalize` (test data only).
+- **Push:** still blocked. No GitHub credentials exist on this Mac (no gh CLI, git prompts disabled). A public repo allows reading, not pushing.
+- **Rollback:** revert this commit and restore place version 14.

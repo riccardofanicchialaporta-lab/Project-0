@@ -39,14 +39,14 @@ Stage 2 owns saving, retries, session locking/duplicate-session protection and s
 FarmingData = {
 	version = 1,
 	starterSeedsGranted = false,          -- true after the one-time starter grant
-	seeds = { Carrot = 0 },               -- seed counts by crop id
+	seeds = { Emberroot = 0 },               -- seed counts by crop id
 	tiles = {                             -- keyed by tile index as a string ("1".."6")
-		-- ["3"] = { crop = "Carrot", plantedAt = 1797268000 }  -- os.time() on the server
+		-- ["3"] = { crop = "Emberroot", plantedAt = 1797268000 }  -- os.time() on the server
 	},
 }
 ```
 
-Default for a new player: `{ version = 1, starterSeedsGranted = false, seeds = {}, tiles = {} }`. Stage 3 grants 3 Carrot seeds once, then sets `starterSeedsGranted = true`.
+Default for a new player: `{ version = 1, starterSeedsGranted = false, seeds = {}, tiles = {} }`. Stage 3 grants 3 Emberroot seeds once, then sets `starterSeedsGranted = true`.
 
 Tiles are stored against the **player's farm**, not against a map lot number. A player may get a different Crop Plot lot in a different server, and their crops follow them.
 

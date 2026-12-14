@@ -126,7 +126,7 @@ For each actual work session, append to the relevant changelog and report:
 Built in parallel with Stage 2, which is being done by the other collaborator (D-063).
 - **Plots:** each joining player gets a free Crop Plot lot (lowest number first). An owner sign shows "<name>'s Farm".
 - **Tiles:** 6 planting tiles (12×12, 3×2) inside each starter area, with a "Plant Carrot" ProximityPrompt.
-- **Seeds:** one crop, Carrot, with a one-time starter grant of 3 seeds.
+- **Seeds:** one crop, Emberroot (renamed from Carrot, D-065), with a one-time starter grant of 3 seeds.
 - **Server checks:** owner, data loaded, distance, tile free, seeds available, rate limit, type/bounds/NaN on every input.
 - **Saving:** planted state is saved per player and tile through `FarmingDataAdapter` (temporary storage until Stage 2's profile system).
 - **Feedback:** notices for every outcome. Prompts are hidden on other players' farms and on occupied tiles.
