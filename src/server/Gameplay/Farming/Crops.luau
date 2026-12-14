@@ -1,0 +1,274 @@
+--!strict
+-- Stages 3–4 (+ Stage 5 harvest): planting, server-time growth, sizes and mutations,
+-- offline growth with a cap, and harvesting exactly once.
+-- Growth is defined by server timestamps saved on the tile (plantedAt, readyAt), so it is
+-- the same for every client and across rejoins, and client clocks cannot change it.
+-- Size and mutation are rolled once at planting (so rejoining cannot re-roll them) and the
+-- mutation is only shown when the crop is mature.
+local Gameplay = script:FindFirstAncestor("Gameplay") :: Instance
+local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Config)
+local Bridge = require(Gameplay.Data.PlayerDataBridge)
+local Clock = require(Gameplay.Data.Clock)
+local Net = require(Gameplay.Net)
+local Progression = require(Gameplay.Progression.Progression)
+local Economy = require(Gameplay.Economy.Economy)
+local FarmPlots = require(Gameplay.Farming.FarmPlots)
+
+local Crops = {}
+
+local MAX_DISTANCE = 14 -- studs from tile centre to character root (prompt range is 10)
+local rng = Random.new()
+
+export type Result = { ok: boolean, code: string, message: string }
+local function fail(code: string, message: string): Result
+	return { ok = false, code = code, message = message }
+end
+
+local function rollSize(): string
+	local total = 0
+	for _, s in ipairs(Config.Sizes) do
+		total += s.weight
+	end
+	local pick = rng:NextNumber() * total
+	for _, s in ipairs(Config.Sizes) do
+		pick -= s.weight
+		if pick < 0 then
+			return s.id
+		end
+	end
+	return "Normal"
+end
+
+local function rollMutation(): string
+	local r = rng:NextNumber()
+	for _, m in ipairs(Config.Mutations) do
+		r -= m.chance
+		if r < 0 then
+			return m.id
+		end
+	end
+	return "None"
+end
+
+-- Growth state of a saved tile at server time `now`.
+function Crops.StateOf(tile: Bridge.Tile, now: number): (string, number)
+	local total = math.max(1, tile.readyAt - tile.plantedAt)
+	local progress = math.clamp((now - tile.plantedAt) / total, 0, 1)
+	if now >= tile.readyAt then
+		return "Mature", 1
+	end
+	local stage = "Seed"
+	for _, s in ipairs(Config.GrowthStages) do
+		if progress >= s.from and s.name ~= "Mature" then
+			stage = s.name
+		end
+	end
+	return stage, progress
+end
+
+local function labelFor(tile: Bridge.Tile, crop: Config.CropDef, stage: string, now: number): string
+	if stage == "Mature" then
+		local extra = {}
+		if tile.size ~= "Normal" then
+			table.insert(extra, tile.size)
+		end
+		if tile.mutation ~= "None" then
+			table.insert(extra, tile.mutation)
+		end
+		local suffix = #extra > 0 and (" (" .. table.concat(extra, ", ") .. ")") or ""
+		return crop.displayName .. suffix .. " — Ready!"
+	end
+	local left = math.max(0, tile.readyAt - now)
+	return string.format("%s — %s, %d:%02d", crop.displayName, stage, left // 60, left % 60)
+end
+
+-- Draws one saved tile (or clears it) on the owner's lot.
+local function render(plotId: number, index: number, tile: Bridge.Tile?, now: number)
+	local part = FarmPlots.GetTile(plotId, index)
+	if not part then
+		return
+	end
+	if not tile then
+		if part:GetAttribute("Occupied") then
+			FarmPlots.ClearTile(part)
+		end
+		return
+	end
+	local crop = Config.GetCrop(tile.crop) :: Config.CropDef
+	local stage, progress = Crops.StateOf(tile, now)
+	local size = Config.GetSize(tile.size)
+	local mutation = Config.GetMutation(tile.mutation)
+	FarmPlots.ShowCrop(part, crop, stage, progress, size and size.scale or 1, labelFor(tile, crop, stage, now), mutation and mutation.tint or nil)
+end
+
+-- Redraws a player's whole farm (on join, rejoin and every tick).
+function Crops.RenderFarm(player: Player)
+	local plotId = FarmPlots.PlotOf(player)
+	local profile = Bridge.Get(player)
+	if not plotId or not profile then
+		return
+	end
+	local now = Clock.Now()
+	for index = 1, #Config.TileLayout do
+		render(plotId, index, profile.farming.tiles[tostring(index)], now)
+	end
+end
+
+-- Offline growth cap: crops grow while the owner is away, but at most
+-- Config.OfflineGrowthCapSeconds of offline time counts. Called once when data loads.
+function Crops.ApplyOfflineCap(player: Player)
+	local profile = Bridge.GetWritable(player)
+	if not profile then
+		return
+	end
+	local farming = profile.farming
+	local now = Clock.Now()
+	if farming.lastSeenAt <= 0 or now <= farming.lastSeenAt then
+		return -- first visit, or the server clock went backwards: change nothing
+	end
+	local offline = now - farming.lastSeenAt
+	local excess = offline - Config.OfflineGrowthCapSeconds
+	if excess <= 0 then
+		return
+	end
+	local changed = false
+	for _, tile in pairs(farming.tiles) do
+		if tile.readyAt > farming.lastSeenAt then -- was still growing when they left
+			tile.readyAt += excess
+			tile.plantedAt += excess
+			changed = true
+		end
+	end
+	if changed then
+		Bridge.MarkDirty(player)
+	end
+end
+
+local function tileIndexOk(i: any): boolean
+	return type(i) == "number" and i == math.floor(i) and i >= 1 and i <= #Config.TileLayout
+end
+
+local function tierOfTile(index: number): number
+	return Config.TileLayout[index].tier
+end
+
+function Crops.TryPlant(player: Player, plotId: any, tileIndex: any, cropId: any): Result
+	if type(plotId) ~= "number" or not tileIndexOk(tileIndex) or type(cropId) ~= "string" then
+		return fail("bad_request", "That can't be planted.")
+	end
+	local crop = Config.GetCrop(cropId)
+	if not crop then
+		return fail("bad_crop", "Unknown crop.")
+	end
+	if not Net.Allow(player, "plant") then
+		return fail("rate_limited", "Slow down a little.")
+	end
+	if FarmPlots.OwnerOf(plotId) ~= player then
+		return fail("not_owner", "This isn't your farm.")
+	end
+	local profile = Bridge.GetWritable(player)
+	if not profile then
+		return fail("not_ready", "Your farm data isn't loaded, so planting is paused. Try rejoining.")
+	end
+	if tierOfTile(tileIndex) > profile.farming.expansionTier then
+		return fail("locked", "That land isn't yours yet. Buy the expansion first.")
+	end
+	local part = FarmPlots.GetTile(plotId, tileIndex)
+	if not part then
+		return fail("no_tile", "That soil doesn't exist.")
+	end
+	if not Net.IsNear(player, part.Position, MAX_DISTANCE) then
+		return fail("too_far", "Move closer to the soil.")
+	end
+	local key = tostring(tileIndex)
+	if profile.farming.tiles[key] then
+		return fail("occupied", "This soil already has a crop.")
+	end
+	local have = profile.farming.seeds[crop.id] or 0
+	if have < 1 then
+		return fail("no_seeds", string.format("You have no %s seeds. Buy more at the Seed Shop.", crop.displayName))
+	end
+
+	-- apply (no yields above, so this cannot interleave with another request)
+	local now = Clock.Now()
+	local growSeconds = crop.growSeconds
+	if Progression.IsBoostActive(player) then
+		growSeconds = math.max(1, math.floor(growSeconds / Config.WelcomeBoost.growthSpeed))
+	end
+	profile.farming.seeds[crop.id] = have - 1
+	profile.farming.tiles[key] = {
+		crop = crop.id,
+		plantedAt = now,
+		readyAt = now + growSeconds,
+		size = rollSize(),
+		mutation = rollMutation(),
+	}
+	Bridge.MarkDirty(player)
+	Net.MarkStateDirty(player)
+	render(plotId, tileIndex, profile.farming.tiles[key], now)
+	Progression.AddXp(player, Config.Xp.plant, "plant")
+	return {
+		ok = true,
+		code = "planted",
+		message = string.format("Planted %s. Ready in %d:%02d. Seeds left: %d", crop.displayName, growSeconds // 60, growSeconds % 60, have - 1),
+	}
+end
+
+function Crops.TryHarvest(player: Player, plotId: any, tileIndex: any): Result
+	if type(plotId) ~= "number" or not tileIndexOk(tileIndex) then
+		return fail("bad_request", "That can't be harvested.")
+	end
+	if not Net.Allow(player, "harvest") then
+		return fail("rate_limited", "Slow down a little.")
+	end
+	if FarmPlots.OwnerOf(plotId) ~= player then
+		return fail("not_owner", "This isn't your farm.")
+	end
+	local profile = Bridge.GetWritable(player)
+	if not profile then
+		return fail("not_ready", "Your farm data isn't loaded, so harvesting is paused.")
+	end
+	local part = FarmPlots.GetTile(plotId, tileIndex)
+	if not part then
+		return fail("no_tile", "That soil doesn't exist.")
+	end
+	if not Net.IsNear(player, part.Position, MAX_DISTANCE) then
+		return fail("too_far", "Move closer to the crop.")
+	end
+	local key = tostring(tileIndex)
+	local tile = profile.farming.tiles[key]
+	if not tile then
+		return fail("empty", "There's nothing growing here.")
+	end
+	local now = Clock.Now()
+	if now < tile.readyAt then
+		return fail("not_ready_crop", "This crop isn't ready yet.")
+	end
+	local crop = Config.GetCrop(tile.crop) :: Config.CropDef
+	local quantity = crop.harvestQuantity
+	if Progression.IsBoostActive(player) then
+		quantity = math.floor(quantity * Config.WelcomeBoost.harvestQuantity)
+	end
+
+	-- apply: remove the crop first, then add it to the inventory (no yields in between)
+	profile.farming.tiles[key] = nil
+	Economy.AddCrop(player, tile.crop, tile.size, tile.mutation, quantity)
+	Bridge.MarkDirty(player)
+	render(plotId, tileIndex, nil, now)
+	Progression.AddXp(player, Config.Xp.harvest + (tile.mutation ~= "None" and Config.Xp.mutationBonus or 0), "harvest")
+
+	local desc = crop.displayName
+	if tile.size ~= "Normal" or tile.mutation ~= "None" then
+		local extra = {}
+		if tile.size ~= "Normal" then
+			table.insert(extra, tile.size)
+		end
+		if tile.mutation ~= "None" then
+			table.insert(extra, tile.mutation)
+		end
+		desc ..= " (" .. table.concat(extra, ", ") .. ")"
+	end
+	return { ok = true, code = "harvested", message = string.format("Harvested %d %s.", quantity, desc) }
+end
+
+return Crops

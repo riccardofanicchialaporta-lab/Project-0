@@ -9,6 +9,13 @@ Read `docs/GAME_DESIGN.md`, `docs/DECISIONS.md`, `docs/DEVELOPMENT_ROADMAP.md`, 
 - Preserve the one-time 10-active-minute Welcome Boost and all approved launch level/reward rules.
 - Player Levels unlock appropriate launch features, seeds, pets, farm expansions, and rewards.
 
+## Implementation notes (Stage 6, 2026-12-14)
+- Code: `src/server/Gameplay/Progression/Progression.luau`. All numbers (XP per action, per-minute XP cap, `XpToNext` curve, level reward table, Welcome Boost effects) live in `src/shared/Gameplay/Config.luau` and are placeholders (D-066).
+- XP only comes from server-side actions (planting, harvesting, mutation bonus). The client never sends XP. A per-minute cap (after the boost) blocks macro farming.
+- Level rewards are granted exactly once, tracked by `progression.rewardsGrantedThrough`. Unlock flags are derived from level, never stored or sent by the client.
+- Welcome Boost: granted once, only to a brand-new profile (`isNew`). Counts down only while the player is online; remaining seconds are saved. Never re-granted, including on rejoin. Effects: growth (applies to crops planted while boosted), harvest quantity, XP and sale income. It does not affect combat, raids, Guardians or random reward odds (GDD 10.4).
+- Studio test profiles: the test hook's `ResetProfile` only works in memory mode, so it can never reset a saved live account.
+
 ## Explicit launch exclusion: player classes
 Selectable player classes (Farmer, Raider, Battler) are **not part of the initial release**. They are reserved for Post-launch Update U1 in `docs/DEVELOPMENT_ROADMAP.md`. Do not implement class selection UI, class bonuses, class switching, class data, or class-based restrictions during the launch build.
 

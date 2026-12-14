@@ -280,3 +280,34 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
   - Stage 6: Player Level/XP with anti-farm cap, one-time 10-minute Welcome Boost, once-only level rewards, unlock flags.
   - Stage 7: two expansion tiers bought at the Farm Expansion stall with a confirmation dialog, with level and Coin gates.
 - **Contract:** `docs/STAGE2_STAGE3_CONTRACT.md` updated to cover economy (coins and inventory) and progression sections, so Stage 2 does not build a conflicting Coins structure.
+
+### 2026-12-14T21:45:38+01:00 [Europe/Rome] — CHANGE + VERIFICATION + COMPLETE — Stages 4–7 (session S47-gameplay-opus)
+
+- **Why:** user asked to "do stages 4-7 but good... have place holders for the economy" (D-066).
+- **Prior state:** Stage 3 planting only, in `src/*/Farming` (6 files). No growth, harvest, Coins, levels or expansion.
+- **Files moved or removed:** `src/shared/Farming/CropDefinitions.luau`, `src/server/Farming/{FarmingDataAdapter,FarmPlots,Planting}.luau`, `src/server/Farming/FarmingService.server.luau`, `src/client/Farming/FarmingNotices.client.luau` (replaced). `tools/sync_farming_to_studio.py` was renamed to `tools/sync_gameplay_to_studio.py` (handles sub-folders and gains `--checksums`).
+- **Files created:**
+  - `src/shared/Gameplay/Config.luau`
+  - `src/server/Gameplay/Data/{Clock,PlayerDataBridge}.luau`
+  - `src/server/Gameplay/Net.luau`
+  - `src/server/Gameplay/Progression/Progression.luau`
+  - `src/server/Gameplay/Economy/Economy.luau`
+  - `src/server/Gameplay/Farming/{FarmPlots,Crops,Expansion}.luau`
+  - `src/server/Gameplay/GameplayService.server.luau`
+  - `src/client/Gameplay/GameplayClient.client.luau`
+  - `docs/stage1_views/14_s47_farm_hud.jpg`
+- **Docs updated:** `docs/STAGE2_STAGE3_CONTRACT.md` (economy and progression sections, new paths), `docs/PROJECT_STATUS.md`, `docs/DECISIONS.md` (D-066), `docs/ACTIVE_WORK.md`, `systems/Progression/CLAUDE.md` (implementation notes), `CLAUDE.md` (current priority).
+- **What changed:** full first farm loop as specified in `docs/PROJECT_STATUS.md` "Stages 4–7". All numbers are placeholders in Config.
+- **Studio:** Gameplay folders installed by paste. All 11 files match the repo by length and rolling hash (final: Bridge 10856/1513401262, Service 13170/824027920, Expansion 4648/128609185, others unchanged from the first install). The old Farming folders and FarmingTestHook were removed. Place saved as version 20 (Team Create, not published). Studio was reopened mid-session (new studio id); the install had persisted.
+- **Tests (actual, Studio, one player):**
+  - Server suite: 38/39 on the first run. The one failure was the test's own spacing hitting the 0.25 s rate limit, and it passed on a spaced recheck.
+  - Stage 6 suite: 15/16. The offline-cap case failed because of how the test hook modelled rejoin. The hook was fixed (`Rejoin` now takes seconds offline) and the case passed.
+  - Stage 7 suite: 13/13. Real-prompt runs passed for harvest, sell, buy and expansion (dialog and Buy).
+  - Client prompt visibility: correct.
+  - Post-review regression: 11/11. Console showed only the expected "Studio API access off" notices.
+- **Independent review (nightgarden-reviewer-high, read-only):** no duplication or validation exploits. Seven findings, all in the temporary bridge or minor:
+  - Fixed: #1 live memory-fallback wipe risk; #2 partly (pending-save wait and leave-save retry); #3 dirty flag; #4 boost before first save; #5 idle lastSeenAt; #7 expansion gate uses the tier level.
+  - Left: #2 cross-server session lock (Stage 2's job; documented) and #6 XP window resets on rejoin (minor).
+- **Not tested:** real DataStore (API access off), 2+ players, mobile/console, balance.
+- **Approval:** Stages 3–7 await the user's approval. ForgeGUI credits: 0.
+- **Rollback:** `git revert` this commit to restore Stage 3. In Studio, reinstall Stage 3 from the previous commit's `src/*/Farming` with the old sync script, or restore place version 15.

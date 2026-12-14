@@ -146,3 +146,61 @@ Built in parallel with Stage 2, which is being done by the other collaborator (D
 **Known limits:**
 - Temporary storage has no session locking. Stage 2 provides that.
 - The sprout text shows "planted" only; growth is Stage 4.
+
+## Stages 4–7 — growth, harvest/sell/shop, Player Level and Welcome Boost, Crop Farm expansion (2026-12-14T21:45:21+01:00, session S47-gameplay-opus) — implemented and tested, awaiting user approval
+
+Approved to build with placeholder numbers (D-066). Every number is in `src/shared/Gameplay/Config.luau`. The Stage 3 code moved from `src/*/Farming` into one Gameplay area: `src/server/Gameplay/{Data,Farming,Economy,Progression}`, `src/shared/Gameplay`, `src/client/Gameplay`.
+
+**What a player can do now:** join, get a farm with 3 Emberroot seeds and a 10-minute Welcome Boost, plant, watch crops grow, harvest, sell at the Market Square, buy seeds at the Seed Shop, level up, and buy the Tier 1 expansion at Level 5.
+
+- **Stage 4, growth:**
+  - Uses server timestamps (`plantedAt`/`readyAt`), so client clocks can't speed it up.
+  - Visual stages: Seed, Sprout, Growing, Mature, with a timer label.
+  - Size (Small–Colossal) and mutation (Golden/Rainbow/Electric/Frozen) are rolled once at planting; the mutation shows only when mature.
+  - Offline growth is capped at 8 h. A clock running backwards is ignored.
+  - A crop matures and is harvested exactly once.
+- **Stage 5, economy:**
+  - Harvest by prompt: 2 per crop, 3 with the boost.
+  - The crop inventory stacks by crop, size and mutation, with favourites.
+  - "Sell all" at either Market Square counter keeps favourites. Seed Shop: buy 1 or 5 for 10 Coins each.
+  - Native placeholder HUD: Coins, seeds, crop list with favourite stars.
+- **Stage 6, progression:**
+  - Permanent Player Level and XP (plant 5, harvest 10, mutation +25), capped at 400 XP per minute.
+  - Curve `60 + 40×(L−1)`: Level 5 at 480 XP, Level 10 at 1,980.
+  - Level rewards are granted once (L2/3/4/5/7/10), and unlock flags come from level.
+  - Welcome Boost: once, new profiles only. Counts down only online and is saved. Gives 2× growth, 2× XP, +50% harvest and +50% sales.
+  - HUD shows level, XP bar, next reward and boost time.
+- **Stage 7, expansion:**
+  - Tier 1: +4 side tiles, Level 5 and 500 Coins. Tier 2: +6 back tiles, Level 10 and 2,000 Coins.
+  - Bought at the Farm Expansion stall through a server-issued, single-use, 30 s offer and a Buy/Cancel dialog. Everything is checked again on Buy.
+  - New tiles appear, and the "LOCKED" ground labels for owned tiers hide. Existing crops are kept.
+
+**Tests (Studio playtests, server test hook plus real client prompts):**
+- Stage 4 (12): boost halves growth; Seed→Sprout→Growing→Mature at the right times; Ready label; mutation shown only when mature; harvest refused before ready and allowed only once; offline cap (10 h away pushes ready time by exactly 2 h); a 30 s absence changes nothing.
+- Stage 5 (16): sell math (3 × 25 × 1.5 = 112); nothing-to-sell; favourite kept on sell; Golden Giant valued at 375; buy rejects bad amounts, bad seed, low Coins and rapid repeats; Coins and seeds update correctly. Real prompts: harvest +2 crops, sell +50 Coins, buy −10 Coins/+1 seed.
+- Validation (9): string or NaN plot/tile, tile 0/1.5/99, unknown crop, someone else's plot, locked expansion tile, too far, occupied.
+- Stage 6 (9): unboosted XP and growth after the boost ends; Level 4 rewards granted once (+3 seeds, +75 Coins, `rewardsGrantedThrough` = 4); per-minute XP cap; rejoin keeps everything and doesn't re-grant the boost or starter seeds.
+- Stage 7 (13): blocked below Level 5 and below 500 Coins; forged offer id and wrong types rejected; real prompt → dialog "Buy Tier 1: side fields for 500 Coins?" → Buy → charged once (600→100), 4 tiles unlocked with working prompts, labels hidden; crops kept; plant on a new tile; Tier 2 blocked at Level 5; rejoin keeps the tier; other lots unaffected.
+- Client: harvest prompt only on ripe own crops, plant prompt only on own empty unlocked tiles, nothing on other farms.
+- **Independent review** (read-only reviewer): no Coin or crop duplication path and no client validation gap. It found weak spots in the temporary save layer, now fixed:
+  - Memory fallback is limited to Studio; live errors make the player read-only.
+  - A rejoin waits for the pending leave-save, which is retried 3 times.
+  - The dirty flag is no longer cleared during a save.
+  - The boost is set before the first save, and idle players are saved every 5 minutes.
+  - The expansion level gate reads the tier's own level.
+  A regression run after the fixes passed 11 of 11 with no script errors.
+- Code installed in Studio with matching length and hash for all 11 files. Place saved as version 20 (not published). View: `docs/stage1_views/14_s47_farm_hud.jpg`.
+
+**Not tested:**
+- Real DataStore saving: Studio API access is still off. The user must enable Game Settings → Security → "Enable Studio Access to API Services".
+- Two or more players on one server.
+- Mobile/console UI and prompts.
+- Balance and feel: all numbers are placeholders.
+
+**Known limits:**
+- Temporary storage has no session lock across servers (Stage 2's job, per the contract). It is test-only and must not ship.
+- XP-cap windows reset on rejoin (minor).
+- Placeholder native UI; no ForgeGUI.
+- Max Players is still 60; players 9 and up get no farm (they see a notice).
+
+**Approval state:** Stages 3–7 implemented and tested — **awaiting user approval.** Stage 2 is still with the other collaborator. ForgeGUI credits spent: 0.

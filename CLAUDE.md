@@ -144,7 +144,7 @@ See `.claude/rules/staged-development-workflow.md`.
 
 ## 4. Current task boundary
 
-**Current priority (updated 2026-12-14, D-062/D-063): Stage 1 is approved. Stage 2 (technical foundation and player data) is being built by the other collaborator, and Stage 3 (crop plots, seed, planting) by the main session, in parallel. The seam is `docs/STAGE2_STAGE3_CONTRACT.md`. Do not start Stage 4+ without approval.** The Stage 1 brief below is kept for reference.
+**Current priority (updated 2026-12-14, D-062/D-063/D-066): Stage 1 is approved. Stage 2 (technical foundation and player data) is with the other collaborator. The main session has built Stages 3–7 (planting, growth, harvest/sell/seed shop, Player Level/XP/Welcome Boost, Crop Farm expansion) with placeholder numbers; they await user approval. The seam is `docs/STAGE2_STAGE3_CONTRACT.md`. Do not start Stage 8+ without approval.** The Stage 1 brief below is kept for reference.
 
 **Stage 1 brief (completed): full-world map / greybox only.**
 
