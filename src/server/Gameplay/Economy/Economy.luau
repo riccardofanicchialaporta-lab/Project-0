@@ -7,6 +7,7 @@ local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Conf
 local Bridge = require(Gameplay.Data.PlayerDataBridge)
 local Net = require(Gameplay.Net)
 local Progression = require(Gameplay.Progression.Progression)
+local WorkerEffects = require(Gameplay.Pets.WorkerEffects)
 
 local Economy = {}
 
@@ -56,9 +57,11 @@ function Economy.SellAll(player: Player): Result
 	if units == 0 then
 		return fail("nothing", kept > 0 and "Nothing to sell (favourites are kept)." or "You have no crops to sell.")
 	end
+	local multiplier = 1 + WorkerEffects.For(player).sell
 	if Progression.IsBoostActive(player) then
-		total = math.floor(total * Config.WelcomeBoost.sellIncome)
+		multiplier *= Config.WelcomeBoost.sellIncome
 	end
+	total = math.floor(total * multiplier)
 	for _, key in ipairs(sold) do
 		profile.economy.inventory[key] = nil
 	end

@@ -2,6 +2,8 @@
 
 **Why this exists:** Stage 2 (technical foundation and player data) is being built by the other collaborator while the main session builds the gameplay stages: Stage 3 (planting) and Stages 4–7 (growth, harvest/sell/shop, Player Level/XP/Welcome Boost, farm expansion) (D-063, D-066). This file is the seam between the two, so neither has to edit the other's files.
 
+> **Superseded in part (D-068, 2026-12-14):** the main session took over Stage 2 and built it inside the Gameplay folders: `src/server/Gameplay/Data/ProfileStore.luau` (session-locked DataStore records, schema version, migrations in `Schema.luau`), `MockDataStore.luau` (Studio only, when API access is off), `Log.luau`, and `PlayerDataBridge.luau`, which is still the only way gameplay touches data. The ownership table below is historical. If the other collaborator resumes foundation work, extend these files rather than adding a second data system.
+
 **Status:** proposal written by the main session. Revised 2026-12-14 for Stages 4–7: it now covers Coins, crop inventory and progression too. The Stage 2 session should confirm or amend it here, and log that in `CLAUDE_WORK_LOG.md`. **Please read this before building Coins or inventory in Stage 2**, so we don't end up with two Coin systems.
 
 ## Who owns what

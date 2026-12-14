@@ -1,17 +1,13 @@
 --!strict
--- The ONLY place gameplay reads/writes player data (docs/STAGE2_STAGE3_CONTRACT.md).
--- TEMPORARY storage until Stage 2's profile system is merged: one DataStore entry per
--- player, no session locking, test data only. When Studio API access is off, data is kept
--- in memory for this server only and nothing persists.
-local DataStoreService = game:GetService("DataStoreService")
+-- The ONLY place gameplay reads/writes player data. Stage 2 (D-068): storage, session
+-- locking, schema versions and migrations live in ProfileStore; this bridge gives gameplay
+-- its sections (farming, economy, progression, pets) cleaned by the normalizers below.
 local RunService = game:GetService("RunService")
 
 local Gameplay = script:FindFirstAncestor("Gameplay") :: Instance
 local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Config)
 local Clock = require(Gameplay.Data.Clock)
-
-local STORE_NAME = "Nightgarden_GameplayTemp_v1"
-local AUTOSAVE_SECONDS = 60
+local ProfileStore = require(Gameplay.Data.ProfileStore)
 
 export type Tile = { crop: string, plantedAt: number, readyAt: number, size: string, mutation: string }
 export type FarmingData = {
@@ -31,32 +27,19 @@ export type ProgressionData = {
 	rewardsGrantedThrough: number,
 	welcomeBoost: { granted: boolean, remaining: number },
 }
-export type Profile = { farming: FarmingData, economy: EconomyData, progression: ProgressionData }
-
-type Session = { profile: Profile, dirty: boolean, readOnly: boolean, isNew: boolean }
+export type Pet = { species: string, level: number, locked: boolean, obtainedAt: number }
+export type PetsData = {
+	version: number,
+	nextId: number, -- pet ids are "1", "2", ... and are never reused
+	owned: { [string]: Pet },
+	equipped: { string }, -- pet ids, at most Config.PetSlots, no repeats
+	-- pets of a species this server version doesn't know (added by a newer update): kept
+	-- untouched and saved back, so hopping to an older server never deletes them
+	unknown: { [string]: any },
+}
+export type Profile = { farming: FarmingData, economy: EconomyData, progression: ProgressionData, pets: PetsData }
 
 local Bridge = {}
-
-local sessions: { [Player]: Session } = {}
-local pendingSave: { [number]: boolean } = {} -- userId -> a leave-save is still in flight
-local memoryStore: { [number]: any } = {}
-local store: DataStore? = nil
-local persistent = true
-
-local function keyFor(userId: number): string
-	return "u_" .. tostring(userId)
-end
-
-local function deepCopy(t: any): any
-	if type(t) ~= "table" then
-		return t
-	end
-	local c = {}
-	for k, v in pairs(t) do
-		c[k] = deepCopy(v)
-	end
-	return c
-end
 
 local function int(n: any, lo: number, hi: number, default: number): number
 	if type(n) ~= "number" or n ~= n or n == math.huge or n == -math.huge then
@@ -155,202 +138,128 @@ local function normalizeProgression(raw: any): ProgressionData
 	return d
 end
 
-local function normalize(raw: any): Profile
+local function normalizePets(raw: any): PetsData
+	local d: PetsData = { version = 1, nextId = 1, owned = {}, equipped = {}, unknown = {} }
 	if type(raw) ~= "table" then
-		raw = {}
+		return d
 	end
-	return {
-		farming = normalizeFarming(raw.farming),
-		economy = normalizeEconomy(raw.economy),
-		progression = normalizeProgression(raw.progression),
-	}
+	d.nextId = int(raw.nextId, 1, 2 ^ 40, 1)
+	local count, unknownCount = 0, 0
+	local function take(id: any, pet: any)
+		local n = tonumber(id)
+		if not (n and n == math.floor(n) and n >= 1 and type(pet) == "table" and type(pet.species) == "string") then
+			return
+		end
+		local key = tostring(n)
+		if d.owned[key] or d.unknown[key] then
+			return
+		end
+		if Config.GetPet(pet.species) then
+			if count >= Config.MaxPets then
+				return
+			end
+			count += 1
+			d.owned[key] = {
+				species = pet.species,
+				level = int(pet.level, 1, 15, 1),
+				locked = pet.locked == true,
+				obtainedAt = int(pet.obtainedAt, 0, 2 ^ 40, 0),
+			}
+		elseif #pet.species <= 40 and unknownCount < Config.MaxPets then
+			unknownCount += 1
+			d.unknown[key] = pet -- a species from a newer update: keep it as it is
+		else
+			return
+		end
+		if n >= d.nextId then
+			d.nextId = n + 1 -- never hand out an id that is already used
+		end
+	end
+	for _, list in ipairs({ raw.owned, raw.unknown }) do
+		if type(list) == "table" then
+			for id, pet in pairs(list) do
+				take(id, pet)
+			end
+		end
+	end
+	if type(raw.equipped) == "table" then
+		local seen = {}
+		for _, id in ipairs(raw.equipped) do
+			if type(id) == "string" and d.owned[id] and not seen[id] and #d.equipped < Config.PetSlots then
+				seen[id] = true
+				table.insert(d.equipped, id)
+			end
+		end
+	end
+	return d
 end
 
--- Only Studio with API access switched off may fall back to memory. On a live server a
--- DataStore error never switches storage off: the player becomes read-only instead.
-local function isApiAccessError(err: any): boolean
-	return RunService:IsStudio()
-		and string.find(tostring(err), "Studio access to APIs is not allowed", 1, true) ~= nil
+-- Cleans every section in place inside the stored data table.
+local function normalizeInto(data: { [string]: any })
+	data.farming = normalizeFarming(data.farming)
+	data.economy = normalizeEconomy(data.economy)
+	data.progression = normalizeProgression(data.progression)
+	data.pets = normalizePets(data.pets)
 end
 
-do
-	local ok, result = pcall(function()
-		return DataStoreService:GetDataStore(STORE_NAME)
-	end)
-	if ok then
-		store = result
-	elseif RunService:IsStudio() then
-		persistent = false
-		warn("[Gameplay] DataStore unavailable in Studio; player data will NOT persist:", result)
-	else
-		warn("[Gameplay] DataStore unavailable; players will be read-only:", result)
+ProfileStore.BeforeSave = function(_player: Player, data: { [string]: any })
+	if type(data.farming) == "table" then
+		data.farming.lastSeenAt = Clock.Now()
 	end
 end
 
 function Bridge.IsPersistent(): boolean
-	return persistent
+	return ProfileStore.IsPersistent()
 end
 
 -- Loads (or creates) a player's profile. Returns the profile, whether it is read-only
--- (load failed: the player can look but not change anything, and nothing is saved), and
--- whether it is a brand-new profile (used for the one-time Welcome Boost and starter seeds).
+-- (load failed or the data is open elsewhere: the player can look but not change anything,
+-- and nothing is saved), and whether it is a brand-new profile (Welcome Boost, starter seeds).
 function Bridge.Load(player: Player): (Profile, boolean, boolean)
-	local existing = sessions[player]
-	if existing then
-		return existing.profile, existing.readOnly, existing.isNew
-	end
-	local raw: any = nil
-	local readOnly = false
-	local waitUntil = os.clock() + 30
-	while pendingSave[player.UserId] and os.clock() < waitUntil do
-		task.wait(0.1) -- never load data older than the save from this user's last leave
-	end
-	if pendingSave[player.UserId] then
-		readOnly = true
-	elseif persistent and store then
-		local loaded = false
-		for attempt = 1, 3 do
-			local ok, result = pcall(function()
-				return (store :: DataStore):GetAsync(keyFor(player.UserId))
-			end)
-			if ok then
-				raw = result
-				loaded = true
-				break
-			elseif isApiAccessError(result) then
-				persistent = false
-				warn("[Gameplay] Studio API access is off; player data kept in memory only (not saved).")
-				break
-			else
-				warn(string.format("[Gameplay] Load attempt %d failed for %d: %s", attempt, player.UserId, tostring(result)))
-				task.wait(attempt)
-			end
-		end
-		if persistent and not loaded then
-			readOnly = true
-		end
-	end
-	if persistent and not store then
-		readOnly = true
-	end
-	if not persistent then
-		raw = memoryStore[player.UserId]
-	end
-	local isNew = (raw == nil) and not readOnly
-	local session: Session = { profile = normalize(raw), dirty = false, readOnly = readOnly, isNew = isNew }
-	sessions[player] = session
-	return session.profile, readOnly, isNew
+	local p = ProfileStore.Load(player)
+	normalizeInto(p.data)
+	return p.data :: any, p.readOnly, p.isNew
 end
 
 function Bridge.Get(player: Player): Profile?
-	local s = sessions[player]
-	return s and s.profile or nil
+	local p = ProfileStore.Get(player)
+	return p and (p.data :: any) or nil
 end
 
 -- The profile, but only if it may be changed (loaded and not read-only).
 function Bridge.GetWritable(player: Player): Profile?
-	local s = sessions[player]
-	if s and not s.readOnly then
-		return s.profile
+	local p = ProfileStore.Get(player)
+	if p and not p.readOnly then
+		return p.data :: any
 	end
 	return nil
 end
 
 function Bridge.IsReadOnly(player: Player): boolean
-	local s = sessions[player]
-	return s == nil or s.readOnly
+	local p = ProfileStore.Get(player)
+	return p == nil or p.readOnly
 end
 
 function Bridge.MarkDirty(player: Player)
-	local s = sessions[player]
-	if s and not s.readOnly then
-		s.dirty = true
-	end
+	ProfileStore.MarkDirty(player)
 end
 
 function Bridge.Save(player: Player): boolean
-	local s = sessions[player]
-	if not s or s.readOnly then
-		return false
-	end
-	s.profile.farming.lastSeenAt = Clock.Now()
-	local snapshot = deepCopy(s.profile)
-	if not persistent or not store then
-		memoryStore[player.UserId] = snapshot
-		s.dirty = false
-		return true
-	end
-	s.dirty = false -- changes made while this save is in flight mark it dirty again
-	local ok, err = pcall(function()
-		(store :: DataStore):UpdateAsync(keyFor(player.UserId), function()
-			return snapshot
-		end)
-	end)
-	if not ok then
-		s.dirty = true
-		warn(string.format("[Gameplay] Save failed for %d: %s", player.UserId, tostring(err)))
-	end
-	return ok
+	return ProfileStore.Save(player)
 end
 
--- Saves and forgets the session (player left).
+-- Final save and session-lock release (player left).
 function Bridge.Release(player: Player)
-	if not sessions[player] then
-		return
-	end
-	local userId = player.UserId
-	pendingSave[userId] = true
-	for attempt = 1, 3 do
-		if Bridge.Save(player) or sessions[player].readOnly then
-			break
-		end
-		task.wait(attempt)
-	end
-	sessions[player] = nil
-	pendingSave[userId] = nil
+	ProfileStore.Release(player)
 end
 
--- Studio-only: forget a test player's stored data so first-session flows can be retested.
--- Only works in memory mode, so it can never touch a real saved profile.
+-- Studio in-memory mode only: forget a test player's saved data so first-session flows
+-- can be retested. Can never touch a real saved profile.
 function Bridge.ResetTestProfile(player: Player): boolean
-	if not RunService:IsStudio() or persistent then
+	if not RunService:IsStudio() then
 		return false
 	end
-	memoryStore[player.UserId] = nil
-	sessions[player] = nil
-	return true
+	return ProfileStore.ResetForTests(player)
 end
-
-task.spawn(function()
-	local ticks = 0
-	while true do
-		task.wait(AUTOSAVE_SECONDS)
-		ticks += 1
-		for player, s in pairs(sessions) do
-			-- dirty profiles every minute; idle ones every 5 minutes to keep lastSeenAt fresh
-			if s.dirty or ticks % 5 == 0 then
-				task.spawn(Bridge.Save, player)
-			end
-		end
-	end
-end)
-
-game:BindToClose(function()
-	if not persistent then
-		return
-	end
-	local pending = 0
-	for player in pairs(sessions) do
-		pending += 1
-		task.spawn(function()
-			Bridge.Save(player)
-			pending -= 1
-		end)
-	end
-	local deadline = os.clock() + 25
-	while pending > 0 and os.clock() < deadline do
-		task.wait(0.1)
-	end
-end)
 
 return Bridge

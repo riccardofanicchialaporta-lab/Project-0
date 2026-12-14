@@ -26,3 +26,12 @@ Players can merge duplicate copies of the same pet species to level up a selecte
 
 The exact duplicate recipe, compatibility rules, merge costs, per-level values, and special-ability catalog are provisional/open; do not invent final values. Protect favourited/locked, equipped, and actively assigned pets from accidental consumption. Process merges atomically on the server and prevent duplication or loss on failure. Pet Level is separate from Player Level and from Player Level trait-card selections.
 
+
+## Implementation notes — Stages 8–9 (2026-12-14, placeholder values, D-071)
+
+- Code: `src/server/Gameplay/Pets/Pets.luau` (hatch, equip/unequip, lock, followers, snapshot) and `Pets/WorkerEffects.luau` (pure `Compute` plus `For(player)`). Data: the `pets` section of the player profile (`{version, nextId, owned = {[id] = {species, level, locked, obtainedAt}}, equipped = {ids}}`), cleaned on every load by `normalizePets` in `PlayerDataBridge`. Schema v2 added it (migration in `Data/Schema.luau`).
+- Catalogue in `src/shared/Gameplay/Config.luau`: `Pets`, `Eggs`, `PetRarities`, `PetSlots`, `MaxPets`, `WorkerCaps`, `WorkerDiminishing`. Every number is a placeholder.
+- Eggs cost Coins only; the roll is server-side; odds are shown at the Egg / Pet Shop before buying and in the pet panel. Charge, roll and grant happen with no yield in between.
+- Only the Worker role exists so far. Guardian/Raider/Harvester, pet levels (field exists, always 1), merging (Stage 10) and Battle Pets are not built.
+- The lock flag is saved and shown; it starts protecting pets once merging exists.
+- Followers are welded placeholder balls with name labels (no animation).

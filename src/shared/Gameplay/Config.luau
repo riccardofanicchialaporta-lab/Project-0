@@ -133,6 +133,84 @@ Config.TileLayout = {
 } :: { TileSpot }
 Config.TileSize = 12
 
+-- Stage 8: pets. Rarity tiers from GDD 6.5. Pet names follow the light, cool fantasy tone
+-- (a recognisable animal with one twist, D-064). ALL PLACEHOLDERS.
+Config.PetRarities = {
+	{ id = "Common", color = Color3.fromRGB(190, 190, 190) },
+	{ id = "Uncommon", color = Color3.fromRGB(110, 200, 110) },
+	{ id = "Rare", color = Color3.fromRGB(80, 150, 255) },
+	{ id = "Epic", color = Color3.fromRGB(180, 90, 255) },
+	{ id = "Legendary", color = Color3.fromRGB(255, 180, 40) },
+	{ id = "Mythical", color = Color3.fromRGB(255, 70, 120) },
+}
+
+-- Worker effects (Stage 9), each a fraction:
+--   growth   crops planted grow faster: time / (1 + value)
+--   size     sizes above Normal are more likely: their weight * (1 + value)
+--   yield    chance of +1 crop per harvest
+--   mutation mutation chances * (1 + value)
+--   sell     sale income * (1 + value)
+export type PetDef = {
+	id: string,
+	name: string,
+	role: string, -- Worker / Guardian / Raider / Harvester (only Worker exists so far)
+	rarity: string,
+	effect: string,
+	value: number,
+	color: Color3,
+}
+Config.Pets = {
+	DuskRabbit = { id = "DuskRabbit", name = "Dusk Rabbit", role = "Worker", rarity = "Common", effect = "growth", value = 0.10, color = Color3.fromRGB(150, 140, 170) },
+	StoneshellTurtle = { id = "StoneshellTurtle", name = "Stoneshell Turtle", role = "Worker", rarity = "Uncommon", effect = "size", value = 0.20, color = Color3.fromRGB(110, 130, 100) },
+	RootMole = { id = "RootMole", name = "Root Mole", role = "Worker", rarity = "Uncommon", effect = "yield", value = 0.25, color = Color3.fromRGB(120, 90, 70) },
+	EmberBee = { id = "EmberBee", name = "Ember Bee", role = "Worker", rarity = "Rare", effect = "mutation", value = 0.50, color = Color3.fromRGB(255, 160, 40) },
+	LanternFox = { id = "LanternFox", name = "Lantern Fox", role = "Worker", rarity = "Epic", effect = "sell", value = 0.10, color = Color3.fromRGB(240, 110, 40) },
+} :: { [string]: PetDef }
+
+-- How each Worker effect is described to the player.
+Config.WorkerEffectNames = {
+	growth = "faster growth",
+	size = "bigger crops",
+	yield = "chance of +1 crop",
+	mutation = "more mutations",
+	sell = "higher sale value",
+}
+
+-- Stacking: equipped Workers with the same effect add with diminishing returns (the
+-- strongest counts fully, the next half, the next a quarter...), then the total is capped.
+Config.WorkerDiminishing = 0.5
+Config.WorkerCaps = { growth = 0.30, size = 0.50, yield = 0.50, mutation = 1.00, sell = 0.25 }
+
+-- Eggs are bought with Coins only (earnable currency; no Robux, no paid random items).
+-- weight = relative chance; the odds are shown to the player before buying (GDD 9.7).
+export type EggDef = { id: string, name: string, price: number, level: number, odds: { { pet: string, weight: number } } }
+Config.Eggs = {
+	MeadowEgg = {
+		id = "MeadowEgg",
+		name = "Meadow Egg",
+		price = 150,
+		level = 1,
+		odds = {
+			{ pet = "DuskRabbit", weight = 40 },
+			{ pet = "StoneshellTurtle", weight = 25 },
+			{ pet = "RootMole", weight = 20 },
+			{ pet = "EmberBee", weight = 11 },
+			{ pet = "LanternFox", weight = 4 },
+		},
+	},
+} :: { [string]: EggDef }
+Config.FirstEgg = "MeadowEgg"
+
+-- Pet slots: how many pets can be equipped at once. GDD 6.7 leaves the slot taxonomy open,
+-- so this is a single provisional number.
+Config.PetSlots = 3
+Config.MaxPets = 100
+
+-- Stage 2 catalogue placeholders for later stages (kept empty on purpose).
+Config.Animals = {} -- Stage 20
+Config.TraitCards = {} -- Stage 22
+Config.Items = {} -- consumables, later
+
 -- Seed shop: amounts a player can buy per prompt use.
 Config.SeedShopAmounts = { 1, 5 }
 
@@ -150,6 +228,8 @@ Config.RateLimits = {
 	favorite = 0.2,
 	expansionOffer = 1,
 	expansionAnswer = 0.5,
+	hatch = 1,
+	petAction = 0.2,
 }
 
 Config.ExpansionOfferSeconds = 30
@@ -177,6 +257,33 @@ function Config.GetMutation(id: any): MutationDef?
 		end
 	end
 	return nil
+end
+
+function Config.GetPet(id: any): PetDef?
+	if type(id) ~= "string" then
+		return nil
+	end
+	return Config.Pets[id]
+end
+
+function Config.GetEgg(id: any): EggDef?
+	if type(id) ~= "string" then
+		return nil
+	end
+	return Config.Eggs[id]
+end
+
+-- Egg odds as percentages, in catalogue order: { { pet, percent } }.
+function Config.EggPercents(egg: EggDef): { { pet: string, percent: number } }
+	local total = 0
+	for _, o in ipairs(egg.odds) do
+		total += o.weight
+	end
+	local out = {}
+	for _, o in ipairs(egg.odds) do
+		table.insert(out, { pet = o.pet, percent = o.weight / total * 100 })
+	end
+	return out
 end
 
 -- Coins for one harvested unit (before the Welcome Boost sale bonus).

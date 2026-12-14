@@ -321,3 +321,32 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
   2. Map v2.0: generator rewrite of the layout only. Lot and stall names are kept, so the gameplay code keeps working.
   3. Stage 8: eggs at the Egg/Pet shop for Coins, odds shown, hatching, pet inventory, equip, favourite/lock.
   4. Stage 9: Worker pet slots and farming bonuses with caps.
+
+### 2026-12-14T22:47:16+01:00 [Europe/Rome] — CHANGE + VERIFICATION + COMPLETE — Stage 2, map v2.0 → v2.1, Stages 8–9, review fixes (session S2-8-9-map-opus)
+- **Reason:** user requests 2026-12-14 (D-067–D-070), then the annotated map: delete the Animal Farm for now, more PvP space between the hub and the plots, 16 players, faster movement (D-072).
+- **Prior state:** Stage 2 was only a temporary data bridge; map v1.4 (west plaza, 8 crop lots in a row, Animal Farm district); no pets.
+- **Files created:** src/server/Gameplay/Data/ProfileStore.luau, Schema.luau, MockDataStore.luau; src/server/Gameplay/Log.luau; src/server/Gameplay/Pets/Pets.luau, WorkerEffects.luau; docs/stage1_views/15_v2_central_hub_top.jpg, 16_stage8_9_pets_ui.jpg, 17_v21_top.jpg.
+- **Files changed:** src/server/Gameplay/Data/PlayerDataBridge.luau, Economy/Economy.luau, Farming/Crops.luau, GameplayService.server.luau, Net.luau, Progression/Progression.luau; src/shared/Gameplay/Config.luau; src/client/Gameplay/GameplayClient.client.luau; tools/stage1_greybox/build_greybox.luau (v2.1); CLAUDE.md; docs/DECISIONS.md (D-071, D-072); docs/MAP_SPEC.md; docs/PROJECT_STATUS.md; docs/STAGE2_STAGE3_CONTRACT.md; docs/ACTIVE_WORK.md; systems/Pets/CLAUDE.md.
+- **Studio:** Workspace.NightgardenMap rebuilt as v2.1 (981 parts, 16 lots, no AnimalFarmDistrict). StarterPlayer.CharacterWalkSpeed is 32. New server-only ServerStorage.DevTools.BuildGreybox holds the generator (hash matches the repo). All 17 gameplay scripts match the repo by length and hash. Place saved as version 26.
+- **Tests (Studio, one player, in-memory store; API access is off):**
+  - Pets: 33/33.
+  - Farming with Worker pets: all pass.
+  - Data-safety scenarios A–G (lost session, lock wait and takeover, v1 migration, stale lock, newer or corrupt record opens read-only, load errors, save retry, junk cleanup): all pass.
+  - Stages 3–7 regression: all pass.
+  - v2.1 and review-fix run: 21/21. Covers walk speed 32, planting on outer lot 1, hatch and equip, unknown-species pets kept and written back across rejoins, the failed final save logged as ERROR, the Welcome Boost from the saved flag, and a clean rejoin.
+- **Independent review:** Sonnet, read-only. No Critical or High findings. Medium and Low fixes applied:
+  - unknown-species pets are preserved;
+  - lock takeover after about 2 minutes;
+  - ERROR log on a failed final save;
+  - no repeated shutdown save;
+  - boost granted on the saved flag;
+  - guard for a missing load record;
+  - the pet panel rebuilds only on change.
+  Left open:
+  - slot swapping gives all five effects (needs the user's decision);
+  - no per-profile save lock;
+  - pets over the cap dropped in arbitrary order.
+- **Not tested:** real DataStore (Studio API access is off); more than one real player; Max Players 16 (a Game Settings change the user must make); real-server BindToClose timing.
+- **ForgeGUI credits:** 0.
+- **Approval:** Stages 2, 8, 9 and map v2.1 await user approval. Stage 10 is not started.
+- **Rollback:** git revert this commit. In Studio, re-run the previous generator from git history, then re-sync the scripts from the previous commit.

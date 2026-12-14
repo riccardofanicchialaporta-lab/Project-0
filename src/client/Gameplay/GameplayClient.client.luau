@@ -14,6 +14,9 @@ local StateRemote = Remotes:WaitForChild("State") :: RemoteEvent
 local OfferRemote = Remotes:WaitForChild("ExpansionOffer") :: RemoteEvent
 local FavoriteRemote = Remotes:WaitForChild("ToggleFavorite") :: RemoteEvent
 local AnswerRemote = Remotes:WaitForChild("ExpansionAnswer") :: RemoteEvent
+local PetActionRemote = Remotes:WaitForChild("PetAction") :: RemoteEvent
+local PetHatchedRemote = Remotes:WaitForChild("PetHatched") :: RemoteEvent
+local OpenPanelRemote = Remotes:WaitForChild("OpenPanel") :: RemoteEvent
 
 ------------------------------------------------------------------------------------------
 -- Notices
@@ -89,7 +92,7 @@ local gui = make("ScreenGui", { Name = "GameplayHUD", ResetOnSpawn = false, Igno
 local panel = make("Frame", {
 	Name = "Panel",
 	Position = UDim2.new(0, 12, 0, 12),
-	Size = UDim2.new(0, 270, 0, 150),
+	Size = UDim2.new(0, 270, 0, 176),
 	BackgroundColor3 = Color3.fromRGB(20, 26, 34),
 	BackgroundTransparency = 0.2,
 }, gui)
@@ -123,10 +126,13 @@ rewardLabel.TextSize = 13
 rewardLabel.TextColor3 = Color3.fromRGB(200, 210, 225)
 local boostLabel = line(6)
 boostLabel.TextColor3 = Color3.fromRGB(140, 255, 160)
+local workerLabel = line(7, 30)
+workerLabel.TextSize = 13
+workerLabel.TextColor3 = Color3.fromRGB(255, 200, 140)
 
 local invButton = make("TextButton", {
 	Name = "InventoryButton",
-	Position = UDim2.new(0, 12, 0, 168),
+	Position = UDim2.new(0, 12, 0, 194),
 	Size = UDim2.new(0, 130, 0, 30),
 	BackgroundColor3 = Color3.fromRGB(60, 90, 60),
 	TextColor3 = Color3.new(1, 1, 1),
@@ -138,7 +144,7 @@ make("UICorner", { CornerRadius = UDim.new(0, 6) }, invButton)
 
 local invFrame = make("ScrollingFrame", {
 	Name = "Inventory",
-	Position = UDim2.new(0, 12, 0, 204),
+	Position = UDim2.new(0, 12, 0, 230),
 	Size = UDim2.new(0, 300, 0, 240),
 	BackgroundColor3 = Color3.fromRGB(20, 26, 34),
 	BackgroundTransparency = 0.15,
@@ -150,8 +156,174 @@ local invFrame = make("ScrollingFrame", {
 make("UICorner", { CornerRadius = UDim.new(0, 8) }, invFrame)
 make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), PaddingTop = UDim.new(0, 6) }, invFrame)
 make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, invFrame)
+
+------------------------------------------------------------------------------------------
+-- Stage 8/9: pet collection panel (equip / unequip / lock). Display only: every button just
+-- asks the server, which checks ownership, slots and rate limits.
+------------------------------------------------------------------------------------------
+local petButton = make("TextButton", {
+	Name = "PetsButton",
+	Position = UDim2.new(0, 152, 0, 194),
+	Size = UDim2.new(0, 130, 0, 30),
+	BackgroundColor3 = Color3.fromRGB(110, 70, 120),
+	TextColor3 = Color3.new(1, 1, 1),
+	Font = Enum.Font.GothamBold,
+	TextSize = 14,
+	Text = "Pets (0)",
+}, gui)
+make("UICorner", { CornerRadius = UDim.new(0, 6) }, petButton)
+local petFrame = make("ScrollingFrame", {
+	Name = "PetCollection",
+	Position = UDim2.new(0, 12, 0, 230),
+	Size = UDim2.new(0, 340, 0, 260),
+	BackgroundColor3 = Color3.fromRGB(26, 20, 34),
+	BackgroundTransparency = 0.15,
+	CanvasSize = UDim2.new(),
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	ScrollBarThickness = 6,
+	Visible = false,
+}, gui)
+make("UICorner", { CornerRadius = UDim.new(0, 8) }, petFrame)
+make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), PaddingTop = UDim.new(0, 6) }, petFrame)
+make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, petFrame)
+
 invButton.MouseButton1Click:Connect(function()
 	invFrame.Visible = not invFrame.Visible
+	if invFrame.Visible then
+		petFrame.Visible = false
+	end
+end)
+petButton.MouseButton1Click:Connect(function()
+	petFrame.Visible = not petFrame.Visible
+	if petFrame.Visible then
+		invFrame.Visible = false
+	end
+end)
+OpenPanelRemote.OnClientEvent:Connect(function(which)
+	if which == "Pets" then
+		petFrame.Visible = true
+		invFrame.Visible = false
+	end
+end)
+
+local EFFECT_NAMES = {
+	growth = "faster growth",
+	size = "bigger crops",
+	yield = "chance of +1 crop",
+	mutation = "more mutations",
+	sell = "higher sale value",
+}
+
+local function smallButton(parent: Instance, text: string, x: number, w: number, color: Color3): TextButton
+	local b = make("TextButton", {
+		Position = UDim2.new(1, x, 0, 2),
+		Size = UDim2.new(0, w, 0, 26),
+		BackgroundColor3 = color,
+		TextColor3 = Color3.new(1, 1, 1),
+		Font = Enum.Font.GothamBold,
+		TextSize = 13,
+		Text = text,
+	}, parent)
+	make("UICorner", { CornerRadius = UDim.new(0, 6) }, b)
+	return b
+end
+
+-- Rebuilt only when something it shows changes: state pushes arrive every second while the
+-- Welcome Boost runs, and rebuilding each time would swallow clicks on the buttons.
+local lastPetSignature = ""
+local function renderPets(s: { [string]: any })
+	local parts = { tostring(s.equippedCount), tostring(s.petSlots), tostring(s.maxPets) }
+	for _, p in ipairs(s.pets or {}) do
+		table.insert(parts, string.format("%s:%s:%s:%s:%s", p.id, tostring(p.level), tostring(p.locked), tostring(p.equipped), tostring(p.name)))
+	end
+	local signature = table.concat(parts, "|")
+	if signature == lastPetSignature then
+		return
+	end
+	lastPetSignature = signature
+	for _, c in ipairs(petFrame:GetChildren()) do
+		if c:IsA("Frame") or c:IsA("TextLabel") then
+			c:Destroy()
+		end
+	end
+	make("TextLabel", {
+		LayoutOrder = 0,
+		Size = UDim2.new(1, 0, 0, 20),
+		BackgroundTransparency = 1,
+		TextColor3 = Color3.fromRGB(230, 210, 255),
+		Font = Enum.Font.GothamBold,
+		TextSize = 14,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = string.format("Equipped %d / %d · Hatch eggs at the Egg / Pet Shop", s.equippedCount or 0, s.petSlots or 0),
+	}, petFrame)
+	local pets = s.pets or {}
+	if #pets == 0 then
+		make("TextLabel", {
+			LayoutOrder = 1,
+			Size = UDim2.new(1, 0, 0, 40),
+			BackgroundTransparency = 1,
+			TextColor3 = Color3.fromRGB(200, 200, 200),
+			Font = Enum.Font.Gotham,
+			TextSize = 14,
+			TextWrapped = true,
+			Text = "No pets yet. Buy and hatch a Meadow Egg at the Egg / Pet Shop (south of the plaza).",
+		}, petFrame)
+		return
+	end
+	for i, pet in ipairs(pets) do
+		local row = make("Frame", { LayoutOrder = i, Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1 }, petFrame)
+		local effect = string.format("+%d%% %s", math.floor(pet.value * 100 + 0.5), EFFECT_NAMES[pet.effect] or pet.effect)
+		make("TextLabel", {
+			Size = UDim2.new(1, -118, 1, 0),
+			BackgroundTransparency = 1,
+			TextColor3 = pet.equipped and Color3.fromRGB(170, 255, 170) or Color3.new(1, 1, 1),
+			Font = Enum.Font.Gotham,
+			TextSize = 13,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextWrapped = true,
+			Text = string.format("%s · %s %s\n%s", pet.name, pet.rarity, pet.role, effect),
+		}, row)
+		local id = pet.id
+		local eq = smallButton(row, pet.equipped and "Unequip" or "Equip", -114, 76, pet.equipped and Color3.fromRGB(110, 70, 60) or Color3.fromRGB(50, 120, 70))
+		eq.MouseButton1Click:Connect(function()
+			PetActionRemote:FireServer(pet.equipped and "unequip" or "equip", id)
+		end)
+		local lock = smallButton(row, pet.locked and "🔒" or "🔓", -34, 32, pet.locked and Color3.fromRGB(160, 120, 30) or Color3.fromRGB(70, 70, 80))
+		lock.MouseButton1Click:Connect(function()
+			PetActionRemote:FireServer("lock", id)
+		end)
+	end
+end
+
+-- hatch announcement (placeholder: a banner, no animation yet)
+local hatchBanner = make("TextLabel", {
+	Name = "HatchBanner",
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.new(0.5, 0, 0.35, 0),
+	Size = UDim2.new(0, 420, 0, 60),
+	BackgroundColor3 = Color3.fromRGB(40, 30, 60),
+	BackgroundTransparency = 0.1,
+	TextColor3 = Color3.new(1, 1, 1),
+	Font = Enum.Font.GothamBold,
+	TextSize = 24,
+	Visible = false,
+	Text = "",
+}, gui)
+make("UICorner", { CornerRadius = UDim.new(0, 10) }, hatchBanner)
+local hatchToken = 0
+PetHatchedRemote.OnClientEvent:Connect(function(info)
+	if type(info) ~= "table" then
+		return
+	end
+	hatchToken += 1
+	local mine = hatchToken
+	hatchBanner.Text = string.format("You hatched a %s %s!", tostring(info.rarity), tostring(info.name))
+	hatchBanner.Visible = true
+	task.delay(3, function()
+		if hatchToken == mine then
+			hatchBanner.Visible = false
+		end
+	end)
 end)
 
 local function renderInventory(items: { any })
@@ -254,6 +426,10 @@ StateRemote.OnClientEvent:Connect(function(s)
 	end
 	invButton.Text = string.format("Crops (%d)", total)
 	renderInventory(s.inventory or {})
+	petButton.Text = string.format("Pets (%d)", #(s.pets or {}))
+	local effects = s.workerEffects or {}
+	workerLabel.Text = #effects > 0 and ("Worker pets: " .. table.concat(effects, ", ")) or "Worker pets: none equipped"
+	renderPets(s)
 end)
 
 ------------------------------------------------------------------------------------------

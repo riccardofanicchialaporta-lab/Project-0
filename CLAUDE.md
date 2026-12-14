@@ -144,7 +144,7 @@ See `.claude/rules/staged-development-workflow.md`.
 
 ## 4. Current task boundary
 
-**Current priority (updated 2026-12-14, D-062/D-063/D-066): Stage 1 is approved. Stage 2 (technical foundation and player data) is with the other collaborator. The main session has built Stages 3–7 (planting, growth, harvest/sell/seed shop, Player Level/XP/Welcome Boost, Crop Farm expansion) with placeholder numbers; they await user approval. The seam is `docs/STAGE2_STAGE3_CONTRACT.md`. Do not start Stage 8+ without approval.** The Stage 1 brief below is kept for reference.
+**Current priority (updated 2026-12-14, D-067–D-072): Stages 1 and 3–7 are approved. The main session took over and finished Stage 2 (session-locked, versioned player data in `src/server/Gameplay/Data/`), rebuilt the map as a central hub (v2.0, D-069), then as v2.1 with 16 crop plots behind an open PvP field and no Animal Farm district for now (D-072, 16 players, walk speed 32), and built Stages 8–9 (eggs, hatching, pet collection, Worker pets and farming bonuses) with placeholder values (D-071). Stages 2, 8, 9 and map v2.1 await user approval. Do not start Stage 10 (pet merging) or later without approval.** The Stage 1 brief below is kept for reference.
 
 **Stage 1 brief (completed): full-world map / greybox only.**
 

@@ -1,0 +1,49 @@
+--!strict
+-- Stage 2: the saved player-data schema version and its migrations.
+--
+-- Every saved record carries `schemaVersion`. When the shape of saved data changes:
+--   1. raise Schema.Version by one;
+--   2. add Migrations[old] = function(data) ... end that upgrades data from `old` to `old + 1`;
+--   3. never edit an old migration once it has shipped.
+-- On load, migrations run in order from the record's version up to Schema.Version. A record
+-- written by a NEWER version than this server understands is opened read-only, so an old
+-- server can never overwrite data it does not understand.
+--
+-- The contents of each section (farming, economy, progression, pets) are cleaned by the
+-- normalizers in PlayerDataBridge, which rebuild them from known fields only.
+local Schema = {}
+
+Schema.Version = 2
+
+function Schema.NewData(now: number): { [string]: any }
+	return { meta = { createdAt = now } }
+end
+
+Schema.Migrations = {
+	-- v1 -> v2 (Stage 8): the pet collection section was added.
+	[1] = function(data: { [string]: any }): { [string]: any }
+		if type(data.pets) ~= "table" then
+			data.pets = { version = 1, nextId = 1, owned = {}, equipped = {} }
+		end
+		return data
+	end,
+} :: { [number]: ({ [string]: any }) -> { [string]: any } }
+
+-- Upgrades `data` from version `from` to Schema.Version. Returns the upgraded data.
+function Schema.Migrate(data: any, from: number): { [string]: any }
+	if type(data) ~= "table" then
+		data = {}
+	end
+	if type(data.meta) ~= "table" then
+		data.meta = {}
+	end
+	for v = math.max(1, math.floor(from)), Schema.Version - 1 do
+		local step = Schema.Migrations[v]
+		if step then
+			data = step(data)
+		end
+	end
+	return data
+end
+
+return Schema

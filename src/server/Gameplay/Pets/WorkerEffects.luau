@@ -1,0 +1,84 @@
+--!strict
+-- Stage 9: what a player's equipped Worker pets do to their Crop Farm.
+-- Computed on the server from SAVED data only (the equipped list), never from the client.
+-- Same-effect Workers stack with diminishing returns, then each effect is capped
+-- (Config.WorkerDiminishing, Config.WorkerCaps), so no number of pets can run away.
+-- Effects are applied at the moment they matter and stored with the result:
+--   growth, size, mutation -> when a crop is planted (saved on the tile)
+--   yield                  -> when a crop is harvested
+--   sell                   -> when crops are sold
+-- so unequipping later never changes a crop that already exists.
+local Gameplay = script:FindFirstAncestor("Gameplay") :: Instance
+local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Config)
+local Bridge = require(Gameplay.Data.PlayerDataBridge)
+
+local WorkerEffects = {}
+
+export type Effects = { growth: number, size: number, yield: number, mutation: number, sell: number }
+
+function WorkerEffects.None(): Effects
+	return { growth = 0, size = 0, yield = 0, mutation = 0, sell = 0 }
+end
+
+-- Pure: the effects of a list of pet species.
+function WorkerEffects.Compute(species: { string }): Effects
+	local byEffect: { [string]: { number } } = {}
+	for _, id in ipairs(species) do
+		local def = Config.GetPet(id)
+		if def and def.role == "Worker" and (Config.WorkerCaps :: any)[def.effect] then
+			local list = byEffect[def.effect]
+			if not list then
+				list = {}
+				byEffect[def.effect] = list
+			end
+			table.insert(list, def.value)
+		end
+	end
+	local out = WorkerEffects.None()
+	for effect, values in pairs(byEffect) do
+		table.sort(values, function(a, b)
+			return a > b
+		end)
+		local total, weight = 0, 1
+		for _, v in ipairs(values) do
+			total += v * weight
+			weight *= Config.WorkerDiminishing
+		end
+		(out :: any)[effect] = math.min(total, (Config.WorkerCaps :: any)[effect])
+	end
+	return out
+end
+
+-- The effects of this player's currently equipped pets.
+function WorkerEffects.For(player: Player): Effects
+	local profile = Bridge.Get(player)
+	if not profile then
+		return WorkerEffects.None()
+	end
+	local species = {}
+	for _, id in ipairs(profile.pets.equipped) do
+		local pet = profile.pets.owned[id]
+		if pet then
+			table.insert(species, pet.species)
+		end
+	end
+	return WorkerEffects.Compute(species)
+end
+
+-- Readable lines such as "+10% faster growth", for the HUD.
+function WorkerEffects.Describe(e: Effects): { string }
+	local out = {}
+	for _, effect in ipairs({ "growth", "size", "yield", "mutation", "sell" }) do
+		local v = (e :: any)[effect]
+		if v > 0 then
+			local text = string.format("+%d%% %s", math.floor(v * 100 + 0.5), Config.WorkerEffectNames[effect])
+			if v >= (Config.WorkerCaps :: any)[effect] - 1e-9 then
+				text ..= " (max)"
+			end
+			table.insert(out, text)
+		end
+	end
+	return out
+end
+
+return WorkerEffects

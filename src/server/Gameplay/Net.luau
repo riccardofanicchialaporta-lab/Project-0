@@ -30,9 +30,12 @@ end
 Net.Notice = remote("Notice")
 Net.State = remote("State")
 Net.ExpansionOffer = remote("ExpansionOffer")
+Net.PetHatched = remote("PetHatched")
+Net.OpenPanel = remote("OpenPanel")
 -- client -> server
 Net.ToggleFavorite = remote("ToggleFavorite")
 Net.ExpansionAnswer = remote("ExpansionAnswer")
+Net.PetAction = remote("PetAction") -- (action: "equip" | "unequip" | "lock", petId: string)
 
 function Net.Tell(player: Player, text: string)
 	Net.Notice:FireClient(player, text)

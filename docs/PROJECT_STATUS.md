@@ -204,3 +204,86 @@ Approved to build with placeholder numbers (D-066). Every number is in `src/shar
 - Max Players is still 60; players 9 and up get no farm (they see a notice).
 
 **Approval state:** Stages 3–7 implemented and tested — **awaiting user approval.** Stage 2 is still with the other collaborator. ForgeGUI credits spent: 0.
+
+## Map v2.1 and review fixes (2026-12-14T22:46:27+01:00, session S2-8-9-map-opus) — tested, awaiting user approval
+
+**Map v2.1 (D-072):**
+- 16 crop lots behind an open PvP field, an outer road, and the Wilds belt at 560–630. No Animal Farm district. Walk speed 32.
+- Built in Studio from the generator, which is now also kept as `ServerStorage.DevTools.BuildGreybox` (server-only, never sent to players; source hash matches the repo).
+- Result: 981 parts, 16 lots, no AnimalFarmDistrict. Playtest: walk speed 32, lot 1 assigned at (-252, -455) on the outer ring, planting works there.
+- **User action:** set Max Players to 16 in Game Settings (scripts can't set it).
+
+**Independent review (Sonnet, read-only) of Stages 2/8/9:** no Critical or High findings, and no way for a client to gain Coins, pets or effects. Fixed:
+- Pets of a species this server doesn't know (from a newer update) are kept in `pets.unknown` and saved back, instead of being deleted.
+- Lock takeover waits about 2 minutes (24 tries) instead of 30 s, so the old server's final save can land.
+- A final save that fails 3 times is now logged as an ERROR.
+- A shutdown save that already released the lock is not repeated, so there is no false "session lost" warning. The shutdown save is wrapped in pcall.
+- The Welcome Boost is granted on the saved "granted" flag, not on "new profile", so a crash before the first save can't lose it.
+- Guard added for a load that returns no record.
+- The pet panel only rebuilds when the pets change, so clicks aren't swallowed by the every-second boost update.
+
+Tests (Studio, mock store): 21 checks, all pass. They cover:
+- walk speed and planting on the new map;
+- hatch and equip;
+- unknown pets kept, written back and still there after a rejoin;
+- the failed final save logged as ERROR;
+- the boost granted from the flag;
+- a clean rejoin with no error and no "lost" message.
+
+All 17 Studio scripts match the repo. Place saved as version 26.
+
+**Open, needs the user's decision:**
+- **Slot swapping (review finding 1):** growth, size and mutation are fixed at planting, yield at harvest and sell at sale. A player can swap pets between those moments and get all five effects from 3 slots. The options are to accept it, add an equip cooldown, or fix yield on the crop at planting.
+- Not fixed (low risk, noted): there is no per-profile save lock, so overlapping saves can land out of order (autosave corrects it within 60 s). Pets over the cap are dropped in arbitrary order; that can't happen until merging or rewards exist.
+
+## Stage 2 finish, map v2.0, Stages 8–9 (2026-12-14T22:37:46+01:00, session S2-8-9-map-opus) — implemented and tested, awaiting user approval
+
+**Stage 2 (D-068), player data foundation:**
+- `Data/ProfileStore.luau`: one record per player in `Nightgarden_PlayerData_v1`, key `u_<UserId>`. Records carry a schema version and a session lock.
+  - If another server holds a lock, Load waits and retries, then takes the lock over after about 2 minutes (at once if the lock is older than 5 minutes).
+  - A save that finds another server's lock stops saving and kicks the player, so there are never two live copies.
+  - Load errors, data from a newer version, and corrupt records all open read-only and are never overwritten.
+  - Autosave runs every 60 s and refreshes the lock; leaving and server shutdown save and release it.
+- `Data/Schema.luau`: version 2; the v1→v2 migration adds pets.
+- `Data/MockDataStore.luau`: in-memory store used only in Studio with API access off, so the same code runs in tests.
+- `Log.luau`: server diagnostics.
+- `PlayerDataBridge`: still the only data API for gameplay. It sits on top of ProfileStore and cleans every section on load (including the new pets section).
+- Catalogue placeholders for later stages (`Animals`, `TraitCards`, `Items`) are in Config.
+
+**Map v2.0 (D-069):** the plaza, shops, Selling Market and Arena are one central hub, ringed by a road and the 8 crop lots. The Animal Farm district and Wilds belt are unchanged in role. Generator: `tools/stage1_greybox/build_greybox.luau` (903 parts).
+
+**Stage 8 (eggs and pets):**
+- The Meadow Egg costs 150 Coins and is bought and hatched with a prompt at the Egg / Pet Shop. An odds board sits above the counter.
+- Pet panel (Pets button, or the prompt at Pet Collection): list, Equip/Unequip, Lock.
+- 3 slots, max 100 pets. Equipped pets follow the player as labelled placeholder balls.
+- Five placeholder pets (D-071).
+
+**Stage 9 (Worker effects):**
+- Bonuses: growth, size, +1-crop chance, mutation chance and sale value.
+- Same-effect pets stack with diminishing returns, with a cap per effect.
+- Each bonus is fixed when it applies (at planting, harvest or sale). The HUD shows the active bonuses.
+
+**Tests (Studio, one player, in-memory store because API access is off):**
+- Pets: 33/33 (hatch, odds boundaries, rate limit, slots, bad input, effects, stacking/caps, followers, UI state).
+- Farming loop with pets on a rotated lot: 13/14. The one failure was the test calling SessionId without a player; it passed when rerun correctly.
+- Data safety: 23/24. Covered:
+  - lost session (no overwrite);
+  - locked → wait → takeover;
+  - v1 migration;
+  - stale lock;
+  - newer schema;
+  - corrupt record;
+  - 3 load errors → read-only;
+  - recovery;
+  - save failure then retry;
+  - junk pet data cleaned.
+  The one failure was the 60 s autosave taking the injected save error during the suite; 3/3 passes in isolation.
+- Stages 3–7 regression on the new map: all pass, including the expansion bought through the real client remote. Earlier failures were test setup (XP per-minute cap and an expired boost), not code.
+- Client panel checked by reading the UI and by a screenshot (`docs/stage1_views/16_stage8_9_pets_ui.jpg`).
+- Two bugs found and fixed while testing:
+  - a type-cast parse error in Pets;
+  - the Studio "API access off" error text didn't match, so the in-memory store never took over.
+
+**Not tested:** real DataStore (API access off), two servers at once (the lock was tested with simulated foreign records), 2+ players, mobile/console, balance.
+**Studio:** all 17 scripts match the repo (length and hash). Place saved as version 24.
+**Next permitted task:** user review/approval of Stages 2, 8, 9 and map v2.0. Stage 10 is not authorized.

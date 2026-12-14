@@ -1,5 +1,5 @@
 --!strict
--- Entry point for the gameplay stages (3–7). Wires players, prompts, remotes and the
+-- Entry point for the gameplay stages (2–9). Wires players, prompts, remotes and the
 -- 1-second tick together. Game rules live in the modules; this script only routes.
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
@@ -18,6 +18,10 @@ local Economy = require(Gameplay.Economy.Economy)
 local FarmPlots = require(Gameplay.Farming.FarmPlots)
 local Crops = require(Gameplay.Farming.Crops)
 local Expansion = require(Gameplay.Farming.Expansion)
+local Pets = require(Gameplay.Pets.Pets)
+local WorkerEffects = require(Gameplay.Pets.WorkerEffects)
+local ProfileStore = require(Gameplay.Data.ProfileStore)
+local Log = require(Gameplay.Log)
 
 local SERVICE_PROMPT_RANGE = 12
 
@@ -90,6 +94,42 @@ do
 	if upgradePad then
 		servicePrompt(upgradePad, "ExpandFarm", "Expand Crop Farm", "Farm Expansion", "ExpandFarm")
 	end
+	-- Stage 8: the egg is bought and hatched at the Egg / Pet Shop; its odds are shown on a
+	-- board above the counter before anyone buys (GDD 9.7: show reward odds clearly).
+	local eggPad = servicePad("EggPetShop")
+	local egg = Config.Eggs[Config.FirstEgg]
+	if eggPad and egg then
+		servicePrompt(eggPad, "HatchEgg", string.format("Buy & hatch (%d Coins)", egg.price), egg.name, "HatchEgg", { Egg = egg.id })
+		local old = eggPad:FindFirstChild("EggOdds")
+		if old then
+			old:Destroy()
+		end
+		local lines = { egg.name .. " — odds" }
+		for _, o in ipairs(Config.EggPercents(egg)) do
+			local def = Config.GetPet(o.pet) :: Config.PetDef
+			table.insert(lines, string.format("%s (%s): %.0f%%", def.name, def.rarity, o.percent))
+		end
+		local bb = Instance.new("BillboardGui")
+		bb.Name = "EggOdds"
+		bb.Size = UDim2.fromScale(16, 9)
+		bb.StudsOffset = Vector3.new(0, 9, 0)
+		bb.MaxDistance = 80
+		bb.LightInfluence = 0
+		local t = Instance.new("TextLabel")
+		t.Size = UDim2.fromScale(1, 1)
+		t.BackgroundColor3 = Color3.fromRGB(30, 28, 20)
+		t.BackgroundTransparency = 0.15
+		t.TextColor3 = Color3.new(1, 1, 1)
+		t.TextScaled = true
+		t.Font = Enum.Font.GothamMedium
+		t.Text = table.concat(lines, "\n")
+		t.Parent = bb
+		bb.Parent = eggPad
+	end
+	local collectionPad = servicePad("PetCollection")
+	if collectionPad then
+		servicePrompt(collectionPad, "OpenPets", "Open pet collection", "Pets", "OpenPets")
+	end
 end
 
 ------------------------------------------------------------------------------------------
@@ -134,6 +174,11 @@ local function snapshot(player: Player): { [string]: any }?
 		plotId = FarmPlots.PlotOf(player),
 		readOnly = Bridge.IsReadOnly(player),
 		persistent = Bridge.IsPersistent(),
+		pets = Pets.Snapshot(player),
+		petSlots = Config.PetSlots,
+		equippedCount = #profile.pets.equipped,
+		maxPets = Config.MaxPets,
+		workerEffects = WorkerEffects.Describe(WorkerEffects.For(player)),
 	}
 end
 
@@ -168,6 +213,8 @@ local function onPlayerAdded(player: Player)
 		Crops.ApplyOfflineCap(player)
 	end
 
+	Pets.Watch(player)
+
 	local plotId = FarmPlots.Assign(player)
 	if plotId then
 		player:SetAttribute("CropPlotId", plotId)
@@ -201,6 +248,7 @@ Players.PlayerRemoving:Connect(function(player)
 	FarmPlots.Release(player)
 	Expansion.Forget(player)
 	Progression.Forget(player)
+	Pets.Forget(player)
 	Net.Forget(player)
 	Bridge.Release(player)
 end)
@@ -244,6 +292,10 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt,
 		report(player, Economy.SellAll(player))
 	elseif kind == "ExpandFarm" then
 		report(player, Expansion.RequestOffer(player))
+	elseif kind == "HatchEgg" then
+		report(player, Pets.Hatch(player, prompt:GetAttribute("Egg")))
+	elseif kind == "OpenPets" then
+		Net.OpenPanel:FireClient(player, "Pets")
 	end
 end)
 
@@ -256,6 +308,25 @@ Net.ToggleFavorite.OnServerEvent:Connect(function(player, key)
 		if not r.ok and r.code ~= "rate_limited" then
 			Net.Tell(player, r.message)
 		end
+	end
+end)
+
+Net.PetAction.OnServerEvent:Connect(function(player, action, petId)
+	if not joined[player] then
+		return
+	end
+	local r
+	if action == "equip" then
+		r = Pets.Equip(player, petId)
+	elseif action == "unequip" then
+		r = Pets.Unequip(player, petId)
+	elseif action == "lock" then
+		r = Pets.ToggleLock(player, petId)
+	else
+		return
+	end
+	if r.message ~= "" and r.code ~= "rate_limited" then
+		Net.Tell(player, r.message)
 	end
 end)
 
@@ -315,6 +386,14 @@ if RunService:IsStudio() then
 			return Clock.Now()
 		elseif action == "Now" then
 			return Clock.Now()
+		elseif action == "Backend" then
+			return ProfileStore.BackendName()
+		elseif action == "Log" then
+			return Log.Recent(a)
+		elseif action == "WorkerCompute" then
+			return WorkerEffects.Compute(a)
+		elseif action == "RollEgg" then
+			return Pets.RollEgg(Config.Eggs[a], b)
 		end
 		if not player then
 			return nil
@@ -375,6 +454,45 @@ if RunService:IsStudio() then
 			end
 			onPlayerAdded(player)
 			return true
+		elseif action == "Hatch" then
+			return Pets.Hatch(player, a, b)
+		elseif action == "Equip" then
+			return Pets.Equip(player, a)
+		elseif action == "Unequip" then
+			return Pets.Unequip(player, a)
+		elseif action == "Lock" then
+			return Pets.ToggleLock(player, a)
+		elseif action == "Effects" then
+			return WorkerEffects.For(player)
+		elseif action == "GrowSeconds" then
+			return Crops.GrowSeconds(Config.Crops[Config.FirstCrop], Progression.IsBoostActive(player), WorkerEffects.For(player).growth)
+		elseif action == "Save" then
+			return Bridge.Save(player)
+		elseif action == "IsReadOnly" then
+			return Bridge.IsReadOnly(player)
+		elseif action == "Record" then
+			local mock = ProfileStore.MockForTests()
+			return mock and HttpService:JSONEncode(mock.Peek(ProfileStore.KeyFor(player.UserId))) or nil
+		elseif action == "PokeRecord" then
+			local mock = ProfileStore.MockForTests()
+			if mock then
+				mock.Poke(ProfileStore.KeyFor(player.UserId), HttpService:JSONDecode(a))
+				return true
+			end
+			return false
+		elseif action == "FailNext" then
+			local mock = ProfileStore.MockForTests()
+			if mock then
+				mock.FailNext(a)
+				return true
+			end
+			return false
+		elseif action == "StoreSettings" then
+			ProfileStore.KickOnLostSession = a == true
+			ProfileStore.LockRetrySeconds = type(b) == "number" and b or 5
+			return true
+		elseif action == "SessionId" then
+			return ProfileStore.SessionId
 		elseif action == "ResetProfile" then
 			joined[player] = nil
 			FarmPlots.Release(player)

@@ -17,14 +17,15 @@ function Progression.IsBoostActive(player: Player): boolean
 	return profile ~= nil and profile.progression.welcomeBoost.remaining > 0
 end
 
--- Gives the one-time Welcome Boost to a brand-new profile. Never again after that.
-function Progression.OnJoin(player: Player, isNew: boolean)
+-- Gives the one-time Welcome Boost to a profile that has never had it. Never again after that.
+-- (Keyed on the saved flag, not on "new profile", so a crash before the first save can't lose it.)
+function Progression.OnJoin(player: Player, _isNew: boolean)
 	local profile = Bridge.GetWritable(player)
 	if not profile then
 		return
 	end
 	local boost = profile.progression.welcomeBoost
-	if isNew and not boost.granted then
+	if not boost.granted then
 		boost.granted = true
 		boost.remaining = Config.WelcomeBoost.seconds
 		Bridge.MarkDirty(player)

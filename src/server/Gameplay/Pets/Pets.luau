@@ -1,0 +1,286 @@
+--!strict
+-- Stage 8: eggs, hatching, the pet collection, equip/unequip and lock.
+-- Every pet is created on the server by a server-side roll; the client only asks to hatch,
+-- equip, unequip or lock, and every request is checked here against saved data.
+-- Buying and hatching happen in one step with no yields between the checks, the Coin
+-- charge and the new pet, so a hatch is all-or-nothing and cannot be repeated by spamming.
+local Gameplay = script:FindFirstAncestor("Gameplay") :: Instance
+local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Config)
+local Bridge = require(Gameplay.Data.PlayerDataBridge)
+local Clock = require(Gameplay.Data.Clock)
+local Net = require(Gameplay.Net)
+local Log = require(Gameplay.Log)
+
+local Pets = {}
+
+local rng = Random.new()
+
+export type Result = { ok: boolean, code: string, message: string, pet: string? }
+local function fail(code: string, message: string): Result
+	return { ok = false, code = code, message = message }
+end
+
+local function count(t: { [any]: any }): number
+	local n = 0
+	for _ in pairs(t) do
+		n += 1
+	end
+	return n
+end
+
+-- Pure: which pet an egg gives for a roll r in [0, 1).
+function Pets.RollEgg(egg: Config.EggDef, r: number): string
+	local total = 0
+	for _, o in ipairs(egg.odds) do
+		total += o.weight
+	end
+	local pick = r * total
+	for _, o in ipairs(egg.odds) do
+		pick -= o.weight
+		if pick < 0 then
+			return o.pet
+		end
+	end
+	return egg.odds[#egg.odds].pet
+end
+
+local function isEquipped(pets: Bridge.PetsData, id: string): boolean
+	return table.find(pets.equipped, id) ~= nil
+end
+
+------------------------------------------------------------------------------------------
+-- Followers: a small placeholder ball per equipped pet, welded beside the character.
+------------------------------------------------------------------------------------------
+local FOLLOW_OFFSETS = { Vector3.new(3.5, 0.5, 2.5), Vector3.new(-3.5, 0.5, 2.5), Vector3.new(0, 1.5, 4.5) }
+
+function Pets.RefreshFollowers(player: Player)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not character or not root then
+		return
+	end
+	local old = character:FindFirstChild("NightgardenPets")
+	if old then
+		old:Destroy()
+	end
+	local profile = Bridge.Get(player)
+	if not profile or #profile.pets.equipped == 0 then
+		return
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "NightgardenPets"
+	for slot, id in ipairs(profile.pets.equipped) do
+		local pet = profile.pets.owned[id]
+		local def = pet and Config.GetPet(pet.species)
+		if def then
+			local ball = Instance.new("Part")
+			ball.Name = "Pet_" .. id
+			ball.Shape = Enum.PartType.Ball
+			ball.Size = Vector3.new(1.8, 1.8, 1.8)
+			ball.Color = def.color
+			ball.Material = Enum.Material.SmoothPlastic
+			ball.CanCollide = false
+			ball.CanQuery = false
+			ball.CanTouch = false
+			ball.Massless = true
+			ball.CFrame = root.CFrame * CFrame.new(FOLLOW_OFFSETS[slot] or Vector3.new(0, 1, 3))
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = root
+			weld.Part1 = ball
+			weld.Parent = ball
+			local bb = Instance.new("BillboardGui")
+			bb.Size = UDim2.fromOffset(120, 22)
+			bb.StudsOffset = Vector3.new(0, 1.6, 0)
+			bb.MaxDistance = 60
+			bb.Parent = ball
+			local t = Instance.new("TextLabel")
+			t.Size = UDim2.fromScale(1, 1)
+			t.BackgroundTransparency = 1
+			t.TextColor3 = Color3.new(1, 1, 1)
+			t.TextStrokeTransparency = 0.4
+			t.Font = Enum.Font.GothamBold
+			t.TextScaled = true
+			t.Text = def.name
+			t.Parent = bb
+			ball.Parent = folder
+		end
+	end
+	folder.Parent = character
+end
+
+------------------------------------------------------------------------------------------
+-- Hatching
+------------------------------------------------------------------------------------------
+function Pets.Hatch(player: Player, eggId: any, forcedRoll: number?): Result
+	local egg = Config.GetEgg(eggId)
+	if not egg then
+		return fail("bad_egg", "Unknown egg.")
+	end
+	if not Net.Allow(player, "hatch") then
+		return fail("rate_limited", "Slow down a little.")
+	end
+	local profile = Bridge.GetWritable(player)
+	if not profile then
+		return fail("not_ready", "Your data isn't loaded, so hatching is paused.")
+	end
+	if profile.progression.level < egg.level then
+		return fail("level", string.format("The %s needs Player Level %d.", egg.name, egg.level))
+	end
+	if count(profile.pets.owned) >= Config.MaxPets then
+		return fail("full", string.format("Your pet collection is full (%d).", Config.MaxPets))
+	end
+	if profile.economy.coins < egg.price then
+		return fail("coins", string.format("The %s costs %d Coins. You have %d.", egg.name, egg.price, profile.economy.coins))
+	end
+
+	-- apply: charge, roll and grant together (no yields)
+	local species = Pets.RollEgg(egg, forcedRoll or rng:NextNumber())
+	local def = Config.GetPet(species) :: Config.PetDef
+	local id = tostring(profile.pets.nextId)
+	profile.economy.coins -= egg.price
+	profile.pets.nextId += 1
+	profile.pets.owned[id] = { species = species, level = 1, locked = false, obtainedAt = Clock.Now() }
+	Bridge.MarkDirty(player)
+	Net.MarkStateDirty(player)
+	Net.PetHatched:FireClient(player, { name = def.name, rarity = def.rarity })
+	Log.Info("Pets", "u%d hatched %s (%s) from %s", player.UserId, species, id, egg.id)
+	return { ok = true, code = "hatched", message = string.format("You hatched a %s %s!", def.rarity, def.name), pet = id }
+end
+
+------------------------------------------------------------------------------------------
+-- Equip / unequip / lock
+------------------------------------------------------------------------------------------
+local function ownedPet(player: Player, petId: any): (Bridge.Profile?, Bridge.Pet?, Result?)
+	if type(petId) ~= "string" or #petId > 12 then
+		return nil, nil, fail("bad_request", "That pet doesn't exist.")
+	end
+	local profile = Bridge.GetWritable(player)
+	if not profile then
+		return nil, nil, fail("not_ready", "Your data isn't loaded.")
+	end
+	local pet = profile.pets.owned[petId]
+	if not pet then
+		return nil, nil, fail("not_owned", "That pet doesn't exist.")
+	end
+	return profile, pet, nil
+end
+
+function Pets.Equip(player: Player, petId: any): Result
+	if not Net.Allow(player, "petAction") then
+		return fail("rate_limited", "Slow down a little.")
+	end
+	local profile, pet, err = ownedPet(player, petId)
+	if err then
+		return err
+	end
+	local pets = (profile :: Bridge.Profile).pets
+	if isEquipped(pets, petId) then
+		return fail("already", "That pet is already equipped.")
+	end
+	if #pets.equipped >= Config.PetSlots then
+		return fail("slots", string.format("All %d pet slots are full. Unequip a pet first.", Config.PetSlots))
+	end
+	table.insert(pets.equipped, petId)
+	Bridge.MarkDirty(player)
+	Net.MarkStateDirty(player)
+	Pets.RefreshFollowers(player)
+	local def = Config.GetPet((pet :: Bridge.Pet).species) :: Config.PetDef
+	return { ok = true, code = "equipped", message = def.name .. " is helping on your farm." }
+end
+
+function Pets.Unequip(player: Player, petId: any): Result
+	if not Net.Allow(player, "petAction") then
+		return fail("rate_limited", "Slow down a little.")
+	end
+	local profile, _pet, err = ownedPet(player, petId)
+	if err then
+		return err
+	end
+	local pets = (profile :: Bridge.Profile).pets
+	local index = table.find(pets.equipped, petId)
+	if not index then
+		return fail("not_equipped", "That pet isn't equipped.")
+	end
+	table.remove(pets.equipped, index)
+	Bridge.MarkDirty(player)
+	Net.MarkStateDirty(player)
+	Pets.RefreshFollowers(player)
+	return { ok = true, code = "unequipped", message = "" }
+end
+
+-- Lock/favourite: protects the pet from being used up by future pet merging (Stage 10).
+function Pets.ToggleLock(player: Player, petId: any): Result
+	if not Net.Allow(player, "petAction") then
+		return fail("rate_limited", "Slow down a little.")
+	end
+	local _profile, pet, err = ownedPet(player, petId)
+	if err then
+		return err
+	end
+	local p = pet :: Bridge.Pet
+	p.locked = not p.locked
+	Bridge.MarkDirty(player)
+	Net.MarkStateDirty(player)
+	return { ok = true, code = p.locked and "locked" or "unlocked", message = "" }
+end
+
+-- Snapshot of the collection for the player's own UI (display only).
+function Pets.Snapshot(player: Player): { any }
+	local profile = Bridge.Get(player)
+	local list = {}
+	if not profile then
+		return list
+	end
+	local order = {}
+	for i, r in ipairs(Config.PetRarities) do
+		order[r.id] = i
+	end
+	for id, pet in pairs(profile.pets.owned) do
+		local def = Config.GetPet(pet.species) :: Config.PetDef
+		table.insert(list, {
+			id = id,
+			name = def.name,
+			rarity = def.rarity,
+			role = def.role,
+			effect = def.effect,
+			value = def.value,
+			level = pet.level,
+			locked = pet.locked,
+			equipped = isEquipped(profile.pets, id),
+			rank = order[def.rarity] or 0,
+		})
+	end
+	table.sort(list, function(a, b)
+		if a.equipped ~= b.equipped then
+			return a.equipped
+		end
+		if a.rank ~= b.rank then
+			return a.rank > b.rank
+		end
+		return (tonumber(a.id) or 0) < (tonumber(b.id) or 0)
+	end)
+	return list
+end
+
+-- Followers come back every time the character respawns (one watcher per player).
+local watching: { [Player]: RBXScriptConnection } = {}
+function Pets.Watch(player: Player)
+	if not watching[player] then
+		watching[player] = player.CharacterAdded:Connect(function()
+			task.defer(Pets.RefreshFollowers, player)
+		end)
+	end
+	if player.Character then
+		Pets.RefreshFollowers(player)
+	end
+end
+
+function Pets.Forget(player: Player)
+	local c = watching[player]
+	if c then
+		c:Disconnect()
+		watching[player] = nil
+	end
+end
+
+return Pets

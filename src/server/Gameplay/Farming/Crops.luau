@@ -13,6 +13,7 @@ local Net = require(Gameplay.Net)
 local Progression = require(Gameplay.Progression.Progression)
 local Economy = require(Gameplay.Economy.Economy)
 local FarmPlots = require(Gameplay.Farming.FarmPlots)
+local WorkerEffects = require(Gameplay.Pets.WorkerEffects)
 
 local Crops = {}
 
@@ -24,14 +25,20 @@ local function fail(code: string, message: string): Result
 	return { ok = false, code = code, message = message }
 end
 
-local function rollSize(): string
+-- Size weight after a Worker size bonus: sizes above Normal become more likely.
+function Crops.SizeWeight(index: number, sizeBonus: number): number
+	local s = Config.Sizes[index]
+	return index > 2 and s.weight * (1 + sizeBonus) or s.weight
+end
+
+local function rollSize(sizeBonus: number): string
 	local total = 0
-	for _, s in ipairs(Config.Sizes) do
-		total += s.weight
+	for i in ipairs(Config.Sizes) do
+		total += Crops.SizeWeight(i, sizeBonus)
 	end
 	local pick = rng:NextNumber() * total
-	for _, s in ipairs(Config.Sizes) do
-		pick -= s.weight
+	for i, s in ipairs(Config.Sizes) do
+		pick -= Crops.SizeWeight(i, sizeBonus)
 		if pick < 0 then
 			return s.id
 		end
@@ -39,15 +46,24 @@ local function rollSize(): string
 	return "Normal"
 end
 
-local function rollMutation(): string
+local function rollMutation(mutationBonus: number): string
 	local r = rng:NextNumber()
 	for _, m in ipairs(Config.Mutations) do
-		r -= m.chance
+		r -= m.chance * (1 + mutationBonus)
 		if r < 0 then
 			return m.id
 		end
 	end
 	return "None"
+end
+
+-- Grow time for a crop planted now, after the Welcome Boost and Worker growth bonus.
+function Crops.GrowSeconds(crop: Config.CropDef, boosted: boolean, growthBonus: number): number
+	local seconds = crop.growSeconds
+	if boosted then
+		seconds /= Config.WelcomeBoost.growthSpeed
+	end
+	return math.max(1, math.floor(seconds / (1 + growthBonus)))
 end
 
 -- Growth state of a saved tile at server time `now`.
@@ -191,17 +207,15 @@ function Crops.TryPlant(player: Player, plotId: any, tileIndex: any, cropId: any
 
 	-- apply (no yields above, so this cannot interleave with another request)
 	local now = Clock.Now()
-	local growSeconds = crop.growSeconds
-	if Progression.IsBoostActive(player) then
-		growSeconds = math.max(1, math.floor(growSeconds / Config.WelcomeBoost.growthSpeed))
-	end
+	local effects = WorkerEffects.For(player) -- decided now and saved with the crop
+	local growSeconds = Crops.GrowSeconds(crop, Progression.IsBoostActive(player), effects.growth)
 	profile.farming.seeds[crop.id] = have - 1
 	profile.farming.tiles[key] = {
 		crop = crop.id,
 		plantedAt = now,
 		readyAt = now + growSeconds,
-		size = rollSize(),
-		mutation = rollMutation(),
+		size = rollSize(effects.size),
+		mutation = rollMutation(effects.mutation),
 	}
 	Bridge.MarkDirty(player)
 	Net.MarkStateDirty(player)
@@ -249,6 +263,10 @@ function Crops.TryHarvest(player: Player, plotId: any, tileIndex: any): Result
 	if Progression.IsBoostActive(player) then
 		quantity = math.floor(quantity * Config.WelcomeBoost.harvestQuantity)
 	end
+	local bonusCrop = rng:NextNumber() < WorkerEffects.For(player).yield
+	if bonusCrop then
+		quantity += 1
+	end
 
 	-- apply: remove the crop first, then add it to the inventory (no yields in between)
 	profile.farming.tiles[key] = nil
@@ -268,7 +286,11 @@ function Crops.TryHarvest(player: Player, plotId: any, tileIndex: any): Result
 		end
 		desc ..= " (" .. table.concat(extra, ", ") .. ")"
 	end
-	return { ok = true, code = "harvested", message = string.format("Harvested %d %s.", quantity, desc) }
+	return {
+		ok = true,
+		code = "harvested",
+		message = string.format("Harvested %d %s.%s", quantity, desc, bonusCrop and " (+1 from your Worker pet)" or ""),
+	}
 end
 
 return Crops
