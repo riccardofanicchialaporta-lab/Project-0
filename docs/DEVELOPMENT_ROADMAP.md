@@ -480,6 +480,7 @@ The lightweight Sculta ecosystem is complementary: Sculta for suitable procedura
 
 ### Presentation Stage P0 — Art direction and asset inventory
 - Review the full functional game and make a comprehensive asset inventory.
+- Follow the approved world tone in GDD 1.1.1 (light, cool fantasy: recognisable farm crops and animals with one fantasy twist; not cute or pastel; not full high fantasy).
 - Define one cohesive Nightgarden visual style guide: shapes, proportions, palette, materials, silhouette language, lighting, UI style, rarity language, and accessibility/readability.
 - Create a priority list and credit budget for the 30,000 user-reported ForgeGUI credits; verify per-account balances before spending.
 - Prepare small representative test briefs; present the style direction and budget to the user for approval before batch production.

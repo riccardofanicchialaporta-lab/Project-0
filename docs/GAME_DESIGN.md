@@ -30,6 +30,19 @@ The Arena is the organised destination for players who deliberately want formal 
 
 **Product test for every major feature:** Does it enrich the farming-and-collection world, make its economy or social relationships more meaningful, create interesting risk/reward, support pet/player progression, or make the shared world more fun? If a feature feels like an unrelated minigame, redesign it so it emerges naturally from the world or leave it out.
 
+## 1.1.1 World tone — light, cool fantasy (Approved direction, D-064)
+
+**Approved by the user on 2026-12-14.** Nightgarden is a real farming world with a **light fantasy** twist. The fantasy is cool, not cute: a bit mysterious, a bit dangerous, with confident shapes and a night-garden mood. It is not sparkly, pastel, overly sweet or babyish, and it is not full high fantasy either.
+
+How this applies:
+- **Crops** stay recognisable as farm crops, each with one fantasy twist: a glowing vein, an unusual colour, a crystal or ember detail, a strange shape. The existing mutations (Golden, Rainbow, Electric, Frozen) fit this direction; Rainbow should read as prismatic or striking, not cute.
+- **Animals** stay recognisable farm animals with a fantasy edge: horns, armour-like plates, glowing eyes or markings, elemental hints. They are not cartoon-cute or plush-style.
+- **Pets** follow the same rule, and can lean slightly further into fantasy because they fight.
+- **World:** the moonlit or night-garden mood, lanterns, glowing plants and ancient stone fit. Avoid candy colours and fairy-tale cuteness.
+- **Keep it light:** players should always see a farm first and the fantasy second. The game stays age-appropriate and readable, with no gore or horror.
+
+During the functional-core phase this guides **names and design notes only**. Placeholder geometry and the working name "Carrot" stay as they are. Final fantasy crop/animal names, visuals and the style guide are set in Presentation Stage P0 (art direction), which must follow this section.
+
 ## 1.2 Design principles
 
 1. Easy to understand in the first few minutes; meaningful depth over time.

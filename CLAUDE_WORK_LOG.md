@@ -227,3 +227,14 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 - **Known issues:** temporary storage has no session lock (Stage 2's job). The Stage 1 ground label at the plot entrance sits close to the back tile row (cosmetic).
 - **Approval:** Stage 3 awaiting user approval. ForgeGUI credits spent: 0.
 - **Rollback:** delete the three Farming folders in Studio (or restore place version 12) and revert this commit.
+
+### 2026-12-14T18:45:06+01:00 [Europe/Rome] — CHANGE — world tone: light, cool fantasy (D-064)
+
+- **Request (user):** the game should feel a bit fantasy, including animals and crops, but not too much; "cool" fantasy, not soft/cute.
+- **Changes:**
+  - `docs/GAME_DESIGN.md`: new section 1.1.1, the approved world tone.
+  - `docs/DECISIONS.md`: D-064.
+  - `docs/DEVELOPMENT_ROADMAP.md`: P0 art direction must follow GDD 1.1.1.
+  - `CLAUDE.md`: decision bullet.
+- **No code or Studio changes.** Placeholder visuals and the "Carrot" name stay until the presentation phase.
+- **Rollback:** revert this commit.
