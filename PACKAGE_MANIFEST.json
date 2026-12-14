@@ -1,0 +1,12 @@
+{
+  "package": "Nightgarden_Claude_Ready",
+  "purpose": "Claude Code-ready Nightgarden documentation/configuration package",
+  "created_at": "2026-12-14T16:39:20+01:00",
+  "notes": [
+    "Original game design, decisions, map specification, roadmap, existing subsystem instructions, historical changelog entries, ForgeGUI ledger and tooling assessment were preserved.",
+    "The package is not an implemented Roblox place and does not prove a Roblox Studio connection.",
+    "One root CLAUDE_WORK_LOG.md is the single append-only timestamped work history; no per-change CLAUDE.md/log files should be created.",
+    "The current authorized build task remains Stage 1 greybox map only.",
+    "No ForgeGUI credits were spent during package preparation."
+  ]
+}

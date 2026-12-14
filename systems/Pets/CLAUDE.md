@@ -1,0 +1,28 @@
+# Pets subsystem instructions
+
+Canonical design: `docs/GAME_DESIGN.md`, Sections 6, 9, 10, 11, 12, and 13.
+
+Four specializations are planned: Worker, Guardian, Raider, and Harvester. Keep permanent pet ownership separate from temporary health, activity cooldown, and battle/raid state.
+
+## Persistent health
+
+Pet health persists across all encounters. Never refill a pet to full automatically at the end of a fight, after a raid, on equip/unequip, farm switching, teleport, or rejoin. Pets regenerate gradually while out of combat; exact delay/rates are configurable and still open.
+
+## Role/activity-specific cooldowns
+
+- Battle pet(s) deployed in an Arena match that ends in defeat receive a Battle Recovery cooldown.
+- Raider pet(s) assigned to a raid that ends in defeat/failed extraction receive a Raid Recovery cooldown.
+- Guardian pets that fail or are defeated while defending do NOT receive a defense cooldown. Their health remains at its current value and naturally regenerates out of combat.
+
+Cooldowns are separate by activity, server-authoritative, visible to the player, and saved when they can outlast a session. Exact durations are provisional.
+
+Guardian automatic defense is intentionally weaker than active owner intervention. The owner chooses either personal fighting alongside Guardian pet(s) or remote defensive abilities that empower the pets. Optional outside helpers are a separate feature.
+
+Phantom Fox (working name) anonymizes public raid notifications/history only; it does not hide physical presence or server moderation identity. Harvester pets automate mature crop collection under configured online/storage rules; exact Animal Farm collection behavior is open. Do not implement in Stage 1.
+
+## Duplicate merging and individual pet levels
+
+Players can merge duplicate copies of the same pet species to level up a selected pet. This is separate from Animal Farm production-animal merging. Individual pets progress from Level 1 to Level 15. Each level gives a small, role-specific improvement; do not grant large blanket stat increases. At Level 15, offer three pet-specific special abilities and let the owner permanently select exactly one. The choice is irreversible after explicit confirmation.
+
+The exact duplicate recipe, compatibility rules, merge costs, per-level values, and special-ability catalog are provisional/open; do not invent final values. Protect favourited/locked, equipped, and actively assigned pets from accidental consumption. Process merges atomically on the server and prevent duplication or loss on failure. Pet Level is separate from Player Level and from Player Level trait-card selections.
+
