@@ -259,3 +259,8 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 - **Note:** old temporary data with "Carrot" entries is dropped by `normalize` (test data only).
 - **Push:** still blocked. No GitHub credentials exist on this Mac (no gh CLI, git prompts disabled). A public repo allows reading, not pushing.
 - **Rollback:** revert this commit and restore place version 14.
+
+### 2026-12-14T18:52:31+01:00 [Europe/Rome] — SYNC — first push to GitHub
+
+- The user installed GitHub CLI and signed in. Fetched first (no new remote commits), then pushed `02d2a8b..ff8993e` to origin/main: Stage 1 v1.2–v1.4, the merge, walk speed, Stage 1 approval, and Stage 3 including the Emberroot rename.
+- Local and origin/main are now in sync. The collaborator building Stage 2 should pull and read `docs/STAGE2_STAGE3_CONTRACT.md` first.
