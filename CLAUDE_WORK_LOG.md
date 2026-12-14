@@ -58,3 +58,38 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 - **Approval:** Stage 1 implemented/tested — AWAITING USER APPROVAL. Stage 2 not started. ForgeGUI credits spent: 0.
 - **Git checkpoint:** commit following this entry ("Stage 1 greybox map").
 - **Rollback:** Studio: delete `Workspace.NightgardenMap` or restore place version 7 from version history. Repo: `git revert` the Stage 1 commit.
+
+### 2026-12-14T17:53:05+01:00 [Europe/Rome] — START — Stage 1 greybox revision: fix reported concerns (session S1-fixes-opus)
+
+- **Request:** User: "fix the concerns" (the six concerns reported with the Stage 1 presentation).
+- **Coordination:** No other active session in `docs/ACTIVE_WORK.md`; local `main` at 76ef810, clean; remote fetch still impossible (private repo, no GitHub login in this shell).
+- **Plan:** Generator v1.3 — move the Selling Market to a Market Square north of the crop district (next to the Animal Farm gate) so the farm→market trip is shorter and runs only through contested approaches, never through the safe plaza; replace the south Market Road loop with neutral outer roads plus a south open field; enlarge ground labels; label shared vs personal merge areas; try to set server size 8. Studio: rebuild `Workspace.NightgardenMap`.
+- **Files:** `tools/stage1_greybox/build_greybox.luau`, `docs/MAP_SPEC.md`, `docs/DECISIONS.md`, `docs/PROJECT_STATUS.md`, `docs/ACTIVE_WORK.md`, `docs/stage1_views/`, this log.
+
+### 2026-12-14T17:59:27+01:00 [Europe/Rome] — CHANGE + VERIFICATION + COMPLETE — Stage 1 greybox v1.3 (concerns fixed) (session S1-fixes-opus)
+
+- **Changes (generator v1.3 + Studio):**
+  - The Selling Market moved from the south end of the boulevard to a new `MarketSquare` north of the crop district, beside the Animal Farm gate. It has two mirrored counters, four cargo drop-offs and two safe pockets.
+  - An 8-stud `BoundaryFence` stands behind the north crop row.
+  - Three contested approaches were added: the central corridor and two outer legs. The south Market Road loop and its contested overlays were removed. Neutral Outer Roads link Farm Row to the West/East roads. A south Open Field with ridges was added. Clearings were moved beside the approaches.
+  - Plaza direction signs were updated.
+  - Ground labels were enlarged, and T1 expansion labels now run along their strips.
+  - Merge naming was clarified: "PET/ANIMAL MERGE STATION (shared)" in the Service Row and "PERSONAL MERGE PAD" on each Animal plot. The pad part was renamed `PersonalMergePad_Reserved`.
+- **Server size:** Setting `Players.MaxPlayers = 8` failed ("Property is read only"). This is left to the user in Game Settings. Unchanged (60).
+- **Parity note:** The full v1.3 file was run in Studio. The symmetric market and fence were then applied as a patch of the MarketSquare model and the market safe pockets, using code identical to the final file. A full rerun of the file would give the same result.
+- **Tests (actual):**
+  - Pathfinding from all 8 crop plots to the nearest counter: 198–289 studs (12–18 s). All 8 cross a contested approach and none passes through the plaza.
+  - A between-lot shortcut is blocked by the fence (229-stud detour).
+  - Spawn → market: 376 studs.
+  - Reachability: 18/18. Locked Animal Farm: NoPath.
+  - No overlaps among tall parts. 8 spawns, min spacing 24.5. 0 unanchored / 0 scripts / 0 parts below ground. 713 parts.
+  - Single-client playtest: the character navigated from Crop Plot 08 to the east market counter (arrived at 79.1, −348.9).
+- **Files:** `tools/stage1_greybox/build_greybox.luau`, `docs/MAP_SPEC.md` (§8 updated), `docs/DECISIONS.md` (A-S1-03/04/05 revised), `docs/PROJECT_STATUS.md`, `docs/ACTIVE_WORK.md`, and `docs/stage1_views/`: 01 replaced; 08–10 added; 02 and 04 removed as outdated.
+- **Studio:** Place saved as version 9 (not published).
+- **Not done / known issues:**
+  - Multi-client playtest not run.
+  - MaxPlayers needs the user.
+  - GitHub fetch still impossible without login.
+  - View 03 (south hub) was recaptured after v1.3 and is current.
+- **Approval:** Awaiting user approval of the Stage 1 greybox. Stage 2 not started. ForgeGUI credits: 0.
+- **Rollback:** Restore place version 8 (v1.2) or 7 (empty) from version history. Git: revert the v1.3 commit.

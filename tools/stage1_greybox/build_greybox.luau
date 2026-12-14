@@ -1,5 +1,5 @@
 --[[
-	Nightgarden — Stage 1 greybox map generator (v1.2)
+	Nightgarden — Stage 1 greybox map generator (v1.3)
 	Run in Roblox Studio (Edit DataModel) via the Studio MCP `execute_luau` tool or the Command Bar.
 
 	* Idempotent: deletes and rebuilds ONLY Workspace.NightgardenMap. Nothing else is touched,
@@ -16,7 +16,7 @@ if existing then existing:Destroy() end
 local root = Instance.new("Folder")
 root.Name = MAP
 root:SetAttribute("Stage", "1-greybox")
-root:SetAttribute("GeneratorVersion", "1.2")
+root:SetAttribute("GeneratorVersion", "1.3")
 root:SetAttribute("ProvisionalServerSize", 8)
 root.Parent = workspace
 
@@ -217,11 +217,12 @@ local function cropLot(parent, id: number, cx: number, roadEdgeZ: number, facing
 	mk(m, "VisitorAccessPoint_Placeholder", Vector3.new(8, 0.45, 4), at(18, 0.225, 3), COL.visitor)
 	local flip = CFrame.Angles(0, math.pi, 0) -- ground text reads from the road, top pointing into the lot
 	label(m, string.format("CROP PLOT %02d", id), at(0, 26, 36).Position, 30, 6, 3000, Color3.fromRGB(70, 45, 20))
-	groundLabel(m, string.format("CROP PLOT %02d — STARTER 60x60", id), at(0, GY, 14) * flip, 40, 5, Color3.fromRGB(70, 45, 20))
-	groundLabel(m, "T1 LOCKED", at(-40, GY, 36) * flip, 18, 4, Color3.fromRGB(110, 40, 30))
-	groundLabel(m, "T1 LOCKED", at(40, GY, 36) * flip, 18, 4, Color3.fromRGB(110, 40, 30))
-	groundLabel(m, "EXPANSION T2 — LOCKED", at(0, GY, 86) * flip, 50, 7, Color3.fromRGB(110, 40, 30))
-	groundLabel(m, "VISITOR ACCESS", at(18, GY, 3) * flip, 8, 2.5, Color3.fromRGB(20, 50, 110))
+	local along = CFrame.Angles(0, math.rad(90), 0) -- T1 strips are long and thin: text runs along them
+	groundLabel(m, string.format("CROP PLOT %02d — STARTER 60x60", id), at(0, GY, 15) * flip, 54, 9, Color3.fromRGB(70, 45, 20))
+	groundLabel(m, "T1 EXPANSION — LOCKED", at(-40, GY, 36) * flip * along, 50, 12, Color3.fromRGB(110, 40, 30))
+	groundLabel(m, "T1 EXPANSION — LOCKED", at(40, GY, 36) * flip * along, 50, 12, Color3.fromRGB(110, 40, 30))
+	groundLabel(m, "T2 EXPANSION — LOCKED", at(0, GY, 86) * flip, 84, 16, Color3.fromRGB(110, 40, 30))
+	groundLabel(m, "VISITOR", at(18, GY, 3) * flip, 12, 4, Color3.fromRGB(20, 50, 110))
 	m:SetAttribute("PlotType", "Crop")
 	m:SetAttribute("PlotId", id)
 	m:SetAttribute("StarterSize", "60x60")
@@ -259,21 +260,22 @@ local function animalLot(parent, id: number, cx: number, roadEdgeZ: number, faci
 	mk(m, "ProductionLane_Reserved", Vector3.new(80, 0.45, 5), at(0, 0.225, 44), COL.lane)
 	mk(m, "CollectionPoint_Reserved", Vector3.new(8, 0.5, 8), at(-34, 0.25, 22), COL.collect)
 	mk(m, "AnimalPlacement_Reserved", Vector3.new(16, 0.5, 12), at(0, 0.25, 22), COL.place)
-	mk(m, "MergePad_Reserved", Vector3.new(10, 0.5, 10), at(34, 0.25, 22), COL.merge)
+	mk(m, "PersonalMergePad_Reserved", Vector3.new(10, 0.5, 10), at(34, 0.25, 22), COL.merge)
 	mk(m, "Storage_Placeholder", Vector3.new(12, 8, 10), at(-36, 4, 80), COL.shed)
 	mk(m, "VisitorAccessPoint_Placeholder", Vector3.new(8, 0.45, 4), at(20, 0.225, 3), COL.visitor)
 	local flip = CFrame.Angles(0, math.pi, 0)
 	label(m, string.format("ANIMAL PLOT %02d", id), at(0, 26, 46).Position, 34, 6, 3000, Color3.fromRGB(40, 70, 30))
-	groundLabel(m, "PENS", at(0, GY, 62) * flip, 10, 3)
-	groundLabel(m, "PRODUCTION LANE", at(0, GY, 44) * flip, 16, 3)
-	groundLabel(m, "COLLECT", at(-34, GY, 22) * flip, 7, 2.5)
-	groundLabel(m, "PLACEMENT", at(0, GY, 22) * flip, 12, 3)
-	groundLabel(m, "MERGE", at(34, GY, 22) * flip, 8, 2.5)
+	local along = CFrame.Angles(0, math.rad(90), 0)
+	groundLabel(m, "PENS (3 reserved)", at(0, GY, 62) * flip, 20, 6)
+	groundLabel(m, "PRODUCTION LANE", at(0, GY, 44) * flip, 44, 5)
+	groundLabel(m, "COLLECT", at(-34, GY, 12) * flip, 16, 4.5)
+	groundLabel(m, "PLACEMENT", at(0, GY, 12) * flip, 18, 4.5)
+	groundLabel(m, "PERSONAL MERGE PAD", at(32, GY, 12) * flip, 24, 4.5)
 	label(m, "STORAGE", at(-36, 14, 80).Position, 10, 3, 250)
-	groundLabel(m, "T1 LOCKED", at(-60, GY, 46) * flip, 24, 5, Color3.fromRGB(110, 40, 30))
-	groundLabel(m, "T1 LOCKED", at(60, GY, 46) * flip, 24, 5, Color3.fromRGB(110, 40, 30))
-	groundLabel(m, "EXPANSION T2 — LOCKED", at(0, GY, 116) * flip, 70, 9, Color3.fromRGB(110, 40, 30))
-	groundLabel(m, "VISITOR ACCESS", at(20, GY, 3) * flip, 8, 2.5, Color3.fromRGB(20, 50, 110))
+	groundLabel(m, "T1 EXPANSION — LOCKED", at(-60, GY, 46) * flip * along, 66, 16, Color3.fromRGB(110, 40, 30))
+	groundLabel(m, "T1 EXPANSION — LOCKED", at(60, GY, 46) * flip * along, 66, 16, Color3.fromRGB(110, 40, 30))
+	groundLabel(m, "T2 EXPANSION — LOCKED", at(0, GY, 116) * flip, 120, 22, Color3.fromRGB(110, 40, 30))
+	groundLabel(m, "VISITOR", at(20, GY, 3) * flip, 12, 4, Color3.fromRGB(20, 50, 110))
 	m:SetAttribute("PlotType", "Animal")
 	m:SetAttribute("PlotId", id)
 	m:SetAttribute("StarterSize", "90x80")
@@ -301,32 +303,40 @@ task.wait()
 
 local route = Instance.new("Model")
 route.Name = "FarmToMarketRoute"
-flat(route, "MarketRoad_West_N_S", -295, -232, -265, 275, 0.43, COL.road2)
-flat(route, "MarketRoad_West_E_W", -295, 275, -40, 305, 0.46, COL.road)
-flat(route, "MarketRoad_East_N_S", 265, -232, 295, 275, 0.43, COL.road2)
-flat(route, "MarketRoad_East_E_W", 40, 275, 295, 305, 0.46, COL.road)
--- open clearings for future non-ranked cargo skirmishes + modest terrain variation
+-- v1.3: the Selling Market sits in a Market Square NORTH of the crop district (see section 5b), so
+-- every farm-to-market trip uses a contested approach and never passes through the safe plaza.
+-- Approaches: the central corridor between the north crop lots, and two outer legs.
+flat(route, "MarketApproach_West", -295, -342, -265, -232, 0.43, COL.road2)
+flat(route, "MarketApproach_East", 265, -342, 295, -232, 0.43, COL.road2)
+overlay(route, "ContestedTravel_CentralCorridor", -20, -342, 20, -232, COL.contested, 0.55)
+overlay(route, "ContestedTravel_WestApproach", -295, -342, -265, -232, COL.contested, 0.55)
+overlay(route, "ContestedTravel_EastApproach", 265, -342, 295, -232, COL.contested, 0.55)
+-- neutral outer roads link Farm Row to the West/East roads (alternate loop, not a market route)
+flat(route, "OuterRoad_West", -295, -208, -265, 12, 0.43, COL.road)
+flat(route, "OuterRoad_East", 265, -208, 295, 12, 0.43, COL.road)
+-- open clearings beside the approaches for future non-ranked cargo skirmishes + terrain variation
+flat(route, "Clearing_ApproachW", -345, -335, -298, -245, 0.3, COL.clearing)
+flat(route, "Clearing_ApproachE", 298, -335, 345, -245, 0.3, COL.clearing)
+ridge(route, -322, -290)
+ridge(route, 322, -290)
 flat(route, "Clearing_NW", -345, -80, -238, -10, 0.3, COL.clearing)
 flat(route, "Clearing_NE", 238, -80, 345, -10, 0.3, COL.clearing)
-flat(route, "Clearing_SW", -200, 260, -110, 335, 0.3, COL.clearing)
-flat(route, "Clearing_SE", 110, 260, 200, 335, 0.3, COL.clearing)
 ridge(route, -322, -45)
 ridge(route, 322, -45)
-ridge(route, -155, 324)
-ridge(route, 155, 324)
-overlay(route, "ContestedTravel_West", -295, -232, -265, 275, COL.contested, 0.55)
-overlay(route, "ContestedTravel_SouthWest", -265, 275, -55, 305, COL.contested, 0.55)
-overlay(route, "ContestedTravel_East", 265, -232, 295, 275, COL.contested, 0.55)
-overlay(route, "ContestedTravel_SouthEast", 55, 275, 265, 305, COL.contested, 0.55)
--- text runs along the N-S legs (yaw 90 / -90) so it reads while travelling toward the market
-groundLabel(route, "MARKET ROAD — contested travel (future)", gAt(-280, 120, 90), 110, 22, Color3.fromRGB(120, 60, 10))
-groundLabel(route, "MARKET ROAD — contested travel (future)", gAt(280, 120, -90), 110, 22, Color3.fromRGB(120, 60, 10))
-groundLabel(route, "MARKET ROAD", gAt(-160, 290), 50, 20, Color3.fromRGB(120, 60, 10))
-groundLabel(route, "MARKET ROAD", gAt(160, 290), 50, 20, Color3.fromRGB(120, 60, 10))
+groundLabel(route, "MARKET APPROACH — contested (future)", gAt(-280, -287, 90), 100, 24, Color3.fromRGB(120, 60, 10))
+groundLabel(route, "MARKET APPROACH — contested (future)", gAt(280, -287, -90), 100, 24, Color3.fromRGB(120, 60, 10))
+groundLabel(route, "TO MARKET — contested (future)", gAt(0, -287, -90), 90, 20, Color3.fromRGB(120, 60, 10))
+groundLabel(route, "OUTER ROAD", gAt(-280, -110, 90), 60, 22)
+groundLabel(route, "OUTER ROAD", gAt(280, -110, -90), 60, 22)
+groundLabel(route, "OPEN CLEARING", gAt(-322, -320, 90), 30, 12)
+groundLabel(route, "OPEN CLEARING", gAt(322, -320, -90), 30, 12)
 groundLabel(route, "OPEN CLEARING", gAt(-322, -70), 36, 8)
 groundLabel(route, "OPEN CLEARING", gAt(322, -70), 36, 8)
-groundLabel(route, "OPEN CLEARING", gAt(-155, 268), 36, 7)
-groundLabel(route, "OPEN CLEARING", gAt(155, 268), 36, 7)
+-- south open field: broad traversal / future movement-testing space (no obstacles yet)
+flat(route, "OpenField_South", -110, 265, 110, 335, 0.3, COL.clearing)
+ridge(route, -55, 310)
+ridge(route, 55, 310)
+groundLabel(route, "OPEN FIELD — traversal / movement space (future)", gAt(0, 280), 120, 14)
 route.Parent = root
 task.wait()
 
@@ -353,10 +363,10 @@ end
 groundLabel(plaza, "SOCIAL MEETING SPACE", gAt(-40, 0), 30, 5)
 groundLabel(plaza, "SOCIAL MEETING SPACE", gAt(40, 0), 30, 5)
 -- direction signs at each plaza exit: raised above head height (camera-safe)
-label(plaza, "NORTH: CROP FARMS · ANIMAL FARM (locked)", Vector3.new(0, 20, -66), 40, 5, 1200)
-label(plaza, "WEST: SERVICE ROW · MARKET ROAD", Vector3.new(-66, 20, 0), 32, 5, 1200)
-label(plaza, "EAST: ARENA · MARKET ROAD", Vector3.new(66, 20, 0), 30, 5, 1200)
-label(plaza, "SOUTH: SELLING MARKET · SERVICES · ARENA", Vector3.new(0, 20, 66), 40, 5, 1200)
+label(plaza, "NORTH: CROP FARMS · SELLING MARKET · ANIMAL FARM (locked)", Vector3.new(0, 20, -66), 48, 6, 1200)
+label(plaza, "WEST: SERVICE ROW · OUTER ROAD", Vector3.new(-66, 20, 0), 32, 5, 1200)
+label(plaza, "EAST: ARENA · OUTER ROAD", Vector3.new(66, 20, 0), 30, 5, 1200)
+label(plaza, "SOUTH: SERVICES · ARENA · OPEN FIELD", Vector3.new(0, 20, 66), 40, 5, 1200)
 -- 8 spawns on a 32-stud ring, each facing outward
 local spawns = Instance.new("Folder")
 spawns.Name = "Spawns"
@@ -445,16 +455,35 @@ stall(service, "PetCollection", -110, 46, 34, 24, "S", COL.pet, "PET COLLECTION 
 stall(service, "FarmUpgrade", -220, 232, 34, 24, "N", COL.upgrade, "FARM EXPANSION / UPGRADES")
 stall(service, "AnimalShop", -165, 232, 34, 24, "N", COL.wall, "ANIMAL SHOP — LOCKED", true)
 stall(service, "BattleTokenShop", -110, 232, 34, 24, "N", COL.token, "BATTLE TOKEN SHOP (placeholder)")
-stall(service, "PetMerge", -235, 110, 34, 24, "E", COL.merge, "PET MERGE STATION")
-stall(service, "AnimalMerge", -235, 170, 34, 24, "E", COL.wall, "ANIMAL MERGE — LOCKED", true)
+stall(service, "PetMerge", -235, 110, 34, 24, "E", COL.merge, "PET MERGE STATION (shared)")
+stall(service, "AnimalMerge", -235, 170, 34, 24, "E", COL.wall, "ANIMAL MERGE STATION (shared) — LOCKED", true)
 label(service, "SERVICE ROW", Vector3.new(-135, 40, 140), 40, 8, 6000, Color3.fromRGB(40, 40, 60))
 task.wait()
-stall(service, "SellingMarket", 0, 290, 80, 50, "N", COL.sell, "SELLING MARKET")
-mk(service, "CargoDropOff_West", Vector3.new(15, 0.6, 30), CFrame.new(-47.5, 0.3, 290), COL.sell)
-mk(service, "CargoDropOff_East", Vector3.new(15, 0.6, 30), CFrame.new(47.5, 0.3, 290), COL.sell)
-groundLabel(service, "CARGO DROP-OFF", CFrame.new(-47.5, 0.9, 290) * CFrame.Angles(0, math.rad(90), 0), 26, 9)
-groundLabel(service, "CARGO DROP-OFF", CFrame.new(47.5, 0.9, 290) * CFrame.Angles(0, math.rad(-90), 0), 26, 9)
 service.Parent = root
+task.wait()
+
+------------------------------------------------------------------------------------------
+-- 5b. Market Square (north of the crop district, beside the locked Animal Farm gate)
+------------------------------------------------------------------------------------------
+local market = Instance.new("Model")
+market.Name = "MarketSquare"
+flat(market, "SquareGround", -295, -396, 295, -342, 0.35, COL.court)
+-- Two identical counters of the one Selling Market, mirrored so west and east farms are equally far.
+for _, side in ipairs({ -1, 1 }) do
+	local x = 80 * side
+	stall(market, side < 0 and "SellingMarket_West" or "SellingMarket_East", x, -371, 80, 32, "S", COL.sell, "SELLING MARKET")
+	mk(market, "CargoDropOff_Outer", Vector3.new(15, 0.6, 28), CFrame.new(x + 55 * side, 0.3, -371), COL.sell)
+	mk(market, "CargoDropOff_Inner", Vector3.new(15, 0.6, 28), CFrame.new(x - 52 * side, 0.3, -371), COL.sell)
+	groundLabel(market, "CARGO DROP-OFF", CFrame.new(x + 55 * side, 0.9, -371) * CFrame.Angles(0, math.rad(90), 0), 26, 12)
+	groundLabel(market, "CARGO DROP-OFF", CFrame.new(x - 52 * side, 0.9, -371) * CFrame.Angles(0, math.rad(90), 0), 26, 12)
+	groundLabel(market, "MARKET SQUARE", gAt(205 * side, -369), 60, 18)
+end
+-- Boundary fence behind the north crop row: the square is entered only through the contested
+-- central corridor or the two outer approaches, never by cutting between crop lots.
+mk(market, "BoundaryFence_W", Vector3.new(214, 8, 1), CFrame.new(-127, 4, -340), COL.post)
+mk(market, "BoundaryFence_E", Vector3.new(214, 8, 1), CFrame.new(127, 4, -340), COL.post)
+label(market, "MARKET SQUARE — SELL HERE", Vector3.new(0, 34, -371), 48, 8, 6000, Color3.fromRGB(110, 85, 10))
+market.Parent = root
 task.wait()
 
 ------------------------------------------------------------------------------------------
@@ -509,12 +538,16 @@ local safe = Instance.new("Model")
 safe.Name = "SafeZones_PROVISIONAL"
 overlay(safe, "Safe_Plaza", -80, -80, 80, 80, COL.safe, 0.7)
 overlay(safe, "Safe_ServiceRow", -255, 22, -22, 255, COL.safe, 0.7)
-overlay(safe, "Safe_Boulevard_Market", -22, 80, 22, 318, COL.safe, 0.7)
+overlay(safe, "Safe_Boulevard", -22, 80, 22, 265, COL.safe, 0.7)
+overlay(safe, "Safe_MarketPocket_W", -150, -396, -18, -346, COL.safe, 0.7)
+overlay(safe, "Safe_MarketPocket_E", 18, -396, 150, -346, COL.safe, 0.7)
 overlay(safe, "Safe_ArenaForecourt", 22, 22, 98, 255, COL.safe, 0.7)
 groundLabel(safe, "SAFE ZONE (provisional)", gAt(-40, -60), 34, 5, Color3.fromRGB(20, 90, 40))
 groundLabel(safe, "SAFE ZONE (provisional)", gAt(-140, 85), 40, 6, Color3.fromRGB(20, 90, 40))
 groundLabel(safe, "SAFE (provisional)", gAt(0, 248, 90), 24, 5, Color3.fromRGB(20, 90, 40))
 groundLabel(safe, "SAFE ZONE (provisional)", gAt(58, 240), 40, 6, Color3.fromRGB(20, 90, 40))
+groundLabel(safe, "SAFE (provisional)", gAt(-80, -393), 40, 5, Color3.fromRGB(20, 90, 40))
+groundLabel(safe, "SAFE (provisional)", gAt(80, -393), 40, 5, Color3.fromRGB(20, 90, 40))
 safe.Parent = root
 
 local count = 0

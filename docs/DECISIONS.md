@@ -124,6 +124,6 @@ Recorded 2026-12-14 by session S1-main-opus. These are labelled assumptions, not
 
 - **A-S1-01:** 8 players per server, so 8 Crop lots and 8 Animal lots (one each per player).
 - **A-S1-02:** Crop lot 100×106 (60×60 starter; T1 = two 20×60 strips; T2 = 100×40); Animal lot 150×146 (90×80 starter; T1 = two 30×80; T2 = 150×60). Expansion tiers are footprints only; level/Coin gates remain open.
-- **A-S1-03:** Animal Shop and Animal Merge placed in the central Service Row (per MAP_SPEC D), with a reserved per-lot merge pad as well; which one is used is a later-stage decision.
-- **A-S1-04:** Selling Market at the south end of the boulevard; contested Market Road loops around the outside. The shortest farm→market walk currently goes through the safe plaza, so cargo-skirmish exposure depends on future safe-zone/cargo rules (open decision).
-- **A-S1-05:** Safe-zone footprints: plaza, Service Row, boulevard/market, arena forecourt (visual only).
+- **A-S1-03:** Animal Shop and the shared Animal Merge Station sit in the central Service Row (per MAP_SPEC D); each Animal plot also reserves a personal merge pad (per MAP_SPEC C). Both are labelled as such; which one is used is a later-stage decision.
+- **A-S1-04 (revised v1.3):** Selling Market moved to a Market Square north of the crop district, beside the locked Animal Farm gate, with two mirrored counters. Every farm→market path crosses a contested approach and none passes through the safe plaza; trips are 12–18 s. This departs from the illustrative MAP_SPEC §3 diagram (market south of the Service Row), which the spec says is an example, not a mandated layout. Superseded: v1.2 south market + Market Road loop, where the shortest cargo path ran through the safe plaza.
+- **A-S1-05:** Safe-zone footprints: plaza, Service Row, boulevard, arena forecourt, the two market-counter pockets (visual only).

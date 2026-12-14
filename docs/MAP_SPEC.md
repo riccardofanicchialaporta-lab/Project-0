@@ -169,20 +169,21 @@ Before asking for approval, provide:
 
 ## 8. Implemented Stage 1 greybox — provisional layout and dimensions (awaiting user approval)
 
-Built 2026-12-14 in Studio place "Project 0" (placeId 112854852280222) as `Workspace.NightgardenMap`, by the reproducible generator `tools/stage1_greybox/build_greybox.luau` (v1.2). **Every value below is a provisional Claude choice** made where this spec leaves dimensions open; none is approved until the user approves the greybox. Units: studs (default walk speed 16 studs/s). North = −Z. Views: `docs/stage1_views/`.
+Built 2026-12-14 in Studio place "Project 0" (placeId 112854852280222) as `Workspace.NightgardenMap`, by the reproducible generator `tools/stage1_greybox/build_greybox.luau` (v1.3, revised the same day to fix the concerns raised at the first presentation). **Every value below is a provisional Claude choice** made where this spec leaves dimensions open; none is approved until the user approves the greybox. Units: studs (default walk speed 16 studs/s). North = −Z. Views: `docs/stage1_views/`.
 
 | Zone | Position / size (provisional) | Contents |
 |---|---|---|
 | Central plaza (A) | 140×140 at origin | Landmark tower 10×40 + beacon; 8 spawns (6×6) on a 32-stud ring facing outward; tutorial, leaderboard, notices, social boards; social meeting space; direction signs at each exit |
 | Crop Farm district (B) | 8 lots on Farm Row (z −232..−208), lot centres x −184/−70/70/184, 4 north + 4 south | Each lot 100×106: 6-stud apron, 60×60 starter, T1 = two 20×60 side strips, T2 = 100×40 back strip (all LOCKED placeholders), gate, visitor access pad |
 | Animal Farm district (C) | Walled x ±345, z −398..−722; locked gate at (0, −398) | 8 lots 150×146: 90×80 starter, T1 = two 30×80 strips, T2 = 150×60; per lot 3 pens, production lane, collect / placement / merge pads, storage shed, visitor pad |
-| Service Row (D) | Court x −255..−22, z 22..255 | Seed, Egg/Pet, Pet Collection, Farm Expansion/Upgrade, Animal Shop (LOCKED), Battle Token Shop (placeholder), Pet Merge, Animal Merge (LOCKED) — open-front stalls with reserved service pads |
-| Selling Market (D) | 80×50 at (0, 290), end of South Boulevard | Cargo drop-offs on both sides, where Market Road arrives |
+| Service Row (D) | Court x −255..−22, z 22..255 | Seed, Egg/Pet, Pet Collection, Farm Expansion/Upgrade, Animal Shop (LOCKED), Battle Token Shop (placeholder), Pet Merge Station (shared), Animal Merge Station (shared, LOCKED) — open-front stalls with reserved service pads |
+| Selling Market (D) — Market Square | Square x ±295, z −396..−342: north of the crop district, beside the locked Animal Farm gate | One market with two mirrored counters (80×32 at x ±80), four cargo drop-offs, safe pockets around the counters; an 8-stud boundary fence behind the north crop row so the square is entered only through the approaches |
 | Arena district (E) | x 22..255, z 22..255 | Casual / Team-Custom / Ranked queue pads; walled arena 140×180 with Casual + Ranked doors, waiting and party areas, 88×136 match floor with boundary, spectator stand, north exit |
-| Farm-to-Market route (F) | Market Road U: legs at x ±280 from Farm Row to z 290, then in to the market | Orange "contested travel (future)" overlays, 4 open clearings with low ridges (3 studs) |
-| Safe-zone footprints | Plaza, Service Row, Boulevard/Market, Arena forecourt | Translucent green overlays, visual only, no logic |
+| Farm-to-Market route (F) | Three contested approaches from Farm Row to the square: central corridor (x ±20) and outer legs (x ±265..295), z −342..−232 | Orange "contested (future)" overlays, open clearings with low ridges beside the outer legs. Neutral Outer Roads link Farm Row to the West/East roads; a south Open Field (220×70, two ridges) reserves traversal/movement space |
+| Safe-zone footprints | Plaza, Service Row, Boulevard, Arena forecourt, two market-counter pockets | Translucent green overlays, visual only, no logic |
 
-- **Server plot count assumption:** 8 players/server → 8 Crop lots + 8 Animal lots (one each). `Players.MaxPlayers` (currently 60) is not changed in Stage 1.
+- **Server plot count assumption:** 8 players/server → 8 Crop lots + 8 Animal lots (one each). `Players.MaxPlayers` is read-only to scripts and is still 60; the user must set Max Players to 8 in Studio Game Settings (see PROJECT_STATUS).
 - **Extents:** ~694 × 1059 studs, max structure height 47.
-- **Walk times (shortest path, 16 studs/s):** spawn → nearest crop plot ≈ 10 s; farthest crop plot → market ≈ 603 studs / 38 s; nearest ≈ 466 studs / 29 s.
-- **Label convention:** area labels are painted on the ground so they never block the camera; plot ground labels read from the plot's own road (south-row text appears upside-down in a north-up top-down view by design). Billboard labels sit high (y 18–54).
+- **Walk times (pathfinding, 16 studs/s):** every crop plot → nearest market counter 198–289 studs / 12–18 s (v1.2: 29–38 s); spawn → market 376 studs / 23.5 s. Every farm→market path crosses a contested approach and none passes through the safe plaza (verified for all 8 plots).
+- **Merge areas:** Pet Merge and Animal Merge stations in the Service Row are the shared stations; each Animal plot also reserves a personal merge pad. Which one is used (or both) is a later-stage decision.
+- **Label convention:** area labels are painted on the ground so they never block the camera, enlarged in v1.3 (expansion labels run along their strips); plot ground labels read from the plot's own road (south-row text appears upside-down in a north-up top-down view by design). Billboard labels sit high (y 18–54).
