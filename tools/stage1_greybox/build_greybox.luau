@@ -17,6 +17,9 @@ local root = Instance.new("Folder")
 root.Name = MAP
 root:SetAttribute("Stage", "1-greybox")
 root:SetAttribute("GeneratorVersion", "1.4")
+-- Place setting (user request 2026-12-14, D-061): faster base walk speed. Provisional; the
+-- Stage 12 movement system owns final tuning. Roblox default is 16.
+game:GetService("StarterPlayer").CharacterWalkSpeed = 24
 root:SetAttribute("ProvisionalServerSize", 8)
 root.Parent = workspace
 

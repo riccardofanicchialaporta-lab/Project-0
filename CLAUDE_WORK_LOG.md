@@ -170,3 +170,14 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
   - Push to GitHub blocked (no credentials on this Mac).
 - **Approval:** Stage 1 still awaiting user approval. ForgeGUI credits spent: 0.
 - **Rollback:** `git revert` this commit. In Studio, rerun the v1.3 generator from commit 29c70ce, or restore place version 9.
+
+### 2026-12-14T18:35:56+01:00 [Europe/Rome] — CHANGE + APPROVAL — faster walk speed; Stage 1 approved (session S1-props-opus)
+
+- **Request:** user asked for faster player movement, called the map "a working prototype" they like, and asked to start Stage 3.
+- **Change:**
+  - StarterPlayer.CharacterWalkSpeed raised from 16 to 24 in Studio. The same line was added to the generator so rebuilds keep it.
+  - Recorded as D-061 (provisional; Stage 12 owns final tuning). Stage 1 approval recorded as D-062.
+- **Test:** a client playtest read Humanoid.WalkSpeed = 24 and measured about 21 studs/s over a 60-stud MoveTo, including acceleration. The playtest was stopped and the place saved as version 12 (not published). A playtest already running in Studio was stopped first so the setting could be saved.
+- **Files:** `tools/stage1_greybox/build_greybox.luau`, `docs/DECISIONS.md`, `docs/PROJECT_STATUS.md`, `CLAUDE_WORK_LOG.md`.
+- **Next:** the user asked for Stage 3. The roadmap requires Stage 2 (player data and persistence) first, and Stage 3's exit test depends on it. The user has been asked to choose; no gameplay code written yet.
+- **Rollback:** set CharacterWalkSpeed back to 16 and revert this commit.
