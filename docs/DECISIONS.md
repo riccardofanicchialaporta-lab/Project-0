@@ -117,3 +117,13 @@ See `.claude/rules/single-chat-pro-adaptive-effort.md` and `docs/WORK_COORDINATI
 ## Shared-session and high-impact verification rules
 
 Before each task and before committing, inspect `CLAUDE_WORK_LOG.md`, `docs/ACTIVE_WORK.md`, Git status/diffs/recent commits/remotes, and remote updates when available to see what the other Claude has done. Never overwrite another session's uncommitted work. Important changes require an additional independent verification pass. All durable work history goes in the single root `CLAUDE_WORK_LOG.md`, with exact timestamps; do not create one log file per task.
+
+## Stage 1 provisional map assumptions (Claude choices, pending user approval of the greybox)
+
+Recorded 2026-12-14 by session S1-main-opus. These are labelled assumptions, not approved decisions; they become approved only if the user approves the Stage 1 greybox.
+
+- **A-S1-01:** 8 players per server, so 8 Crop lots and 8 Animal lots (one each per player).
+- **A-S1-02:** Crop lot 100×106 (60×60 starter; T1 = two 20×60 strips; T2 = 100×40); Animal lot 150×146 (90×80 starter; T1 = two 30×80; T2 = 150×60). Expansion tiers are footprints only; level/Coin gates remain open.
+- **A-S1-03:** Animal Shop and Animal Merge placed in the central Service Row (per MAP_SPEC D), with a reserved per-lot merge pad as well; which one is used is a later-stage decision.
+- **A-S1-04:** Selling Market at the south end of the boulevard; contested Market Road loops around the outside. The shortest farm→market walk currently goes through the safe plaza, so cargo-skirmish exposure depends on future safe-zone/cargo rules (open decision).
+- **A-S1-05:** Safe-zone footprints: plaza, Service Row, boulevard/market, arena forecourt (visual only).

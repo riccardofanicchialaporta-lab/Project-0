@@ -6,7 +6,7 @@ This is the single shared register of work currently in progress across Claude s
 
 | Session label | Started (ISO-8601 with offset) | Status | Branch/worktree | Task scope | Intended files | Last update |
 |---|---|---|---|---|---|---|
-| None recorded in this documentation package | — | Unknown until runtime preflight | — | — | — | — |
+| S1-main-opus | 2026-12-14T17:21:48+01:00 | COMPLETED — Stage 1 built/tested, awaiting user approval | main (this working tree) | Stage 1 greybox map in Studio place "Project 0" (112854852280222) | tools/stage1_greybox/build_greybox.luau, docs/MAP_SPEC.md, docs/PROJECT_STATUS.md, docs/DECISIONS.md, docs/ACTIVE_WORK.md, CLAUDE_WORK_LOG.md; Studio Workspace.NightgardenMap | 2026-12-14T17:40:35+01:00 |
 
 **Important:** This empty package snapshot does not prove that no other Claude is currently working. Every new session must inspect the actual shared repository, Git state, remote, file modifications, and latest `CLAUDE_WORK_LOG.md` entries before editing.
 

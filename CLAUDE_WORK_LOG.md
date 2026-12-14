@@ -19,3 +19,42 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 - **Approval/stage:** Existing Stage 1 greybox map remains the only authorized implementation task. No gameplay system was started. No ForgeGUI assets were generated and no ForgeGUI credits were spent.
 - **Git checkpoint:** None created; this was a ZIP documentation package without verified Git metadata.
 - **Rollback:** Restore the original ZIP or revert the documentation/configuration changes listed above. Do not roll back independent changes made by another Claude after this package is opened.
+
+### 2026-12-14T17:05:03+01:00 [Europe/Rome] — CHANGE — Roblox Studio MCP server registered (environment setup)
+
+- **Session/source:** Claude Code main session (Opus), at the user's request (pasted MCP config).
+- **Files created:** `.mcp.json` (project-scoped MCP config registering `Roblox_Studio` → `/Applications/RobloxStudio.app/Contents/MacOS/StudioMCP`).
+- **Reason:** Give Claude Code a Studio editing path, the preflight requirement for starting Stage 1.
+- **Prior state:** No project MCP config; no verified Studio connection.
+- **Tests/results:** JSON validated. A manual stdio `initialize` probe of StudioMCP returned `serverInfo: RobloxStudio 1.0.0` (handshake OK). The proxy logged `WS host connection error: Connection refused`: Studio (PID running) was not yet accepting MCP connections at probe time. Studio tools have not been exercised from a Claude Code session yet.
+- **Known issues:** Claude Code loads `.mcp.json` only at session start and asks for approval; the Studio side may need its MCP server option enabled and a place open.
+- **Approval/stage:** Stage 1 not started; no map edits; ForgeGUI credits spent: 0.
+- **Git checkpoint:** Uncommitted.
+- **Rollback:** Delete `.mcp.json`.
+
+### 2026-12-14T17:08:25+01:00 [Europe/Rome] — VERIFICATION — Roblox Studio MCP end-to-end (corrects previous entry)
+
+- **Correction:** The earlier "Connection refused" did not mean Studio was misconfigured. StudioMCP hosts the local socket (localhost:13469) and Studio connects to it every ~3 s; the earlier probes ended too quickly. The "Enable Studio as MCP server" setting was already on.
+- **Tests/results (read-only, via stdio probe):** `get_studio_state` → Edit mode, Edit DataModel, 412MB (isError false). `execute_luau` (datamodel_type Edit, read-only) → place "Place3", PlaceId 112854852280222, Workspace = Terrain, SpawnLocation, Baseplate, Camera. Nothing was modified or saved.
+- **Not yet verified:** Tools invoked from inside a Claude Code session (needs a restart to load `.mcp.json`); screen_capture; playtest tools. Whether Place3 is the authoritative Nightgarden place is unconfirmed.
+- **ForgeGUI credits spent:** 0. **Git:** uncommitted.
+
+### 2026-12-14T17:21:48+01:00 [Europe/Rome] — START — Stage 1 full-world greybox map (session S1-main-opus)
+
+- **Session/source:** Claude Code main session (Opus 5.5), desktop app, branch `main`, working tree `/Users/riccardofanicchialaporta/Desktop/Project 0`.
+- **Preflight findings:** Git repo present; 1 commit (`e8b753a`); uncommitted: `CLAUDE_WORK_LOG.md` (previous session's two entries) and untracked `.mcp.json` (previous session). Remote `origin` = GitHub Project-0; `git fetch` FAILED (no GitHub credentials in this shell: "could not read Username"), so remote commits by another Claude cannot be seen from here. `docs/ACTIVE_WORK.md` lists no active session. No START-without-COMPLETE entries in this log. `CLAUDE_CODE_EFFORT_LEVEL` unset; `.claude/settings.json` model = opus.
+- **Roblox access:** Roblox Studio MCP connected inside this session. `list_roblox_studios` → one Studio, place "Project 0", placeId 112854852280222, universeId 10787548627, cloud-persisted, Edit mode. Read-only inspection: Workspace = Terrain, Baseplate (2048x16x2048), SpawnLocation, Camera; ServerScriptService/ReplicatedStorage/StarterGui/ServerStorage empty; Players.MaxPlayers 60. Treated as the authoritative place (user identified it as "Project 0").
+- **Scope:** Stage 1 greybox only (MAP_SPEC.md). Intended files: `tools/stage1_greybox/build_greybox.luau` (new, reproducible map generator), `docs/MAP_SPEC.md` (append provisional layout section), `docs/PROJECT_STATUS.md`, `docs/ACTIVE_WORK.md`, `docs/DECISIONS.md` (assumptions only), this log. Studio: new `Workspace.NightgardenMap` folder; existing SpawnLocation reused/moved.
+- **ForgeGUI:** connected per user, NOT used. Credits spent: 0.
+
+### 2026-12-14T17:40:35+01:00 [Europe/Rome] — CHANGE + VERIFICATION + COMPLETE — Stage 1 greybox map built and tested (session S1-main-opus)
+
+- **What changed (Studio):** Created `Workspace.NightgardenMap` in place "Project 0" (112854852280222): central plaza with 8 spawns, 8 Crop lots with T1/T2 expansion footprints, walled locked Animal Farm district with 8 lots (pens/production/collect/placement/merge/storage reserved), Service Row (Seed, Egg/Pet, Pet Collection, Upgrade, Animal Shop LOCKED, Battle Token placeholder, Pet Merge, Animal Merge LOCKED), Selling Market with cargo drop-offs, Arena district (Casual/Team/Ranked queues, waiting/party areas, match floor, spectators), Farm-to-Market road with contested overlays and clearings, provisional safe-zone overlays, visitor access pads. 685 anchored parts, 0 scripts. The default SpawnLocation was reused as PlazaSpawn_1; Baseplate untouched. Place saved to Roblox as version 8 (save only, not published).
+- **Files created:** `tools/stage1_greybox/build_greybox.luau` (v1.2 idempotent generator), `docs/stage1_views/01..07*.jpg` (top-down and ground views).
+- **Files modified:** `docs/MAP_SPEC.md` (appended §8 provisional layout), `docs/PROJECT_STATUS.md` (status, preflight, tests, checklist), `docs/DECISIONS.md` (provisional assumptions A-S1-01..05), `docs/ACTIVE_WORK.md` (session closed), this log. `.mcp.json` (from the earlier session) committed with this checkpoint.
+- **Iterations:** v1.0 build; v1.1 replaced head-height billboards that blocked the playtest camera with ground-painted labels; v1.2 fixed ground text rotated 90°. Final state rebuilt from the v1.2 file for exact parity.
+- **Tests (actual):** Pathfinding from spawn 30/30 (pre-fix run) and 17/17 after final rebuild; locked Animal Farm negative test = NoPath (correct); overlap scan clean except intended gate/road; spawns 8, min spacing 24.5, none obstructed; 0 unanchored/0 scripts/0 below ground; single-client playtest navigated to Crop Plot 08 and Arena floor. Walk farm→market 29–38 s.
+- **Not tested / known issues:** No multi-client playtest (geometric check only). Mobile/console camera not tested. Small ground labels are hard to read at oblique angles. Shortest farm→market path bypasses the contested Market Road (design concern, open decision). MaxPlayers remains 60 vs. 8-plot assumption.
+- **Approval:** Stage 1 implemented/tested — AWAITING USER APPROVAL. Stage 2 not started. ForgeGUI credits spent: 0.
+- **Git checkpoint:** commit following this entry ("Stage 1 greybox map").
+- **Rollback:** Studio: delete `Workspace.NightgardenMap` or restore place version 7 from version history. Repo: `git revert` the Stage 1 commit.
