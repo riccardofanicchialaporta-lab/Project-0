@@ -350,3 +350,8 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 - **ForgeGUI credits:** 0.
 - **Approval:** Stages 2, 8, 9 and map v2.1 await user approval. Stage 10 is not started.
 - **Rollback:** git revert this commit. In Studio, re-run the previous generator from git history, then re-sync the scripts from the previous commit.
+
+### 2026-12-15T07:53:21+01:00 [Europe/Rome] — START — Pet slots: 4 shared slots, 5th slot reserved for Robux, free swapping (session S9-slots-opus)
+- **Reason:** user decision 2026-12-15 on the open slot-swap question: a cap of 4 equipped pets shared by Guardians and farming (Worker) pets; a 5th slot bought with Robux; players may swap any pet at any time (no cooldown). Recorded as D-073.
+- **Scope:** Config.PetSlots 3 → 4; a saved, server-granted extra-slot field (0–1) so the 5th slot is ready; equip limit and HUD use the player's own slot count. The Robux purchase itself (MarketplaceService) is Stage 24 and is not built now.
+- **Intended files:** src/shared/Gameplay/Config.luau, src/server/Gameplay/Data/PlayerDataBridge.luau, src/server/Gameplay/Pets/Pets.luau, src/server/Gameplay/GameplayService.server.luau, docs (DECISIONS, PROJECT_STATUS, ACTIVE_WORK, systems/Pets/CLAUDE.md, GAME_DESIGN 6.7).
