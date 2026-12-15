@@ -175,7 +175,7 @@ local function snapshot(player: Player): { [string]: any }?
 		readOnly = Bridge.IsReadOnly(player),
 		persistent = Bridge.IsPersistent(),
 		pets = Pets.Snapshot(player),
-		petSlots = Config.PetSlots,
+		petSlots = Bridge.PetSlots(profile),
 		equippedCount = #profile.pets.equipped,
 		maxPets = Config.MaxPets,
 		workerEffects = WorkerEffects.Describe(WorkerEffects.For(player)),

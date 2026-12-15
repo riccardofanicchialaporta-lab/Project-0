@@ -177,8 +177,9 @@ function Pets.Equip(player: Player, petId: any): Result
 	if isEquipped(pets, petId) then
 		return fail("already", "That pet is already equipped.")
 	end
-	if #pets.equipped >= Config.PetSlots then
-		return fail("slots", string.format("All %d pet slots are full. Unequip a pet first.", Config.PetSlots))
+	local slots = Bridge.PetSlots(profile :: Bridge.Profile)
+	if #pets.equipped >= slots then
+		return fail("slots", string.format("All %d pet slots are full. Unequip a pet first.", slots))
 	end
 	table.insert(pets.equipped, petId)
 	Bridge.MarkDirty(player)

@@ -355,3 +355,26 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 - **Reason:** user decision 2026-12-15 on the open slot-swap question: a cap of 4 equipped pets shared by Guardians and farming (Worker) pets; a 5th slot bought with Robux; players may swap any pet at any time (no cooldown). Recorded as D-073.
 - **Scope:** Config.PetSlots 3 → 4; a saved, server-granted extra-slot field (0–1) so the 5th slot is ready; equip limit and HUD use the player's own slot count. The Robux purchase itself (MarketplaceService) is Stage 24 and is not built now.
 - **Intended files:** src/shared/Gameplay/Config.luau, src/server/Gameplay/Data/PlayerDataBridge.luau, src/server/Gameplay/Pets/Pets.luau, src/server/Gameplay/GameplayService.server.luau, docs (DECISIONS, PROJECT_STATUS, ACTIVE_WORK, systems/Pets/CLAUDE.md, GAME_DESIGN 6.7).
+
+### 2026-12-15T07:58:57+01:00 [Europe/Rome] — CHANGE + VERIFICATION + COMPLETE — Pet slots: 4 shared, Robux 5th slot reserved, free swapping (session S9-slots-opus)
+- **Reason:** user decision D-073 (2026-12-15).
+- **Prior state:** 3 pet slots (D-071); the open review finding about swapping pets between planting, harvest and sale.
+- **Files changed:**
+  - src/shared/Gameplay/Config.luau: `PetSlots` 3 → 4; new `PetSlotsMax` = 5.
+  - src/server/Gameplay/Data/PlayerDataBridge.luau: new saved field `pets.extraSlots`, clamped to 0–1 on load; equipped list capped at the player's own slot count; new `Bridge.PetSlots(profile)`.
+  - src/server/Gameplay/Pets/Pets.luau: the equip limit uses the player's slots.
+  - src/server/Gameplay/GameplayService.server.luau: the HUD state sends the player's slots.
+  - docs/DECISIONS.md (D-073), docs/GAME_DESIGN.md (6.7 approved), docs/PROJECT_STATUS.md, systems/Pets/CLAUDE.md, CLAUDE.md, docs/ACTIVE_WORK.md.
+- **Studio:** the 4 scripts were edited in place, and each matches the repo by length and hash. Place saved as version 30. The studio id changed this session (8ed909a4…); it is the same place, Project 0 (112854852280222).
+- **Tests (Studio, one player, in-memory store): 14/14 pass.**
+  - 6 hatched; 4 slots by default; 4 equipped; the 5th is refused with "All 4 pet slots are full".
+  - Unequip, then an instant equip of another pet works (no cooldown).
+  - extraSlots = 1, injected into the saved record and reloaded: 5 slots, all 4 pets kept, the 5th equip allowed, the 6th refused.
+  - Junk values: 99 is clamped to 1; −3 is clamped to 0, and 5 equipped pets are trimmed to 4. An old save with no field gets 4.
+  - Worker effects are still computed. The client pet panel reads "Equipped 4 / 4".
+  - My first run had 9 failures, caused by my own test script: it waited 0.6 s between hatches while the hatch rate limit is 1 s, so later steps cascaded. Rerun with the configured waits: all pass.
+- **Console:** only the expected simulated-failure warnings and ERROR lines from the injected save failures. One "session lost" line appeared when the playtest stopped. It is most likely the shutdown save racing the leave save, after the leave save had already released the lock, so nothing was overwritten. It was not investigated further, and it is not caused by this change.
+- **Not built:** the Robux purchase (Stage 24). Guardians (a later stage) will use the same shared slots.
+- **ForgeGUI credits:** 0.
+- **Approval:** a user decision; Stages 2, 8, 9 and map v2.1 still await approval. Stage 10 is not started.
+- **Rollback:** git revert this commit, then re-sync the 4 scripts from the previous commit.

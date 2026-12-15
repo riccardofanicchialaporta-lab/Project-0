@@ -32,7 +32,10 @@ export type PetsData = {
 	version: number,
 	nextId: number, -- pet ids are "1", "2", ... and are never reused
 	owned: { [string]: Pet },
-	equipped: { string }, -- pet ids, at most Config.PetSlots, no repeats
+	equipped: { string }, -- pet ids, at most Bridge.PetSlots(profile), no repeats
+	-- extra pet slots the player owns beyond Config.PetSlots (0 or 1: the Robux slot, D-073).
+	-- Only the server grants it (Stage 24 purchase); never set from a client request.
+	extraSlots: number,
 	-- pets of a species this server version doesn't know (added by a newer update): kept
 	-- untouched and saved back, so hopping to an older server never deletes them
 	unknown: { [string]: any },
@@ -139,7 +142,7 @@ local function normalizeProgression(raw: any): ProgressionData
 end
 
 local function normalizePets(raw: any): PetsData
-	local d: PetsData = { version = 1, nextId = 1, owned = {}, equipped = {}, unknown = {} }
+	local d: PetsData = { version = 1, nextId = 1, owned = {}, equipped = {}, unknown = {}, extraSlots = 0 }
 	if type(raw) ~= "table" then
 		return d
 	end
@@ -182,10 +185,12 @@ local function normalizePets(raw: any): PetsData
 			end
 		end
 	end
+	d.extraSlots = int(raw.extraSlots, 0, Config.PetSlotsMax - Config.PetSlots, 0)
+	local slots = Config.PetSlots + d.extraSlots
 	if type(raw.equipped) == "table" then
 		local seen = {}
 		for _, id in ipairs(raw.equipped) do
-			if type(id) == "string" and d.owned[id] and not seen[id] and #d.equipped < Config.PetSlots then
+			if type(id) == "string" and d.owned[id] and not seen[id] and #d.equipped < slots then
 				seen[id] = true
 				table.insert(d.equipped, id)
 			end
@@ -206,6 +211,12 @@ ProfileStore.BeforeSave = function(_player: Player, data: { [string]: any })
 	if type(data.farming) == "table" then
 		data.farming.lastSeenAt = Clock.Now()
 	end
+end
+
+-- How many pets this player can have out at once: the shared base slots plus any slot
+-- they bought (D-073).
+function Bridge.PetSlots(profile: Profile): number
+	return Config.PetSlots + profile.pets.extraSlots
 end
 
 function Bridge.IsPersistent(): boolean

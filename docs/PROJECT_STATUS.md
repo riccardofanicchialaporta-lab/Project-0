@@ -74,7 +74,7 @@ See `DECISIONS.md` and Section 18 of `GAME_DESIGN.md`. Most important:
 - Whether Robux-purchased animals are exempt from permanent animal theft.
 - Exact raid/protection cooldowns and loss caps.
 - Guardian defense probability/effect model and external helper rules.
-- Pet slot configuration and Harvester's effect on Animal Farm collection.
+- Harvester slot behaviour (base slot rule settled by D-073) and Harvester's effect on Animal Farm collection.
 - Exact combat controls and battle pet/avatar interaction.
 - Exact health regeneration delay/rates and Ranked queue health requirement.
 - Exact Battle Recovery and Raid Recovery cooldown durations.
@@ -233,7 +233,7 @@ Tests (Studio, mock store): 21 checks, all pass. They cover:
 All 17 Studio scripts match the repo. Place saved as version 26.
 
 **Open, needs the user's decision:**
-- **Slot swapping (review finding 1):** growth, size and mutation are fixed at planting, yield at harvest and sell at sale. A player can swap pets between those moments and get all five effects from 3 slots. The options are to accept it, add an equip cooldown, or fix yield on the crop at planting.
+- **Slot swapping (review finding 1):** growth, size and mutation are fixed at planting, yield at harvest and sell at sale. A player can swap pets between those moments and get all five effects from 3 slots. **Resolved 2026-12-15 (D-073):** the user chose free swapping with no cooldown; slots are now 4 shared plus a Robux 5th.
 - Not fixed (low risk, noted): there is no per-profile save lock, so overlapping saves can land out of order (autosave corrects it within 60 s). Pets over the cap are dropped in arbitrary order; that can't happen until merging or rewards exist.
 
 ## Stage 2 finish, map v2.0, Stages 8–9 (2026-12-14T22:37:46+01:00, session S2-8-9-map-opus) — implemented and tested, awaiting user approval
@@ -255,7 +255,7 @@ All 17 Studio scripts match the repo. Place saved as version 26.
 **Stage 8 (eggs and pets):**
 - The Meadow Egg costs 150 Coins and is bought and hatched with a prompt at the Egg / Pet Shop. An odds board sits above the counter.
 - Pet panel (Pets button, or the prompt at Pet Collection): list, Equip/Unequip, Lock.
-- 3 slots, max 100 pets. Equipped pets follow the player as labelled placeholder balls.
+- 4 slots shared by every role, plus 1 slot that can be bought with Robux later (saved field `pets.extraSlots`; purchase in Stage 24), max 100 pets (D-073). Equipped pets follow the player as labelled placeholder balls.
 - Five placeholder pets (D-071).
 
 **Stage 9 (Worker effects):**

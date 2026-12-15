@@ -256,7 +256,9 @@ A rare Phantom Fox (working name) can anonymize a Raider's identity in public ra
 
 ## 6.7 Pet slots
 
-A limited active pet loadout is intended. Three initial slots were suggested (two general/farming specialists and one defense/raiding specialist), but the exact slot taxonomy and whether additional Harvester slots exist are **open decisions**. Do not lock this architecture before review.
+**Approved (D-073, 2026-12-15):** a player can have **4 pets out at once**, and the cap is **shared by every role** (Worker, Guardian, Raider, Harvester): there are no role-specific slots. **One extra slot can be bought with Robux** (5 at most; the purchase is built in Stage 24 with the rest of monetization). Players can **swap any pet at any time**, with no equip cooldown. Whether Harvester pets ever get extra slots of their own is still open.
+
+*Superseded suggestion:* three initial slots (two general/farming specialists and one defense/raiding specialist).
 
 # 7. Raiding and farm defense
 

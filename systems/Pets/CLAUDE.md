@@ -30,8 +30,14 @@ The exact duplicate recipe, compatibility rules, merge costs, per-level values, 
 ## Implementation notes — Stages 8–9 (2026-12-14, placeholder values, D-071)
 
 - Code: `src/server/Gameplay/Pets/Pets.luau` (hatch, equip/unequip, lock, followers, snapshot) and `Pets/WorkerEffects.luau` (pure `Compute` plus `For(player)`). Data: the `pets` section of the player profile (`{version, nextId, owned = {[id] = {species, level, locked, obtainedAt}}, equipped = {ids}}`), cleaned on every load by `normalizePets` in `PlayerDataBridge`. Schema v2 added it (migration in `Data/Schema.luau`).
-- Catalogue in `src/shared/Gameplay/Config.luau`: `Pets`, `Eggs`, `PetRarities`, `PetSlots`, `MaxPets`, `WorkerCaps`, `WorkerDiminishing`. Every number is a placeholder.
+- Catalogue in `src/shared/Gameplay/Config.luau`: `Pets`, `Eggs`, `PetRarities`, `PetSlots` (4, shared by every role, D-073), `PetSlotsMax` (5 with the Robux slot), `MaxPets`, `WorkerCaps`, `WorkerDiminishing`. Every number is a placeholder.
 - Eggs cost Coins only; the roll is server-side; odds are shown at the Egg / Pet Shop before buying and in the pet panel. Charge, roll and grant happen with no yield in between.
 - Only the Worker role exists so far. Guardian/Raider/Harvester, pet levels (field exists, always 1), merging (Stage 10) and Battle Pets are not built.
 - The lock flag is saved and shown; it starts protecting pets once merging exists.
 - Followers are welded placeholder balls with name labels (no animation).
+
+## Pet slots (D-073)
+
+- Base slots `Config.PetSlots` = 4, shared by Workers, Guardians and every later role. No per-role slots.
+- The bought slot is `pets.extraSlots` (0–1) in saved data, read through `Bridge.PetSlots(profile)`. Only the server may set it, from a verified Robux purchase (Stage 24). Never accept it from a client request.
+- No equip cooldown: swapping at any time is intended.

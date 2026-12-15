@@ -201,9 +201,12 @@ Config.Eggs = {
 } :: { [string]: EggDef }
 Config.FirstEgg = "MeadowEgg"
 
--- Pet slots: how many pets can be equipped at once. GDD 6.7 leaves the slot taxonomy open,
--- so this is a single provisional number.
-Config.PetSlots = 3
+-- Pet slots (D-073): every player can have 4 pets out at once, shared by all roles
+-- (Worker farming pets and, later, Guardians). One more slot can be bought with Robux
+-- (purchase flow comes in Stage 24), so a player has at most PetSlotsMax. Pets can be
+-- swapped freely at any time; there is no equip cooldown.
+Config.PetSlots = 4
+Config.PetSlotsMax = 5
 Config.MaxPets = 100
 
 -- Stage 2 catalogue placeholders for later stages (kept empty on purpose).
