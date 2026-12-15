@@ -287,3 +287,17 @@ All 17 Studio scripts match the repo. Place saved as version 26.
 **Not tested:** real DataStore (API access off), two servers at once (the lock was tested with simulated foreign records), 2+ players, mobile/console, balance.
 **Studio:** all 17 scripts match the repo (length and hash). Place saved as version 24.
 **Next permitted task:** user review/approval of Stages 2, 8, 9 and map v2.0. Stage 10 is not authorized.
+
+## 2026-12-15 — Best-possible-version pass (D-075, D-076)
+
+- New standing rule: every stage must pass `.claude/rules/best-possible-version.md` before it is reported.
+- An audit of Stages 2–9 and map v2.1 found no Critical or High issues. Weak areas were feel, onboarding, cross-device and tuning; they were fixed and playtested:
+  - next-step HUD and a green beam to your farm;
+  - tutorial board;
+  - +Coins/+XP popups and sounds;
+  - clearer pet and expansion info;
+  - 44 px buttons and UI scaling;
+  - rescue seeds;
+  - retuned placeholder prices (D-076).
+- Studio API access is on, but DataStore calls return HTTP 401, so Studio uses the in-memory store. Real saving is still untested.
+- Open: no 2+ player test, no committed test script, Max Players 16 (user setting).

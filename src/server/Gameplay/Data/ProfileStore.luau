@@ -89,6 +89,10 @@ local function isStudioApiOff(err: any): boolean
 	return string.find(text, "API access is not enabled", 1, true) ~= nil
 		or string.find(text, "Studio access to APIs is not allowed", 1, true) ~= nil
 		or string.find(text, "StudioAccessToApisNotAllowed", 1, true) ~= nil
+		-- API access switched on but this Studio session isn't authorised for the place's
+		-- DataStores (seen 2026-12-15): treat like API access off. Studio only.
+		or string.find(text, "HTTP 401", 1, true) ~= nil
+		or string.find(text, "HTTP 403", 1, true) ~= nil
 end
 
 -- Runs one request against the backend. In Studio with API access off, switches to the

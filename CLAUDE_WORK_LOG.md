@@ -427,3 +427,36 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 - **Open from the audit:** no committed test script yet; no 2+ player test; Max Players 16 is still a user setting.
 - **ForgeGUI credits:** 0.
 - **Rollback:** git revert this commit; reinstall the previous script versions.
+
+### 2026-12-15T09:55:55+01:00 [Europe/Rome] — VERIFICATION + COMPLETE — D-075 audit fixes installed and playtested (session S9-quality-opus)
+- **Studio:** the place was reopened under a new Studio id (fcc275cd…). All 16 server and shared scripts already matched the repo; the new client was installed and matches (30961 bytes, hash 1316650400). Place saved as versions 33 and 34.
+- **Found during testing:** the user has switched Studio API access on, but every real DataStore call fails with "HTTP 401".
+  - The game handled this safely: 3 load retries, then a read-only profile, so nothing was overwritten.
+  - Fix: src/server/Gameplay/Data/ProfileStore.luau now treats HTTP 401 and 403 in Studio like API access off and uses the in-memory store. Studio only; live servers are unchanged. Installed (11620 bytes, hash 1052320455).
+  - Real DataStore saving is therefore still untested. The 401 probably needs a permission fix on the experience.
+- **Tests (Studio, one player, in-memory store): server 15/16 plus 4 extra checks; client 7/7.**
+  - Starter seeds are 6. The farm summary counts are right. The plot has 18 tile parts; new tiles 17 and 18 are locked at Tier 0.
+  - All 6 starter tiles planted, the countdown is shown, 6 crops ready after time skip, 6 harvested, sold for 709 Coins (boosted).
+  - Next expansion is 1,500 Coins for +6 tiles. Egg costs 300. The equip message names the timing.
+  - A broke, seedless, cropless player is rescued with 3 seeds. The tutorial board has its text.
+  - At Tier 1 the farm has 12 tiles, tiles 17 and 18 unlocked, and the next tier shows 6,000 Coins for +6.
+  - **The 1 FAIL was my test's fault:** a single 600-XP grant was correctly cut by the 400-XP-per-minute cap, so the test reached Level 4, not 5.
+  - **Client:** the next-step line is correct ("plant seeds... follow the green beam"); the beam is on when far from the farm; all 5 sounds load (0.29–1.31 s); buttons are at least 40 px; the expansion stall prompt reads "Next: Level 10 · 6,000 Coins".
+  - Screenshot: docs/stage1_views/18_d075_hud_guidance.jpg.
+- **Best-possible check after the fixes (my assessment):**
+  1. Fun and feel: improved (feedback and sounds); real fun is still unproven without players.
+  2. Clarity: ✓ (next step, beam, board, hints).
+  3. Mission fit: ✓.
+  4. Edge cases: ✓ (soft-lock rescue, overlap fix, inventory clicks).
+  5. Security: ✓ (unchanged).
+  6. Multiplayer: one player only — open.
+  7. Cross-device: improved (44 px main buttons, 40 px row buttons, scaling, gamepad dialog focus); not run on a real phone or controller.
+  8. Tuning: ✓ (D-076, written pacing; needs playtest).
+  9. Evidence: partial (no committed test script; no multi-client run).
+- **Still open:**
+  - no committed rerunnable test script;
+  - no 2+ player test;
+  - real DataStore blocked by HTTP 401;
+  - Max Players 16 is still a user setting;
+  - the map labels "SELLING MARKET" and "WELCOME / TUTORIAL BOARD" overlap from the spawn view (cosmetic).
+- **ForgeGUI credits:** 0.
