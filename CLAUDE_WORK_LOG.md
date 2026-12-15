@@ -393,3 +393,8 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 - **Not tested:** how combat feels at this speed (no combat system yet).
 - **ForgeGUI credits:** 0.
 - **Rollback:** git revert this commit, then set StarterPlayer.CharacterWalkSpeed back to 32 in Studio.
+
+### 2026-12-15T08:42:20+01:00 [Europe/Rome] — CHANGE + START — Best-possible-version bar (D-075) and a re-audit of Stages 2–9 and map v2.1 (session S9-quality-opus)
+- **Reason:** user instruction 2026-12-15: every stage must be the best possible version; add this to the files; re-look at the completed work and fix it where it falls short.
+- **Files changed:** CLAUDE.md (new section 3a, plus an end-of-session report line); new .claude/rules/best-possible-version.md (the 9-area checklist); .claude/rules/staged-development-workflow.md; docs/DECISIONS.md (D-075).
+- **Started:** an independent read-only audit (Sonnet High) of Stages 2–9 and map v2.1 against the checklist and the roadmap acceptance items. In-scope fixes follow in a later entry. Stage 10+ remains out of scope.

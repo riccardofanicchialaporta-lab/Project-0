@@ -9,3 +9,4 @@
 - Clearly separate implemented, tested, multiplayer-tested, user-approved, and visually polished.
 - ForgeGUI leads final presentation production only after the complete functional core is implemented, integrated, tested, demonstrated, and explicitly approved by the user.
 - Keep the user informed through one main Opus conversation.
+- Before a stage is called complete, it must pass the best-possible-version checklist (`.claude/rules/best-possible-version.md`, D-075). Fix in-scope gaps first; name later-stage gaps.

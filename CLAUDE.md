@@ -127,6 +127,10 @@ The user explicitly wants Claude's honest judgement, not automatic agreement. **
 
 See `.claude/rules/product-vision-and-candid-advice.md` for the detailed review protocol.
 
+## 3a. Best-possible-version bar for every stage — mandatory (D-075)
+
+**The user's standing instruction (2026-12-15): every stage must be finished as the best possible version it can be, not merely a version that works.** "Placeholder" means simple shapes and native UI with no ForgeGUI art. It does not mean low quality. A stage is not complete, and must not be presented for approval, until it passes the checklist in `.claude/rules/best-possible-version.md`, and the end-of-stage report states how it scored. When a stage falls short and the gap is inside the stage's scope, fix it before reporting. When the gap belongs to a later stage, name it in the report. Never hide a shortfall.
+
 ## 3. Permanent brick-by-brick workflow
 
 **Claude builds the complete functional core, one approved stage at a time. ForgeGUI leads the final presentation-production phase only after the functional core is complete and approved.**
@@ -255,6 +259,7 @@ All valuable game actions must be server-authoritative: currency, inventory, cro
 
 At the end of each work session, append a timestamped completion entry to `CLAUDE_WORK_LOG.md`, close the session in `docs/ACTIVE_WORK.md`, and report:
 - What was actually completed.
+- How each completed stage scored against the best-possible-version checklist (D-075), and any gap left for a later stage.
 - What was tested and the real result.
 - Files created/modified.
 - Known issues and incomplete work.
