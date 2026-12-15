@@ -17,10 +17,10 @@ local root = Instance.new("Folder")
 root.Name = MAP
 root:SetAttribute("Stage", "1-greybox")
 root:SetAttribute("GeneratorVersion", "2.1")
--- Place setting (user requests 2026-12-14, D-061 then D-072): fast base walk speed so players
--- cross the larger v2.1 map quickly. Provisional; the Stage 12 movement system owns final
--- tuning. Roblox default is 16.
-game:GetService("StarterPlayer").CharacterWalkSpeed = 32
+-- Place setting (user requests D-061, D-072, then D-074 on 2026-12-15): very fast base walk
+-- speed so players cross the big v2.1 map quickly (hub to a plot is about 9 s). Provisional;
+-- the Stage 12 movement system owns final tuning. Roblox default is 16.
+game:GetService("StarterPlayer").CharacterWalkSpeed = 50
 root:SetAttribute("ProvisionalServerSize", 16)
 root.Parent = workspace
 

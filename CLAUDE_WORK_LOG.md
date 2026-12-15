@@ -378,3 +378,18 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 - **ForgeGUI credits:** 0.
 - **Approval:** a user decision; Stages 2, 8, 9 and map v2.1 still await approval. Stage 10 is not started.
 - **Rollback:** git revert this commit, then re-sync the 4 scripts from the previous commit.
+
+### 2026-12-15T08:01:31+01:00 [Europe/Rome] — CHANGE + VERIFICATION + COMPLETE — Base walk speed 32 → 50 (session S9-slots-opus, follow-up)
+- **Reason:** user request 2026-12-15, "actually move fast... because the map is big" (D-074).
+- **Files changed:**
+  - tools/stage1_greybox/build_greybox.luau: \`CharacterWalkSpeed\` 32 → 50, comment updated.
+  - docs/DECISIONS.md (D-074), docs/MAP_SPEC.md, CLAUDE.md.
+- **Studio:** StarterPlayer.CharacterWalkSpeed is 50. The ServerStorage.DevTools.BuildGreybox source was edited the same way and matches the repo (32284 bytes, hash 146168416). The map was not rebuilt, since only this one property changed. Place saved as version 31.
+- **Tests (Studio playtest, client):**
+  - Humanoid.WalkSpeed is 50.
+  - A 147-stud walk along the south road took 2.98 s (49.3 studs/s).
+  - A walk across the plaza centre was blocked by the central plaza geometry. This is expected for a straight line through the centre; it is not a speed problem.
+  - A server-side MoveTo test measured lower speeds, because a player character's movement is controlled by the client. That result is discarded.
+- **Not tested:** how combat feels at this speed (no combat system yet).
+- **ForgeGUI credits:** 0.
+- **Rollback:** git revert this commit, then set StarterPlayer.CharacterWalkSpeed back to 32 in Studio.

@@ -144,7 +144,7 @@ See `.claude/rules/staged-development-workflow.md`.
 
 ## 4. Current task boundary
 
-**Current priority (updated 2026-12-15, D-067–D-073): Stages 1 and 3–7 are approved. The main session took over and finished Stage 2 (session-locked, versioned player data in `src/server/Gameplay/Data/`), rebuilt the map as a central hub (v2.0, D-069), then as v2.1 with 16 crop plots behind an open PvP field and no Animal Farm district for now (D-072, 16 players, walk speed 32), and built Stages 8–9 (eggs, hatching, pet collection, Worker pets and farming bonuses) with placeholder values (D-071). Pet slots are 4, shared by Workers and Guardians, plus a 5th bought with Robux (purchase built in Stage 24), with free swapping (D-073). Stages 2, 8, 9 and map v2.1 await user approval. Do not start Stage 10 (pet merging) or later without approval.** The Stage 1 brief below is kept for reference.
+**Current priority (updated 2026-12-15, D-067–D-074): Stages 1 and 3–7 are approved. The main session took over and finished Stage 2 (session-locked, versioned player data in `src/server/Gameplay/Data/`), rebuilt the map as a central hub (v2.0, D-069), then as v2.1 with 16 crop plots behind an open PvP field and no Animal Farm district for now (D-072, 16 players; walk speed 50, D-074), and built Stages 8–9 (eggs, hatching, pet collection, Worker pets and farming bonuses) with placeholder values (D-071). Pet slots are 4, shared by Workers and Guardians, plus a 5th bought with Robux (purchase built in Stage 24), with free swapping (D-073). Stages 2, 8, 9 and map v2.1 await user approval. Do not start Stage 10 (pet merging) or later without approval.** The Stage 1 brief below is kept for reference.
 
 **Stage 1 brief (completed): full-world map / greybox only.**
 
