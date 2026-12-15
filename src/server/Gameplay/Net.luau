@@ -37,8 +37,10 @@ Net.ToggleFavorite = remote("ToggleFavorite")
 Net.ExpansionAnswer = remote("ExpansionAnswer")
 Net.PetAction = remote("PetAction") -- (action: "equip" | "unequip" | "lock", petId: string)
 
-function Net.Tell(player: Player, text: string)
-	Net.Notice:FireClient(player, text)
+-- kind "info" (default) shows a notification; "success" shows a short floating line, so
+-- routine results (planted, harvested, sold) don't stack up as notifications.
+function Net.Tell(player: Player, text: string, kind: string?)
+	Net.Notice:FireClient(player, text, kind or "info")
 end
 
 -- Rate limiting: returns false if this player asked for this kind of action too soon.

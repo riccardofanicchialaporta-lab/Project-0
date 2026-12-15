@@ -31,7 +31,11 @@ Config.Crops = {
 } :: { [string]: CropDef }
 
 Config.FirstCrop = "Emberroot"
-Config.StarterSeeds = { Emberroot = 3 } -- one-time grant for brand-new farms
+Config.StarterSeeds = { Emberroot = 6 } -- one-time grant: enough to fill all 6 starter tiles
+-- Safety net: a player with no seeds, no crops anywhere and too few Coins for one seed would
+-- be stuck for good, so the server gives them these seeds (never more often than this).
+Config.RescueSeeds = { Emberroot = 3 }
+Config.RescueCooldownSeconds = 600
 
 -- Stage 4: crop sizes (rolled once, at planting). weight = relative chance.
 export type SizeDef = { id: string, weight: number, valueMult: number, scale: number }
@@ -102,11 +106,18 @@ Config.WelcomeBoost = {
 	sellIncome = 1.5,
 }
 
+-- Intended pacing (placeholders, D-076; check in playtests). One Emberroot tile: 10-Coin seed,
+-- 2 units x 25 Coins = 50 Coins every 120 s (60 s while the Welcome Boost runs).
+--   * first minutes: 6 starter seeds fill the starter farm; first sale ~ 300 Coins (boosted)
+--   * ~3-5 min: first Meadow Egg (300 Coins) -> first Worker pet
+--   * ~11-15 min: Level 5; ~1,500 Coins saved -> Tier 1 expansion (6 -> 12 tiles)
+--   * ~35-45 min: Level 10; ~6,000 Coins -> Tier 2 expansion (12 -> 18 tiles)
+-- Coins stay a real goal next to the level gates; eggs are the repeatable Coin sink.
 -- Stage 7: Crop Farm expansion tiers. Tiles are indices into Config.TileLayout.
 export type ExpansionTier = { tier: number, name: string, level: number, coins: number, unlock: string, tiles: { number } }
 Config.Expansion = {
-	{ tier = 1, name = "Tier 1: side fields", level = 5, coins = 500, unlock = "CropExpansionT1", tiles = { 7, 8, 9, 10 } },
-	{ tier = 2, name = "Tier 2: back field", level = 10, coins = 2000, unlock = "CropExpansionT2", tiles = { 11, 12, 13, 14, 15, 16 } },
+	{ tier = 1, name = "Tier 1: side fields", level = 5, coins = 1500, unlock = "CropExpansionT1", tiles = { 7, 8, 9, 10, 17, 18 } },
+	{ tier = 2, name = "Tier 2: back field", level = 10, coins = 6000, unlock = "CropExpansionT2", tiles = { 11, 12, 13, 14, 15, 16 } },
 } :: { ExpansionTier }
 
 -- Where each tile sits: the map part it is placed on, its offset in that part's local
@@ -120,16 +131,20 @@ Config.TileLayout = {
 	{ part = S, offset = Vector3.new(-18, 0, 9), tier = 0 },
 	{ part = S, offset = Vector3.new(0, 0, 9), tier = 0 },
 	{ part = S, offset = Vector3.new(18, 0, 9), tier = 0 },
-	{ part = L, offset = Vector3.new(0, 0, -12), tier = 1 },
-	{ part = L, offset = Vector3.new(0, 0, 12), tier = 1 },
-	{ part = R, offset = Vector3.new(0, 0, -12), tier = 1 },
-	{ part = R, offset = Vector3.new(0, 0, 12), tier = 1 },
+	{ part = L, offset = Vector3.new(0, 0, -20), tier = 1 },
+	{ part = L, offset = Vector3.new(0, 0, 0), tier = 1 },
+	{ part = R, offset = Vector3.new(0, 0, -20), tier = 1 },
+	{ part = R, offset = Vector3.new(0, 0, 0), tier = 1 },
 	{ part = B, offset = Vector3.new(-30, 0, -9), tier = 2 },
 	{ part = B, offset = Vector3.new(0, 0, -9), tier = 2 },
 	{ part = B, offset = Vector3.new(30, 0, -9), tier = 2 },
 	{ part = B, offset = Vector3.new(-30, 0, 9), tier = 2 },
 	{ part = B, offset = Vector3.new(0, 0, 9), tier = 2 },
 	{ part = B, offset = Vector3.new(30, 0, 9), tier = 2 },
+	-- added later (indices are saved, so new tiles always go at the end): third tile on
+	-- each 20x60 side strip, so Tier 1 gives 6 tiles instead of 4
+	{ part = L, offset = Vector3.new(0, 0, 20), tier = 1 },
+	{ part = R, offset = Vector3.new(0, 0, 20), tier = 1 },
 } :: { TileSpot }
 Config.TileSize = 12
 
@@ -188,7 +203,7 @@ Config.Eggs = {
 	MeadowEgg = {
 		id = "MeadowEgg",
 		name = "Meadow Egg",
-		price = 150,
+		price = 300,
 		level = 1,
 		odds = {
 			{ pet = "DuskRabbit", weight = 40 },

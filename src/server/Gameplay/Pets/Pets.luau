@@ -51,7 +51,22 @@ end
 ------------------------------------------------------------------------------------------
 -- Followers: a small placeholder ball per equipped pet, welded beside the character.
 ------------------------------------------------------------------------------------------
-local FOLLOW_OFFSETS = { Vector3.new(3.5, 0.5, 2.5), Vector3.new(-3.5, 0.5, 2.5), Vector3.new(0, 1.5, 4.5) }
+-- one spot per slot (4 base slots + the Robux slot, D-073), so followers never overlap
+local FOLLOW_OFFSETS = {
+	Vector3.new(3.5, 0.5, 2.5),
+	Vector3.new(-3.5, 0.5, 2.5),
+	Vector3.new(0, 1.5, 4.5),
+	Vector3.new(5.5, 1.5, 5.5),
+	Vector3.new(-5.5, 1.5, 5.5),
+}
+-- when each Worker effect takes hold (WorkerEffects header), said when the pet is equipped
+local EFFECT_TIMING = {
+	growth = "Crops you plant from now on grow faster.",
+	size = "Crops you plant from now on grow bigger.",
+	mutation = "Crops you plant from now on mutate more often.",
+	yield = "Your harvests can give an extra crop.",
+	sell = "Your crops sell for more at the Market.",
+}
 
 function Pets.RefreshFollowers(player: Player)
 	local character = player.Character
@@ -186,7 +201,8 @@ function Pets.Equip(player: Player, petId: any): Result
 	Net.MarkStateDirty(player)
 	Pets.RefreshFollowers(player)
 	local def = Config.GetPet((pet :: Bridge.Pet).species) :: Config.PetDef
-	return { ok = true, code = "equipped", message = def.name .. " is helping on your farm." }
+	local timing = EFFECT_TIMING[def.effect]
+	return { ok = true, code = "equipped", message = def.name .. " is helping on your farm." .. (timing and (" " .. timing) or "") }
 end
 
 function Pets.Unequip(player: Player, petId: any): Result

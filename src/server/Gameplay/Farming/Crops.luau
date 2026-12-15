@@ -118,6 +118,35 @@ local function render(plotId: number, index: number, tile: Bridge.Tile?, now: nu
 end
 
 -- Redraws a player's whole farm (on join, rejoin and every tick).
+-- Counts for the player's own HUD: crops growing, crops ready, empty unlocked tiles, and
+-- seconds until the next crop is ready (nil when nothing is growing).
+function Crops.FarmSummary(player: Player): { planted: number, ready: number, free: number, unlocked: number, nextReadyIn: number? }
+	local out = { planted = 0, ready = 0, free = 0, unlocked = 0, nextReadyIn = nil :: number? }
+	local profile = Bridge.Get(player)
+	if not profile then
+		return out
+	end
+	local now = Clock.Now()
+	for index, spot in ipairs(Config.TileLayout) do
+		if spot.tier <= profile.farming.expansionTier then
+			out.unlocked += 1
+			local tile = profile.farming.tiles[tostring(index)]
+			if not tile then
+				out.free += 1
+			elseif now >= tile.readyAt then
+				out.ready += 1
+			else
+				out.planted += 1
+				local left = tile.readyAt - now
+				if not out.nextReadyIn or left < out.nextReadyIn then
+					out.nextReadyIn = left
+				end
+			end
+		end
+	end
+	return out
+end
+
 function Crops.RenderFarm(player: Player)
 	local plotId = FarmPlots.PlotOf(player)
 	local profile = Bridge.Get(player)
@@ -202,7 +231,7 @@ function Crops.TryPlant(player: Player, plotId: any, tileIndex: any, cropId: any
 	end
 	local have = profile.farming.seeds[crop.id] or 0
 	if have < 1 then
-		return fail("no_seeds", string.format("You have no %s seeds. Buy more at the Seed Shop.", crop.displayName))
+		return fail("no_seeds", string.format("You have no %s seeds. Buy more at the Seed Shop (west side of the hub plaza).", crop.displayName))
 	end
 
 	-- apply (no yields above, so this cannot interleave with another request)

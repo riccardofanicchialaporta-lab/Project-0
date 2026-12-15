@@ -41,7 +41,7 @@ local function blocker(player: Player, tier: Config.ExpansionTier): (string?, st
 		return "no_farm", "You don't have a farm on this server."
 	end
 	if profile.progression.level < tier.level or not Progression.IsUnlocked(player, tier.unlock) then
-		return "level", string.format("%s needs Player Level %d (you are Level %d).", tier.name, tier.level, profile.progression.level)
+		return "level", string.format("%s needs Player Level %d (you are Level %d). Planting and harvesting earn XP.", tier.name, tier.level, profile.progression.level)
 	end
 	if profile.economy.coins < tier.coins then
 		return "coins", string.format("%s costs %d Coins (you have %d).", tier.name, tier.coins, profile.economy.coins)

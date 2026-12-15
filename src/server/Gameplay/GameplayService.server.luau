@@ -130,6 +130,45 @@ do
 	if collectionPad then
 		servicePrompt(collectionPad, "OpenPets", "Open pet collection", "Pets", "OpenPets")
 	end
+	-- The plaza's tutorial board: how the farming loop works, in plain steps.
+	local map = workspace:FindFirstChild("NightgardenMap")
+	local board = map and map:FindFirstChild("Board_WELCOME_TUTORIAL_BOARD", true)
+	if board and board:IsA("BasePart") then
+		local old = board:FindFirstChild("TutorialText")
+		if old then
+			old:Destroy()
+		end
+		for _, face in ipairs({ Enum.NormalId.Front, Enum.NormalId.Back }) do
+			local sg = Instance.new("SurfaceGui")
+			sg.Name = "TutorialText"
+			sg.Face = face
+			sg.LightInfluence = 0
+			sg.PixelsPerStud = 40
+			sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+			local t = Instance.new("TextLabel")
+			t.Size = UDim2.fromScale(1, 1)
+			t.BackgroundColor3 = Color3.fromRGB(28, 34, 46)
+			t.TextColor3 = Color3.new(1, 1, 1)
+			t.TextScaled = true
+			t.Font = Enum.Font.GothamMedium
+			t.TextXAlignment = Enum.TextXAlignment.Left
+			t.Text = table.concat({
+				"HOW TO FARM",
+				"1. Follow the green beam to your Crop Plot.",
+				"2. Hold E on soil to plant a seed.",
+				"3. When a crop says Ready!, hold E to harvest.",
+				"4. Sell crops at the Market Square (north).",
+				"5. Buy seeds (west), hatch pets (south).",
+				"Level up to expand your farm!",
+			}, "\n")
+			local pad = Instance.new("UIPadding")
+			pad.PaddingLeft, pad.PaddingRight = UDim.new(0.04, 0), UDim.new(0.04, 0)
+			pad.PaddingTop, pad.PaddingBottom = UDim.new(0.05, 0), UDim.new(0.05, 0)
+			pad.Parent = t
+			t.Parent = sg
+			sg.Parent = board
+		end
+	end
 end
 
 ------------------------------------------------------------------------------------------
@@ -158,6 +197,7 @@ local function snapshot(player: Player): { [string]: any }?
 	end)
 	local nextLevel, nextText = Progression.NextReward(p.level)
 	local nextTier = Config.Expansion[profile.farming.expansionTier + 1]
+	local farm = Crops.FarmSummary(player)
 	return {
 		coins = profile.economy.coins,
 		seeds = table.clone(profile.farming.seeds),
@@ -170,7 +210,8 @@ local function snapshot(player: Player): { [string]: any }?
 		nextRewardText = nextText,
 		boostRemaining = p.welcomeBoost.remaining,
 		expansionTier = profile.farming.expansionTier,
-		nextExpansion = nextTier and { name = nextTier.name, level = nextTier.level, coins = nextTier.coins } or nil,
+		nextExpansion = nextTier and { name = nextTier.name, level = nextTier.level, coins = nextTier.coins, addedTiles = #nextTier.tiles } or nil,
+		farm = farm,
 		plotId = FarmPlots.PlotOf(player),
 		readOnly = Bridge.IsReadOnly(player),
 		persistent = Bridge.IsPersistent(),
@@ -193,6 +234,40 @@ end
 -- Join / leave
 ------------------------------------------------------------------------------------------
 local joined: { [Player]: boolean } = {}
+
+-- Soft-lock guard: no seeds, nothing planted, no crops to sell and not enough Coins for a
+-- seed means the player can never farm again, so give them a few seeds (rate-limited).
+local lastRescue: { [Player]: number } = {}
+local function rescueIfStuck(player: Player)
+	local profile = Bridge.GetWritable(player)
+	if not profile or not FarmPlots.PlotOf(player) then
+		return
+	end
+	local cheapest = math.huge
+	for _, crop in pairs(Config.Crops) do
+		cheapest = math.min(cheapest, crop.seedPrice)
+	end
+	if profile.economy.coins >= cheapest or next(profile.farming.tiles) ~= nil or next(profile.economy.inventory) ~= nil then
+		return
+	end
+	for _, n in pairs(profile.farming.seeds) do
+		if n > 0 then
+			return
+		end
+	end
+	local now = os.clock()
+	if lastRescue[player] and now - lastRescue[player] < Config.RescueCooldownSeconds then
+		return
+	end
+	lastRescue[player] = now
+	for cropId, n in pairs(Config.RescueSeeds) do
+		profile.farming.seeds[cropId] = (profile.farming.seeds[cropId] or 0) + n
+	end
+	Bridge.MarkDirty(player)
+	Net.MarkStateDirty(player)
+	Net.Tell(player, "Out of seeds and Coins? Here are a few free seeds to get your farm going again.")
+end
+
 
 local function onPlayerAdded(player: Player)
 	local profile, readOnly, isNew = Bridge.Load(player)
@@ -222,11 +297,16 @@ local function onPlayerAdded(player: Player)
 		Crops.RenderFarm(player)
 	end
 	joined[player] = true
+	rescueIfStuck(player)
 	pushState(player)
 
 	local notes = {}
 	if plotId then
-		table.insert(notes, string.format("Your farm is Crop Plot %d.", plotId))
+		table.insert(notes, string.format("Your farm is Crop Plot %d: follow the green beam to it.", plotId))
+		local farm = Crops.FarmSummary(player)
+		if farm.ready > 0 then
+			table.insert(notes, string.format("%d crop%s grew while you were away and %s ready to harvest!", farm.ready, farm.ready == 1 and "" or "s", farm.ready == 1 and "is" or "are"))
+		end
 	else
 		table.insert(notes, "All farms on this server are taken; you can still explore.")
 	end
@@ -249,6 +329,7 @@ Players.PlayerRemoving:Connect(function(player)
 	Expansion.Forget(player)
 	Progression.Forget(player)
 	Pets.Forget(player)
+	lastRescue[player] = nil
 	Net.Forget(player)
 	Bridge.Release(player)
 end)
@@ -258,7 +339,10 @@ end)
 ------------------------------------------------------------------------------------------
 local function report(player: Player, result: { ok: boolean, code: string, message: string })
 	if result.message ~= "" and result.code ~= "rate_limited" then
-		Net.Tell(player, result.message)
+		Net.Tell(player, result.message, result.ok and "success" or "info")
+	end
+	if result.ok then
+		rescueIfStuck(player)
 	end
 	Net.MarkStateDirty(player)
 end
@@ -454,6 +538,12 @@ if RunService:IsStudio() then
 			end
 			onPlayerAdded(player)
 			return true
+		elseif action == "Rescue" then
+			lastRescue[player] = nil
+			rescueIfStuck(player)
+			return HttpService:JSONEncode(Bridge.Get(player).farming.seeds)
+		elseif action == "FarmSummary" then
+			return HttpService:JSONEncode(Crops.FarmSummary(player))
 		elseif action == "Hatch" then
 			return Pets.Hatch(player, a, b)
 		elseif action == "Equip" then

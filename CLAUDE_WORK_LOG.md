@@ -398,3 +398,32 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 - **Reason:** user instruction 2026-12-15: every stage must be the best possible version; add this to the files; re-look at the completed work and fix it where it falls short.
 - **Files changed:** CLAUDE.md (new section 3a, plus an end-of-session report line); new .claude/rules/best-possible-version.md (the 9-area checklist); .claude/rules/staged-development-workflow.md; docs/DECISIONS.md (D-075).
 - **Started:** an independent read-only audit (Sonnet High) of Stages 2–9 and map v2.1 against the checklist and the roadmap acceptance items. In-scope fixes follow in a later entry. Stage 10+ remains out of scope.
+
+### 2026-12-15T09:44:26+01:00 [Europe/Rome] — CHANGE (partial verification) — D-075 audit fixes for Stages 2–9 (session S9-quality-opus)
+- **Audit:** independent read-only Sonnet High review against .claude/rules/best-possible-version.md.
+  - Scores: fun and feel 3, clarity 3, mission fit 7, correctness 8, security 8, multiplayer 6, cross-device 3, tuning 5, evidence 4.
+  - No Critical or High findings.
+- **Fixed in code:**
+  - **Next-step guidance:** a HUD line driven by the player's own state (plant, harvest, sell, buy seeds, expand, hatch).
+  - **Beam to the player's own farm,** shown while they are more than 70 studs from it.
+  - **Tutorial board text** on the plaza board, added at runtime.
+  - **Feedback:** floating "+Coins / +XP / +crops / LEVEL N!" text with built-in sounds and a level-up flash. Routine successes now float instead of stacking notifications.
+  - **Rarity colours** on pets and on the hatch banner. The banner now says "Open Pets to equip it".
+  - **Equip messages** say when each Worker effect applies.
+  - **Next farm expansion** shown in the HUD and on the stall prompt; the dialog shows the tile count before and after.
+  - **Inventory** rebuilds only when it changes (it was swallowing star clicks).
+  - **Five pet follower spots,** so the 4th and Robux 5th pets no longer overlap.
+  - **Refusal messages** now say where to go (Seed Shop location; XP comes from planting and harvesting).
+  - **Returning players** are told how many crops are ready.
+  - **Cross-device:** 44 px buttons, UIScale for small and large screens, the HUD moved to middle-left (clear of the chat and the thumbstick), close buttons and C/P keys on the panels, gamepad focus on the expansion dialog.
+  - **Client** uses Config.WorkerEffectNames instead of a copy.
+  - **Pacing retune and rescue seeds** (D-076).
+- **Files changed:** src/shared/Gameplay/Config.luau; src/server/Gameplay/Farming/Crops.luau (FarmSummary, Seed Shop hint); Farming/Expansion.luau; Pets/Pets.luau; Net.luau (notice kinds); GameplayService.server.luau (snapshot farm counts, tutorial board, rescue, join summary, test-hook actions Rescue and FarmSummary); src/client/Gameplay/GameplayClient.client.luau (rewritten); docs/DECISIONS.md (D-076).
+- **Studio status:**
+  - The six server and shared files were patched in Studio, and each matched the repo by length and hash.
+  - Studio then closed the place (the list shows "Place is not open"), so the new client was NOT installed and the place was NOT saved after the patch.
+  - Whether Team Create kept the six patched scripts must be checked on reopen.
+- **Not yet tested:** none of these fixes has run in a playtest. Next: reopen the place, check all scripts against the repo, install the client, playtest (guidance, beam, sounds, rescue, 12-tile Tier 1, prices), then save.
+- **Open from the audit:** no committed test script yet; no 2+ player test; Max Players 16 is still a user setting.
+- **ForgeGUI credits:** 0.
+- **Rollback:** git revert this commit; reinstall the previous script versions.
