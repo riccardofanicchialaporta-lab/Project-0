@@ -91,7 +91,7 @@ The project is shared between two people through `https://github.com/riccardofan
 
 When this repository is opened in Claude Code, do not wait for the user to explain the project again. The root `CLAUDE.md` is the project entry point. Follow this startup protocol on the first task in a new project session:
 
-1. Read `START_HERE.md`, then read the complete canonical documents: `docs/PROJECT_STATUS.md` (its top section says what to do now), `docs/GAME_DESIGN.md`, `docs/SUCCESS_PLAN.md`, `docs/COMBAT_DESIGN.md`, `docs/DEVELOPMENT_ROADMAP.md`, `docs/MAP_SPEC.md`, `docs/DECISIONS.md`, `docs/TOOLING.md`, `docs/FORGEGUI_ASSET_LEDGER.md`, `docs/ENVIRONMENT_PREFLIGHT.md`, `docs/WORK_COORDINATION.md`, `docs/ACTIVE_WORK.md`, and the latest relevant entries in the single root `CLAUDE_WORK_LOG.md`.
+1. Read `START_HERE.md`, then read the complete canonical documents: `docs/PROJECT_STATUS.md` (its top section says what to do now), `docs/GAME_DESIGN.md`, `docs/SUCCESS_PLAN.md`, `docs/COMBAT_DESIGN.md`, `docs/PET_CATALOGUE.md`, `docs/TUTORIAL.md`, `docs/DEVELOPMENT_ROADMAP.md`, `docs/MAP_SPEC.md`, `docs/DECISIONS.md`, `docs/TOOLING.md`, `docs/FORGEGUI_ASSET_LEDGER.md`, `docs/ENVIRONMENT_PREFLIGHT.md`, `docs/WORK_COORDINATION.md`, `docs/ACTIVE_WORK.md`, and the latest relevant entries in the single root `CLAUDE_WORK_LOG.md`.
 2. Inventory the entire project folder and read all project-authored Markdown instructions/specifications (`.md`) so you understand the whole design, roadmap, map, systems, tools, and change history. Read every `.claude/rules/*.md` file and every `systems/**/CLAUDE.md` file. For long append-only changelogs, read the index/latest entries first and inspect older entries when needed to resolve history. Do not waste context by reading generated dependency/build folders or binary assets as text. Do not assume a summary or chat history replaces project files.
 3. Run the checks in `docs/ENVIRONMENT_PREFLIGHT.md` and `docs/WORK_COORDINATION.md`: inspect the current folder/repository, existing files and Git state; check whether another Claude has changed or is editing the project; identify the authoritative Roblox place; check whether Roblox Studio access is available through the installed Studio integration/MCP or an existing Rojo workflow; and identify any genuine blocker. Do not overwrite or replace an existing project.
 4. Reconcile documentation and other-Claude changes. If two files conflict, use the newest explicit decision in `docs/DECISIONS.md`; otherwise stop and tell the user what conflicts. Preserve all historical changelog and work-log entries. Never overwrite another Claude's uncommitted work.
@@ -157,7 +157,8 @@ See `.claude/rules/staged-development-workflow.md`.
 - **Built:** Stages 1–9 and map v2.1. Stages 1 and 3–7 are approved. Stages 2, 8, 9 and map v2.1 wait for approval.
 - **Next:** Step 0 (make real saving work, HTTP 401), then Stage **9A**. Start 9A only after the user says so.
 - **Order:** the approved build order table at the top of `docs/DEVELOPMENT_ROADMAP.md`.
-- **How to build things:** `docs/SUCCESS_PLAN.md` for features and starting values, `docs/COMBAT_DESIGN.md` for anything about fighting.
+- **How to build things:** `docs/SUCCESS_PLAN.md` for features and starting values, `docs/COMBAT_DESIGN.md` for anything about fighting, `docs/PET_CATALOGUE.md` for pets, `docs/TUTORIAL.md` for teaching the player.
+- **Launch needs 120 pets (D-087)**, built one egg at a time. **Every feature ships with its own very simple lesson (D-088).**
 - **After launch only (D-079):** Ranked (18), team fights (19), Animal Farm (20, 21), player classes (U1). Do not build them before launch.
 - **Do not improvise.** If the files do not answer something, check `docs/DECISIONS.md`, then propose one answer and ask the user.
 
@@ -183,6 +184,8 @@ Required files:
 - `docs/DEVELOPMENT_ROADMAP.md`: mandatory step-by-step functional build order, post-launch update backlog, and final ForgeGUI phase.
 - `docs/SUCCESS_PLAN.md`: approved detail for features, rewards, economy values and tests.
 - `docs/COMBAT_DESIGN.md`: the official fight design.
+- `docs/PET_CATALOGUE.md`: all 120 launch pets. Never invent a pet outside it.
+- `docs/TUTORIAL.md`: the tutorial and every lesson.
 - `docs/MARKET_RESEARCH.md`: evidence only, not a task list.
 - `docs/MAP_SPEC.md`: world layout requirements and map history.
 - `docs/FORGEGUI_ASSET_LEDGER.md`: every ForgeGUI asset, prompt, account, cost, result, and approval.

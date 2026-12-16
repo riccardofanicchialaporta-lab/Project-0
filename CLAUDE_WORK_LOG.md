@@ -516,3 +516,13 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 - **Waiting for the user:** selling exact fighters and prices, new pet names, public name, approval of Stages 2, 8, 9 and map v2.1.
 - **ForgeGUI credits:** 0.
 - **Rollback:** git revert this commit.
+
+### 2026-12-16T17:41:01+01:00 [Europe/Rome] — CHANGE — 120 launch pets and the full tutorial (session S13-pets-tutorial-opus)
+- **User decisions (2026-12-16):** at least 120 pets at launch (D-087); a very simple tutorial covering the whole game, for people who have never played Roblox (D-088); selling exact fighting pets for Robux approved (D-086).
+- **Created:** docs/PET_CATALOGUE.md, docs/TUTORIAL.md, tools/pet_catalogue/pets.py and generate.py (design data only, not game code).
+- **Changed:** docs/SUCCESS_PLAN.md (A1, A4, B2, B6, B9, B10), docs/COMBAT_DESIGN.md (5.4, 8, 10), docs/GAME_DESIGN.md, docs/DEVELOPMENT_ROADMAP.md (9A, 9C, 14, 22, 24 and the rule that each stage ships its lessons), docs/DECISIONS.md, docs/PROJECT_STATUS.md, CLAUDE.md, START_HERE.md, .claude/rules/best-possible-version.md, systems/Pets/CLAUDE.md, docs/ACTIVE_WORK.md.
+- **Previous state:** 16 launch pets; tutorial covered only the first five minutes.
+- **Checks:** script confirmed 120 unique pet names, 60 unique ultimate names, 14-16 fighters per class, each ultimate kind used 3 times, egg odds total 100; no tutorial line over 7 words. Nothing built or tested with people.
+- **Risks told to the user:** 120 pets is the largest block of work; art cost must be measured with one finished pet first.
+- **ForgeGUI credits:** 0.
+- **Rollback:** git revert this commit.

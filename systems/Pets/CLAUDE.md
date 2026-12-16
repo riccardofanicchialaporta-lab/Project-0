@@ -24,7 +24,7 @@ Phantom Fox (working name) anonymizes public raid notifications/history only; it
 
 Players can merge duplicate copies of the same pet species to level up a selected pet. This is separate from Animal Farm production-animal merging. Individual pets progress from Level 1 to Level 15. Each level gives a small, role-specific improvement; do not grant large blanket stat increases. At Level 15, offer three pet-specific special abilities and let the owner permanently select exactly one. The choice is irreversible after explicit confirmation.
 
-Use the recipe, costs, values and Level 15 choices in `docs/SUCCESS_PLAN.md` B2. Pet moves for fighting are in `docs/COMBAT_DESIGN.md` section 5. New pets are shown to the user before they are built. Protect favourited/locked, equipped, and actively assigned pets from accidental consumption. Process merges atomically on the server and prevent duplication or loss on failure. Pet Level is separate from Player Level and from Player Level trait-card selections.
+Use the recipe, costs, values and Level 15 choices in `docs/SUCCESS_PLAN.md` B2. **All 120 launch pets are in `docs/PET_CATALOGUE.md` (D-087).** Do not invent pets outside it. The built Meadow Egg odds and the 100-pet limit change to the catalogue values. Protect favourited/locked, equipped, and actively assigned pets from accidental consumption. Process merges atomically on the server and prevent duplication or loss on failure. Pet Level is separate from Player Level and from Player Level trait-card selections.
 
 
 ## Implementation notes — Stages 8–9 (2026-12-14, placeholder values, D-071)

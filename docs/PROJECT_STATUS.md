@@ -9,19 +9,19 @@
 | **Built** | Stages 1–9 and map v2.1: map, planting, growing, harvesting, selling, levels, expansion, saving, eggs, Worker pets |
 | **Approved** | Stages 1, 3, 4, 5, 6, 7 |
 | **Waiting for the user's approval** | Stages 2, 8, 9 and map v2.1 |
-| **Designed and approved, not built** | Everything in `SUCCESS_PLAN.md` and `COMBAT_DESIGN.md` |
+| **Designed and approved, not built** | Everything in `SUCCESS_PLAN.md`, `COMBAT_DESIGN.md`, `PET_CATALOGUE.md` (120 pets) and `TUTORIAL.md` |
 | **ForgeGUI credits spent** | 0 |
 
 **Next tasks, in this order:**
 1. **Step 0: make real saving work.** In Studio, real DataStore calls fail with HTTP 401, so the game uses a temporary test store there. The cause is not known. Project 0 must be open in Roblox Studio. Compare the signed-in account with the experience owner, read the `rbx-permissions` skill, then try a harmless test key, never a real player's data. Changing account or experience settings needs the user's OK.
 2. **The user approves** Stages 2, 8, 9 and map v2.1.
-3. **Stage 9A** (first five minutes, Perfect Pull, reveals), **once the user says to start.** Spec: `SUCCESS_PLAN.md` A1–A3 and the Stage 9A section of the roadmap.
+3. **Stage 9A** (first five minutes, Perfect Pull, reveals), **once the user says to start.** Spec: `SUCCESS_PLAN.md` A1–A3, `TUTORIAL.md` sections 1–4, 6 and 7, and the Stage 9A section of the roadmap.
 
 Then follow the approved build order table in `DEVELOPMENT_ROADMAP.md`.
 
 **Known gaps in what is built:** never tested with 2 or more players; real saving untested; no reusable test script in the repo; Max Players must be set to 16 by the user in Game Settings; only one crop and one egg exist.
 
-**Still open for the user:** the public name of the game; selling exact fighting pets for Robux and their prices (D-086, `SUCCESS_PLAN.md` B9); the names of the new pets (`COMBAT_DESIGN.md` 5.4).
+**Still open for the user:** the public name of the game; any pet names they want changed (`PET_CATALOGUE.md`).
 
 Everything below is history, oldest parts first. If it disagrees with this section, this section wins.
 

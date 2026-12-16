@@ -17,6 +17,7 @@
 3. `docs/GAME_DESIGN.md` sections 1 and 2: what the game is, and its one core loop.
 4. `docs/SUCCESS_PLAN.md`: how each feature works.
 5. `docs/COMBAT_DESIGN.md`: how fighting works.
+   Also `docs/PET_CATALOGUE.md` (all 120 pets) and `docs/TUTORIAL.md` (how the game teaches itself).
 6. `docs/DECISIONS.md`, newest entries: what the user decided.
 7. `docs/ACTIVE_WORK.md` and the last entries of `CLAUDE_WORK_LOG.md`: who is doing what.
 8. The other files named in `CLAUDE.md` section 0.

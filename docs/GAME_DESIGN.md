@@ -7,6 +7,8 @@
 **Detailed design files (official, approved 2026-12-16):**
 - `SUCCESS_PLAN.md`: first five minutes, Perfect Pull, reveals, Field Guide, reasons to return, stealing, protection, and starting values for crops, eggs, pets, traits, Arena, shop and Animal Farm.
 - `COMBAT_DESIGN.md`: every move, number, control and fairness rule for fighting.
+- `PET_CATALOGUE.md`: all 120 launch pets.
+- `TUTORIAL.md`: how the game teaches itself, from the first second to the last feature.
 
 If an older line in this file disagrees with one of those two, the newer file wins. Report the line so it can be fixed.
 
@@ -238,7 +240,7 @@ This is intentionally high stakes and should motivate investment in defense. Add
 
 # 6. Pets
 
-Pets are meaningful gameplay units, not only cosmetic followers. Four specializations are planned. **Workers and Harvesters are farm pets. Only Guardians and Raiders fight, and each has one of four classes: Balanced, Fast, Heavy or Reach (D-085).** Details: `COMBAT_DESIGN.md` section 5.
+Pets are meaningful gameplay units, not only cosmetic followers. Four specializations are planned. **Workers and Harvesters are farm pets. Only Guardians and Raiders fight, and each has one of four classes: Balanced, Fast, Heavy or Reach (D-085).** **Launch has 120 pets (D-087), all listed in `PET_CATALOGUE.md`.**
 
 ## 6.1 Worker pets
 
@@ -275,7 +277,7 @@ Concept rarity tiers: Common, Uncommon, Rare, Epic, Legendary, Mythical. Higher 
 - Merging duplicate copies of the same pet raises the selected pet by one level, subject to the merge recipe and eligibility checks.
 - Each level provides a small, incremental improvement to the pet's relevant role-specific performance or ability. A Worker pet should improve its farming specialization; a Guardian its defensive specialization; a Raider its raiding specialization; and a Harvester its collection specialization. Do not apply a blanket boost to every statistic.
 - Level 15 is the maximum pet level.
-- At Level 15, the owner is shown three special-ability choices designed for that pet. The owner selects exactly one.
+- At Level 15, the owner is shown three special-ability choices designed for that kind of pet (`SUCCESS_PLAN.md` B2). The owner selects exactly one.
 - The selected Level 15 special ability is permanent for that pet. The choice cannot be rerolled or changed after confirmation.
 - Show a clear preview of all three abilities and require explicit confirmation before the permanent selection.
 - Duplicate pets consumed by a merge are removed only after server validation and successful transaction processing.
@@ -744,7 +746,8 @@ The long list of open decisions was settled on 2026-12-16 (D-078 to D-082). Valu
 | Question | When |
 |---|---|
 | The public name of the game | Before the public page is made |
-| Final names of the pets not built yet, and their Level 15 choices | Before the stage that adds each one |
+| Any pet name the user wants changed | Before the stage that builds it |
+| The real ForgeGUI cost of 120 pets | Start of the art phase, after one finished test pet |
 | Prices for buying fighting pets (D-086) | Before Stage 24 |
 | Whether rarity counts in Ranked | The Ranked update |
 | Whether Moonbond stays | After the Stage 13 test |

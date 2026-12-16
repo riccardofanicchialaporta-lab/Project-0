@@ -43,7 +43,8 @@ Follow this table from top to bottom. Stage numbers keep their old names so olde
 1. **One stage at a time.** Do not begin the next stage until the current stage passes its exit checklist and the user explicitly approves it.
 2. **Functional before beautiful.** During the functional-core phase, use Roblox Parts, simple placeholder models, basic native UI, and temporary/basic animations only. Do not spend ForgeGUI credits or produce final art/audio.
 3. **Keep the whole game in mind.** Build each stage so it fits the canonical GDD and the connected farming-and-collection mission. Do not create isolated minigames or incompatible systems.
-4. **Small vertical slices.** Where possible, make a small end-to-end example work before adding content. Example: one seed can be bought, planted, grown, harvested, sold, saved, and restored before adding more crops.
+4. **Every stage ships its own lessons** from `TUTORIAL.md` (D-088). A feature without its lesson is not finished.
+   **Small vertical slices.** Where possible, make a small end-to-end example work before adding content. Example: one seed can be bought, planted, grown, harvested, sold, saved, and restored before adding more crops.
 5. **Test before reporting.** Separate `implemented`, `tested`, `multiplayer-tested`, `user-approved`, and `visually polished`. For high-impact work, run a second verification pass, inspect the actual diff/runtime behavior, and use an independent read-only Sonnet High reviewer when useful. Never claim a test that was not run.
 6. **Preserve working features.** Before edits, check the other Claude's work using `CLAUDE_WORK_LOG.md`, `docs/ACTIVE_WORK.md`, Git status/diffs/recent commits/remotes and remote fetch where available. Inspect dependencies, identify unchanged controls, make the smallest safe change, regression-test affected systems, and use Git checkpoints. Never edit overlapping files concurrently in the same working tree.
 7. **Document every meaningful change.** Append a record with an exact ISO-8601 local timestamp (seconds and UTC offset) to the single root `CLAUDE_WORK_LOG.md`; list every changed file, why it changed, tests/results, issues, approval state, Git checkpoint and rollback. Update `docs/PROJECT_STATUS.md`, relevant existing subsystem instructions, `docs/DECISIONS.md` when relevant, and the GDD only when the user approves a design change. Do not create separate CLAUDE/log files for every change; preserve old changelog entries as historical records.
@@ -247,7 +248,7 @@ Any random egg reward must use the approved in-game/paid-random-item policy desi
 
 **Goal:** A new player has fun within seconds and knows what to do.
 
-**Build:** everything in `SUCCESS_PLAN.md` A1, A2 and A3.
+**Build:** everything in `SUCCESS_PLAN.md` A1, A2 and A3, and the lesson system with the first five minutes from `TUTORIAL.md` sections 2–4, 6 and 7.
 - First-time start on the player's own farm: ripe crop, fast first planting, one-time trader, fixed first pet.
 - Perfect Pull, streaks, group tug for giant crops, and the no-timing setting.
 - Egg reveal, mutation burst, Lightpillar, server messages, low-effects setting.
@@ -268,7 +269,7 @@ Any random egg reward must use the approved in-game/paid-random-item policy desi
 
 **Goal:** The second visit has something new to do.
 
-**Build:** Field Guide and rewards (A4), return card, daily gift, three daily tasks, leaderboards (A5), friend boost (A8), Farm Worth sign (A9).
+**Build:** all 8 Meadow Egg Workers with favourite crops, the larger pet screen, Field Guide and rewards (A4), return card, daily gift, three daily tasks, leaderboards (A5), friend boost (A8), Farm Worth sign (A9).
 
 **Done when:** every reward can be claimed once only, also after a rejoin or on two servers; a missed day never resets anything.
 
@@ -361,7 +362,7 @@ Use placeholder/native animations. Smooth, stylized, responsive movement is requ
 
 ### Stage 14 — Guardian pets, Raider pets, and owner-controlled defense
 
-**Goal:** Make raid roles and defensive choices function. Values: `SUCCESS_PLAN.md` B3. Adds the Dusk Egg (B2).
+**Goal:** Make raid roles and defensive choices function. Values: `SUCCESS_PLAN.md` B3. Adds the Dusk, Thicket and Tide Eggs (`PET_CATALOGUE.md`), 40 pets in all.
 
 **Build:**
 - Guardian automatic detection/defense at deliberately limited strength.
@@ -490,7 +491,7 @@ Use placeholder/native animations. Smooth, stylized, responsive movement is requ
 
 ### Stage 22 — Player Level, trait-card milestones, and launch progression integration
 
-**Goal:** Connect all launch systems to one clear, permanent Player Level journey. Traits and the level table: `SUCCESS_PLAN.md` B6. Also adds the last launch crops and the Storm Egg (B1, B2).
+**Goal:** Connect all launch systems to one clear, permanent Player Level journey. Traits and the level table: `SUCCESS_PLAN.md` B6. Also adds the last launch crops (B1) and the Storm to Moonfall Eggs, reaching **all 120 pets** (`PET_CATALOGUE.md`). Split the eggs into several small batches.
 
 **Build:**
 - Trait-card choices at approved Player Level milestones: three options, at least one new trait where eligible, no more than two upgrades to owned traits, choose one.
@@ -520,7 +521,7 @@ Use placeholder/native animations. Smooth, stylized, responsive movement is requ
 
 **Build:**
 - Complete functional placeholder UI for every launch system: farms, seeds, inventory, pets, Animal Farm, raids, invites, combat, Arena, ranks, trait cards, expansion, shops, rewards, and settings. Exclude selectable player classes; they are post-launch only.
-- Re-check the first session (built in 9A) now that everything else exists. Add codes and the weekly Harvest Moon (`SUCCESS_PLAN.md` A5). Shop items and prices: B9.
+- Check the **whole tutorial** now that everything exists, and pass the test in `TUTORIAL.md` section 8, including people who have never played Roblox. Add codes and the weekly Harvest Moon (`SUCCESS_PLAN.md` A5). Shop items and prices: B9.
 - Essential accessibility and device controls.
 - Analytics events for tutorial, crop loop, pet hatch, raids, defenses, battles, progression, retention, and purchase funnels.
 - Monetization from `SUCCESS_PLAN.md` B9, including buying an exact fighting pet and effect packs (D-086). Guaranteed purchases only. Review current Roblox policy first.

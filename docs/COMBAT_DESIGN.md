@@ -131,24 +131,13 @@ Rules for every ultimate:
 
 Expected about once per player in an even fight. The bar empties after 30 s without fighting. It never fills faster for Robux, level or rarity. **Moonbond must earn its place:** if Stage 13 testers have more fun without it, show the user and ask.
 
-### 5.4 The eight fighting pets at launch
+### 5.4 The 60 fighting pets
 
-One of each class for each type. **Names are proposals** that the user can change before the stage that builds them.
+**`PET_CATALOGUE.md` lists every pet (D-087):** 30 Guardians and 30 Raiders, 14 to 16 in each class, each with its pet move and its own named ultimate. It also explains the 20 kinds of ultimate and how to avoid each one.
 
-| Pet | Type and class | Rarity, from | Pet move | Ultimate | How to beat the ultimate |
-|---|---|---|---|---|---|
-| **Gravel Hound** | Guardian, Balanced | Common. Free choice at Level 5, Dusk Egg | **Grip:** bites and holds the enemy for 1 s | **Pack of Stone:** three stone hounds charge side by side | Jump, or stand between two |
-| **Nightwatch Owl** | Guardian, Fast | Epic, Dusk Egg | **Screech:** stops an attack the enemy is starting | **Silent Dive:** the owl vanishes, then strikes from above | Watch the shadow and dodge |
-| **Thornback Boar** | Guardian, Heavy | Rare, Dusk Egg | **Brace:** your next hit taken is thrown back | **Briar Charge:** the giant boar runs straight through the enemy | Dodge sideways. It cannot turn |
-| **Stormhorn Ram** | Guardian, Reach | Epic, Storm Egg | **Long Horns:** a far push that cannot be blocked | **Thunder Charge:** lightning runs ahead of its horns in a long line | Make it hit a wall and it is stunned |
-| **Ash Crow** | Raider, Balanced | Common. Free choice at Level 5, Dusk Egg | **Feather Step:** you jump back and leave a cloud of ash | **Murder of Crows:** a wave of crows sweeps forward | Block it. It does little through a block |
-| **Shade Ferret** | Raider, Fast | Uncommon, Dusk Egg | **Slip:** you dash behind the enemy | **Nine Shadows:** copies rush in and only one is real | The real one leaves footprints |
-| **Voltclaw Bear** | Raider, Heavy | Epic, Storm Egg | **Ground Pound:** a shockwave slows the enemy | **Chain Lightning Claws:** five slashes, then a kick | Block the first slash and it ends |
-| **Phantom Fox** | Raider, Reach | Legendary, Storm Egg | **Fade:** you are hard to see for 1.5 s, but still hittable | **Spirit Hunt:** the fox passes through the enemy three times from far away | Guard in the rhythm of the three passes |
-
-The ultimates must look and play differently. No two use the same shape, sound or answer. New fighting pets in updates always belong to one of the four classes.
-
-**Farm pets at launch:** the five built Workers, Embercrest Rooster (crops grow 15% faster) and Moonwool Sheep (+30% size chance) from the Storm Egg, and the Harvester, Silver Stag. The ultimates first planned for them are dropped.
+- All 60 ultimates have their own name, look, sound and animation. Three pets share each kind, so players learn 20 answers, not 60.
+- New fighting pets always use one of the four classes. A new kind of ultimate or pet move needs the user's approval.
+- Workers and Harvesters have no class, pet move or ultimate.
 
 ### 5.5 Animations
 
@@ -158,7 +147,7 @@ The ultimates must look and play differently. No two use the same shape, sound o
 **Farm pets:** idle, run and a small farming animation only.
 
 - During the functional stages, use simple original animations made with Roblox's own tools. They must already have the right timing, because timing is gameplay. Final animation and effects come in art stage P5 and P6 and must keep that timing.
-- Animals with similar bodies share one skeleton (four-legged, birds, small animals). Moves still differ.
+- Animals with similar bodies share one skeleton (12 body types, listed in `PET_CATALOGUE.md` section 6). Moves still differ.
 - All animations are our own. Never copy or trace ones from another game.
 
 ## 6. How fights happen in the world
@@ -240,9 +229,7 @@ R also opens shop prompts in the hub. Fighting is off there, but check every cla
 
 ## 8. Learning to fight
 
-- **Training yard** beside the Arena with three dummies: one blocks, one slams, one strikes. Beating all three takes about a minute and gives a small one-time reward.
-- The first time someone's crop is stolen, one line says: "Chase them! Click to strike." (Touch and controller show their own button.)
-- Each other trick is shown when it first matters, one at a time.
+Every fighting lesson is in **`TUTORIAL.md` section 5**: choosing a fighter, the shield, chasing, the four hits, block, Slam, dodge, pet move, Moonbond, and a full practice 1v1. The first thief a player ever meets is a slow straw one, never a real player. The training yard stands beside the Arena.
 
 ## 9. Rules for the builder
 
@@ -263,10 +250,10 @@ Use one duel ground as the test yard. Which stage adds what:
 | Stage | Adds |
 |---|---|
 | 13 | Four classes, Gravel Hound and Ash Crow complete, first duel ground |
-| 14 | Dusk Egg: Shade Ferret, Thornback Boar, Nightwatch Owl. The free choice at Level 5 |
+| 14 | All fighters from the Dusk, Thicket and Tide Eggs. The free choice at Level 5 |
 | 15 | The raid duel with overtime and three duel grounds |
 | 17 | Arena matches |
-| 22 | Storm Egg: Stormhorn Ram, Voltclaw Bear, Phantom Fox, and the two Workers |
+| 22 | All fighters from the Storm to Moonfall Eggs |
 
 **Do not start Stage 14 until all of this passes and the user has played it and approved it:**
 
@@ -283,7 +270,7 @@ Use one duel ground as the test yard. Which stage adds what:
 | Each class against the others | None wins more than 55% |
 | Legendary against Common, equal skill | Legendary wins at most 58% |
 | A new player in their first duel offer | Can say what happens if they win or lose |
-| Each ultimate | Can be avoided by a player who has seen it twice |
+| Each kind of ultimate | Can be avoided by a player who has seen it twice |
 | With simulated lag of 150 ms | Still playable, no unfair hits |
 | Tries to cheat: speed, range, cooldown, damage | All refused by the server |
 
