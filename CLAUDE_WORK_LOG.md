@@ -460,3 +460,8 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
   - Max Players 16 is still a user setting;
   - the map labels "SELLING MARKET" and "WELCOME / TUTORIAL BOARD" overlap from the spawn view (cosmetic).
 - **ForgeGUI credits:** 0.
+
+### 2026-12-16T16:33:26+01:00 [Europe/Rome] — START — simple core loop, market research, Studio data access (session S10-loop-opus)
+- **Scope (user request, 2026-12-16):** fix Studio data access (HTTP 401); make the core loop simple and written in the files; compare Nightgarden with popular Roblox games and report the gaps. No new features are built from the research without the user's choice.
+- **Intended files:** docs/GAME_DESIGN.md, CLAUDE.md, .claude/rules/best-possible-version.md, docs/MARKET_RESEARCH.md (new), docs/DECISIONS.md, docs/PROJECT_STATUS.md, docs/ACTIVE_WORK.md, this log.
+- **Blocker at start:** no Roblox Studio is connected, so the 401 cannot be diagnosed yet.
