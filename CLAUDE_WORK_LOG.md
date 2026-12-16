@@ -465,3 +465,13 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 - **Scope (user request, 2026-12-16):** fix Studio data access (HTTP 401); make the core loop simple and written in the files; compare Nightgarden with popular Roblox games and report the gaps. No new features are built from the research without the user's choice.
 - **Intended files:** docs/GAME_DESIGN.md, CLAUDE.md, .claude/rules/best-possible-version.md, docs/MARKET_RESEARCH.md (new), docs/DECISIONS.md, docs/PROJECT_STATUS.md, docs/ACTIVE_WORK.md, this log.
 - **Blocker at start:** no Roblox Studio is connected, so the 401 cannot be diagnosed yet.
+
+### 2026-12-16T16:34:28+01:00 [Europe/Rome] — CHANGE — one simple core loop (D-077) and market research (session S10-loop-opus)
+- **Previous state:** GDD section 2 listed four separate loops and never said which was the core.
+- **Changed:** docs/GAME_DESIGN.md (new 2.0), CLAUDE.md (new 1a), .claude/rules/best-possible-version.md (one line), docs/DECISIONS.md (D-077), docs/PROJECT_STATUS.md, docs/ACTIVE_WORK.md. **Created:** docs/MARKET_RESEARCH.md.
+- **Code:** none changed. Reading GameplayClient and GameplayService showed the next-step line and tutorial board already match the loop.
+- **Tests:** none run (documents only). Not tested with a new player.
+- **NOT DONE:** the Studio DataStore HTTP 401. Studio was not connected at any check this session. Next: open Project 0, compare the signed-in account with the experience owner, read the rbx-permissions skill, then try a harmless test key.
+- **Awaiting user:** which research ideas to build; approval of Stages 2, 8, 9 and map v2.1.
+- **ForgeGUI credits:** 0.
+- **Rollback:** git revert this commit.

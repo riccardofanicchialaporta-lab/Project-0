@@ -60,6 +60,31 @@ During the functional-core phase this guides **names and design notes only**. Pl
 
 # 2. Main game loops
 
+## 2.0 The core loop — one loop, simple enough for anyone (D-077)
+
+> **Plant → Harvest → Sell → Upgrade → plant something better.**
+
+In a player's words: *"I grow crops, sell them, and use the Coins to get pets and a bigger farm, so I can grow better crops."*
+
+This is **the** core loop. Everything else is an optional layer that feeds it, and a new player can ignore every layer and still have fun:
+
+| Layer | How it plugs into the core loop | When a player meets it |
+|---|---|---|
+| Pets | An upgrade: they make the farm better | After the first sales |
+| Farm expansion | An upgrade: more soil | Once they have the Level and Coins |
+| Raiding and defending | Another way to get crops, and a reason to protect yours | After the farm loop is familiar |
+| Animal Farm | The same loop with animals: raise → collect → sell → upgrade | Later unlock |
+| Arena | A place to test the pets and skills the farm paid for | Optional, any time |
+
+**Rules for every stage:**
+1. A brand-new player understands the loop **within one minute**, without reading a wall of text.
+2. The screen always shows **one** next step, in plain words.
+3. Introduce **one new thing at a time**. Hide or lock the rest until it matters.
+4. A new feature must feed one of the four steps. If it needs its own explanation of why it exists, simplify it or leave it out.
+5. **Test:** someone who has never seen the game plays for five minutes with no help, then says what the game is in one sentence. If they cannot, the stage is not clear enough.
+
+Sections 2.1–2.4 describe the detail of each layer. They are not four equal loops for a new player to learn.
+
 ## 2.1 Crop Farm loop
 
 Buy seeds → plant → grow → harvest → sell → reinvest in seeds, upgrades, pets, and farm capacity. Worker and Harvester pets add specialization and convenience. Mutations and crop sizes create collection and value variation.

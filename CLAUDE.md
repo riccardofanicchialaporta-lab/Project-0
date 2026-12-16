@@ -112,6 +112,10 @@ Every major system must connect coherently to the farming/collection world, its 
 
 Before proposing or implementing a feature, ask: **Does this make the farming-and-collection world richer, more social, more meaningful, or more fun? Does it fit naturally into the same world?** If not, explain the concern and recommend a better-integrated alternative.
 
+### 1a. The core loop — keep it simple (D-077)
+
+**Plant → Harvest → Sell → Upgrade → plant something better.** This is the one core loop. Pets, expansion, raids, the Animal Farm and the Arena are optional layers that feed it. Anyone must be able to understand it within one minute of joining. Show one next step at a time, introduce one new thing at a time, and do not add a feature that does not feed one of the four steps. Full rules and the new-player test: `docs/GAME_DESIGN.md` §2.0. Market comparison and unapproved ideas: `docs/MARKET_RESEARCH.md`.
+
 ## 2. Candid collaboration — mandatory
 
 The user explicitly wants Claude's honest judgement, not automatic agreement. **If you have a suggestion, spot a flaw, disagree with a design decision, or believe there is a better approach, tell the user clearly and proactively.**

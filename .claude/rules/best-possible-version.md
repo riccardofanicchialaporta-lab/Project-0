@@ -12,6 +12,7 @@ Placeholder art (simple parts, native UI, no ForgeGUI) is allowed during the fun
 ## 2. Clarity and onboarding
 - Can a brand-new player understand the stage with no explanation from us? Prompts, labels, signs and HUD text say what something does, what it costs and why an action failed.
 - Every refusal gives a plain reason and, where possible, what to do about it.
+- Does the stage keep the one core loop (Plant → Harvest → Sell → Upgrade) clear within a minute, and feed one of its steps? See GDD §2.0 (D-077).
 
 ## 3. Fits the connected world (mission check)
 - Does it make the farming-and-collection world richer, more social or more meaningful, and does it link to the economy, risk, pets or progression rather than standing alone?

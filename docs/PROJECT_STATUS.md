@@ -301,3 +301,10 @@ All 17 Studio scripts match the repo. Place saved as version 26.
   - retuned placeholder prices (D-076).
 - Studio API access is on, but DataStore calls return HTTP 401, so Studio uses the in-memory store. Real saving is still untested.
 - Open: no 2+ player test, no committed test script, Max Players 16 (user setting).
+
+## 2026-12-16 — Core loop and market research (D-077)
+
+- **Core loop:** now written as one loop in GDD §2.0, with rules in `CLAUDE.md` §1a and the best-possible-version checklist. By reading the code, the in-game next-step line and tutorial board already teach the same loop. It has not been tested on a real new player.
+- **Market research:** `docs/MARKET_RESEARCH.md`. Biggest gaps: slow first minute, plain main action, no collection index, no reasons to return, and no stealing until Stage 15. The user decides what to build.
+- **Studio data access (HTTP 401): NOT FIXED.** Studio was not connected in this session. Real saving is still untested.
+- **Approval state:** unchanged. Stages 2, 8, 9 and map v2.1 await approval. Stage 10 not started. ForgeGUI credits: 0.
