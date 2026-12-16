@@ -101,7 +101,7 @@ Acquire animals → place in pens → animals produce goods over time → collec
 
 ## 2.3 Raiding loop
 
-Find an eligible online farm → enter → select an eligible mature crop or animal → capture/steal it → carry it out → escape successfully to transfer ownership. Defenders can intervene personally or empower their Guardian pets remotely. Optional outside helpers may join if the owner has enabled assistance.
+Find an eligible online farm → enter → select an eligible mature crop or animal → capture/steal it → carry it out → escape successfully to transfer ownership. Defenders can intervene personally or empower their Guardian pets remotely. Nobody else can join a raid duel (D-084).
 
 ## 2.4 Battle loop
 
@@ -324,7 +324,7 @@ Normal raid notifications identify the attacker, e.g. "Player123 is attempting t
 
 When the owner's farm is attacked, the owner chooses one of two primary responses:
 
-**Option A — Fight personally:** The owner enters the fight and personally fights the raider alongside their best equipped Guardian pet(s). The owner uses movement, attacks, dodges, and defensive/pet abilities.
+**Option A — Fight personally:** The owner presses **Fight** and both players are moved to a small closed arena for a 1v1 **raid duel** (D-084). The winner gets the crop. The owner may also chase the thief on foot instead. Rules: `COMBAT_DESIGN.md` section 6.
 
 **Option B — Remote defense:** The owner stays remote and activates defensive abilities that temporarily increase the Guardian pet(s)' chance/effectiveness of stopping the raider. The owner is supporting the pet defense, not receiving an automatic guaranteed win.
 
@@ -332,7 +332,7 @@ The owner must not be penalized for intervening. Active owner defense should be 
 
 ## 7.7 External player assistance
 
-**Planned optional feature:** Other players may be allowed to help defend someone else's farm. This is separate from the owner's own choice. The owner should be able to control whether assistance is enabled/requested. Limit helpers per raid to avoid overwhelming attackers. Successful helpers may receive Defender XP and game-funded rewards. Exact mechanics and rewards remain provisional.
+**Dropped (D-084, 2026-12-16).** Nobody can help in a raid duel, and there are no outside defenders for hire.
 
 # 8. Friends and farm access
 
@@ -341,8 +341,8 @@ The owner must not be penalized for intervening. Active owner defense should be 
 Simple permission roles are proposed:
 - Owner: full control.
 - Manager: specified management/invitation privileges.
-- Helper: plant, harvest, collect permitted products, and assist defense.
-- Visitor: view/visit and optionally assist in permitted defense activities.
+- Helper: plant, harvest, and collect permitted products.
+- Visitor: view and visit.
 
 Visitors/helpers must not be able to transfer ownership, remove/sell the owner's animals, spend the owner's personal currency, change permissions, or take protected items. The server validates every permission.
 
@@ -369,7 +369,7 @@ The three main combat contexts are:
 - Farming creates valuable crops and animal products.
 - Carrying an exposed valuable bundle creates risk on designated contested routes.
 - Raiding creates an objective-based fight around capturing and extracting crops or animals.
-- Farm owners can personally intervene, empower Guardian pets remotely, or permit outside helpers.
+- Farm owners can personally intervene, or empower Guardian pets remotely.
 - Players who want an organized contest deliberately enter the Arena and choose Casual or Ranked.
 - Battle rewards feed into the wider game through Coins, Battle Tokens, XP, exclusive rewards, and lifetime win milestones.
 
@@ -388,6 +388,8 @@ Recommended prototype structure:
 - Pet health, cooldown, and recovery state persist according to Section 9.12–9.13.
 
 ### 9.0.2 Seamless battle integration — mandatory product requirement
+
+> **One approved exception (D-084):** the raid duel moves both players to a small closed arena. It stays in the same server, with no loading screen and no menu beyond one Fight button, and uses the same controls, so it still follows the spirit of this section. Both start it with full health, and it never heals anyone afterwards.
 
 Battles must feel like a natural continuation of ordinary Nightgarden gameplay, not a separate minigame pasted onto the farming world. This is a core product requirement, not merely an animation preference.
 
@@ -686,7 +688,7 @@ Harvester pets are rare and unlock later. They collect eligible mature crops aut
 
 # 14. Friends, invites, co-op
 
-Invite friends to an existing personal farm and revoke access at any time. Permissions should distinguish Owner, Manager, Helper, and Visitor. Helpers may carry out permitted farming/collection and assist with defense, but cannot take ownership, remove/sell animals, spend owner's personal currency, or change permissions. A separate dedicated co-op farm may be considered later; do not conflate it with inviting a friend into an existing farm.
+Invite friends to an existing personal farm and revoke access at any time. Permissions should distinguish Owner, Manager, Helper, and Visitor. Helpers may carry out permitted farming/collection, but cannot take ownership, remove/sell animals, spend owner's personal currency, or change permissions. A separate dedicated co-op farm may be considered later; do not conflate it with inviting a friend into an existing farm.
 
 # 15. Monetization principles
 
@@ -742,7 +744,8 @@ The long list of open decisions was settled on 2026-12-16 (D-078 to D-082). Valu
 | Question | When |
 |---|---|
 | The public name of the game | Before the public page is made |
-| Names of new pets, their Level 15 choices and their pet moves | The stage that adds each egg |
+| Final names of the eleven pets not built yet, and their Level 15 choices | Before the stage that adds each one |
+| The user's final yes to the raid duel details (D-084) | Before Stage 15 |
 | Whether Moonbond stays | After the Stage 13 test |
 | Battle Token rates and Battle Shop prices | The Ranked update |
 | Animal Farm map, prices and expansion tiers | The Animal Farm update |

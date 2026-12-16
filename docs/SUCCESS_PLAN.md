@@ -196,7 +196,7 @@ These answer `GAME_DESIGN.md` section 18. All are starting values.
 | Dusk Egg | 2,500 | 8 | 3 Guardians, 2 Raiders |
 | Storm Egg | 15,000 | 18 | 1 Guardian, 2 Raiders including Phantom Fox, 2 stronger Workers |
 
-- 15 hatchable pets plus one Harvester at launch. New names are chosen at the start of the stage that builds them, in the D-064 tone, and shown to the user first.
+- 15 hatchable pets plus one Harvester at launch. **The full list, with fighting forms, pet moves and ultimates, is in `COMBAT_DESIGN.md` 5.4.** Names of pets not built yet are proposals until the user agrees.
 - Odds pattern for every egg: 40 / 25 / 20 / 11 / 4 percent, shown before buying.
 - **Coins are never sold for Robux.** If they were, every egg would become a paid random item under Roblox rules.
 - **Merging:** Levels 2–5 need 1 copy each, 6–10 need 2, 11–15 need 3: 29 copies in all. Same species, level-1 copies only, so a trained pet cannot be used up. Cost: 100 Coins × the new level.
@@ -222,8 +222,8 @@ Choices for later pets follow the same pattern: one steady bonus, one daily tric
 | Protection, limits, beginner rule | As in A6 |
 | Guardian alone | Holds a thief for about 2 s, then rests 10 s. Target: stops about 1 in 4 thefts |
 | Owner helping remotely | Two buttons: Roar (hold 2 s) and Haste (Guardian faster for 6 s), 30 s cooldown each. Target: about half of thefts stopped |
-| Owner fighting in person | Decided by skill |
-| Outside helpers | Off unless the owner switches it on. At most 2. Reward: Defender XP and 5% of the crop's value paid by the game, at most 5 times a day |
+| Owner fighting in person | The **raid duel**: a closed 1v1, winner takes the crop. Rules: `COMBAT_DESIGN.md` section 6 |
+| Outside helpers | **Dropped (D-084).** Nobody can help in a raid duel |
 | Phantom Fox | Hides the name in the alert. 10-minute cooldown |
 | Raid Recovery | 5 minutes |
 
@@ -271,7 +271,7 @@ See **`COMBAT_DESIGN.md`**. It holds every move, number, control, fairness limit
 
 ## B7. Friends
 
-Owner plus up to 4 active helpers. Helpers can plant the owner's seeds, harvest into the owner's bag and defend. They cannot spend Coins, sell, hatch, merge or invite. Managers can also invite and remove helpers. No separate shared farm.
+Owner plus up to 4 active helpers. Helpers can plant the owner's seeds, and harvest into the owner's bag. They cannot spend Coins, sell, hatch, merge or invite. Managers can also invite and remove helpers. No separate shared farm.
 
 ## B8. Animal Farm (an update after launch)
 
@@ -341,4 +341,4 @@ These goals are our own targets, apart from the GameAnalytics figure. No plan ca
 
 If a builder needs something this plan and the GDD do not answer, they check the decision log, then propose one answer and ask the user. They may choose alone only when it is small, easy to undo and recorded as provisional.
 
-**Still deliberately open, to be proposed at the stage named:** new pet names and their Level 15 choices (the stage that builds each egg), Battle Token rates and shop prices (Ranked), and Animal Farm prices and map (Animal Farm).
+**Still deliberately open, to be proposed at the stage named:** the Level 15 choices of new pets (the stage that builds each egg), Battle Token rates and shop prices (Ranked), and Animal Farm prices and map (Animal Farm).

@@ -497,3 +497,13 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 - **Next for any session:** the top of docs/PROJECT_STATUS.md. Step 0 (HTTP 401, needs Studio open), approval of Stages 2, 8, 9 and map v2.1, then Stage 9A after the user says start.
 - **ForgeGUI credits:** 0.
 - **Rollback:** git revert this commit.
+
+### 2026-12-16T17:23:22+01:00 [Europe/Rome] — CHANGE — fighting forms, ultimates and raid duel (session S11-combat-opus)
+- **User request (2026-12-16):** a fighting form per animal type; three hits then a fourth knockback punch/kick; ultimates and animations for each animal; opinion on a closed 1v1 when an owner defends; drop outside helpers.
+- **Changed:** docs/COMBAT_DESIGN.md (sections 1, 2, 4, 5, 6, 9, 10), docs/DECISIONS.md (D-083, D-084, D-012 superseded), docs/GAME_DESIGN.md (7.6, 7.7, 8, 9.0.2, 18), docs/DEVELOPMENT_ROADMAP.md (Stages 13-15, 21, 23, 25), docs/SUCCESS_PLAN.md (B2, B3, B7), docs/PROJECT_STATUS.md, CLAUDE.md, systems/Combat/CLAUDE.md, systems/Pets/CLAUDE.md, docs/ACTIVE_WORK.md.
+- **Previous state:** three-hit string, one style for everyone, Duskhoe weapon, one shared Moonbond effect, no duel, optional helpers.
+- **Found and fixed:** the block broke on the 4th hit, so a four-hit combo would always have beaten blocking. It now breaks on the 6th.
+- **Checks:** damage per second of the four forms calculated (17.3-18.7) and helpless time (at most 1.9 s); docs searched for contradictions. Documents only; no code changed and nothing playtested.
+- **Waiting for the user:** final yes to the duel details (D-084), eleven new pet names, public name, approval of Stages 2, 8, 9 and map v2.1.
+- **ForgeGUI credits:** 0.
+- **Rollback:** git revert this commit.

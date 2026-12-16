@@ -346,7 +346,7 @@ Use placeholder/native animations. Smooth, stylized, responsive movement is requ
 - Selected Battle Pet is an active partner that repositions, assists, and uses a player-activated signature ability.
 - Basic attack chain, dodge, block/timed counter, hit validation, hit reactions, controlled knockback, and clear combat state.
 - Prototype a concise, responsive battleground action flow using the broad interaction principles of Roblox [STOCKFISH] Chess Battlegrounds as a reference (see GDD Section 9.4.2): immediate basic attack, block, dash/evasion, and readable recovery/counterplay. Build Nightgarden's own avatar-plus-pet style; do not copy reference-game content or distinctive move designs.
-- Breakout (getting up early) and Moonbond (the big shared moment with your pet) are part of the design. Moonbond stays only if the Stage 13 test shows it makes fights better.
+- The four-hit combo, four fighting forms (one per pet type), and an ultimate with its own animation for each of the five built pets (D-083). Moonbond stays only if the Stage 13 test shows it makes fights better.
 - Player and pet health persist across encounters.
 - Gradual regeneration only after the out-of-combat delay; no magical full reset.
 - Battle Recovery for pets defeated in Arena; Raid Recovery for defeated Raiders; no defense cooldown for Guardians that lose while defending. Health still persists for all.
@@ -366,12 +366,12 @@ Use placeholder/native animations. Smooth, stylized, responsive movement is requ
 **Build:**
 - Guardian automatic detection/defense at deliberately limited strength.
 - Raider assistance/escape abilities with counterplay.
-- When the owner's farm is attacked, owner chooses either: (A) enter the fight personally alongside their best eligible Guardian pet, or (B) stay remote and activate defensive abilities that temporarily empower their Guardian pet(s).
+- When the owner's farm is attacked, owner chooses either: (A) fight personally in the raid duel (D-084, built in Stage 15), or (B) stay remote and activate defensive abilities that temporarily empower their Guardian pet(s).
 - Remote abilities boost the Guardians; they do not automatically replace the encounter with an unrelated guaranteed win.
-- Optional outside-player defense assistance if enabled by the owner, with limits and Defender rewards.
+- No outside defenders (dropped, D-084). Each Guardian and Raider pet gets its own move, ultimate and animations (`COMBAT_DESIGN.md` 5.4, 5.5).
 - Notifications and visible raid status.
 
-**Done when:** Both owner choices work; automatic-only defense is weaker than skilled personal intervention; outside assistance cannot overwhelm or exploit matchmaking; all effects are server-authoritative.
+**Done when:** Both owner choices work; automatic-only defense is weaker than skilled personal intervention; all effects are server-authoritative.
 
 ### Stage 15 — Full crop raids, fights over carried crops, and raid consequences
 
@@ -383,7 +383,8 @@ Use placeholder/native animations. Smooth, stylized, responsive movement is requ
 - Permanent crop loss only after successful extraction; stopped raider drops/recoverable crop.
 - Attacker/farm protection windows and beginner/offline protections.
 - Normal identity notifications and Phantom Fox anonymous public notifications, while server retains real identity for moderation.
-- Fights only around thieves, defenders and carriers of stolen, Giant or Colossal crops, plus the marked Wilds. Normal crops in a bag are always safe (D-080).
+- The **raid duel** (D-084): closed 1v1 arena, three layouts, winner takes the crop. Rules: `COMBAT_DESIGN.md` section 6.
+- Other world fights only around thieves, chasers and carriers of stolen, Giant or Colossal crops, plus the marked Wilds. Normal crops in a bag are always safe (D-080).
 - Losing a fight never costs an owned item (D-081).
 - Raider pet Raid Recovery after failed/defeated raid; Guardian gets no defense cooldown.
 
@@ -482,7 +483,7 @@ Use placeholder/native animations. Smooth, stylized, responsive movement is requ
 - Eligible animal capture and physical extraction by raiders.
 - Successful extraction permanently transfers ownership of the animal; this intentional risk is a core design decision.
 - If stopped before extraction, animal returns to owner.
-- Guardian response, owner personal/remote defense choice, optional outside defenders, protections/cooldowns, notifications, and safe disconnect recovery.
+- Guardian response, owner personal/remote defense choice, protections/cooldowns, notifications, and safe disconnect recovery.
 - Decide/implement Robux-purchased animal protection only after resolving the open policy/design question; do not assume.
 
 **Done when:** Animal merging and permanent animal transfer work without duplication, accidental merge loss, or data corruption, and the defense counterplay is fair enough in playtests.
@@ -508,7 +509,7 @@ Use placeholder/native animations. Smooth, stylized, responsive movement is requ
 **Build:**
 - Full invited-friend roles and permission UI across Crop and Animal Farms.
 - Revocation, kick, access audit/notifications, and edge cases for owner leaving/disconnecting.
-- Optional outside raid-defense assistance.
+- No outside raid defenders (dropped, D-084).
 - Do not implement a separate persistent shared/co-op farm unless the user explicitly approves that additional scope; inviting a friend to an existing personal farm is the approved baseline.
 
 **Done when:** Friends can help safely without taking ownership or accessing forbidden resources; revocation and ownership are secure.
@@ -536,7 +537,7 @@ Use placeholder/native animations. Smooth, stylized, responsive movement is requ
 - Crop Farm loop and expansions.
 - Pet hatching/assignment/merging/Level 15 choice.
 - Friend access and revocation.
-- Crop raids, Animal raids, owner defense, external help.
+- Crop raids, Animal raids, owner defense, raid duel.
 - Movement and shared combat in world, raid, Casual and Ranked contexts.
 - Arena 1v1, team modes, reward/rank/XP correctness.
 - Health persistence, regeneration, Battle/Raid recovery cooldowns.

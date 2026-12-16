@@ -16,7 +16,7 @@ Pet health persists across all encounters. Never refill a pet to full automatica
 
 Cooldowns are separate by activity, server-authoritative, visible to the player, and saved when they can outlast a session. Exact durations are provisional.
 
-Guardian automatic defense is intentionally weaker than active owner intervention. The owner chooses either personal fighting alongside Guardian pet(s) or remote defensive abilities that empower the pets. Optional outside helpers are a separate feature.
+Guardian automatic defense is intentionally weaker than active owner intervention. The owner chooses a raid duel (D-084), a chase on foot, or remote defensive abilities that empower the pets. Outside helpers are dropped (D-084).
 
 Phantom Fox (working name) anonymizes public raid notifications/history only; it does not hide physical presence or server moderation identity. Harvester pets automate mature crop collection under configured online/storage rules; exact Animal Farm collection behavior is open. Do not implement in Stage 1.
 

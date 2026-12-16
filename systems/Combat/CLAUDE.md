@@ -1,6 +1,6 @@
 # Combat, Health, and Recovery subsystem instructions
 
-> **Official fight design: `docs/COMBAT_DESIGN.md` (D-082).** Build from it. If a line below disagrees, that file wins. Key changes from 2026-12-16: normal crops in a bag are always safe (D-080); losing a fight never costs an owned item (D-081); launch has Casual 1v1 only, with Ranked and team fights as updates (D-079); Pet Link and the Ultimate became Moonbond.
+> **Official fight design: `docs/COMBAT_DESIGN.md` (D-082).** Build from it. If a line below disagrees, that file wins. Key changes from 2026-12-16: normal crops in a bag are always safe (D-080); losing a fight never costs an owned item (D-081); launch has Casual 1v1 only, with Ranked and team fights as updates (D-079); Pet Link and the Ultimate became Moonbond; three hits then a fourth knockback hit, a fighting form per pet type, and an ultimate per animal (D-083); owners can accept a closed 1v1 raid duel, with no outside helpers (D-084).
 
 Canonical design: `docs/GAME_DESIGN.md`, Sections 9.0–9.13. Shared movement requirements: `systems/Movement/CLAUDE.md`.
 
@@ -12,7 +12,7 @@ Nightgarden has one shared combat language used in three contexts: (1) objective
 
 Nightgarden combat must flow out of the shared world rather than feeling like a separate minigame. Use one reusable combat controller/state model for raids, farm defense, exposed-cargo skirmishes, Casual Arena, Ranked Arena, and team formats. Context changes the objective, eligibility, scoring, and rewards—not the core controls, movement, avatar/pet partnership, health, or animation language.
 
-- Field encounters begin and resolve in-place in the connected world. Do not teleport players to a separate fight instance or make them open a battle menu to defend a raid or contest exposed cargo.
+- Chases and Wilds fights begin and resolve in-place in the connected world. **Except for the raid duel (D-084),** do not teleport players to a separate fight instance or make them open a battle menu to defend a raid or contest exposed cargo.
 - Let normal traversal flow into combat: detect threat/objective, turn/aim, dodge or block, attack, command pet, resolve the objective, then continue moving/escaping/selling/defending. Avoid hard cuts, long forced animations, or full-screen mode switches.
 - Preserve position and all relevant persistent state across transitions: avatar health, pet health, cooldowns, equipped pet, class/traits, and carried crop/animal/cargo. Never auto-heal or reset a pet when combat begins or ends.
 - Keep contextual UI concise and readable; show only the alerts, health, target, carried objective, and action feedback needed for the current encounter.
@@ -52,12 +52,12 @@ When the owner's farm is raided, the owner chooses:
 - **Fight personally:** Enter the encounter and fight the raider alongside equipped Guardian pet(s), using the shared movement/combat kit.
 - **Remote defense:** Stay remote and activate defensive abilities that temporarily improve Guardian effectiveness. These abilities support the pet fight; they are not automatic guaranteed wins.
 
-The owner is not penalized for intervening. Active owner defense should be more effective than unattended automatic defense. Optional outside player assistance is separate and only available if enabled/requested; limit helpers to preserve fairness.
+The owner is not penalized for intervening. Active owner defense should be more effective than unattended automatic defense. Outside helpers are dropped (D-084).
 
 ## Combat feel and action design
 
 Approved visual direction: smooth, stylized, responsive arcade action—not realistic/heavy physics or default ragdoll. Keep the initial action set simple:
-- Basic short attack string.
+- Four-hit combo: three hits, then a knockback punch or kick (D-083).
 - Dodge/evade using shared dash, side-jump, or slide.
 - Block/timed counter.
 - One selected pet signature ability.
@@ -122,7 +122,7 @@ Do not mark combat complete from code correctness alone. Test:
 - Movement parity on PC, mobile, and controller.
 - Raid extraction/interruption.
 - Owner personal defense and remote defense.
-- Optional external helper limits.
+- Raid duel: accept, move, win, lose, time-out, leaving, crash, and the crop handed over once.
 - Persistent health and separate cooldowns.
 - Safe zones and cargo eligibility.
 - Team coordination and anti-stun-lock behaviour.
