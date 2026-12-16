@@ -308,3 +308,9 @@ All 17 Studio scripts match the repo. Place saved as version 26.
 - **Market research:** `docs/MARKET_RESEARCH.md`. Biggest gaps: slow first minute, plain main action, no collection index, no reasons to return, and no stealing until Stage 15. The user decides what to build.
 - **Studio data access (HTTP 401): NOT FIXED.** Studio was not connected in this session. Real saving is still untested.
 - **Approval state:** unchanged. Stages 2, 8, 9 and map v2.1 await approval. Stage 10 not started. ForgeGUI credits: 0.
+
+## 2026-12-16 — Success Plan written, awaiting approval (D-078)
+
+- `docs/SUCCESS_PLAN.md` proposes everything the market comparison found missing, values for the open decisions, and a new build order. **Nothing in it is approved or built.**
+- The user decides five questions (section 1 of the plan). Approved parts then move into the GDD, roadmap and decision log.
+- Still open: Studio data access (HTTP 401); approval of Stages 2, 8, 9 and map v2.1.

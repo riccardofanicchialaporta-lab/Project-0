@@ -475,3 +475,12 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 - **Awaiting user:** which research ideas to build; approval of Stages 2, 8, 9 and map v2.1.
 - **ForgeGUI credits:** 0.
 - **Rollback:** git revert this commit.
+
+### 2026-12-16T16:59:10+01:00 [Europe/Rome] — CHANGE — Success Plan proposal and second research pass (session S10-loop-opus)
+- **User request:** plan everything first, research more, add our own version of what popular games do, and wait for approval.
+- **Created:** docs/SUCCESS_PLAN.md (PROPOSED). **Changed:** docs/MARKET_RESEARCH.md (section 7, sources 9-15), docs/DECISIONS.md (D-078 PENDING), docs/PROJECT_STATUS.md, docs/ACTIVE_WORK.md.
+- **Not changed:** GAME_DESIGN.md, DEVELOPMENT_ROADMAP.md, CLAUDE.md and all code. No approved decision was altered.
+- **Checks:** crop profit, merge copies, odds and crate totals recalculated by script; GDD section 18 compared by reading. All gameplay values are untested.
+- **Open:** user approval and five questions; Studio data access (HTTP 401) not fixed.
+- **ForgeGUI credits:** 0.
+- **Rollback:** git revert this commit.

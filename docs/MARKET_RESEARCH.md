@@ -78,6 +78,18 @@ Also important: coming back to play with friends, qualified play sessions, days 
 
 Suggested first picks: 1, 2 and 6.
 
+## 7. Second research pass (2026-12-16, later the same day)
+
+- **Roblox's own charts agree with the tracker** at a second check: Anime Pixel Legends 1.32M, Steal An Egg 715K (so it is live), Snipe For Animals 219K, Steal a Brainrot 143K, Throw An Egg Into Space 87K. Throw An Egg Into Space is also #2 on Roblox's Top Trending chart.
+- **Next-day return:** GameAnalytics gives a median of 10.3% for large, established Roblox games (source 9).
+- **First session:** Roblox advises a brief tutorial, a joyful moment after the first loop, a preview of progress, and reaching the fun within 5 minutes (source 10). It prefers arrows and highlights to text (source 11).
+- **Updates:** Roblox describes small updates every 2–4 weeks and bigger ones every 2–3 months as common (source 10).
+- **Stealing:** in Steal a Brainrot the base locks for 60 s at a time, the thief is slowed, the owner is alerted, and attacking the thief sends the item home (source 12). Grow a Garden sells theft for Robux.
+- **Return hooks:** Grow a Garden's seed shop restocks every 5 minutes (source 13) and every server shares the same weather. Steal An Egg's eggs reset every 5 minutes.
+- **Eggs and Robux:** random items bought with a currency that can be bought with Robux count as paid random items, with extra rules (source 14). Nightgarden avoids this by never selling Coins.
+
+The full proposal built from this research is `SUCCESS_PLAN.md`.
+
 ## Sources
 
 1. Roblox discovery guide: https://create.roblox.com/docs/discovery
@@ -88,3 +100,10 @@ Suggested first picks: 1, 2 and 6.
 6. Steal An Egg (YouTube guide): https://www.youtube.com/watch?v=MR0eKKh6W6o
 7. Steal An Egg removal report: https://massivelyop.com/2026/08/29/roblox-clamps-down-on-gen-ai-brainrot-scrolling-games-after-steal-an-egg-goes-viral/
 8. Anime Pixel Legends: https://allthings.how/anime-pixel-legends-units-and-upgrades-guide-roblox/
+9. GameAnalytics 2026 Roblox report: https://www.gameanalytics.com/reports/2026-roblox-report
+10. Roblox retention guide: https://create.roblox.com/docs/production/analytics/retention
+11. Roblox onboarding techniques: https://create.roblox.com/docs/production/game-design/onboarding-techniques
+12. Steal a Brainrot wiki page: https://roblox.fandom.com/wiki/BRAZILIAN_SPYDER/Steal_a_Brainrot
+13. Grow a Garden seed shop: https://growagarden.fandom.com/wiki/Seed_Shop
+14. Roblox paid random items policy: https://create.roblox.com/docs/production/monetization/paid-random-items
+15. Roblox charts: https://www.roblox.com/charts
