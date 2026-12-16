@@ -2,7 +2,13 @@
 
 **Document purpose:** Canonical, whole-game design reference for the Nightgarden Roblox project. This document describes the intended complete experience, including systems that are not yet implemented. It is not permission to build all systems immediately.
 
-**Current development stage:** Stage 1 — rough map only. See `PROJECT_STATUS.md`.
+**Where the project is now:** see the top of `PROJECT_STATUS.md`. This file says what the game is, not what is built.
+
+**Detailed design files (official, approved 2026-12-16):**
+- `SUCCESS_PLAN.md`: first five minutes, Perfect Pull, reveals, Field Guide, reasons to return, stealing, protection, and starting values for crops, eggs, pets, traits, Arena, shop and Animal Farm.
+- `COMBAT_DESIGN.md`: every move, number, control and fairness rule for fighting.
+
+If an older line in this file disagrees with one of those two, the newer file wins. Report the line so it can be fixed.
 
 **Design status labels**
 - **Approved:** Explicitly selected by the user in the project conversation.
@@ -55,7 +61,7 @@ During the functional-core phase this guides **names and design notes only**. Pl
 8. Build and test functionality before spending ForgeGUI credits on presentation.
 9. Keep the first playable release small; expand only after the core loops are fun and stable.
 10. Movement should be expressive and skill-based, useful in ordinary traversal, raids, defense, and Arena combat while remaining readable and fair across devices.
-11. Combat should connect the economy and social systems: raiding is objective-based theft, exposed cargo can create non-ranked field skirmishes, and the Arena provides deliberate formal competition.
+11. Combat should connect the economy and social systems: raiding is objective-based theft, stolen or giant crops being carried can create non-ranked field fights, and the Arena provides deliberate formal competition.
 12. Use one shared player-and-pet combat language across contexts so players learn one system and apply it in different situations.
 
 # 2. Main game loops
@@ -72,8 +78,8 @@ This is **the** core loop. Everything else is an optional layer that feeds it, a
 |---|---|---|
 | Pets | An upgrade: they make the farm better | After the first sales |
 | Farm expansion | An upgrade: more soil | Once they have the Level and Coins |
-| Raiding and defending | Another way to get crops, and a reason to protect yours | After the farm loop is familiar |
-| Animal Farm | The same loop with animals: raise → collect → sell → upgrade | Later unlock |
+| Raiding and defending | Another way to get crops, and a reason to protect yours | Level 5 |
+| Animal Farm | The same loop with animals: raise → collect → sell → upgrade | An update after launch |
 | Arena | A place to test the pets and skills the farm paid for | Optional, any time |
 
 **Rules for every stage:**
@@ -89,7 +95,7 @@ Sections 2.1–2.4 describe the detail of each layer. They are not four equal lo
 
 Buy seeds → plant → grow → harvest → sell → reinvest in seeds, upgrades, pets, and farm capacity. Worker and Harvester pets add specialization and convenience. Mutations and crop sizes create collection and value variation.
 
-## 2.2 Animal Farm loop
+## 2.2 Animal Farm loop (update after launch, D-079)
 
 Acquire animals → place in pens → animals produce goods over time → collect and sell goods → buy/merge animals → improve production and defenses. Animal Farm adds a distinct production-and-merging loop rather than copying the Crop Farm.
 
@@ -105,7 +111,7 @@ Choose Casual or Ranked → select mode and team → select battle pet/loadout �
 
 ## 3.1 Map scope
 
-**Stage 1 must build a greybox/rough map only.** The map should be compact and readable, not a huge open world.
+**The map is built (v2.1, D-072).** The list below was its original brief. The map should be compact and readable, not a huge open world.
 
 Reserve space for:
 - Central spawn and social plaza.
@@ -128,7 +134,7 @@ The user's supplied screenshot is a visual/gameplay reference for animal product
 
 ## 3.2 Multiple farms
 
-**Planned:** Players begin with a Crop Farm. A later Player Level milestone unlocks a separate Animal Farm. Level 25 was suggested as an example, but is **provisional** and must be approved before implementation.
+**Approved:** Players begin with a Crop Farm. The separate Animal Farm comes as an update after launch (D-079) and unlocks at Level 25 (`SUCCESS_PLAN.md` B8).
 
 Each farm has its own function, layout, production state, upgrade path, and raid/defense eligibility. A farm-selection interface may let players switch between properties.
 
@@ -152,7 +158,7 @@ Expansion rules:
 
 **Provisional:** Exact starting dimensions, number of expansion tiers, level thresholds, Coin prices, plot/pen additions, storage increases, and whether expansions unlock in fixed order or allow a choice. These values must be designed and playtested before implementation.
 
-**Stage 1 map impact:** The greybox must reserve expansion footprints around the starting Crop Farm and the future Animal Farm. Use visible placeholder boundaries/locked expansion sections so the initial layout can grow without relocating the central plaza, shops, selling area, or Arena. Do not implement purchase logic or unlocks during Stage 1.
+**Map note (history, Stage 1 is finished):** The greybox must reserve expansion footprints around the starting Crop Farm and the future Animal Farm. Use visible placeholder boundaries/locked expansion sections so the initial layout can grow without relocating the central plaza, shops, selling area, or Arena. Do not implement purchase logic or unlocks during Stage 1.
 
 # 4. Crop Farm
 
@@ -160,9 +166,9 @@ Expansion rules:
 
 Players buy seeds, plant them in available plots, wait for growth, harvest mature crops, and sell produce for Coins. Each crop should have a seed price, growth duration, selling value, crop category, possible size, and mutation possibilities.
 
-Initial release target: approximately four or five crop types. This is a scope target, not a requirement to generate a large content catalogue before the loop works.
+**Launch set: eight crops**, four of them ready for the first player test. Prices, growth times and levels are in `SUCCESS_PLAN.md` B1. Harvesting by hand uses the **Perfect Pull** (A2).
 
-**Crop names use fantasy names (Approved, D-065), in the light, cool fantasy tone of 1.1.1.** Each name hints at a real crop plus one fantasy twist. **Emberroot** (Basic, an ember-glowing root) is the first crop and is implemented in Stage 3. The rest of the launch set below is **Provisional**: names and categories may change when the crops are designed in Stage 5.
+**Crop names use fantasy names (Approved, D-065), in the light, cool fantasy tone of 1.1.1.** Each name hints at a real crop plus one fantasy twist. **Emberroot** (Basic, an ember-glowing root) is the first crop and is implemented in Stage 3. The rest are added in Stage 9B and later.
 
 | Name | Category | Idea |
 |---|---|---|
@@ -170,7 +176,10 @@ Initial release target: approximately four or five crop types. This is a scope t
 | Duskgrain | Basic | Dark wheat that shimmers at night |
 | Thornberry | Fruit | Berries on a spiny, armoured bush |
 | Stormgourd | Rare | Heavy gourd with crackling blue veins |
-| Voidbloom | Special | Black flower with a glowing core |
+| Voidbloom | Special | Black flower with a glowing core, ripens only at night |
+| Moonpepper | Fruit | Pale pepper with a silver shine |
+| Glassmelon | Rare | See-through melon with light inside |
+| Wyrmvine | Special | Scaled vine that coils around its post |
 
 ## 4.2 Crop categories
 
@@ -184,7 +193,9 @@ Initial conceptual categories:
 
 Small, Normal, Large, Giant, and Colossal are proposed size bands. Larger crops should be visually impressive and worth more. Worker pets and crop type can influence size. Exact probabilities and multipliers are provisional.
 
-## 4.4 Mutations
+## 4.4 Mutations, night and weather
+
+Night and weather raise mutation chances while the owner is online. Rules: `SUCCESS_PLAN.md` A5.
 
 Initial concepts: Golden, Rainbow, Electric, and Frozen. Mutations alter visuals and value; some can be affected by weather or Worker pets. Exact odds and effects are provisional. Paid random outcomes must not be added without reviewing current Roblox requirements and restrictions.
 
@@ -193,6 +204,8 @@ Initial concepts: Golden, Rainbow, Electric, and Frozen. Mutations alter visuals
 Crop growth should use server-controlled timestamps and continue while the player is offline, subject to a configured cap. Offline growth must not allow client time manipulation or duplicate harvests.
 
 # 5. Animal Farm
+
+**Comes as an update after launch (D-079).** Settled values are in `SUCCESS_PLAN.md` B8. Do not build it before launch.
 
 ## 5.1 Core loop
 
@@ -221,7 +234,7 @@ A Merge station combines matching animals into a stronger/higher-tier animal. Th
 
 This is intentionally high stakes and should motivate investment in defense. Add clear warnings, counterplay, eligibility rules, protection/cooldowns, and safe handling of disconnects. Exact maximum losses and cooldowns are provisional. Beginner farms and offline farms should be protected.
 
-**Open decision:** Whether animals directly purchased with Robux are exempt from permanent theft has not been explicitly decided. Do not implement this edge case without user approval and a policy review.
+**Settled (D-078):** animals are never sold for Robux, so no bought animal can be stolen.
 
 # 6. Pets
 
@@ -248,7 +261,7 @@ Assist the owner when raiding: faster capture interaction, improved carrying, di
 
 A rare specialist that automates harvesting mature crops. The player can use a Harvest All interaction and/or online automatic collection. Harvester pets should unlock later and have guaranteed direct acquisition routes using earnable currency and/or a clearly disclosed Robux purchase; random paid acquisition is not required.
 
-Initial ideas: +5% selling value on eligible pet-harvested goods; one active Harvester bonus per player; no offline automatic harvesting; stop when storage is full; respect locked/favourited crops. These values/rules are provisional. Extending the same collection system to Animal Farm goods is a planned possibility, not yet finalized.
+**Settled values are in `SUCCESS_PLAN.md` B2: no sale bonus, one normal pet slot, Crop Farm only.** Older idea, replaced: +5% selling value. Still valid: one active Harvester bonus per player; no offline automatic harvesting; stop when storage is full; respect locked/favourited crops. These values/rules are provisional. Extending the same collection system to Animal Farm goods is a planned possibility, not yet finalized.
 
 ## 6.5 Rarity, duplicate merging, and pet progression
 
@@ -269,7 +282,7 @@ Concept rarity tiers: Common, Uncommon, Rare, Epic, Legendary, Mythical. Higher 
 - Favourite/locked pets, equipped pets, pets currently assigned to a raid/defense/battle, and pets otherwise protected by an active state must not be consumed accidentally.
 - Preserve the selected pet's ownership and identity through the merge. Prevent duplicate grants, partial merges, and item loss if a transaction fails.
 
-**Provisional/open:** Exact duplicate count or merge recipe per pet level, whether copies must have matching rarity/variant, the incremental bonus at each level, Level 15 ability options for each pet, and any merge cost. These values must be tuned and approved before implementation. Do not assume a pet merge uses the same recipe as Animal Farm animal merging.
+**Starting values:** copies needed, cost, bonus per level and the Level 15 choices for the five built pets are in `SUCCESS_PLAN.md` B2. Do not assume a pet merge uses the same recipe as Animal Farm animal merging.
 
 ### 6.5.2 Pet levels are separate from Player Levels
 
@@ -301,7 +314,7 @@ The target can be an eligible animal. The raider captures and extracts it. On su
 
 ## 7.4 Limits and protection
 
-Earlier balancing examples included attacker cooldown around 5 minutes, post-theft farm protection around 10 minutes, one successful theft per protection window, online farms only, and temporary beginner protection. These are **provisional values**, not locked numbers. The final rules must avoid repeated harassment and protect new players.
+**Use the rules in `SUCCESS_PLAN.md` A6 and A7:** online farms only, no stealing to or from players below Level 5, a Ward the owner can raise, full protection for 10 minutes after two stolen crops, and 15 minutes before the same thief can return.
 
 ## 7.5 Notifications and anonymity
 
@@ -333,9 +346,13 @@ Simple permission roles are proposed:
 
 Visitors/helpers must not be able to transfer ownership, remove/sell the owner's animals, spend the owner's personal currency, change permissions, or take protected items. The server validates every permission.
 
-A separate dedicated co-op/shared farm may be considered later. The first social implementation should prioritize inviting friends into an existing farm. A four-member cap was only a suggestion and is not locked.
+A separate dedicated co-op/shared farm may be considered later. The first social implementation should prioritize inviting friends into an existing farm. Limit: the owner plus up to 4 active helpers (`SUCCESS_PLAN.md` B7).
 
 # 9. Battles and combat
+
+> **Build fights from `COMBAT_DESIGN.md` (D-082).** It settles every move, number, control and fairness limit, and the test fighting must pass. This section keeps the principles and the history. Where they differ, `COMBAT_DESIGN.md` wins.
+>
+> **Launch has Casual 1v1 only.** Ranked (9.10) and team fights (9.6) come as updates (D-079).
 
 ## 9.0 One combat system, three gameplay contexts
 
@@ -344,7 +361,7 @@ A separate dedicated co-op/shared farm may be considered later. The first social
 The three main combat contexts are:
 
 1. **Raid / farm-defense combat:** An objective-based encounter attached to a crop or animal theft. The raider is trying to capture and extract a specific asset; the defender is trying to interrupt the capture or stop the raider escaping. The encounter should be resolved by the raid objective, not simply by forcing every player to fight until a health bar reaches zero.
-2. **Open-world skirmishes:** Non-ranked, spontaneous fights in exposed parts of the shared world. A key intended case is a player transporting harvested or stolen resource bundles toward a seller. The exposed carrier can be attacked and must decide whether to fight, evade, or reach a safe service area. Open-world skirmishes never alter Battle Rating.
+2. **Open-world skirmishes:** Non-ranked, spontaneous fights in exposed parts of the shared world. They happen around a player carrying a stolen crop or a Giant or Colossal crop (D-080), and inside the marked Wilds. The exposed carrier can be attacked and must decide whether to fight, evade, or reach a safe service area. Open-world skirmishes never alter Battle Rating.
 3. **Arena matches:** Deliberate, formal Casual or Ranked matches entered through the Arena. Ranked always requires explicit opt-in. The Arena is where players go for structured competition, team matchmaking, rank progression, and battle-specific rewards.
 
 ### Consistent flow between systems
@@ -397,7 +414,7 @@ Battles must feel like a natural continuation of ordinary Nightgarden gameplay, 
 5. The same action language is usable on PC, touch, and controller.
 6. Playtests confirm that combat feels like part of the farming/collection world rather than a disconnected arena minigame.
 
-**Prototype candidate — Pet Link:** After a well-timed dodge, block/counter, or clean attack sequence, a brief opportunity may open for the player to command a coordinated pet assist. The exact timing window, whether it uses a small meter or a simple timing window, and each pet's link move are **provisional**. Test this in a small prototype before approving it as a permanent system. The goal is to make the player and pet feel like a team and reward execution, not add another complicated progression bar.
+**Replaced by Moonbond (`COMBAT_DESIGN.md` section 5). Kept as history — Pet Link:** After a well-timed dodge, block/counter, or clean attack sequence, a brief opportunity may open for the player to command a coordinated pet assist. The exact timing window, whether it uses a small meter or a simple timing window, and each pet's link move are **provisional**. Test this in a small prototype before approving it as a permanent system. The goal is to make the player and pet feel like a team and reward execution, not add another complicated progression bar.
 
 ## 9.1 Purpose
 
@@ -465,7 +482,7 @@ Design readable controls for PC, mobile, and controller/console. Mobile needs cl
 | Context | Attacker's objective | Defender's objective | Competitive consequence |
 |---|---|---|---|
 | Crop/animal raid | Capture an eligible crop/animal and extract it successfully | Interrupt capture or stop extraction so the asset returns | Raid outcome only; no Battle Rating change |
-| Exposed cargo skirmish | Intercept an eligible exposed carrier or defend your own cargo | Escape to a safe service area or defeat/disengage the attacker | Open-world outcome only; no Battle Rating change |
+| Exposed cargo skirmish (stolen or giant crops only, D-080) | Intercept an eligible exposed carrier or defend your own cargo | Escape to a safe service area or defeat/disengage the attacker | Open-world outcome only; no Battle Rating change |
 | Arena Casual | Win the agreed match format | Win the agreed match format | No Battle Rating change |
 | Arena Ranked | Win the agreed ranked match format | Win the agreed ranked match format | Battle Rating changes by opponent rating |
 
@@ -499,13 +516,13 @@ The user identified Roblox's **[STOCKFISH] Chess Battlegrounds** by LocoStudios 
 - A high-energy battleground rhythm that is readable in both solo and group fights.
 - Controls that can be mapped consistently to keyboard/mouse, touch, and controller.
 - Battles that flow directly out of normal movement and world activity, with no unnecessary mode switch for field encounters; formal Arena matches are deliberately entered but still use the same core combat system.
-- A powerful special/ultimate moment can be explored, but it must fit Nightgarden’s player-and-pet partnership and must not add clutter or overpower ordinary combat. This is a prototype option, not yet an approved mechanic.
+- A powerful special/ultimate moment can be explored, but it must fit Nightgarden’s player-and-pet partnership and must not add clutter or overpower ordinary combat. This became **Moonbond** (`COMBAT_DESIGN.md` section 5), which must still pass the Stage 13 test.
 
 **How Nightgarden must make it its own:**
 - Keep Nightgarden’s smooth, stylized arcade direction and its shared player-avatar + Battle Pet partnership.
 - Use Nightgarden’s own movement kit (double jump, directional side jump/air dash, forward dash-jump, slide, and flips) as the foundation for evasion and positioning.
 - The player remains the primary fighter; the selected pet contributes readable support and one player-activated signature ability.
-- Keep a concise core action set: basic attack/combo, block or timed counter, dodge/dash, and pet ability. Any ultimate meter, ragdoll escape, or additional action must be prototyped and approved before becoming permanent.
+- Keep a concise core action set: basic attack/combo, block or timed counter, dodge/dash, and pet ability. The big moment is Moonbond and the escape is Breakout, both in `COMBAT_DESIGN.md`. Anything beyond that file needs approval.
 - Preserve the same combat language across crop/animal raids, exposed-cargo skirmishes, and deliberate Arena Casual/Ranked matches. The objective and consequences change by context, not the underlying controls.
 - Keep combat accessible on PC, mobile, and controller. Do not copy Chess Battlegrounds’ chess theme, branding, characters, animations, maps, assets, interface, code, or distinctive move designs. Take inspiration from the broad interaction principles only.
 
@@ -522,13 +539,13 @@ The user identified Roblox's **[STOCKFISH] Chess Battlegrounds** by LocoStudios 
 
 ## 9.5 Open-world skirmishes outside the Arena
 
-**Approved direction:** Players can encounter non-ranked combat outside the Arena. A key example is a player carrying a harvested or stolen resource bundle toward a seller; another player may attack them in an exposed part of the world, creating a spontaneous field skirmish. Combat can also occur during active raids and pursuit.
+**Approved direction:** Players can encounter non-ranked combat outside the Arena. The main example is a thief carrying a stolen crop, or a player carrying their own Giant or Colossal crop to market. **Normal crops in a player's bag are always safe (D-080).** Combat can also occur during active raids and pursuit.
 
-Open-world skirmishes are not Ranked matches: they do not change Battle Rating, do not count as Arena Ranked wins, and do not award Ranked league points. Their consequences come from the raid/transport objective and the applicable genuinely rare defeat-drop rules.
+Open-world skirmishes are not Ranked matches: they do not change Battle Rating, do not count as Arena Ranked wins, and do not award Ranked league points. Their consequences come from the raid/transport objective.
 
-**Recommended fairness rule, pending final approval:** Make exposed resource carriers and active raiders visibly eligible targets in designated contested routes/areas. Protect the central spawn, essential shops, selling interaction area, and other clearly marked safe zones. Players who are simply walking around with no exposed cargo should not be freely attackable everywhere by default; this would make ordinary farming and navigation frustrating. The exact safe-zone boundaries and whether to offer optional consensual duels outside the Arena remain open decisions.
+**Who can be attacked (D-080):** thieves, people defending a theft, anyone carrying a stolen, Giant or Colossal crop, players in an Arena match, and players inside the marked Wilds. Nobody else. The whole hub is safe. Full rules: `COMBAT_DESIGN.md` section 6.
 
-A player under attack should receive clear feedback and be able to understand why they are vulnerable. Do not allow attacks inside protected service interactions or make safe-zone exits ambiguous. The Arena remains the only place to queue for formal Casual or Ranked matchmaking.
+A player under attack must get clear feedback and understand why they can be attacked. The Arena is the only place for formal matches.
 
 ## 9.6 Team coordination
 
@@ -573,11 +590,9 @@ Earlier example values (+30/+20/+10 and -10/-20/-30) are illustrative only. Use 
 
 Potential leagues: Bronze, Silver, Gold, Platinum, Diamond, Champion. League thresholds and season structure are provisional.
 
-## 9.11 Win/lose drops
+## 9.11 Losing a fight
 
-The user wants defeat drops to be genuinely rare. Earlier suggested starting values were 1% additional eligible drop chance on raid defeat and 0.5% on ranked battle defeat; casual battles 0%. These are provisional and must be playtested and disclosed.
-
-Only eligible common consumables or a small coin pouch may be affected. Protect permanent pets, Robux-purchased items, rare/special seeds, eggs, ability cards, and permanent progression. Separately, a stolen crop/animal being carried is naturally dropped/recovered if the raider is stopped; that is the raid objective, not the random defeat-drop roll.
+**Approved (D-081): losing a fight never costs you anything you own.** The earlier idea of a small random item loss is removed. The user may look at it again later; do not build it. A stolen crop that a thief is carrying still goes back to its owner, because that is the point of the chase.
 
 ## 9.12 Persistent player and pet health
 
@@ -650,7 +665,7 @@ Ranked combat must be balanced so accumulated trait bonuses do not make high-lev
 
 Player trait cards are separate from individual pet progression. Each pet can independently be merged with duplicates of the same species up to Pet Level 15, then permanently choose one of three pet-specific special abilities. See Section 6.5. Do not combine the two card/trait systems.
 
-Direct purchase of a named card/upgrade with earned Gems or a guaranteed Robux purchase may be considered. Do not implement paid random card rolls without a current policy review.
+Trait cards are never sold for Robux (`SUCCESS_PLAN.md` B6 and B9).
 
 # 12. Future post-launch update: Player Classes
 
@@ -667,7 +682,7 @@ The previous Level 10 unlock suggestion is provisional and must be reconsidered 
 
 # 13. Harvester automation and monetization
 
-Harvester pets are rare and unlock later. They collect eligible mature crops automatically while the owner is online and/or via a Harvest All action. Proposed +5% selling bonus is provisional and should not stack. Stop when storage is full and respect protected/favourited crops. Offline automatic harvesting is currently excluded from the proposal. Guaranteed acquisition may be available through in-game currency/Gems and a clearly described direct Robux purchase. The player must know exactly what is being purchased.
+Harvester pets are rare and unlock later. They collect eligible mature crops automatically while the owner is online and/or via a Harvest All action. There is no selling bonus (`SUCCESS_PLAN.md` B2). Stop when storage is full and respect protected/favourited crops. Offline automatic harvesting is currently excluded from the proposal. Guaranteed acquisition may be available through in-game currency/Gems and a clearly described direct Robux purchase. The player must know exactly what is being purchased.
 
 # 14. Friends, invites, co-op
 
@@ -675,7 +690,9 @@ Invite friends to an existing personal farm and revoke access at any time. Permi
 
 # 15. Monetization principles
 
-Possible monetization: VIP/convenience, farm cosmetics, pet cosmetics, storage, emotes, guaranteed specialist pets, direct guaranteed trait purchases, and visual bundles. Avoid pay-to-win combat/raiding advantages. Do not use paid random reward systems without checking current Roblox rules and region-specific restrictions. The player must see exactly what a deterministic purchase provides. Never make Robux-purchased items vulnerable to an unannounced random defeat-drop system.
+**What is sold and what is never sold: `SUCCESS_PLAN.md` B9.** Coins are never sold for Robux.
+
+Possible monetization: VIP/convenience, farm cosmetics, pet cosmetics, storage, emotes, guaranteed specialist pets, and visual bundles. Avoid pay-to-win combat/raiding advantages. Do not use paid random reward systems without checking current Roblox rules and region-specific restrictions. The player must see exactly what a deterministic purchase provides. Never make Robux-purchased items vulnerable to an unannounced random defeat-drop system.
 
 # 16. Data, multiplayer, and security requirements
 
@@ -714,35 +731,23 @@ At every functional stage, test, document, present, and wait for explicit user a
 
 After the functional core has passed Stage 25 QA and the user explicitly approves Stage 26 Core Complete, ForgeGUI becomes the primary tool for the broad visual/audio production pass: environment art, models where supported, textures, UI artwork, icons, visual effects, audio, music, and promotional assets. The Sculta/BoneDry/Hullyeah/Jolteon ecosystem is complementary for suitable geometry, rigging/animation, mesh optimization, and previews. Claude remains responsible for Roblox integration, optimization, testing, asset provenance, and credit tracking. See `docs/DEVELOPMENT_ROADMAP.md`, `docs/TOOLING.md`, and `docs/FORGEGUI_ASSET_LEDGER.md`.
 
-# 18. Open decisions before relevant implementation
+# 18. What is settled and what is still open
 
-Do not silently invent final values for:
-- Animal Farm unlock level.
-- Final crop/animal raiding cooldown and protection windows.
-- Maximum targets stolen per protection window.
-- Robux-purchased animal protection from theft.
-- Exact guardian automatic-defense odds and remote ability effects.
-- Whether/how external helpers join a raid defense and their rewards.
-- Final pet slot rules and Harvester slot behavior.
-- Harvester access level, purchase price, +5% bonus, and whether it collects Animal Farm products.
-- Pet duplicate merge recipe (copies required per level, rarity/variant compatibility, Coin/material cost), incremental role-specific boost values, and the three Level 15 special-ability choices for each pet species.
-- Exact combat controls (avatar + pet recommended), movement input mapping for PC/mobile/controller, double-jump strength, directional air-dash/side-jump range, forward dash-jump behavior, slide duration/friction/slope handling, flip animations, ability cooldowns, damage, and team UI.
-- Exact out-of-combat health regeneration delay/rates and whether Ranked Arena queue requires full player/pet health.
-- Exact Battle Recovery and Raid Recovery cooldown durations; confirm cooldown applies to pets deployed in the losing encounter as specified.
-- Exact safe-zone boundaries and whether players not carrying resources may be attacked in exposed contested areas.
-- Which team modes are Ranked versus Casual/custom.
-- Uneven match rating/reward formulas.
-- Ranked league thresholds/seasons and exact point changes.
-- Victory Crate odds and reward tables.
-- Exact drop odds and eligibility after playtesting/policy review.
-- Player Level XP curve and milestone table.
-- Trait card milestone levels, catalog, rarity weights, values, caps, respec, and purchase model.
-- **Post-launch only:** player-class unlock level, class bonuses, class switching price/cooldown, and respec rules. These are not launch blockers and must not enter the initial release.
-- Co-op farm size, role capabilities, and whether a separate shared farm exists beyond invited access.
-- Animal merge recipe and tier progression.
-- Offline animal production and storage caps.
-- Detailed map dimensions and player/farm capacity.
-- Crop Farm and Animal Farm expansion tier count, level gates, Coin prices, land/plot/pen additions, and whether any storage or production capacity is bundled with each tier.
+The long list of open decisions was settled on 2026-12-16 (D-078 to D-082). Values are starting points to test:
+- Crops, eggs, pets, merging, Harvester, raids, Arena, traits, friends, Animal Farm and shop: `SUCCESS_PLAN.md` Part B.
+- Moves, controls, damage, healing, safe zones and who can be attacked: `COMBAT_DESIGN.md`.
+
+**Still open. Propose an answer to the user at the moment named:**
+
+| Question | When |
+|---|---|
+| The public name of the game | Before the public page is made |
+| Names of new pets, their Level 15 choices and their pet moves | The stage that adds each egg |
+| Whether Moonbond stays | After the Stage 13 test |
+| Battle Token rates and Battle Shop prices | The Ranked update |
+| Animal Farm map, prices and expansion tiers | The Animal Farm update |
+| Final wording and looks of cosmetics | Art phase |
+| Player classes | Update U1, after launch |
 
 ---
 
@@ -750,4 +755,4 @@ Do not silently invent final values for:
 
 **Claude builds the functionality. ForgeGUI enhances the presentation. The user approves every major stage before moving forward.**
 
-The current task is Stage 1: rough map only. Reserve the complete intended layout, including Crop Farm and future Animal Farm space. Use placeholder geometry. Do not build game systems or spend ForgeGUI credits. Test and present the map, then stop for explicit user approval.
+The current task is always the one at the top of `PROJECT_STATUS.md`. Build one stage, test it, show it, and stop for the user's approval.

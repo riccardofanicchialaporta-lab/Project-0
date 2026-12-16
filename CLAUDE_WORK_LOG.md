@@ -487,3 +487,13 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 
 ### 2026-12-16T17:12:23+01:00 [Europe/Rome] — START — user approved the Success Plan; writing it into the docs, designing combat (session S10-loop-opus)
 - **Scope:** docs only. Success Plan approved (launch scope, safe crops, no random item loss); full combat design; roadmap order; handoff for the other Claude. No code.
+
+### 2026-12-16T17:16:32+01:00 [Europe/Rome] — COMPLETE — approved plan in the docs, combat designed, handoff ready (session S10-loop-opus)
+- **User decisions:** Success Plan approved (D-078); Ranked, team fights and Animal Farm after launch (D-079); normal crops safe (D-080); no item loss when losing a fight (D-081); combat to be locked and really good (D-082). The public name was not answered and stays open.
+- **Created:** docs/COMBAT_DESIGN.md.
+- **Changed:** CLAUDE.md (startup steps 1 and 6-8, section 4 and 7, file list), START_HERE.md, docs/PROJECT_STATUS.md (new START HERE section on top), docs/DEVELOPMENT_ROADMAP.md (approved build order, new Stages 9A-9E, 18-21 moved after launch), docs/GAME_DESIGN.md, docs/SUCCESS_PLAN.md, docs/DECISIONS.md, docs/MARKET_RESEARCH.md, docs/ENVIRONMENT_PREFLIGHT.md, docs/ACTIVE_WORK.md, .claude/rules/staged-development-workflow.md, systems/{Combat,Movement,Pets,Progression}/CLAUDE.md.
+- **Problem found and fixed:** several files still told a new session to build only the Stage 1 map.
+- **Checks:** all docs searched for old stage instructions, item-loss rules, bundle rules, Pet Link and Harvester bonus; leftovers marked or fixed; file links checked. Documents only; no code changed and nothing playtested.
+- **Next for any session:** the top of docs/PROJECT_STATUS.md. Step 0 (HTTP 401, needs Studio open), approval of Stages 2, 8, 9 and map v2.1, then Stage 9A after the user says start.
+- **ForgeGUI credits:** 0.
+- **Rollback:** git revert this commit.

@@ -3,6 +3,7 @@
 Read `docs/GAME_DESIGN.md`, `docs/DECISIONS.md`, `docs/DEVELOPMENT_ROADMAP.md`, and `docs/PROJECT_STATUS.md` before changing progression.
 
 ## Launch progression
+- Traits, the level table and XP changes: `docs/SUCCESS_PLAN.md` B1 and B6.
 - Use one permanent Player Level; there is no Rebirth system and no level reset.
 - Player XP, Battle Rating, individual Pet Level (1–15), and Animal Farm production-animal tiers are separate systems.
 - Trait/ability cards are awarded at approved Player Level milestones: show three choices, include at least one new trait when an eligible unowned trait exists, offer no more than two upgrades to owned traits, and let the player choose one.

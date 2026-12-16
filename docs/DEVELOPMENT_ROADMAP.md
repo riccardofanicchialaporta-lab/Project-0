@@ -2,7 +2,37 @@
 
 **Purpose:** This is the mandatory production plan for building Nightgarden from an empty Roblox place into the complete functional game. Claude Code must follow it in order, one small, testable stage at a time.
 
-**Current status:** Stage 1 — Map / Greybox. No gameplay system has been implemented or approved yet.
+**Current status:** see the top of `PROJECT_STATUS.md`.
+
+## Approved build order (D-078, D-079, 2026-12-16)
+
+Follow this table from top to bottom. Stage numbers keep their old names so older notes still make sense.
+
+| Order | Stage | What it gives the player |
+|---|---|---|
+| Done, waiting for approval | 2, 8, 9 and map v2.1 | Saving, eggs, Worker pets, central hub |
+| 1 | **Step 0** | Real saving works in Studio (HTTP 401 fixed) |
+| 2 | **9A** | A great first five minutes, Perfect Pull, big reveals |
+| 3 | **9B** | Four crops, changing shop stock, night and weather |
+| 4 | **9C** | Field Guide and reasons to come back |
+| 5 | **9D** | Simple stealing and protection |
+| 6 | **9E** | Tracking, then the first test with real players |
+| 7 | 10, 11 | Pet merging; friends on your farm |
+| 8 | 12, **13** | Movement; the fighting. **Strict fun test before going on** |
+| 9 | 14, 15, 16 | Guardians and defence; full raids; Harvester |
+| 10 | 17 | Casual 1v1 Arena |
+| 11 | 22, 23, 24 | Traits and all launch content; social polish; tutorial check, shop, codes |
+| 12 | 25, 26 | Full testing; the user approves Core Complete |
+| 13 | P0–P9 | ForgeGUI art and sound. No credits are spent before this |
+| 14 | Launch | Small public test for 1–2 weeks, then full release |
+| Update 1–2 | — | Two crops and an egg; a new weather type |
+| Update 3 | **18** | Ranked 1v1 |
+| Update 4 | — | Holiday event |
+| Update 5 | **20, 21** | Animal Farm |
+| Update 6 | **19** | Team fights |
+| Later | U1 | Player classes |
+
+**Do not build Stages 18, 19, 20 or 21 before launch.** Launch checks in Stages 22–26 skip anything that belongs to them.
 
 **Critical workflow change:** Claude builds the entire functional core first. ForgeGUI's full visual/audio production pass begins only after the functional core is complete, integrated, tested, and explicitly approved by the user. Do not generate ForgeGUI assets between functional stages.
 
@@ -55,7 +85,7 @@ The order below is the default dependency order. A stage may be split into small
 
 **Done when:** Claude has reported the real repository/environment state, identified blockers, and confirmed Stage 1 map-only scope. No gameplay code or ForgeGUI generation is allowed.
 
-### Stage 1 — Full-world map greybox (the only currently authorized build task)
+### Stage 1 — Full-world map greybox (done and approved, D-062)
 
 **Goal:** Build the actual rough map layout that accommodates the whole planned game, not a random starter island.
 
@@ -213,6 +243,51 @@ Any random egg reward must use the approved in-game/paid-random-item policy desi
 
 **Done when:** Equipping/unequipping a Worker produces the correct server-validated effect, with no stacking exploit and no corrupted crop values.
 
+### Stage 9A — First five minutes, Perfect Pull and reveals
+
+**Goal:** A new player has fun within seconds and knows what to do.
+
+**Build:** everything in `SUCCESS_PLAN.md` A1, A2 and A3.
+- First-time start on the player's own farm: ripe crop, fast first planting, one-time trader, fixed first pet.
+- Perfect Pull, streaks, group tug for giant crops, and the no-timing setting.
+- Egg reveal, mutation burst, Lightpillar, server messages, low-effects setting.
+
+**Keep:** all existing farming, saving, prices and Welcome Boost behaviour for returning players.
+
+**Done when:** the "Done when" tests in A1 and A2 pass with at least 5 new people; rejoining cannot repeat any gift; the server decides every pull.
+
+### Stage 9B — Four crops, shop stock, night and weather
+
+**Goal:** There is a choice to make on every visit to the Seed Shop.
+
+**Build:** Duskgrain, Thornberry and Stormgourd (`SUCCESS_PLAN.md` B1), growth-based XP, stock that changes every 5 minutes, day and night, the four weather types (A5).
+
+**Done when:** each crop is worth choosing in some situation; night and weather match on every server; crops and stock survive rejoining; offline crops get no weather effects.
+
+### Stage 9C — Field Guide and reasons to come back
+
+**Goal:** The second visit has something new to do.
+
+**Build:** Field Guide and rewards (A4), return card, daily gift, three daily tasks, leaderboards (A5), friend boost (A8), Farm Worth sign (A9).
+
+**Done when:** every reward can be claimed once only, also after a rejoin or on two servers; a missed day never resets anything.
+
+### Stage 9D — Simple stealing and protection
+
+**Goal:** The twist that makes the game different, in its simplest form.
+
+**Build:** `SUCCESS_PLAN.md` A6 and A7. The hit on a thief is the first Strike from `COMBAT_DESIGN.md`, so it is extended in Stage 13.
+
+**Done when:** the A6 test passes with 4 or more people; leaving, rejoining, lag and spamming cannot copy or lose a crop; players below Level 5 are never involved.
+
+### Stage 9E — Tracking and the first player test
+
+**Goal:** Find out whether people enjoy it before building more.
+
+**Build:** tracking of each first-session step, then a closed test with 10–20 people and simple placeholder art.
+
+**Done when:** the table in `SUCCESS_PLAN.md` Part D is filled with real results and shown to the user. If a goal is missed, fix that first. The user decides when to go on.
+
 ### Stage 10 — Pet duplicate merging and Level 1–15 progression
 
 **Goal:** Add long-term investment in individual pets.
@@ -224,7 +299,7 @@ Any random egg reward must use the approved in-game/paid-random-item policy desi
 - At Pet Level 15, present three pet-specific special ability choices; player confirms exactly one permanent choice.
 - Lock/favourite and confirmation protection to prevent accidental consumption.
 
-Exact duplicate recipe, rarity compatibility, cost, per-level values, and abilities must be approved/configured.
+Use the recipe, cost, values and Level 15 choices in `SUCCESS_PLAN.md` B2.
 
 **Done when:** Valid merges produce exactly one level increase; invalid or interrupted merges consume nothing; Level 15 choice is permanent and saved; no duplicates or data loss.
 
@@ -245,7 +320,7 @@ A separate persistent shared co-op farm is not automatically included; it remain
 
 ### Stage 12 — Shared player movement system
 
-**Goal:** Make traversal and combat movement responsive and expressive.
+**Goal:** Make traversal and combat movement responsive and expressive. Values and controls: `COMBAT_DESIGN.md` sections 4 and 7.
 
 **Build:**
 - Standard walk/run and jump feel.
@@ -262,14 +337,16 @@ Use placeholder/native animations. Smooth, stylized, responsive movement is requ
 
 ### Stage 13 — Shared combat foundation: avatar + Battle Pet
 
-**Goal:** Build one reusable combat system for open-world encounters, raids/defense, and Arena.
+**Goal:** Build one reusable combat system for open-world encounters, raids/defense, and Arena, and make it really fun.
+
+> **Build exactly from `docs/COMBAT_DESIGN.md` (D-082).** It wins over the older list below. Build in the order of its section 10 and pass every test there. The user must play it and approve the feel before Stage 14 starts.
 
 **Build:**
 - Player-avatar is the directly controlled fighter.
 - Selected Battle Pet is an active partner that repositions, assists, and uses a player-activated signature ability.
 - Basic attack chain, dodge, block/timed counter, hit validation, hit reactions, controlled knockback, and clear combat state.
 - Prototype a concise, responsive battleground action flow using the broad interaction principles of Roblox [STOCKFISH] Chess Battlegrounds as a reference (see GDD Section 9.4.2): immediate basic attack, block, dash/evasion, and readable recovery/counterplay. Build Nightgarden's own avatar-plus-pet style; do not copy reference-game content or distinctive move designs.
-- Treat a charged Ultimate and a knockdown-recovery/evasive action as optional experiments only; test and seek user approval before adding either to the permanent action set.
+- Breakout (getting up early) and Moonbond (the big shared moment with your pet) are part of the design. Moonbond stays only if the Stage 13 test shows it makes fights better.
 - Player and pet health persist across encounters.
 - Gradual regeneration only after the out-of-combat delay; no magical full reset.
 - Battle Recovery for pets defeated in Arena; Raid Recovery for defeated Raiders; no defense cooldown for Guardians that lose while defending. Health still persists for all.
@@ -278,13 +355,13 @@ Use placeholder/native animations. Smooth, stylized, responsive movement is requ
 - Preserve avatar/pet health, cooldowns, equipped pet, and carried objective through encounter start/end.
 - Use the same combat controller/state model that will later power the Arena.
 
-`Pet Link` remains a candidate for an isolated prototype only; do not add it to production unless the user approves after testing.
+`Pet Link` is replaced by Moonbond. Do not build it separately.
 
 **Done when:** Combat works with two players; hit detection is server-authoritative; health/cooldowns persist; an in-place world-to-combat-to-world flow works without a jarring mode transition; and controls feel responsive enough for a user playtest.
 
 ### Stage 14 — Guardian pets, Raider pets, and owner-controlled defense
 
-**Goal:** Make raid roles and defensive choices function.
+**Goal:** Make raid roles and defensive choices function. Values: `SUCCESS_PLAN.md` B3. Adds the Dusk Egg (B2).
 
 **Build:**
 - Guardian automatic detection/defense at deliberately limited strength.
@@ -296,9 +373,9 @@ Use placeholder/native animations. Smooth, stylized, responsive movement is requ
 
 **Done when:** Both owner choices work; automatic-only defense is weaker than skilled personal intervention; outside assistance cannot overwhelm or exploit matchmaking; all effects are server-authoritative.
 
-### Stage 15 — Crop raids, exposed cargo skirmishes, and raid consequences
+### Stage 15 — Full crop raids, fights over carried crops, and raid consequences
 
-**Goal:** Connect combat to the Crop Farm economy.
+**Goal:** Connect combat to the Crop Farm economy, growing Stage 9D into full raids. Values: `SUCCESS_PLAN.md` A6 and B3, `COMBAT_DESIGN.md` section 6.
 
 **Build:**
 - Anytime crop raids with approved cooldown/protection rules.
@@ -306,8 +383,8 @@ Use placeholder/native animations. Smooth, stylized, responsive movement is requ
 - Permanent crop loss only after successful extraction; stopped raider drops/recoverable crop.
 - Attacker/farm protection windows and beginner/offline protections.
 - Normal identity notifications and Phantom Fox anonymous public notifications, while server retains real identity for moderation.
-- Open-world skirmishes around eligible exposed resource carriers/active raid contexts; safe zones protect spawn and essential shops.
-- Genuinely rare eligible defeat drops (common consumables/small coin pouches only); protect permanent pets, paid items, rare seeds/eggs, traits, and progression.
+- Fights only around thieves, defenders and carriers of stolen, Giant or Colossal crops, plus the marked Wilds. Normal crops in a bag are always safe (D-080).
+- Losing a fight never costs an owned item (D-081).
 - Raider pet Raid Recovery after failed/defeated raid; Guardian gets no defense cooldown.
 
 **Done when:** Raid capture/extraction, defense, failure recovery, cooldowns, anonymity, inventory protection, and multiplayer ownership transfer all pass exploit/disconnect tests.
@@ -331,7 +408,7 @@ Use placeholder/native animations. Smooth, stylized, responsive movement is requ
 **Goal:** Formalise deliberate Arena combat using the shared system.
 
 **Build:**
-- Arena entry and explicit Casual/Ranked choice (Ranked implementation comes next).
+- Arena entry with Casual 1v1. Ranked comes as an update, shown as "coming later" or not at all.
 - Casual 1v1 matchmaking/challenge.
 - Validate that Arena combat has the responsive, seamless action feel described in GDD Section 9.4.2, while using Nightgarden's own movement, pet partnership, animations, and abilities.
 - Loadout selection and pre-match confirmation.
@@ -346,6 +423,8 @@ Use placeholder/native animations. Smooth, stylized, responsive movement is requ
 
 ### Stage 18 — Ranked 1v1, ratings, rewards, and victory milestones
 
+> **After launch (Update 3, D-079). Do not build this before launch.** Values: `SUCCESS_PLAN.md` Part B.
+
 **Goal:** Give competitive players a meaningful rank journey.
 
 **Build:**
@@ -356,11 +435,13 @@ Use placeholder/native animations. Smooth, stylized, responsive movement is requ
 - Battle Tokens and dedicated Battle Shop with predetermined rewards.
 - Victory crate earned through play, with appropriate transparent reward information.
 - Lifetime victory milestones at 1, 5, 10, 15, and 20 wins; show progress to the next reward after each match. Later milestones may be added after this first reward track is tested.
-- Ranked defeat may apply only the extremely rare eligible drop rules; never remove permanent/high-value protected items.
+- Losing a Ranked match costs rating only, never an item (D-081).
 
 **Done when:** Ratings are server-calculated and persistent, higher/lower opponent logic works as designed, no client can spoof wins/rewards, and the reward cadence feels frequent in playtests.
 
 ### Stage 19 — Team Arena and uneven challenge modes
+
+> **After launch (Update 6, D-079). Do not build this before launch.** Values: `SUCCESS_PLAN.md` Part B.
 
 **Goal:** Add social and tactical team competition.
 
@@ -375,6 +456,8 @@ Use placeholder/native animations. Smooth, stylized, responsive movement is requ
 
 ### Stage 20 — Animal Farm unlock and production loop
 
+> **After launch (Update 5, D-079). Do not build this before launch.** Values: `SUCCESS_PLAN.md` Part B.
+
 **Goal:** Build the second distinct farm after the Crop Farm and its main interactions are stable.
 
 **Build:**
@@ -388,6 +471,8 @@ Use placeholder/native animations. Smooth, stylized, responsive movement is requ
 **Done when:** Acquire animal → place → produce → collect → sell → reinvest works and persists; the second farm feels distinct from the Crop Farm.
 
 ### Stage 21 — Animal merging, animal raiding, and Animal Farm defense
+
+> **After launch (Update 5, D-079). Do not build this before launch.** Values: `SUCCESS_PLAN.md` Part B.
 
 **Goal:** Make the Animal Farm risky and strategically valuable.
 
@@ -404,7 +489,7 @@ Use placeholder/native animations. Smooth, stylized, responsive movement is requ
 
 ### Stage 22 — Player Level, trait-card milestones, and launch progression integration
 
-**Goal:** Connect all launch systems to one clear, permanent Player Level journey.
+**Goal:** Connect all launch systems to one clear, permanent Player Level journey. Traits and the level table: `SUCCESS_PLAN.md` B6. Also adds the last launch crops and the Storm Egg (B1, B2).
 
 **Build:**
 - Trait-card choices at approved Player Level milestones: three options, at least one new trait where eligible, no more than two upgrades to owned traits, choose one.
@@ -434,7 +519,7 @@ Use placeholder/native animations. Smooth, stylized, responsive movement is requ
 
 **Build:**
 - Complete functional placeholder UI for every launch system: farms, seeds, inventory, pets, Animal Farm, raids, invites, combat, Arena, ranks, trait cards, expansion, shops, rewards, and settings. Exclude selectable player classes; they are post-launch only.
-- First-session tutorial and one-time 10-minute Welcome Boost.
+- Re-check the first session (built in 9A) now that everything else exists. Add codes and the weekly Harvest Moon (`SUCCESS_PLAN.md` A5). Shop items and prices: B9.
 - Essential accessibility and device controls.
 - Analytics events for tutorial, crop loop, pet hatch, raids, defenses, battles, progression, retention, and purchase funnels.
 - Monetization implementation for approved deterministic products/passes; review current Roblox policy before any random paid item or paid advantage.
@@ -494,7 +579,7 @@ The lightweight Sculta ecosystem is complementary: Sculta for suitable procedura
 - Crop/seed models, stages of growth, mature crop silhouettes, crop sizes, mutations, harvest effects, seed/shop icons, and farm props.
 - Keep low-poly/stylized performance budgets and consistent scale.
 
-### Presentation Stage P3 — Animal Farm visual assets
+### Presentation Stage P3 — Animal Farm visual assets (with the Animal Farm update, not for launch)
 - Animal models and variants, pens, production stations, eggs/products, merge station presentation, and animal theft/capture feedback.
 - Preserve readability of animal rarity, tier, ownership, and production state.
 

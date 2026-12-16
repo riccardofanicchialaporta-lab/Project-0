@@ -1,9 +1,9 @@
 # Nightgarden — Success Plan
 
-**Status: PROPOSED 2026-12-16. Not approved. Build nothing from this file until the user approves it.**
-After approval, the approved parts move into `GAME_DESIGN.md`, `DEVELOPMENT_ROADMAP.md` and `DECISIONS.md`, and those files become the authority.
+**Status: APPROVED by the user on 2026-12-16 (D-078).** This is an official design file. `GAME_DESIGN.md` and `DEVELOPMENT_ROADMAP.md` point here for the details, so each rule is written in one place only.
+**Approval covers the plan, not the building.** Each stage still needs the user's go-ahead, a real test and their approval.
 
-**Purpose:** the game design had two kinds of holes. Some things popular games do were never planned (Part A). Other things were planned but left undecided (Part B). This file fills both, so a builder does not have to improvise.
+**Purpose:** the design had two kinds of holes. Some things popular games do were never planned (Part A). Other things were planned but left undecided (Part B). This file fills both, so a builder does not have to improvise.
 
 **How to read the numbers:** every number is a starting value to test, not a promise. Evidence is in `MARKET_RESEARCH.md`. Design choices here are Claude's proposals unless a decision number (D-…) is shown.
 
@@ -11,17 +11,18 @@ After approval, the approved parts move into `GAME_DESIGN.md`, `DEVELOPMENT_ROAD
 
 ---
 
-# 1. Choices only the user can make
+# 1. What the user decided (2026-12-16)
 
-| # | Question | Recommendation | Why |
-|---|---|---|---|
-| Q1 | Build order | Make farm + pets + simple stealing fun first, then test with real players before the rest | What makes the game different currently arrives at Stage 15 |
-| Q2 | What ships at launch | Launch with farm, pets, stealing, defending and Casual 1v1. Ranked, team modes and the Animal Farm come as the first big updates | Nothing is deleted. Updates need content, and a smaller launch arrives sooner |
-| Q3 | Own crops while walking to market | Normal crops in your bag are always safe. Only stolen crops and Giant or Colossal crops are carried by hand and can be taken | Narrows D-029. Otherwise ordinary farming becomes stressful |
-| Q4 | Random item loss after losing a fight (D-017) | Remove it | It frustrates the loser and adds nothing the stolen crop does not already add |
-| Q5 | Public name | "Nightgarden: Grow & Steal" | Says what you do. Check that the name is free before using it |
+| # | Question | Decision |
+|---|---|---|
+| Q1 | Build order | **Yes:** farm + pets + simple stealing first, then a test with real players, then the rest (D-078) |
+| Q2 | What ships at launch | **Farm, pets, stealing, defending, fighting and Casual 1v1.** Ranked, team fights and the Animal Farm come as updates after launch (D-079) |
+| Q3 | Own crops on the way to market | **Safe.** Only stolen crops and Giant or Colossal crops are carried by hand and can be taken (D-080) |
+| Q4 | Random item loss after losing a fight | **Removed.** The user may look at it again later (D-081) |
+| Q5 | Public name | **Still open.** Suggestion: "Nightgarden: Grow & Steal". Do not rename anything until the user chooses |
+| + | Fighting | **Must be locked and really good.** The full design is `COMBAT_DESIGN.md` (D-082) |
 
-**Smaller changes to existing plans, accepted with the plan unless the user objects:** the Harvester loses its provisional +5% sale bonus (B2); new players start on their farm instead of the plaza (A1); Perfect Pull, night and weather are added on top of the crop system already built (A2, A5).
+**Smaller changes accepted with the plan:** the Harvester loses its provisional +5% sale bonus (B2); new players start on their farm instead of the plaza (A1); Perfect Pull, night and weather are added on top of the crop system already built (A2, A5).
 
 ---
 
@@ -132,7 +133,7 @@ Fairness rules:
 - Leaving the game while carrying returns the crop. If the owner leaves, the crop returns and the steal ends.
 - Security: the server moves the crop once, as a single step, and checks distance, state and cooldowns.
 
-This is the first piece of the shared combat system, not a separate one. The one hit becomes the basic attack in Stage 13.
+This is the first piece of the shared combat system, not a separate one. The one hit becomes the first Strike in `COMBAT_DESIGN.md`. From Stage 13 on, its section 6 replaces the one-hit drop rule.
 
 **Done when:** with 4 or more testers, people laugh or chase rather than quit, and no tested exploit copies or loses a crop.
 
@@ -228,19 +229,7 @@ Choices for later pets follow the same pattern: one steady bonus, one daily tric
 
 ## B4. Movement and combat
 
-| Item | Starting value |
-|---|---|
-| Health | 100 for players; 60–120 for pets by role |
-| Attack | Three hits: 8, 8, 12. The last one pushes back and always leaves the target a chance to escape |
-| Block | Cuts damage by 70%. Breaks after 4 hits. Blocking within 0.2 s of a hit staggers the attacker |
-| Dash | One charge shared by air and ground, 2.5 s cooldown |
-| Slide | 0.7 s, 2 s cooldown |
-| Double jump | One extra jump |
-| Pet move | One button, 15 s cooldown |
-| Healing | Starts 8 s after the last hit. 4% a second, so a full heal takes about 25 s |
-| Controls | PC: click attack, F block, Q dash, Ctrl slide, R pet. Phone: large buttons on the right. Controller: RT, LB, B, right-stick press, Y. Check for clashes with existing prompts at Stage 12 |
-| Ultimate and Pet Link | Not in the launch game. Possible later experiments |
-| Speed | 50 walking, 30 carrying. Retest in combat (D-074) |
+See **`COMBAT_DESIGN.md`**. It holds every move, number, control, fairness limit and test.
 
 ## B5. Arena
 
@@ -284,7 +273,7 @@ Choices for later pets follow the same pattern: one steady bonus, one daily tric
 
 Owner plus up to 4 active helpers. Helpers can plant the owner's seeds, harvest into the owner's bag and defend. They cannot spend Coins, sell, hatch, merge or invite. Managers can also invite and remove helpers. No separate shared farm.
 
-## B8. Animal Farm (an update if Q2 is accepted)
+## B8. Animal Farm (an update after launch)
 
 - Unlocks at Level 25 and costs 25,000 Coins.
 - Place: a fenced valley outside the Wilds with a gate on each side of the map. It needs its own map proposal and approval before it is built.
@@ -312,7 +301,7 @@ New saved data: first-session steps, Field Guide entries and claimed rewards, da
 
 ---
 
-# Part C. Build order if Q1 and Q2 are accepted
+# Part C. Build order
 
 Each step still needs the user's approval, the best-possible checklist and a real test.
 
@@ -324,14 +313,12 @@ Each step still needs the user's approval, the best-possible checklist and a rea
 | 9C | Field Guide, return card, daily gift and tasks, friend boost, Farm Worth, leaderboards (A4, A5, A8, A9) | A second visit has something new to do |
 | 9D | Simple stealing, Ward and protection (A6, A7) | A6 test passes |
 | 9E | Tracking of each first-session step, then a **closed player test** with placeholder art | See Part D |
-| 10–16 | Merging, friends, movement, combat, Guardians and raids, Harvester | As in the roadmap, with Part B values |
+| 10–16 | Merging, friends, movement, combat, Guardians and raids, Harvester | As in the roadmap. **Stage 13 has a strict fun test** (`COMBAT_DESIGN.md` section 10) |
 | 17 | Casual 1v1 Arena | As in the roadmap |
 | 22–26 | Trait cards, remaining crops and eggs, Harvest Moon, codes, shop, full testing, Core Complete | As in the roadmap |
 | Art phase | ForgeGUI art and sound. No credits are spent before this | As in the roadmap |
 | Launch | Small public test for 1–2 weeks, then full release | Part D |
 | Updates | Ranked (18), Animal Farm (20–21), Team Arena (19) | A10 order |
-
-If Q2 is refused, Stages 18–21 stay before launch in their current order.
 
 # Part D. How we know it works
 
@@ -352,6 +339,6 @@ These goals are our own targets, apart from the GameAnalytics figure. No plan ca
 
 # Part E. Rule against improvising
 
-Once approved: if a builder needs something this plan and the GDD do not answer, they check the decision log, then propose one answer and ask the user. They may choose alone only when it is small, easy to undo and recorded as provisional.
+If a builder needs something this plan and the GDD do not answer, they check the decision log, then propose one answer and ask the user. They may choose alone only when it is small, easy to undo and recorded as provisional.
 
 **Still deliberately open, to be proposed at the stage named:** new pet names and their Level 15 choices (the stage that builds each egg), Battle Token rates and shop prices (Ranked), and Animal Farm prices and map (Animal Farm).

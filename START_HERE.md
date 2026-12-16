@@ -4,21 +4,30 @@
 
 ## Start
 
-1. Extract the `Nightgarden_Claude_Ready` folder and open that exact folder in Claude Code (the folder containing the root `CLAUDE.md`).
-2. Start **one** new main Claude Code conversation. The project default is the `opus` model alias.
-3. In the main conversation, run `/model opus` if the active model is not Opus.
-4. Run `/effort auto` to clear any saved fixed effort override for this model, then run `/effort status` to verify. Do not set a fixed global effort or `CLAUDE_CODE_EFFORT_LEVEL` override. In auto mode, the model uses adaptive reasoning; the visible effort label may remain `auto` while reasoning depth adapts to task complexity.
-5. Send this one message:
+1. Open this project folder (the one containing the root `CLAUDE.md`) in Claude Code and pull the latest version from GitHub.
+2. Use **one** main conversation with the `opus` model, and `/effort auto`.
+3. Send this message:
 
-   **Read `CLAUDE.md` and follow its startup protocol. Check whether the other Claude has made changes or has active work, inspect the shared repository and environment, then begin only the currently authorized Stage 1 greybox map if the Roblox editing connection is genuinely available. Keep one main conversation, use internal subagents only when useful, record every meaningful change with an exact timestamp in the single `CLAUDE_WORK_LOG.md`, double-check important work, and preserve all existing controls and decisions.**
+   **Read `CLAUDE.md` and follow its startup protocol. Check what the other Claude has done or is doing. Then tell me the next task from the top of `docs/PROJECT_STATUS.md` and what you need from me to start it.**
 
-## What Claude must do first
+## What to read, in order
 
-- Read the canonical GDD, roadmap, map specification, decisions, project status, all rules, subsystem instructions, coordination files, and the latest work-log entries.
-- Check the shared work register and Git state/remote so it does not overwrite work by the other Claude.
-- Inspect the actual Roblox Studio/Rojo editing connection. Do not claim the map is built if the authoring connection is unavailable.
-- Start only Stage 1: the complete greybox map. Do not start gameplay systems or use ForgeGUI credits.
-- Test and independently recheck the map, update the one timestamped work log and project status, present the result, and stop for explicit approval.
+1. `docs/PROJECT_STATUS.md`, top section: where we are and what is next.
+2. `docs/DEVELOPMENT_ROADMAP.md`, approved build order table.
+3. `docs/GAME_DESIGN.md` sections 1 and 2: what the game is, and its one core loop.
+4. `docs/SUCCESS_PLAN.md`: how each feature works.
+5. `docs/COMBAT_DESIGN.md`: how fighting works.
+6. `docs/DECISIONS.md`, newest entries: what the user decided.
+7. `docs/ACTIVE_WORK.md` and the last entries of `CLAUDE_WORK_LOG.md`: who is doing what.
+8. The other files named in `CLAUDE.md` section 0.
+
+## The rules that matter most
+
+- Build one stage at a time. Test it, show it, and stop for the user's approval.
+- Do not rebuild finished stages. Do not build Ranked, team fights or the Animal Farm before launch.
+- Do not improvise. If the files do not answer it, propose one answer and ask.
+- Do not touch files another session has marked as active.
+- Spend no ForgeGUI credits before Core Complete is approved.
 
 ## One conversation, internal workers
 
@@ -32,4 +41,4 @@ The main user's budget assumption is one $20/month Claude Pro plan. Do not use p
 
 ## Important limitations
 
-This folder contains project documentation/configuration, not an already implemented Roblox game. It does not itself grant Roblox Studio, Rojo, ForgeGUI, Git remote, or other account access. Claude must verify each real connection and report the exact blocker if missing.
+This folder contains the design, the scripts in `src/` and the map generator. The playable game lives in the Roblox place "Project 0". The folder does not itself grant Roblox Studio, Rojo, ForgeGUI, Git remote, or other account access. Claude must verify each real connection and report the exact blocker if missing.

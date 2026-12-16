@@ -1,6 +1,6 @@
 # Nightgarden — Master Claude Code Instructions
 
-> **Authority:** `docs/GAME_DESIGN.md` is the canonical whole-game design. `docs/DECISIONS.md` records approved decisions and superseded decisions. `docs/PROJECT_STATUS.md` records actual implementation status. `docs/DEVELOPMENT_ROADMAP.md` is the mandatory brick-by-brick build sequence. `docs/MAP_SPEC.md` is the detailed Stage 1 map specification. If files conflict, do not guess: follow the newest explicitly approved decision in `DECISIONS.md`, document the conflict, and ask the user before changing an approved design.
+> **Authority:** `docs/GAME_DESIGN.md` is the canonical whole-game design. `docs/DECISIONS.md` records approved decisions and superseded decisions. `docs/PROJECT_STATUS.md` records actual implementation status. `docs/DEVELOPMENT_ROADMAP.md` is the mandatory brick-by-brick build sequence. `docs/MAP_SPEC.md` is the detailed map specification. `docs/SUCCESS_PLAN.md` and `docs/COMBAT_DESIGN.md` are the official detailed designs approved on 2026-12-16. If files conflict, do not guess: follow the newest explicitly approved decision in `DECISIONS.md`, document the conflict, and ask the user before changing an approved design.
 
 
 ## Operating mode — one main chat, adaptive reasoning, and shared-project coordination
@@ -91,14 +91,14 @@ The project is shared between two people through `https://github.com/riccardofan
 
 When this repository is opened in Claude Code, do not wait for the user to explain the project again. The root `CLAUDE.md` is the project entry point. Follow this startup protocol on the first task in a new project session:
 
-1. Read `START_HERE.md`, then read the complete canonical documents: `docs/GAME_DESIGN.md`, `docs/DEVELOPMENT_ROADMAP.md`, `docs/MAP_SPEC.md`, `docs/DECISIONS.md`, `docs/PROJECT_STATUS.md`, `docs/TOOLING.md`, `docs/FORGEGUI_ASSET_LEDGER.md`, `docs/ENVIRONMENT_PREFLIGHT.md`, `docs/WORK_COORDINATION.md`, `docs/ACTIVE_WORK.md`, and the latest relevant entries in the single root `CLAUDE_WORK_LOG.md`.
+1. Read `START_HERE.md`, then read the complete canonical documents: `docs/PROJECT_STATUS.md` (its top section says what to do now), `docs/GAME_DESIGN.md`, `docs/SUCCESS_PLAN.md`, `docs/COMBAT_DESIGN.md`, `docs/DEVELOPMENT_ROADMAP.md`, `docs/MAP_SPEC.md`, `docs/DECISIONS.md`, `docs/TOOLING.md`, `docs/FORGEGUI_ASSET_LEDGER.md`, `docs/ENVIRONMENT_PREFLIGHT.md`, `docs/WORK_COORDINATION.md`, `docs/ACTIVE_WORK.md`, and the latest relevant entries in the single root `CLAUDE_WORK_LOG.md`.
 2. Inventory the entire project folder and read all project-authored Markdown instructions/specifications (`.md`) so you understand the whole design, roadmap, map, systems, tools, and change history. Read every `.claude/rules/*.md` file and every `systems/**/CLAUDE.md` file. For long append-only changelogs, read the index/latest entries first and inspect older entries when needed to resolve history. Do not waste context by reading generated dependency/build folders or binary assets as text. Do not assume a summary or chat history replaces project files.
 3. Run the checks in `docs/ENVIRONMENT_PREFLIGHT.md` and `docs/WORK_COORDINATION.md`: inspect the current folder/repository, existing files and Git state; check whether another Claude has changed or is editing the project; identify the authoritative Roblox place; check whether Roblox Studio access is available through the installed Studio integration/MCP or an existing Rojo workflow; and identify any genuine blocker. Do not overwrite or replace an existing project.
 4. Reconcile documentation and other-Claude changes. If two files conflict, use the newest explicit decision in `docs/DECISIONS.md`; otherwise stop and tell the user what conflicts. Preserve all historical changelog and work-log entries. Never overwrite another Claude's uncommitted work.
 5. Update `docs/PROJECT_STATUS.md` with the actual preflight findings. Do not claim that a Roblox place is connected, a map exists, or a test passed unless verified.
-6. **If the required Roblox editing path is available, immediately begin Stage 1 from `docs/DEVELOPMENT_ROADMAP.md` using `docs/MAP_SPEC.md`.** Stage 1 is already the only authorized build task: do not ask the user to re-approve the decision to begin the map. Make reasonable, clearly labelled provisional dimension choices where the map specification leaves values open.
-7. **If the required editing path is not available**, do not pretend to build or test the actual Roblox map. Continue with any safe, useful repository preparation that does not alter an existing game, then report the exact missing connection/setup step and ask only for that blocker. Do not start gameplay systems.
-8. When Stage 1 is complete, test it, capture the requested views if the environment supports it, update all documentation/changelogs, present the result, and STOP for the user's explicit map approval.
+6. **Find the next task** at the top of `docs/PROJECT_STATUS.md` and in the approved build order table of `docs/DEVELOPMENT_ROADMAP.md`. Start it only if that section says the user has given the go-ahead. If not, ask for it. Stage 1 and the other finished stages must not be rebuilt.
+7. **If the required editing path is not available**, do not pretend to build or test the actual Roblox game. Continue with any safe, useful repository preparation that does not alter an existing game, then report the exact missing connection/setup step and ask only for that blocker.
+8. When a stage is complete, test it, capture views if the environment supports it, update all documentation, present the result, and STOP for the user's explicit approval.
 
 Do not ask the user to repeat decisions already recorded in the GDD or decision log. Ask a question only when a material unresolved decision or a real environment permission/connection blocker prevents safe progress. The roadmap governs all later stages after approval.
 
@@ -114,7 +114,7 @@ Before proposing or implementing a feature, ask: **Does this make the farming-an
 
 ### 1a. The core loop — keep it simple (D-077)
 
-**Plant → Harvest → Sell → Upgrade → plant something better.** This is the one core loop. Pets, expansion, raids, the Animal Farm and the Arena are optional layers that feed it. Anyone must be able to understand it within one minute of joining. Show one next step at a time, introduce one new thing at a time, and do not add a feature that does not feed one of the four steps. Full rules and the new-player test: `docs/GAME_DESIGN.md` §2.0. Market comparison and unapproved ideas: `docs/MARKET_RESEARCH.md`.
+**Plant → Harvest → Sell → Upgrade → plant something better.** This is the one core loop. Pets, expansion, raids, the Animal Farm and the Arena are optional layers that feed it. Anyone must be able to understand it within one minute of joining. Show one next step at a time, introduce one new thing at a time, and do not add a feature that does not feed one of the four steps. Full rules and the new-player test: `docs/GAME_DESIGN.md` §2.0. Details of each feature: `docs/SUCCESS_PLAN.md`.
 
 ## 2. Candid collaboration — mandatory
 
@@ -152,13 +152,16 @@ See `.claude/rules/staged-development-workflow.md`.
 
 ## 4. Current task boundary
 
-**Current priority (updated 2026-12-15, D-067–D-074): Stages 1 and 3–7 are approved. The main session took over and finished Stage 2 (session-locked, versioned player data in `src/server/Gameplay/Data/`), rebuilt the map as a central hub (v2.0, D-069), then as v2.1 with 16 crop plots behind an open PvP field and no Animal Farm district for now (D-072, 16 players; walk speed 50, D-074), and built Stages 8–9 (eggs, hatching, pet collection, Worker pets and farming bonuses) with placeholder values (D-071). Pet slots are 4, shared by Workers and Guardians, plus a 5th bought with Robux (purchase built in Stage 24), with free swapping (D-073). Stages 2, 8, 9 and map v2.1 await user approval. Do not start Stage 10 (pet merging) or later without approval.** The Stage 1 brief below is kept for reference.
+**Updated 2026-12-16 (D-078 to D-082).** The user approved the Success Plan and asked for a fully designed fighting system. All of it is written down. **Nothing new from it has been built yet.**
 
-**Stage 1 brief (completed): full-world map / greybox only.**
+- **Built:** Stages 1–9 and map v2.1. Stages 1 and 3–7 are approved. Stages 2, 8, 9 and map v2.1 wait for approval.
+- **Next:** Step 0 (make real saving work, HTTP 401), then Stage **9A**. Start 9A only after the user says so.
+- **Order:** the approved build order table at the top of `docs/DEVELOPMENT_ROADMAP.md`.
+- **How to build things:** `docs/SUCCESS_PLAN.md` for features and starting values, `docs/COMBAT_DESIGN.md` for anything about fighting.
+- **After launch only (D-079):** Ranked (18), team fights (19), Animal Farm (20, 21), player classes (U1). Do not build them before launch.
+- **Do not improvise.** If the files do not answer something, check `docs/DECISIONS.md`, then propose one answer and ask the user.
 
-Read `docs/MAP_SPEC.md` and `docs/DEVELOPMENT_ROADMAP.md`. Build the actual rough layout for the complete planned world: central spawn/social plaza; personal starter Crop Farm plots and outward expansion footprints; future locked Animal Farm properties with reserved pens/production/merge areas and their own expansion footprints; seed, egg/pet, animal, selling, upgrade, pet collection, pet merge, and animal merge locations; Arena with Casual/Ranked/team queue space; farm-to-market transport route; safe-zone placeholders; friend/visitor access points; and broad movement-ready paths.
-
-Use simple placeholder geometry only. Do not implement crop planting/growth/harvest, currency, shops, animals, pets, merging, raiding, defense, friend permissions, combat, movement abilities, battles, levels, cards, classes, rewards, purchases, monetization, or other gameplay systems during this stage. Do not use ForgeGUI or install the optional 3D toolchain. Test layout, scale, navigation, collision, camera, spawn flow, plot access, path clarity, expansion space, and multiplayer spacing. Present labelled top-down and ground-level views. **STOP for explicit user approval.** Do not begin Stage 2 until approved.
+The finished Stage 1 map brief is in `docs/MAP_SPEC.md`.
 
 **Launch-scope reminder:** selectable player classes (Farmer/Raider/Battler) are deferred to Post-launch Update U1 and are not part of the initial release. Do not confuse these with the launch pet specializations (Worker, Guardian, Raider, Harvester), which remain in scope.
 
@@ -178,7 +181,10 @@ Required files:
 - `docs/DECISIONS.md`: approved decisions, assumptions, and superseded decisions.
 - `docs/PROJECT_STATUS.md`: actual build status, tests, blockers, next action, approval state.
 - `docs/DEVELOPMENT_ROADMAP.md`: mandatory step-by-step functional build order, post-launch update backlog, and final ForgeGUI phase.
-- `docs/MAP_SPEC.md`: exact Stage 1 world layout/greybox requirements.
+- `docs/SUCCESS_PLAN.md`: approved detail for features, rewards, economy values and tests.
+- `docs/COMBAT_DESIGN.md`: the official fight design.
+- `docs/MARKET_RESEARCH.md`: evidence only, not a task list.
+- `docs/MAP_SPEC.md`: world layout requirements and map history.
 - `docs/FORGEGUI_ASSET_LEDGER.md`: every ForgeGUI asset, prompt, account, cost, result, and approval.
 - Relevant existing `systems/<System>/CLAUDE.md` files: subsystem requirements and implementation notes.
 - `docs/changelog/`: preserve existing entries as historical records. Do not create a new per-task changelog file; all future timestamped work entries belong in `CLAUDE_WORK_LOG.md`.
@@ -221,20 +227,23 @@ Important current decisions:
 - Another player may optionally assist with a defense; this is separate from the owner's choice.
 - Animal Farm raids may permanently steal an eligible animal after successful extraction; this is intentional risk and is not to be changed back to product-only theft without approval.
 - Battle entry is explicitly Casual or Ranked in the dedicated Arena. Uneven team sizes are initially custom/challenge formats, not ordinary ranked matchmaking.
-- Open-world skirmishes can occur outside the Arena, including attacks on exposed players transporting harvested/stolen resources; these are never Ranked and never change Battle Rating. Safe-zone boundaries remain to be finalized.
-- Use one shared combat language across objective-based raids/defense, non-ranked open-world skirmishes around exposed cargo/active raids, and deliberate Arena Casual/Ranked matches. The player avatar is the main controlled fighter; the selected Battle Pet is an active partner with readable support and a player-activated signature ability. Raid fights are about capture/extraction versus interruption, not simply a deathmatch. Only explicit Arena Ranked matches change Battle Rating. See `systems/Combat/CLAUDE.md`.
+- Fights outside the Arena happen around thieves, defenders and anyone carrying a stolen, Giant or Colossal crop, plus the marked Wilds. **Normal crops in a player's bag are always safe (D-080).** The hub is safe. These fights are never Ranked.
+- **Losing a fight never costs an owned item (D-081).**
+- **Fighting is designed in `docs/COMBAT_DESIGN.md` (D-082):** Strike beats Slam, Block beats Strike, Slam beats Block, plus Dodge, Breakout, a pet move and Moonbond. Its structure is locked; numbers are tuned in testing. Stage 13 has a strict fun test.
+- **Launch has Casual 1v1 only.** Ranked, team fights and the Animal Farm are updates (D-079).
+- Use one shared combat language across objective-based raids/defense, non-ranked world fights around thefts and carried stolen or giant crops, and deliberate Arena Casual/Ranked matches. The player avatar is the main controlled fighter; the selected Battle Pet is an active partner with readable support and a player-activated signature ability. Raid fights are about capture/extraction versus interruption, not simply a deathmatch. Only explicit Arena Ranked matches change Battle Rating. See `systems/Combat/CLAUDE.md`.
 - **Seamless battle integration is mandatory:** field fights start and resolve in-place in the connected world, flowing from normal traversal into combat and back to the world objective without an unnecessary battle-mode transition or loading screen. The physical Arena is deliberately entered but should be part of the same connected map/experience where practical, and must reuse the same combat controller, movement, avatar/pet partnership, health, cooldowns, and animation language. The Arena is a formal ruleset, not a separate combat game. Any technical proposal to move matches into a separate place/server must be explained and approved by the user. See GDD 9.0.2 and `systems/Combat/CLAUDE.md`.
 - **Ranked runs on a separate server (D-059):** Casual, Team and Custom Arena matches stay in the connected world server; Ranked matches hand off from the in-world Ranked queue to a separate Ranked server and return afterwards. Same combat controller and rules.
-- **Wilds combat belt (D-060):** the map is ringed by a fight zone with cover walls, ramps, platforms and trees. Its combat rules are an open decision and it never affects Battle Rating.
+- **Wilds combat belt (D-060):** the map is ringed by a fight zone with cover walls, ramps, platforms and trees. Players inside it can be attacked (`docs/COMBAT_DESIGN.md` section 6). It never affects Battle Rating.
 - **World tone (D-064):** light, cool fantasy. Crops, animals and pets are recognisable farm things with one fantasy twist; not cute or pastel, not full high fantasy. See GDD 1.1.1.
-- Use Roblox **[STOCKFISH] Chess Battlegrounds** as a combat-feel reference for concise actions, responsive transitions, block/dash/evasive counterplay, and cross-device action flow (GDD Section 9.4.2). This is inspiration only: do not copy its chess theme, branding, characters, animations, maps, UI, assets, code, or distinctive move designs. Nightgarden must create its own smooth, stylized avatar-plus-pet combat shared across raids, open-world skirmishes, and Arena. A charged Ultimate or knockdown-recovery action is a prototype option only until playtested and approved.
-- The proposed `Pet Link` coordinated assist (timed pet move after a skilled dodge/counter/attack sequence) is a prototype candidate only; do not implement it as a committed feature without testing and approval.
+- Use Roblox **[STOCKFISH] Chess Battlegrounds** as a combat-feel reference for concise actions, responsive transitions, block/dash/evasive counterplay, and cross-device action flow (GDD Section 9.4.2). This is inspiration only: do not copy its chess theme, branding, characters, animations, maps, UI, assets, code, or distinctive move designs. Nightgarden must create its own smooth, stylized avatar-plus-pet combat shared across raids, open-world skirmishes, and Arena. Its lessons, together with The Strongest Battlegrounds, are built into `docs/COMBAT_DESIGN.md`.
+- `Pet Link` and the Ultimate idea became one mechanic, **Moonbond**. It must pass the Stage 13 test to stay.
 - Combat presentation is smooth, stylized, responsive, and game-like—not realistic/heavy physics-driven. Prefer authored Roblox animation, clean blending, readable attack timing, restrained hit feedback, and controlled knockback; do not default to ragdoll. See `systems/Combat/CLAUDE.md` and `systems/Movement/CLAUDE.md`.
 - Player movement is a shared skill system: double jump, directional side jump/air dash, forward dash-jump, ground slide, and flips as part of aerial maneuvers. Exact input/tuning is provisional; baseline moves should be available to all players and remain fair across devices.
 - Player and pet health persists after encounters; health regenerates gradually only while out of combat. No automatic full reset between fights.
 - Battle pets deployed in a lost Arena match receive a Battle Recovery cooldown; Raider pets in a failed raid receive a Raid Recovery cooldown; Guardians that fail while defending receive no defense cooldown, although their health still persists and regenerates.
 - Players start with a small-to-normal Crop Farm and can permanently expand Crop Farm and Animal Farm separately by meeting Player Level requirements and paying in-game Coins; exact tier values remain provisional.
-- The first development stage is the map only, but the greybox must reserve space for future expansions of both farms.
+- The map keeps room for the Animal Farm decision: it has no district now (D-072) and gets its own map proposal with that update.
 - Pets have a separate Level 1–15 duplicate-merging progression; each level gives a small role-specific boost, and Level 15 unlocks a permanent choice of one of three pet-specific special abilities. This is distinct from Player Level trait cards and Animal Farm animal merging. See `systems/Pets/CLAUDE.md`.
 
 ## 8. Claude accounts and ForgeGUI

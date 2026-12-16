@@ -7,7 +7,7 @@ This file records decisions and their status. The latest approved decision takes
 | ID | Decision | Status / notes |
 |---|---|---|
 | D-001 | Claude builds functionality; ForgeGUI enhances presentation; user approves every major stage. | Approved, permanent workflow. |
-| D-002 | Current first implementation task is the rough map only. | Approved. No other gameplay systems or ForgeGUI spending during Stage 1. |
+| D-002 | Current first implementation task is the rough map only. | Approved, and finished (D-062). No other gameplay systems or ForgeGUI spending during Stage 1. |
 | D-003 | Maintain multiple focused CLAUDE.md/rule files and a complete GDD, decision log, status file, changelog, and ForgeGUI asset ledger. | Approved. Update after every meaningful change. |
 | D-004 | No separate Rebirth system. | Approved correction. Permanent Player Level only; no level reset/rebirth count. |
 | D-005 | Trait/ability card choices are integrated into Player Level milestones. | Approved direction. Three options, choose one; at least one new trait when available, at most two upgrades. Exact milestone/card data open. |
@@ -22,7 +22,7 @@ This file records decisions and their status. The latest approved decision takes
 | D-014 | Battle formats include 1v1, 2v2, 3v3 and uneven challenges such as 2v1, 3v1, 3v2. | Approved direction. Uneven formats should initially be custom/challenge, not normal ranked. |
 | D-015 | Rank gain/loss depends on opponent rating. | Approved logic: beating higher opponent = more; equal = normal; lower = less. Losing to higher = lose less; equal = normal; lower = lose more. Exact formula provisional. |
 | D-016 | Early lifetime win milestones are 1, 5, 10, 15, 20. | Approved. Further milestones may be added later. |
-| D-017 | Defeat drops should be genuinely rare. | Approved direction. Proposed raid extra drop 1%, ranked battle 0.5%, casual 0%; exact values provisional. Protected items excluded. |
+| D-017 | **SUPERSEDED by D-081.** Defeat drops should be genuinely rare. | Approved direction. Proposed raid extra drop 1%, ranked battle 0.5%, casual 0%; exact values provisional. Protected items excluded. |
 | D-018 | A successful animal raid may transfer ownership of the actual animal. | Approved; deliberate risk to motivate stronger defense. Safeguards and Robux-purchased animal edge case open. |
 | D-019 | Player classes: Farmer, Raider, Battler, with one active class. | Original concept retained for a future update only. Its initial-release timing is superseded by D-052; the earlier Level 10 unlock is provisional and must be revisited. |
 | D-020 | Harvester pets are a fourth pet specialization. | Approved direction. Rare, unlock later, automate mature crop collection, with guaranteed direct acquisition possibilities. Specific values provisional. |
@@ -34,7 +34,7 @@ This file records decisions and their status. The latest approved decision takes
 | D-026 | Claude must maintain accurate changelogs and update relevant Markdown files every meaningful session. | Approved, permanent documentation requirement. |
 | D-027 | Two Claude Pro subscriptions and 30,000 total ForgeGUI credits are available. | User-reported resources; verify actual balances before use. |
 | D-028 | Formal Casual and Ranked battles take place in the dedicated Arena; Ranked requires deliberate opt-in. | Approved clarification. Field/raid combat is separate and never changes Battle Rating. |
-| D-029 | Non-ranked open-world skirmishes can occur outside the Arena, including attacks on exposed players transporting harvested or stolen resource bundles toward a seller. | Approved direction. Safe-zone boundaries and attack eligibility for players not carrying resources remain open. |
+| D-029 | **NARROWED by D-080: only stolen, Giant and Colossal crops.** Non-ranked open-world skirmishes can occur outside the Arena, including attacks on exposed players transporting harvested or stolen resource bundles toward a seller. | Approved direction. Safe-zone boundaries and attack eligibility for players not carrying resources remain open. |
 | D-030 | Player and pet health persists after every encounter and regenerates gradually only while out of combat. | Approved. No instant full heal between fights. Exact regen delay/rates open. |
 | D-031 | Battle pets deployed in an Arena defeat receive a Battle Recovery cooldown. | Approved direction; duration provisional. |
 | D-032 | Raider pets involved in a failed/defeated raid receive a Raid Recovery cooldown. | Approved direction; duration provisional. |
@@ -52,8 +52,8 @@ This file records decisions and their status. The latest approved decision takes
 | D-041 | Combat is a player-avatar + active Battle Pet partnership. | Approved direction. Avatar is directly controlled; pet follows/repositions, offers readable support, and has a player-activated signature ability. Exact AI/action details need prototyping. |
 | D-042 | Raid combat is objective-based, not simply a deathmatch. | Approved direction. Raider must capture and extract an eligible crop/animal; defender wins by interrupting capture or preventing extraction. |
 | D-043 | Arena Ranked is entered deliberately through the Arena; open-world and raid fights are never ranked. | Approved and already established; this update clarifies consistent combat flow and keeps Battle Rating exclusive to Arena Ranked. |
-| D-044 | Open-world combat should be tied to exposed cargo/active raids and designated contested areas, with protected safe zones. | Approved direction with exact eligibility/boundaries still open. Recommended default: do not make every non-carrying player freely attackable everywhere. |
-| D-045 | `Pet Link` coordinated assist is a candidate for combat prototyping. | Proposed only, not approved for production. Test a timed pet assist after a skilled dodge/counter/attack sequence; adopt only if it improves feel without adding excessive complexity. |
+| D-044 | **NARROWED by D-080.** Open-world combat should be tied to exposed cargo/active raids and designated contested areas, with protected safe zones. | Approved direction with exact eligibility/boundaries still open. Recommended default: do not make every non-carrying player freely attackable everywhere. |
+| D-045 | **REPLACED by Moonbond, D-082.** `Pet Link` coordinated assist is a candidate for combat prototyping. | Proposed only, not approved for production. Test a timed pet assist after a skilled dodge/counter/attack sequence; adopt only if it improves feel without adding excessive complexity. |
 
 | D-046 | Nightgarden's defining mission is a connected farming-and-collection world where combat naturally emerges from farming, collection, resource transport, raiding, defense, social play, and progression. The Arena is the deliberate formal competition venue, not a disconnected arena minigame attached to a farm simulator. | Approved product direction. All major features must fit this cohesive world and use shared combat language across contexts. |
 | D-047 | Claude must proactively share honest suggestions, disagreements, risks, technical limitations, and better alternatives with the user. | Approved collaboration rule. Claude must explain rationale and trade-offs, must not silently change approved decisions, and must distinguish facts from assumptions and design opinions. |
@@ -68,15 +68,18 @@ This file records decisions and their status. The latest approved decision takes
 | Automated Guardian defense as the only defense | Owner chooses personal fight or remote Guardian support; optional external helpers | User clarified owner control. |
 | Large distant victory milestones (50/100/250/500 as initial track) | Early milestones 1/5/10/15/20 | User wants frequent rewards for short attention spans. |
 | Player class selection at launch / Level 10 | Farmer/Raider/Battler class selection deferred to a future post-launch update | Keep launch progression focused; pet specializations remain in the initial game. See D-052. |
+| Rare random item loss after losing a fight (D-017) | Losing a fight never costs an owned item (D-081) | User removed it, 2026-12-16 |
+| Any harvested bundle can be attacked on the way to market (D-029, D-044) | Only stolen, Giant and Colossal crops are at risk (D-080) | User, 2026-12-16 |
+| Ranked, team fights and Animal Farm before launch | Updates after launch (D-079) | User, 2026-12-16 |
 
 ## Provisional numerical examples (not final)
 
 - Welcome Boost: 2x crop growth, +50% harvest quantity, 2x Player XP, 2x Pet XP, +50% crop sale income for 10 active minutes.
 - Crop/raid cooldown examples: attacker 5 minutes, farm protection 10 minutes, one successful theft per protection window.
-- Harvester bonus example: +5% selling value, no stacking.
+- Harvester bonus example: removed, see `docs/SUCCESS_PLAN.md` B2.
 - **Future post-launch class update only:** earlier class bonus examples (Farmer +5% harvest quantity; Raider 10% faster stealing; Battler +5% Battle XP and 5% shorter cooldown) are unapproved balancing placeholders, not launch requirements.
 - Rank point example: win higher/equal/lower +30/+20/+10; loss to higher/equal/lower -10/-20/-30.
-- Defeat drop examples: 1% additional eligible drop on raid defeat; 0.5% ranked battle defeat; 0% casual.
+- Defeat drop examples: removed, see D-081.
 - Animal Farm unlock example: Level 25.
 - Farm expansion tier examples: all level gates, Coin prices, added crop plots/animal pens, storage, and production capacity.
 
@@ -127,7 +130,12 @@ These must be playtested and/or approved before implementation.
 | D-075 | **Best-possible-version bar.** Every stage must be finished as the best possible version it can be, judged against `.claude/rules/best-possible-version.md`: fun and feel, clarity, mission fit, edge cases, security, multiplayer and performance, cross-device, tuning, evidence. Gaps inside the stage are fixed before it is reported; gaps belonging to a later stage are named. Completed but unapproved work (Stages 2–9, map v2.1) is re-audited against it. | User, 2026-12-15: "always make sure that when you are completing a stage you are making it the best possible version it can be. add this to the files as an important thing. and re look at the work you have done". |
 | D-076 | **Placeholder pacing retune (from the D-075 audit; provisional, check in playtests).** Starter seeds 3 → 6 (fills the starter farm). Tier 1 expansion 500 → 1,500 Coins and 4 → 6 tiles (a third tile on each side strip, new tile indices 17–18). Tier 2 2,000 → 6,000 Coins. Meadow Egg 150 → 300 Coins. Rescue seeds: a player with no seeds, no crops and fewer Coins than one seed gets 3 free seeds (at most every 10 min), so nobody can get permanently stuck. Intended pacing is written in Config.luau. | Main session, 2026-12-15, under D-066 (placeholder economy allowed) and D-075. Reason: in the audit, Coins stopped mattering (level gates arrived long after the Coin cost was affordable), half the starter farm sat empty, and a broke player could be stuck forever. The user should review the numbers after a playtest. |
 | D-077 | **One simple core loop: Plant → Harvest → Sell → Upgrade → plant something better.** Everything else (pets, expansion, raids, Animal Farm, Arena) is an optional layer that feeds it. A new player must understand it within one minute. Rules and the new-player test are in GDD §2.0. No approved feature was removed. Market findings are in `docs/MARKET_RESEARCH.md`; the ideas there are **not** approved. | User, 2026-12-16: the loop must be "clear enough and simple" so that "anyone can play it", and "make sure that's written in the files". The wording of the loop and rules is Claude's, based on what is already built. |
-| D-078 | **PENDING, not approved: the Success Plan** (`docs/SUCCESS_PLAN.md`). It proposes our own version of what popular games do, starting values for the open decisions in GDD §18, and a new build order. It would narrow D-029 and replace D-017 if accepted. Until the user approves it, the existing GDD, roadmap and decisions stay in force. | User, 2026-12-16: "make sure that you write me first the plan and then I approve that plan". |
+| D-078 | **Success Plan approved** (`docs/SUCCESS_PLAN.md`): our own version of what popular games do, starting values for the open decisions, and a new build order: farm, pets and simple stealing first, then a test with real players. Each stage still needs a go-ahead and an approval. | User, 2026-12-16: "the plan... yes, add that to the docs". |
+| D-079 | **Launch scope.** Launch has the farm, pets, stealing, defending, fighting and Casual 1v1. **Ranked, team fights and the Animal Farm come as updates after launch.** Their designs stay (D-010, D-014, D-015, D-018, D-022, D-059). | User, 2026-12-16: "we can add ranked and team fights as an update", and the Animal Farm "yes, as an update". |
+| D-080 | **Normal crops are safe** on the way to market. Only stolen crops and Giant or Colossal crops are carried by hand and can be taken. Narrows D-029 and D-044. | User, 2026-12-16: "normal crops should be safe... with only stolen or giant crops at risk". |
+| D-081 | **No item loss when you lose a fight.** Supersedes D-017. The user may look at it again later. | User, 2026-12-16: "maybe let's remove that. And then you can think about that later". |
+| D-082 | **Official fight design: `docs/COMBAT_DESIGN.md`.** Structure locked, numbers tunable, with a strict fun test in Stage 13 and the user's approval of the feel. Inspired by The Strongest Battlegrounds and Chess Battlegrounds, copying neither. Moonbond replaces the Pet Link (D-045) and Ultimate ideas and stays only if it passes the test. | User, 2026-12-16: the core fighting "needs to be locked and loaded and needs to be really, really, really good". The detailed moves and numbers are Claude's design. |
+| Open | **Public name.** Suggested "Nightgarden: Grow & Steal". | Asked 2026-12-16, not answered yet. |
 
 
 ## Single main conversation and adaptive effort

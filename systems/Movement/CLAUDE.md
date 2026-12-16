@@ -1,6 +1,6 @@
 # Player Movement subsystem instructions
 
-Canonical design: `docs/GAME_DESIGN.md`, Section 9.4 (Shared movement kit), and `docs/DECISIONS.md` D-034.
+Canonical design: `docs/GAME_DESIGN.md`, Section 9.4 (Shared movement kit), `docs/COMBAT_DESIGN.md` sections 4 and 7 (starting values and controls), and `docs/DECISIONS.md` D-034.
 
 ## Purpose
 
@@ -41,7 +41,7 @@ Consider a dedicated MovementService or equivalent server-owned movement-state c
 
 ## Stage boundary
 
-Movement is a planned future system. Current authorized implementation is Stage 1 rough map only. During Stage 1, reserve sufficient path width and open traversal space, but do not implement movement abilities, animations, UI, or movement tutorials.
+Movement is built in **Stage 12**. Until then, do not add movement abilities, animations, UI or tutorials. The base walk speed (50, D-074) is already set.
 
 ForgeGUI may enhance approved movement animations/VFX only after the functional movement prototype has been implemented, tested, presented, and explicitly approved.
 

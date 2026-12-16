@@ -38,10 +38,10 @@ Follow `docs/WORK_COORDINATION.md` exactly. Read `CLAUDE_WORK_LOG.md`, `docs/ACT
 
 ## 6. Stage and resource boundaries
 
-- Current authorization is Stage 1 full-world greybox map only. Read `docs/MAP_SPEC.md` and the Stage 1 section of `docs/DEVELOPMENT_ROADMAP.md`.
-- No gameplay systems during Stage 1.
-- Do not install optional 3D tooling during Stage 1.
-- Do not generate ForgeGUI assets or spend credits during Stage 1.
+- The current task is at the top of `docs/PROJECT_STATUS.md`. Build nothing beyond it.
+- Finished stages are not rebuilt without a reason the user has accepted.
+- Do not install optional 3D tooling before Core Complete is approved.
+- Do not generate ForgeGUI assets or spend credits before Core Complete is approved.
 - Verify account balances only after the user authorizes the later ForgeGUI phase.
 
 ## 7. Hardware constraints

@@ -1,8 +1,8 @@
 # Staged development and approval workflow
 
-- Follow `docs/DEVELOPMENT_ROADMAP.md` in order and `docs/MAP_SPEC.md` for Stage 1.
+- Follow the approved build order table in `docs/DEVELOPMENT_ROADMAP.md`. Build features from `docs/SUCCESS_PLAN.md` and fighting from `docs/COMBAT_DESIGN.md`.
 - Only one stage is authorized at a time. Finish its acceptance checklist, test it, document it, present evidence, and stop for explicit user approval before the next stage.
-- The current authorized task is Stage 1 full-world greybox map only. Do not implement gameplay systems, final art/audio, optional 3D tools, or use ForgeGUI credits during Stage 1.
+- The current task is at the top of `docs/PROJECT_STATUS.md`. Do not build final art/audio, install optional 3D tools or use ForgeGUI credits before Core Complete. Do not build Stages 18–21 before launch (D-079).
 - Preserve approved designs and unchanged controls. Do not promote Provisional/Open decisions without approval.
 - Use small, testable changes and safe Git checkpoints.
 - For major/critical changes, double-check the GDD/decision/roadmap, inspect the diff, run focused and regression tests, verify runtime behavior, and use an independent read-only reviewer when useful.

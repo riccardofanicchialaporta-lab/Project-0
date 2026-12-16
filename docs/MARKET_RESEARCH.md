@@ -1,7 +1,7 @@
 # Market research — popular Roblox games vs Nightgarden
 
 **Checked:** 2026-12-16. Player counts are one snapshot from a third-party tracker, so treat them as approximate. Game descriptions come mostly from guide sites and video summaries; nobody on this project played the games for this report.
-**Status:** research only. Nothing in "Ideas to choose from" is approved. The user picks; picks go into `DECISIONS.md`.
+**Status:** research and evidence only. What was approved from it is in `SUCCESS_PLAN.md` (D-078). Do not build from this file.
 **Rule:** take the principle, never the content. No copied names, characters, art, maps, UI, music or distinctive mechanics. Roblox also reduces the reach of games that closely resemble existing ones (source 1).
 
 ## 1. What is popular now
@@ -66,7 +66,7 @@ Also important: coming back to play with friends, qualified play sessions, days 
 - **Against:** the first minute is slow, the main action is plain, and the part that makes the game different (raids) does not exist until Stage 15. The full plan is 26 stages plus final art, which is far bigger than any hit above, and trends move in weeks.
 - **Main recommendation:** after the pending approvals, aim for a small playable test built around farm + pets + stealing crops, and let real players decide what comes next. Arena, Ranked and Animal Farm would follow if that is fun. This changes the approved stage order, so it needs the user's decision.
 
-## 6. Ideas to choose from (none approved)
+## 6. First idea list (replaced by `SUCCESS_PLAN.md`)
 
 1. **Faster first minute:** the first crop is ready in about 15 seconds and a first pet comes within 2 minutes.
 2. **A fun harvest:** a timing pull; a perfect pull gives a bonus.
@@ -88,7 +88,7 @@ Suggested first picks: 1, 2 and 6.
 - **Return hooks:** Grow a Garden's seed shop restocks every 5 minutes (source 13) and every server shares the same weather. Steal An Egg's eggs reset every 5 minutes.
 - **Eggs and Robux:** random items bought with a currency that can be bought with Robux count as paid random items, with extra rules (source 14). Nightgarden avoids this by never selling Coins.
 
-The full proposal built from this research is `SUCCESS_PLAN.md`.
+The approved plan built from this research is `SUCCESS_PLAN.md`.
 
 ## Sources
 

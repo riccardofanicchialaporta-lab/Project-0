@@ -1,5 +1,7 @@
 # Combat, Health, and Recovery subsystem instructions
 
+> **Official fight design: `docs/COMBAT_DESIGN.md` (D-082).** Build from it. If a line below disagrees, that file wins. Key changes from 2026-12-16: normal crops in a bag are always safe (D-080); losing a fight never costs an owned item (D-081); launch has Casual 1v1 only, with Ranked and team fights as updates (D-079); Pet Link and the Ultimate became Moonbond.
+
 Canonical design: `docs/GAME_DESIGN.md`, Sections 9.0–9.13. Shared movement requirements: `systems/Movement/CLAUDE.md`.
 
 ## Core integration rule
@@ -33,12 +35,12 @@ Prototype requirements:
 - Pet provides a limited readable assist and one deliberately activated signature ability.
 - Pet roles should be tactically distinct (damage, interruption, protection, mobility, control, or support).
 - Pet AI must not spam off-screen attacks, create unavoidable stun locks, or override the player's control.
-- The optional `Pet Link` idea (a timed coordinated pet assist after a dodge/counter/clean combo) is a prototype candidate, not approved for production. Validate whether it improves combat before adopting it.
+- `Pet Link` is replaced by Moonbond (`docs/COMBAT_DESIGN.md` section 5).
 
 ## Encounter types and objectives
 
 1. **Raid / farm defense:** The raider must capture an eligible crop/animal and successfully extract it. The defender wins by interrupting capture or stopping extraction so the asset is recovered. Combat serves the theft objective; it is not merely a deathmatch.
-2. **Open-world skirmish:** Non-ranked conflict in exposed areas, especially when a player carries a harvested/stolen resource bundle toward a seller. Safe zones protect spawn, essential shops, and selling interactions. Recommended default: players with no exposed cargo are not freely attackable everywhere; exact boundaries/eligibility remain open. No Battle Rating changes.
+2. **Open-world skirmish:** Non-ranked conflict in exposed areas, only around someone carrying a stolen, Giant or Colossal crop, or inside the marked Wilds. Safe zones protect spawn, essential shops, and selling interactions. Recommended default: players with no exposed cargo are not freely attackable everywhere; exact boundaries/eligibility remain open. No Battle Rating changes.
 3. **Arena Casual:** Formal Arena match entered deliberately; no Battle Rating change.
 4. **Arena Ranked:** Formal Arena match entered only by explicit player choice; Battle Rating changes according to opponent rating.
 
@@ -71,7 +73,7 @@ The user wants Nightgarden's combat to take inspiration from both the responsive
 
 Adapt the broad principles to Nightgarden's own identity: stylized smooth arcade combat, the shared movement kit, the directly controlled avatar plus active Battle Pet, and the same underlying combat language across raids, exposed-cargo skirmishes, and Arena fights. Do not copy its chess theme, names, branding, characters, map, animations, UI, assets, code, or distinctive move designs.
 
-Keep the first action set concise: basic attack/combo, block/timed counter, dash/dodge, and pet signature ability. A charged ultimate or a recovery/evasive action after knockdown may be tested as an optional prototype; do not make either permanent without playtesting and user approval. Avoid long hit-locks, input delays, unreadable effects, and uncontrolled ragdoll. Validate PC, touch, and controller parity.
+Keep the first action set concise: basic attack/combo, block/timed counter, dash/dodge, and pet signature ability. Breakout and Moonbond are part of the design; Moonbond must pass the Stage 13 test to stay. Avoid long hit-locks, input delays, unreadable effects, and uncontrolled ragdoll. Validate PC, touch, and controller parity.
 
 See `docs/GAME_DESIGN.md`, Section 9.4.2, for the full reference rationale and prototype acceptance tests.
 
@@ -106,7 +108,7 @@ Do not make these cooldowns interchangeable. Store them as separate activity sta
 
 - Formal Ranked matches must always be deliberately entered through the Arena.
 - Safe-zone boundaries must be designed before enabling general field attacks.
-- Recommended rule: expose cargo carriers/active raiders in designated contested routes; protect spawn, essential shops, and seller service interactions.
+- Who can be attacked is settled in `docs/COMBAT_DESIGN.md` section 6. Protect spawn, essential shops, and seller service interactions.
 - No client may set health, regeneration, cooldown expiry, damage, pet AI outcomes, hit registration, or combat outcomes.
 - Validate distance, state, attack rate, target eligibility, team membership, cooldowns, encounter phase, safe-zone status, and objective state on the server.
 - Prevent health reset exploits by swapping pets, changing farms, teleporting, or reconnecting.
