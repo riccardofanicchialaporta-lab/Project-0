@@ -507,3 +507,12 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 - **Waiting for the user:** final yes to the duel details (D-084), eleven new pet names, public name, approval of Stages 2, 8, 9 and map v2.1.
 - **ForgeGUI credits:** 0.
 - **Rollback:** git revert this commit.
+
+### 2026-12-16T17:31:51+01:00 [Europe/Rome] — CHANGE — fighting classes, better pets, duel overtime (session S12-combat-opus)
+- **User decisions (2026-12-16):** only Guardian and Raider pets fight, with classes inside them (D-085); better pets a bit stronger and much cooler, because the game must earn money (D-086); raid duel rules approved with 5 minutes of protection, overtime with a shrinking area after 75 s, and a very clear accept screen (D-084).
+- **Changed:** docs/COMBAT_DESIGN.md, docs/SUCCESS_PLAN.md (A6, B2, B6, B9), docs/GAME_DESIGN.md, docs/DEVELOPMENT_ROADMAP.md, docs/DECISIONS.md, docs/PROJECT_STATUS.md, CLAUDE.md, systems/Combat/CLAUDE.md, systems/Pets/CLAUDE.md, docs/ACTIVE_WORK.md.
+- **Added by Claude:** one free fighting pet at Level 5 (new players could otherwise be raided before owning one); player health 100 to 110 (at 100, a better Heavy pet needed one combo fewer to win); the same overtime in Casual Arena rounds; proposed Robux sale of exact chosen fighters, not yet confirmed.
+- **Checks:** combos needed to win calculated for all four classes and five rarities (always 4); docs searched for leftover old rules. Documents only; no code and no playtest.
+- **Waiting for the user:** selling exact fighters and prices, new pet names, public name, approval of Stages 2, 8, 9 and map v2.1.
+- **ForgeGUI credits:** 0.
+- **Rollback:** git revert this commit.

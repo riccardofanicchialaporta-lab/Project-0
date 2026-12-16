@@ -346,7 +346,7 @@ Use placeholder/native animations. Smooth, stylized, responsive movement is requ
 - Selected Battle Pet is an active partner that repositions, assists, and uses a player-activated signature ability.
 - Basic attack chain, dodge, block/timed counter, hit validation, hit reactions, controlled knockback, and clear combat state.
 - Prototype a concise, responsive battleground action flow using the broad interaction principles of Roblox [STOCKFISH] Chess Battlegrounds as a reference (see GDD Section 9.4.2): immediate basic attack, block, dash/evasion, and readable recovery/counterplay. Build Nightgarden's own avatar-plus-pet style; do not copy reference-game content or distinctive move designs.
-- The four-hit combo, four fighting forms (one per pet type), and an ultimate with its own animation for each of the five built pets (D-083). Moonbond stays only if the Stage 13 test shows it makes fights better.
+- The four-hit combo, the four classes (Balanced, Fast, Heavy, Reach), and two complete fighting pets, Gravel Hound and Ash Crow, with moves, ultimates and animations (D-083, D-085). Moonbond stays only if the Stage 13 test shows it makes fights better.
 - Player and pet health persist across encounters.
 - Gradual regeneration only after the out-of-combat delay; no magical full reset.
 - Battle Recovery for pets defeated in Arena; Raid Recovery for defeated Raiders; no defense cooldown for Guardians that lose while defending. Health still persists for all.
@@ -383,7 +383,7 @@ Use placeholder/native animations. Smooth, stylized, responsive movement is requ
 - Permanent crop loss only after successful extraction; stopped raider drops/recoverable crop.
 - Attacker/farm protection windows and beginner/offline protections.
 - Normal identity notifications and Phantom Fox anonymous public notifications, while server retains real identity for moderation.
-- The **raid duel** (D-084): closed 1v1 arena, three layouts, winner takes the crop. Rules: `COMBAT_DESIGN.md` section 6.
+- The **raid duel** (D-084): closed 1v1 arena, three layouts, winner takes the crop, 75 s then overtime with closing walls, and very clear accept screens. Rules: `COMBAT_DESIGN.md` section 6.
 - Other world fights only around thieves, chasers and carriers of stolen, Giant or Colossal crops, plus the marked Wilds. Normal crops in a bag are always safe (D-080).
 - Losing a fight never costs an owned item (D-081).
 - Raider pet Raid Recovery after failed/defeated raid; Guardian gets no defense cooldown.
@@ -523,7 +523,7 @@ Use placeholder/native animations. Smooth, stylized, responsive movement is requ
 - Re-check the first session (built in 9A) now that everything else exists. Add codes and the weekly Harvest Moon (`SUCCESS_PLAN.md` A5). Shop items and prices: B9.
 - Essential accessibility and device controls.
 - Analytics events for tutorial, crop loop, pet hatch, raids, defenses, battles, progression, retention, and purchase funnels.
-- Monetization implementation for approved deterministic products/passes; review current Roblox policy before any random paid item or paid advantage.
+- Monetization from `SUCCESS_PLAN.md` B9, including buying an exact fighting pet and effect packs (D-086). Guaranteed purchases only. Review current Roblox policy first.
 - Purchase receipt validation and entitlement persistence.
 
 **Done when:** A new player can understand and use the full core game without developer intervention; purchases and analytics work safely; no final art is required yet.

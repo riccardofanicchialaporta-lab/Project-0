@@ -1,6 +1,6 @@
 # Combat, Health, and Recovery subsystem instructions
 
-> **Official fight design: `docs/COMBAT_DESIGN.md` (D-082).** Build from it. If a line below disagrees, that file wins. Key changes from 2026-12-16: normal crops in a bag are always safe (D-080); losing a fight never costs an owned item (D-081); launch has Casual 1v1 only, with Ranked and team fights as updates (D-079); Pet Link and the Ultimate became Moonbond; three hits then a fourth knockback hit, a fighting form per pet type, and an ultimate per animal (D-083); owners can accept a closed 1v1 raid duel, with no outside helpers (D-084).
+> **Official fight design: `docs/COMBAT_DESIGN.md` (D-082).** Build from it. If a line below disagrees, that file wins. Key changes from 2026-12-16: normal crops in a bag are always safe (D-080); losing a fight never costs an owned item (D-081); launch has Casual 1v1 only, with Ranked and team fights as updates (D-079); Pet Link and the Ultimate became Moonbond; three hits then a fourth knockback hit, only Guardian and Raider pets fight, each in one of four classes with its own ultimate (D-083, D-085); rarity adds at most 8% (D-086); owners can accept a closed 1v1 raid duel, with no outside helpers (D-084).
 
 Canonical design: `docs/GAME_DESIGN.md`, Sections 9.0–9.13. Shared movement requirements: `systems/Movement/CLAUDE.md`.
 

@@ -21,7 +21,7 @@ Then follow the approved build order table in `DEVELOPMENT_ROADMAP.md`.
 
 **Known gaps in what is built:** never tested with 2 or more players; real saving untested; no reusable test script in the repo; Max Players must be set to 16 by the user in Game Settings; only one crop and one egg exist.
 
-**Still open for the user:** the public name of the game; the final yes to the raid duel details (D-084); the names of eleven new pets (`COMBAT_DESIGN.md` 5.4).
+**Still open for the user:** the public name of the game; selling exact fighting pets for Robux and their prices (D-086, `SUCCESS_PLAN.md` B9); the names of the new pets (`COMBAT_DESIGN.md` 5.4).
 
 Everything below is history, oldest parts first. If it disagrees with this section, this section wins.
 

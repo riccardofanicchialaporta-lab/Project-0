@@ -238,7 +238,7 @@ This is intentionally high stakes and should motivate investment in defense. Add
 
 # 6. Pets
 
-Pets are meaningful gameplay units, not only cosmetic followers. Four specializations are planned.
+Pets are meaningful gameplay units, not only cosmetic followers. Four specializations are planned. **Workers and Harvesters are farm pets. Only Guardians and Raiders fight, and each has one of four classes: Balanced, Fast, Heavy or Reach (D-085).** Details: `COMBAT_DESIGN.md` section 5.
 
 ## 6.1 Worker pets
 
@@ -314,7 +314,7 @@ The target can be an eligible animal. The raider captures and extracts it. On su
 
 ## 7.4 Limits and protection
 
-**Use the rules in `SUCCESS_PLAN.md` A6 and A7:** online farms only, no stealing to or from players below Level 5, a Ward the owner can raise, full protection for 10 minutes after two stolen crops, and 15 minutes before the same thief can return.
+**Use the rules in `SUCCESS_PLAN.md` A6 and A7:** online farms only, no stealing to or from players below Level 5, a Ward the owner can raise, full protection for 5 minutes after two stolen crops or any raid duel, and 15 minutes before the same thief can return.
 
 ## 7.5 Notifications and anonymity
 
@@ -694,7 +694,7 @@ Invite friends to an existing personal farm and revoke access at any time. Permi
 
 **What is sold and what is never sold: `SUCCESS_PLAN.md` B9.** Coins are never sold for Robux.
 
-Possible monetization: VIP/convenience, farm cosmetics, pet cosmetics, storage, emotes, guaranteed specialist pets, and visual bundles. Avoid pay-to-win combat/raiding advantages. Do not use paid random reward systems without checking current Roblox rules and region-specific restrictions. The player must see exactly what a deterministic purchase provides. Never make Robux-purchased items vulnerable to an unannounced random defeat-drop system.
+Possible monetization: VIP/convenience, farm cosmetics, pet cosmetics, storage, emotes, guaranteed specialist pets, and visual bundles. Better pets are slightly stronger (at most 8% at launch) and players may buy an exact pet they could also hatch (D-086). Never sell anything stronger than what can be earned. Do not use paid random reward systems without checking current Roblox rules and region-specific restrictions. The player must see exactly what a deterministic purchase provides. Never make Robux-purchased items vulnerable to an unannounced random defeat-drop system.
 
 # 16. Data, multiplayer, and security requirements
 
@@ -744,8 +744,9 @@ The long list of open decisions was settled on 2026-12-16 (D-078 to D-082). Valu
 | Question | When |
 |---|---|
 | The public name of the game | Before the public page is made |
-| Final names of the eleven pets not built yet, and their Level 15 choices | Before the stage that adds each one |
-| The user's final yes to the raid duel details (D-084) | Before Stage 15 |
+| Final names of the pets not built yet, and their Level 15 choices | Before the stage that adds each one |
+| Prices for buying fighting pets (D-086) | Before Stage 24 |
+| Whether rarity counts in Ranked | The Ranked update |
 | Whether Moonbond stays | After the Stage 13 test |
 | Battle Token rates and Battle Shop prices | The Ranked update |
 | Animal Farm map, prices and expansion tiers | The Animal Farm update |

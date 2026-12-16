@@ -2,7 +2,7 @@
 
 Canonical design: `docs/GAME_DESIGN.md`, Sections 6, 9, 10, 11, 12, and 13.
 
-Four specializations are planned: Worker, Guardian, Raider, and Harvester. Keep permanent pet ownership separate from temporary health, activity cooldown, and battle/raid state.
+Four specializations are planned: Worker, Guardian, Raider, and Harvester. **Only Guardian and Raider pets fight. Each needs a `class` field: Balanced, Fast, Heavy or Reach (D-085).** Workers and Harvesters have no combat data. Keep permanent pet ownership separate from temporary health, activity cooldown, and battle/raid state.
 
 ## Persistent health
 

@@ -126,7 +126,7 @@ The owner can:
 Fairness rules:
 - **New players can neither steal nor be stolen from until Level 5.** They are told when this ends.
 - Only ripe crops still in the ground can be taken. Never bagged crops, pets, Coins, seeds or bought items.
-- After 2 crops are stolen, the farm is fully protected for 10 minutes.
+- After 2 crops are stolen, or after any raid duel, the farm is fully protected for **5 minutes**.
 - The same thief cannot steal from the same farm again for 15 minutes.
 - Stealing from someone less than half your level gives half value.
 - The victim gets the crop's seed back.
@@ -193,10 +193,10 @@ These answer `GAME_DESIGN.md` section 18. All are starting values.
 | Egg | Price | Level | Pets |
 |---|---|---|---|
 | Meadow Egg (built) | 300 | 1 | the five Workers already built |
-| Dusk Egg | 2,500 | 8 | 3 Guardians, 2 Raiders |
-| Storm Egg | 15,000 | 18 | 1 Guardian, 2 Raiders including Phantom Fox, 2 stronger Workers |
+| Dusk Egg | 2,500 | 8 | 40% Gravel Hound, 25% Ash Crow, 20% Shade Ferret, 11% Thornback Boar, 4% Nightwatch Owl. All fighters |
+| Storm Egg | 15,000 | 18 | 40% Embercrest Rooster, 25% Moonwool Sheep, 20% Stormhorn Ram, 11% Voltclaw Bear, 4% Phantom Fox |
 
-- 15 hatchable pets plus one Harvester at launch. **The full list, with fighting forms, pet moves and ultimates, is in `COMBAT_DESIGN.md` 5.4.** Names of pets not built yet are proposals until the user agrees.
+- 15 hatchable pets plus one Harvester at launch. **Eight of them fight: four Guardians and four Raiders, one of each class. Workers and the Harvester are farm pets only (D-085).** The full list, with classes, moves and ultimates, is in `COMBAT_DESIGN.md` section 5. Names of pets not built yet are proposals until the user agrees.
 - Odds pattern for every egg: 40 / 25 / 20 / 11 / 4 percent, shown before buying.
 - **Coins are never sold for Robux.** If they were, every egg would become a paid random item under Roblox rules.
 - **Merging:** Levels 2–5 need 1 copy each, 6–10 need 2, 11–15 need 3: 29 copies in all. Same species, level-1 copies only, so a trained pet cannot be used up. Cost: 100 Coins × the new level.
@@ -267,7 +267,7 @@ See **`COMBAT_DESIGN.md`**. It holds every move, number, control, fairness limit
 | Second Wind: healing starts sooner | −1 / 2 / 3 s |
 | Pet Bond: shorter pet move cooldown | −1 / 2 / 3 s |
 
-**What each Player Level opens:** 3 Duskgrain · 5 expansion 1 and stealing · 6 Thornberry · 8 Dusk Egg · 10 Stormgourd, expansion 2 and first trait · 15 Moonpepper · 18 Storm Egg · 20 Glassmelon and second trait · 25 Animal Farm (update) · 28 Wyrmvine · 30 Harvester and third trait · 35 Voidbloom · 40 and 50 traits. The XP curve stays as built.
+**What each Player Level opens:** 3 Duskgrain · 5 expansion 1, stealing, and one free fighting pet · 6 Thornberry · 8 Dusk Egg · 10 Stormgourd, expansion 2 and first trait · 15 Moonpepper · 18 Storm Egg · 20 Glassmelon and second trait · 25 Animal Farm (update) · 28 Wyrmvine · 30 Harvester and third trait · 35 Voidbloom · 40 and 50 traits. The XP curve stays as built.
 
 ## B7. Friends
 
@@ -289,11 +289,15 @@ Owner plus up to 4 active helpers. Helpers can plant the owner's seeds, and harv
 |---|---|---|
 | Fifth pet slot (D-073) | 299 Robux | Once per player |
 | Harvester pet | 399 Robux | Guaranteed, also earnable |
+| **Choose your fighter:** buy one exact Guardian or Raider (D-086) | Common 99, Uncommon 149, Rare 249, Epic 499, Legendary 999 Robux | Guaranteed, never random. Every pet sold can also be hatched with Coins. One of each per player |
+| **Ultimate and hit effects** for pets you own | 149–399 Robux | Looks only |
 | Supporter pack: title, farm decorations, trail | 249 Robux | Looks only |
 | Decoration sets | 99–199 Robux | Looks only |
 | Private server | 100 Robux a month | Standard Roblox option |
 
-Never sold: Coins, random eggs, luck, theft, protection from theft, combat strength, rating or trait cards. The fifth slot and the Harvester are farming conveniences and the only two items that affect play.
+**The line we do not cross:** nothing for sale is stronger than what can be earned by playing. Buying saves time and looks great. It does not buy a win.
+
+Never sold: Coins, random eggs, luck, theft, protection from theft, faster Bond bars, rating or trait cards, and no pet that only buyers can have with a higher bonus. The shop prices are starting points. Check them against similar games at Stage 24.
 
 ## B10. Saving and safety
 
