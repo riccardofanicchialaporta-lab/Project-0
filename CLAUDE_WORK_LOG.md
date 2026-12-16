@@ -484,3 +484,6 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 - **Open:** user approval and five questions; Studio data access (HTTP 401) not fixed.
 - **ForgeGUI credits:** 0.
 - **Rollback:** git revert this commit.
+
+### 2026-12-16T17:12:23+01:00 [Europe/Rome] — START — user approved the Success Plan; writing it into the docs, designing combat (session S10-loop-opus)
+- **Scope:** docs only. Success Plan approved (launch scope, safe crops, no random item loss); full combat design; roadmap order; handoff for the other Claude. No code.
