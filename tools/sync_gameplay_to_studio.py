@@ -59,6 +59,32 @@ if "--checksums" in sys.argv:
             print(key, len(b), rolling(b))
     sys.exit(0)
 
+if "--only" in sys.argv:
+    # Replace or add only the named files, in place; nothing else in Studio is touched.
+    # Usage: --only src/server/Gameplay/Net.luau,src/client/Gameplay/X.luau
+    names = sys.argv[sys.argv.index("--only") + 1].split(",")
+    out = ["local made = {}"]
+    for name in names:
+        path = (ROOT / name).resolve()
+        for rel, parent_expr, sub in TARGETS:
+            folder = (ROOT / rel).resolve()
+            if folder in path.parents:
+                break
+        else:
+            sys.exit(f"not a Gameplay source file: {name}")
+        cls, inst = classify(path.name)
+        parts = list(path.relative_to(folder).parent.parts)
+        out.append("do")
+        out.append(f"  local parent = {parent_expr}")
+        for folder_name in ([sub] if sub else []) + ["Gameplay"] + parts:
+            out.append(f'  do local f = parent:FindFirstChild("{folder_name}"); if not f then f = Instance.new("Folder"); f.Name = "{folder_name}"; f.Parent = parent end; parent = f end')
+        out.append(f'  local old = parent:FindFirstChild("{inst}"); if old then old:Destroy() end')
+        out.append(f'  local s = Instance.new("{cls}"); s.Name = "{inst}"; s.Source = {long_string(path.read_text())}; s.Parent = parent; table.insert(made, s:GetFullName())')
+        out.append("end")
+    out.append('return "installed: " .. table.concat(made, ", ")')
+    sys.stdout.write("\n".join(out) + "\n")
+    sys.exit(0)
+
 out = ["local made = {}"]
 for rel, parent_expr, sub in TARGETS:
     folder = ROOT / rel

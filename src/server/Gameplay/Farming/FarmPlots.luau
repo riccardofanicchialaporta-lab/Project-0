@@ -65,7 +65,10 @@ local function makeTile(folder: Folder, base: BasePart, plotId: number, index: n
 		tile.CanQuery = false
 	end
 	makePrompt(tile, "PlantPrompt", "Plant " .. Config.FirstCrop, string.format("Soil %d", index))
-	makePrompt(tile, "HarvestPrompt", "Harvest", string.format("Soil %d", index))
+	makePrompt(tile, "HarvestPrompt", "Pull", string.format("Soil %d", index))
+	-- Perfect Pull (Stage 9A): a long hold, so the player can let go inside the glow first
+	local harvestPrompt = tile:FindFirstChild("HarvestPrompt") :: ProximityPrompt
+	harvestPrompt.HoldDuration = Config.Pull.promptHoldSeconds
 	tile.Parent = folder
 end
 
@@ -223,14 +226,39 @@ function FarmPlots.Release(player: Player)
 end
 
 function FarmPlots.ClearTile(tile: BasePart)
-	local old = tile:FindFirstChild("Crop")
-	if old then
-		old:Destroy()
+	for _, name in ipairs({ "Crop", "Lightpillar" }) do
+		local old = tile:FindFirstChild(name)
+		if old then
+			old:Destroy()
+		end
 	end
+	tile:SetAttribute("Mutation", nil)
+	tile:SetAttribute("PillarAnnounced", nil)
+	tile:SetAttribute("Tug", nil)
+	tile:SetAttribute("TugCount", nil)
 	tile:SetAttribute("Occupied", false)
 	tile:SetAttribute("Ready", false)
 	tile:SetAttribute("Stage", nil)
 	tile.Color = TILE_COLOR
+end
+
+-- A tall beam of light above a tile that the whole server can see (Stage 9A Lightpillar).
+-- Removed with the crop. No collision, no queries, no shadow: it costs one part.
+function FarmPlots.ShowLightpillar(tile: BasePart, color: Color3)
+	local p = Instance.new("Part")
+	p.Name = "Lightpillar"
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = Enum.Material.Neon
+	p.Color = color
+	p.Transparency = 0.35
+	p.Shape = Enum.PartType.Cylinder
+	p.Size = Vector3.new(300, 3, 3)
+	p.CFrame = tile.CFrame * CFrame.new(0, 150, 0) * CFrame.Angles(0, 0, math.rad(90))
+	p.Parent = tile
 end
 
 -- Draws a crop on a tile. Reuses the crop part and only changes what differs, so it is

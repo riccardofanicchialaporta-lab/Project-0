@@ -24,8 +24,8 @@ local OfferRemote = Remotes:WaitForChild("ExpansionOffer") :: RemoteEvent
 local FavoriteRemote = Remotes:WaitForChild("ToggleFavorite") :: RemoteEvent
 local AnswerRemote = Remotes:WaitForChild("ExpansionAnswer") :: RemoteEvent
 local PetActionRemote = Remotes:WaitForChild("PetAction") :: RemoteEvent
-local PetHatchedRemote = Remotes:WaitForChild("PetHatched") :: RemoteEvent
 local OpenPanelRemote = Remotes:WaitForChild("OpenPanel") :: RemoteEvent
+local FirstFiveMinutes = require(script.Parent:WaitForChild("FirstFiveMinutes"))
 
 local BUTTON_H = 44 -- minimum touch target
 local ROW_BUTTON_H = 40
@@ -174,9 +174,9 @@ local function refreshPrompts()
 	end
 	local myPlot = player:GetAttribute("CropPlotId")
 	for _, lot in ipairs(d:GetChildren()) do
+		local mine = myPlot ~= nil and lot:GetAttribute("PlotId") == myPlot
 		local tiles = lot:FindFirstChild("PlantingTiles")
 		if tiles then
-			local mine = myPlot ~= nil and lot:GetAttribute("PlotId") == myPlot
 			for _, tile in ipairs(tiles:GetChildren()) do
 				local plant = tile:FindFirstChild("PlantPrompt") :: ProximityPrompt?
 				local harvest = tile:FindFirstChild("HarvestPrompt") :: ProximityPrompt?
@@ -185,9 +185,19 @@ local function refreshPrompts()
 					plant.Enabled = mine and unlocked and tile:GetAttribute("Occupied") ~= true
 				end
 				if harvest then
-					harvest.Enabled = mine and unlocked and tile:GetAttribute("Ready") == true
+					-- other players can help with a Giant crop's tug once the owner starts it
+					local tug = tile:GetAttribute("Tug") == true
+					local helping = not mine and tug
+					harvest.Enabled = unlocked and tile:GetAttribute("Ready") == true and (mine or helping)
+					harvest.ActionText = helping and "Help pull!"
+						or (tug and string.format("Pull %d/%d", (tile:GetAttribute("TugCount") or 0) + 1, Config.Pull.tugPulls) or "Pull")
 				end
 			end
+		end
+		local trader = lot:FindFirstChild("TutorialTrader")
+		local tp = trader and trader:FindFirstChild("SellToTrader", true) :: ProximityPrompt?
+		if tp then
+			tp.Enabled = mine
 		end
 	end
 end
@@ -502,41 +512,6 @@ local function renderPets(s: { [string]: any })
 	end
 end
 
--- Hatch announcement (placeholder: a banner, no animation yet)
-local hatchBanner = make("TextLabel", {
-	Name = "HatchBanner",
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.new(0.5, 0, 0.32, 0),
-	Size = UDim2.new(0, 440, 0, 84),
-	BackgroundColor3 = Color3.fromRGB(40, 30, 60),
-	BackgroundTransparency = 0.1,
-	TextColor3 = Color3.new(1, 1, 1),
-	Font = Enum.Font.GothamBold,
-	TextSize = 22,
-	TextWrapped = true,
-	Visible = false,
-	Text = "",
-}, gui)
-corner(hatchBanner, 10)
-local hatchStroke = make("UIStroke", { Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, hatchBanner)
-local hatchToken = 0
-PetHatchedRemote.OnClientEvent:Connect(function(info)
-	if type(info) ~= "table" then
-		return
-	end
-	hatchToken += 1
-	local mine = hatchToken
-	hatchStroke.Color = rarityColor(tostring(info.rarity))
-	hatchBanner.Text = string.format("You hatched a %s %s!\nOpen Pets%s to equip it.", tostring(info.rarity), tostring(info.name), keyHints and " (P)" or "")
-	hatchBanner.Visible = true
-	play("hatch")
-	task.delay(4, function()
-		if hatchToken == mine then
-			hatchBanner.Visible = false
-		end
-	end)
-end)
-
 ------------------------------------------------------------------------------------------
 -- Crop inventory (same rebuild-only-on-change guard as the pet panel)
 ------------------------------------------------------------------------------------------
@@ -589,6 +564,16 @@ local function renderInventory(items: { any })
 	end
 end
 
+FirstFiveMinutes.Init({
+	gui = gui,
+	column = column,
+	make = make,
+	corner = corner,
+	floatText = floatText,
+	myLot = myLot,
+	rarityColor = rarityColor,
+})
+
 ------------------------------------------------------------------------------------------
 -- "Next step" guidance, chosen from the player's own state
 ------------------------------------------------------------------------------------------
@@ -619,7 +604,7 @@ local function nextStep(s: { [string]: any }): string
 		return "Every farm on this server is taken. You can still explore."
 	end
 	if (farm.ready or 0) > 0 then
-		return string.format("Next: harvest %d ripe crop%s on your farm (hold E).%s", farm.ready, farm.ready == 1 and "" or "s", beamHint)
+		return string.format("Next: pull %d ripe crop%s on your farm. Let go in the glow!%s", farm.ready, farm.ready == 1 and "" or "s", beamHint)
 	end
 	local exp = s.nextExpansion
 	if exp and s.level >= exp.level and coins >= exp.coins then
@@ -701,7 +686,9 @@ StateRemote.OnClientEvent:Connect(function(s)
 		feedback(lastState, s)
 	end
 	lastState = s
+	FirstFiveMinutes.OnState(s)
 	goalLabel.Text = nextStep(s)
+	goalLabel.Visible = not FirstFiveMinutes.TutorialActive() -- one instruction at a time
 	coinsLabel.Text = "Coins: " .. commas(s.coins or 0)
 	local seedParts = {}
 	for crop, n in pairs(s.seeds or {}) do
@@ -742,6 +729,15 @@ StateRemote.OnClientEvent:Connect(function(s)
 	end
 	invButton.Text = string.format("Crops (%d)%s", sum(s.inventory, "count"), keyHints and " [C]" or "")
 	petButton.Text = string.format("Pets (%d)%s", #(s.pets or {}), keyHints and " [P]" or "")
+	if FirstFiveMinutes.TutorialActive() then
+		-- one thing at a time (TUTORIAL.md section 3): only Coins, seeds and Level stay
+		for _, label in ipairs({ rewardLabel, boostLabel, workerLabel, expansionLabel }) do
+			label.Visible = false
+		end
+	else
+		workerLabel.Visible = true
+		expansionLabel.Visible = true
+	end
 	renderInventory(s.inventory or {})
 	renderPets(s)
 end)

@@ -1,25 +1,25 @@
 # Nightgarden — Project Status
 
-## START HERE — where we are and what is next (2026-12-16)
+## START HERE — where we are and what is next (2026-12-18)
 
 **The game in one line:** grow crops, sell them, upgrade your farm and pets, and steal from or defend against other players.
 
 | | |
 |---|---|
-| **Built** | Stages 1–9 and map v2.1: map, planting, growing, harvesting, selling, levels, expansion, saving, eggs, Worker pets |
+| **Built** | Stages 1–9, map v2.1 and **Stage 9A** (first five minutes with Glim and the trader, Perfect Pull with streaks and group tug, egg reveal, mutation burst, Lightpillar, server messages, Easy pull and Low effects settings) |
 | **Approved** | Stages 1, 3, 4, 5, 6, 7 |
-| **Waiting for the user's approval** | Stages 2, 8, 9 and map v2.1 |
+| **Waiting for the user's approval** | Stages 2, 8, 9, map v2.1 and **9A** |
 | **Designed and approved, not built** | Everything in `SUCCESS_PLAN.md`, `COMBAT_DESIGN.md`, `PET_CATALOGUE.md` (120 pets) and `TUTORIAL.md` |
 | **ForgeGUI credits spent** | 0 |
 
 **Next tasks, in this order:**
-1. **Step 0: make real saving work.** In Studio, real DataStore calls fail with HTTP 401, so the game uses a temporary test store there. The cause is not known. Project 0 must be open in Roblox Studio. Compare the signed-in account with the experience owner, read the `rbx-permissions` skill, then try a harmless test key, never a real player's data. Changing account or experience settings needs the user's OK.
-2. **The user approves** Stages 2, 8, 9 and map v2.1.
-3. **Stage 9A** (first five minutes, Perfect Pull, reveals), **once the user says to start.** Spec: `SUCCESS_PLAN.md` A1–A3, `TUTORIAL.md` sections 1–4, 6 and 7, and the Stage 9A section of the roadmap.
+1. **Step 0: real saving. Cause found 2026-12-18:** the game setting **Game Settings → Security → Enable Studio Access to API Services** is off (Roblox says "Studio access to APIs is not allowed"). **The user switches it on** (an experience setting: Claude does not change it). Then test with a harmless key, never a real player's data, and play once to check progress reloads.
+2. **The user approves** Stages 2, 8, 9, 9A and map v2.1.
+3. **Stage 9B** (four crops, shop stock, night and weather), once the user says to start. Spec: `SUCCESS_PLAN.md` A5 and B1, roadmap Stage 9B. Also then: give Workers their favourite crop (D-089: every crop, x1.5 on the favourite).
 
 Then follow the approved build order table in `DEVELOPMENT_ROADMAP.md`.
 
-**Known gaps in what is built:** never tested with 2 or more players; real saving untested; no reusable test script in the repo; Max Players must be set to 16 by the user in Game Settings; only one crop and one egg exist.
+**Known gaps in what is built:** never tested with 2 or more players (the group tug is built but has only been tested by one player); 9A not yet tried by new people (the A1 and A2 tests need 5 newcomers); Low effects and phone layout only checked in code; the test-only Rejoin hook can be kicked by an autosave race (no data lost, see the work log); real saving untested; no reusable test script in the repo; Max Players must be set to 16 by the user in Game Settings; only one crop and one egg exist.
 
 **Still open for the user:** the public name of the game; any pet names they want changed (`PET_CATALOGUE.md`); the new Worker, Harvester and Mythic numbers (D-089, Claude's proposals).
 

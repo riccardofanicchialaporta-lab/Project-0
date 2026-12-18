@@ -156,7 +156,7 @@ Config.PetRarities = {
 	{ id = "Rare", color = Color3.fromRGB(80, 150, 255) },
 	{ id = "Epic", color = Color3.fromRGB(180, 90, 255) },
 	{ id = "Legendary", color = Color3.fromRGB(255, 180, 40) },
-	{ id = "Mythical", color = Color3.fromRGB(255, 70, 120) },
+	{ id = "Mythic", color = Color3.fromRGB(255, 70, 120) }, -- best rarity (D-089)
 }
 
 -- Worker effects (Stage 9), each a fraction:
@@ -248,6 +248,58 @@ Config.RateLimits = {
 	expansionAnswer = 0.5,
 	hatch = 1,
 	petAction = 0.2,
+	pullStart = 0.15,
+	tutorial = 0.5,
+	setting = 0.3,
+}
+
+-- Stage 9A: Perfect Pull (SUCCESS_PLAN A2). Hold to pull; let go inside the glow.
+-- Times are seconds the button is held, measured by the server between "start" and "let go"
+-- (both messages travel the same way, so lag mostly cancels out; `lagTolerance` covers jitter).
+Config.Pull = {
+	promptHoldSeconds = 1.2, -- holding the whole time counts as a late release (a normal harvest)
+	perfectFrom = 0.62,
+	perfectTo = 0.86, -- glow width 0.24 s (never narrower than 0.15 s)
+	lagTolerance = 0.05,
+	ringSeconds = 0.74, -- the ring reaches the glow at this point (client visual only)
+	perfectBonus = 0.20, -- +20% value of that harvest, paid in Coins at once
+	streakStep = 0.05, -- each Perfect in a row adds 5% more
+	maxBonus = 0.40,
+	easyBonus = 0.10, -- "Easy pull" setting: plain hold, flat +10%
+	easyMinHold = 0.5,
+	tugPulls = 3, -- Giant and Colossal crops take a tug of three pulls; anyone nearby can help
+	tugSeconds = 30, -- an unfinished tug resets after this long
+	helperXp = 5, -- helpers get XP, never the crop
+}
+
+-- Stage 9A: big reveals (SUCCESS_PLAN A3).
+Config.Reveal = {
+	eggSeconds = { Common = 3, Uncommon = 3.5, Rare = 4, Epic = 4.5, Legendary = 5, Mythic = 6 },
+	announcePetRarities = { Epic = true, Legendary = true, Mythic = true },
+	lightpillarSizes = { Colossal = true },
+	lightpillarMutations = { Rainbow = true },
+	messageGapSeconds = 20, -- at most one server message every 20 s
+}
+
+-- Stage 9A: the first five minutes (TUTORIAL.md section 4). Words are at most 7 per line.
+-- target: where Glim and the arrow point. kind "tile" = a tile of the player's own farm.
+Config.TutorialSteps = {
+	{ id = "pull", text = "Pull it out!", hint = "Walk to the glowing crop. Hold, then let go.", target = "ripe" },
+	{ id = "plant", text = "Plant a seed!", hint = "Stand on empty soil and hold to plant.", target = "empty" },
+	{ id = "grow", text = "Watch it grow!", hint = "Your seeds grow fast this first time.", target = "growing" },
+	{ id = "sell", text = "Sell them!", hint = "The trader at your gate buys your crops.", target = "trader" },
+	{ id = "gift", text = "A present!", hint = "The trader gave you an egg.", target = "none" },
+	{ id = "shop", text = "Let's buy seeds!", hint = "Follow the golden light to the Seed Shop.", target = "shop" },
+	{ id = "home", text = "Go home and plant!", hint = "Follow the light back to your farm.", target = "empty" },
+	{ id = "loop", text = "You did it!", hint = "Plant, pull, sell, upgrade. That is the game!", target = "none" },
+}
+Config.Tutorial = {
+	firstPlantSeconds = 15, -- a player's first plantings ever grow in 15 s
+	firstPlantCount = 3,
+	giftPet = "DuskRabbit", -- fixed, not random
+	ripeTile = 1,
+	stuckHintSeconds = 10,
+	stuckHelpSeconds = 20,
 }
 
 Config.ExpansionOfferSeconds = 30

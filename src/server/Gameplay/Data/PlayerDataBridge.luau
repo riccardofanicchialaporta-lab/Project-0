@@ -40,7 +40,27 @@ export type PetsData = {
 	-- untouched and saved back, so hopping to an older server never deletes them
 	unknown: { [string]: any },
 }
-export type Profile = { farming: FarmingData, economy: EconomyData, progression: ProgressionData, pets: PetsData }
+-- Stage 9A. step: index into Config.TutorialSteps (0 = not started). Every gift is a flag
+-- set by the server in the same step as the gift, so rejoining can never repeat one.
+export type TutorialData = {
+	version: number,
+	step: number,
+	done: boolean,
+	ripeGiven: boolean,
+	traderPaid: boolean,
+	giftGiven: boolean,
+	fastPlants: number,
+	harvests: number,
+}
+export type SettingsData = { version: number, easyPull: boolean, lowEffects: boolean, seenReveal: boolean }
+export type Profile = {
+	farming: FarmingData,
+	economy: EconomyData,
+	progression: ProgressionData,
+	pets: PetsData,
+	tutorial: TutorialData,
+	settings: SettingsData,
+}
 
 local Bridge = {}
 
@@ -199,12 +219,40 @@ local function normalizePets(raw: any): PetsData
 	return d
 end
 
+local function normalizeTutorial(raw: any): TutorialData
+	local d: TutorialData = { version = 1, step = 0, done = false, ripeGiven = false, traderPaid = false, giftGiven = false, fastPlants = 0, harvests = 0 }
+	if type(raw) ~= "table" then
+		return d
+	end
+	d.done = raw.done == true
+	d.step = int(raw.step, 0, #Config.TutorialSteps, 0)
+	d.ripeGiven = raw.ripeGiven == true
+	d.traderPaid = raw.traderPaid == true
+	d.giftGiven = raw.giftGiven == true
+	d.fastPlants = int(raw.fastPlants, 0, Config.Tutorial.firstPlantCount, 0)
+	d.harvests = int(raw.harvests, 0, 1000, 0)
+	return d
+end
+
+local function normalizeSettings(raw: any): SettingsData
+	local d: SettingsData = { version = 1, easyPull = false, lowEffects = false, seenReveal = false }
+	if type(raw) ~= "table" then
+		return d
+	end
+	d.easyPull = raw.easyPull == true
+	d.lowEffects = raw.lowEffects == true
+	d.seenReveal = raw.seenReveal == true
+	return d
+end
+
 -- Cleans every section in place inside the stored data table.
 local function normalizeInto(data: { [string]: any })
 	data.farming = normalizeFarming(data.farming)
 	data.economy = normalizeEconomy(data.economy)
 	data.progression = normalizeProgression(data.progression)
 	data.pets = normalizePets(data.pets)
+	data.tutorial = normalizeTutorial(data.tutorial)
+	data.settings = normalizeSettings(data.settings)
 end
 
 ProfileStore.BeforeSave = function(_player: Player, data: { [string]: any })

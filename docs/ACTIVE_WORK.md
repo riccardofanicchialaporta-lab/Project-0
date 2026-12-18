@@ -20,6 +20,7 @@ This is the single shared register of work currently in progress across Claude s
 | S12-combat-opus | 2026-12-16T17:31:51+01:00 | COMPLETED 2026-12-16T17:31:51+01:00 — classes, rarity, duel overtime written. No file is reserved. | main (this working tree) | Combat and shop design docs only | docs/COMBAT_DESIGN.md and linked docs | 2026-12-16T17:31:51+01:00 |
 | S13-pets-tutorial-opus | 2026-12-16T17:41:01+01:00 | COMPLETED 2026-12-16T17:41:01+01:00 — 120 pets and tutorial designed. No file is reserved. | main (this working tree) | Design docs only | docs/PET_CATALOGUE.md, docs/TUTORIAL.md, tools/pet_catalogue/ and linked docs | 2026-12-16T17:41:01+01:00 |
 | S14-pets-opus | 2026-12-18T11:05:26+01:00 | COMPLETED 2026-12-18T11:05:26+01:00 — new pet split and Mythic rarity (D-089). No file is reserved. | main (this working tree) | Design docs only | docs/PET_CATALOGUE.md, tools/pet_catalogue/ and linked docs | 2026-12-18T11:05:26+01:00 |
+| S15-stage9a-opus | 2026-12-18T11:40:21+01:00 | COMPLETED 2026-12-18T11:40:21+01:00 — Stage 9A built and tested; waiting for approval. No file is reserved. | main (this working tree) | Stage 9A and Step 0 diagnosis | src/** (Gameplay), tools/sync_gameplay_to_studio.py, docs; Studio Gameplay scripts | 2026-12-18T11:40:21+01:00 |
 
 **Important:** This empty package snapshot does not prove that no other Claude is currently working. Every new session must inspect the actual shared repository, Git state, remote, file modifications, and latest `CLAUDE_WORK_LOG.md` entries before editing.
 

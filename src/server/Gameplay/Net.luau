@@ -32,15 +32,35 @@ Net.State = remote("State")
 Net.ExpansionOffer = remote("ExpansionOffer")
 Net.PetHatched = remote("PetHatched")
 Net.OpenPanel = remote("OpenPanel")
+Net.Tutorial = remote("Tutorial") -- (state: {step, id, text, hint, target, done})
+Net.PullResult = remote("PullResult") -- ({perfect, streak, bonusCoins, tug, tugPulls})
+Net.Reveal = remote("Reveal") -- ({kind = "message", text}) to everyone
 -- client -> server
 Net.ToggleFavorite = remote("ToggleFavorite")
 Net.ExpansionAnswer = remote("ExpansionAnswer")
 Net.PetAction = remote("PetAction") -- (action: "equip" | "unequip" | "lock", petId: string)
+Net.PullStart = remote("PullStart") -- (plotId, tileIndex)
+Net.PullRelease = remote("PullRelease") -- (plotId, tileIndex)
+Net.TutorialAction = remote("TutorialAction") -- ("skip")
+Net.SetSetting = remote("SetSetting") -- (name: "easyPull" | "lowEffects" | "seenReveal", value: boolean)
 
 -- kind "info" (default) shows a notification; "success" shows a short floating line, so
 -- routine results (planted, harvested, sold) don't stack up as notifications.
 function Net.Tell(player: Player, text: string, kind: string?)
 	Net.Notice:FireClient(player, text, kind or "info")
+end
+
+-- Server-wide message (Lightpillars, Epic+ hatches): at most one every few seconds, so the
+-- chat-like banner never floods. Returns whether it was sent.
+local lastAnnounce = -math.huge
+function Net.Announce(text: string): boolean
+	local now = os.clock()
+	if now - lastAnnounce < Config.Reveal.messageGapSeconds then
+		return false
+	end
+	lastAnnounce = now
+	Net.Reveal:FireAllClients({ kind = "message", text = text })
+	return true
 end
 
 -- Rate limiting: returns false if this player asked for this kind of action too soon.

@@ -13,7 +13,7 @@
 -- normalizers in PlayerDataBridge, which rebuild them from known fields only.
 local Schema = {}
 
-Schema.Version = 2
+Schema.Version = 3
 
 function Schema.NewData(now: number): { [string]: any }
 	return { meta = { createdAt = now } }
@@ -24,6 +24,14 @@ Schema.Migrations = {
 	[1] = function(data: { [string]: any }): { [string]: any }
 		if type(data.pets) ~= "table" then
 			data.pets = { version = 1, nextId = 1, owned = {}, equipped = {} }
+		end
+		return data
+	end,
+	-- v2 -> v3 (Stage 9A): first-session tutorial and player settings. Players who already
+	-- played before the tutorial existed skip it (TUTORIAL.md section 7).
+	[2] = function(data: { [string]: any }): { [string]: any }
+		if type(data.tutorial) ~= "table" then
+			data.tutorial = { version = 1, step = 0, done = true }
 		end
 		return data
 	end,

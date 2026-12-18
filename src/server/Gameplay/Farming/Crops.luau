@@ -17,10 +17,14 @@ local WorkerEffects = require(Gameplay.Pets.WorkerEffects)
 
 local Crops = {}
 
+-- Set by the tutorial (Stage 9A): seconds a planting takes for this player instead of the
+-- normal time, or nil. Decided on the server when the seed goes in.
+Crops.PlantSecondsOverride = nil :: ((player: Player) -> number?)?
+
 local MAX_DISTANCE = 14 -- studs from tile centre to character root (prompt range is 10)
 local rng = Random.new()
 
-export type Result = { ok: boolean, code: string, message: string }
+export type Result = { ok: boolean, code: string, message: string, bonusCoins: number? }
 local function fail(code: string, message: string): Result
 	return { ok = false, code = code, message = message }
 end
@@ -115,6 +119,23 @@ local function render(plotId: number, index: number, tile: Bridge.Tile?, now: nu
 	local size = Config.GetSize(tile.size)
 	local mutation = Config.GetMutation(tile.mutation)
 	FarmPlots.ShowCrop(part, crop, stage, progress, size and size.scale or 1, labelFor(tile, crop, stage, now), mutation and mutation.tint or nil)
+	-- Reveals (Stage 9A): the mutation is only made public when the crop is ripe, so clients
+	-- can burst it open then; a Colossal or Rainbow crop raises a Lightpillar for everyone.
+	local mature = stage == "Mature"
+	local shown = mature and tile.mutation ~= "None" and tile.mutation or nil
+	if part:GetAttribute("Mutation") ~= shown then
+		part:SetAttribute("Mutation", shown)
+	end
+	local pillar = mature and (Config.Reveal.lightpillarSizes[tile.size] or Config.Reveal.lightpillarMutations[tile.mutation])
+	if pillar and not part:FindFirstChild("Lightpillar") then
+		FarmPlots.ShowLightpillar(part, mutation and mutation.tint or crop.matureColor)
+		local owner = FarmPlots.OwnerOf(plotId)
+		if owner and not part:GetAttribute("PillarAnnounced") then
+			part:SetAttribute("PillarAnnounced", true)
+			local what = (tile.size ~= "Normal" and (tile.size .. " ") or "") .. (tile.mutation ~= "None" and (tile.mutation .. " ") or "") .. crop.displayName
+			Net.Announce(string.format("%s grew a %s! Look for the light.", owner.DisplayName, what))
+		end
+	end
 end
 
 -- Redraws a player's whole farm (on join, rejoin and every tick).
@@ -238,6 +259,10 @@ function Crops.TryPlant(player: Player, plotId: any, tileIndex: any, cropId: any
 	local now = Clock.Now()
 	local effects = WorkerEffects.For(player) -- decided now and saved with the crop
 	local growSeconds = Crops.GrowSeconds(crop, Progression.IsBoostActive(player), effects.growth)
+	local override = Crops.PlantSecondsOverride and Crops.PlantSecondsOverride(player)
+	if override then
+		growSeconds = math.min(growSeconds, override)
+	end
 	profile.farming.seeds[crop.id] = have - 1
 	profile.farming.tiles[key] = {
 		crop = crop.id,
@@ -257,7 +282,17 @@ function Crops.TryPlant(player: Player, plotId: any, tileIndex: any, cropId: any
 	}
 end
 
-function Crops.TryHarvest(player: Player, plotId: any, tileIndex: any): Result
+-- Is this tile's crop Giant or larger (a tug of several pulls)? Pure read, no checks.
+function Crops.IsTug(plotId: number, tileIndex: number): boolean
+	local owner = FarmPlots.OwnerOf(plotId)
+	local profile = owner and Bridge.Get(owner)
+	local tile = profile and profile.farming.tiles[tostring(tileIndex)]
+	return tile ~= nil and (tile.size == "Giant" or tile.size == "Colossal")
+end
+
+-- opts.bonus: extra share of the harvest's value paid in Coins at once (Perfect Pull).
+-- opts.skipNear: the last pull of a group tug may come from a helper, so the owner may be away.
+function Crops.TryHarvest(player: Player, plotId: any, tileIndex: any, opts: { bonus: number?, skipNear: boolean? }?): Result
 	if type(plotId) ~= "number" or not tileIndexOk(tileIndex) then
 		return fail("bad_request", "That can't be harvested.")
 	end
@@ -275,7 +310,7 @@ function Crops.TryHarvest(player: Player, plotId: any, tileIndex: any): Result
 	if not part then
 		return fail("no_tile", "That soil doesn't exist.")
 	end
-	if not Net.IsNear(player, part.Position, MAX_DISTANCE) then
+	if not (opts and opts.skipNear) and not Net.IsNear(player, part.Position, MAX_DISTANCE) then
 		return fail("too_far", "Move closer to the crop.")
 	end
 	local key = tostring(tileIndex)
@@ -300,6 +335,11 @@ function Crops.TryHarvest(player: Player, plotId: any, tileIndex: any): Result
 	-- apply: remove the crop first, then add it to the inventory (no yields in between)
 	profile.farming.tiles[key] = nil
 	Economy.AddCrop(player, tile.crop, tile.size, tile.mutation, quantity)
+	local bonus = math.clamp(opts and opts.bonus or 0, 0, Config.Pull.maxBonus)
+	local bonusCoins = math.floor(Config.UnitValue(tile.crop, tile.size, tile.mutation) * quantity * bonus)
+	if bonusCoins > 0 then
+		profile.economy.coins = math.min(profile.economy.coins + bonusCoins, Config.MaxCoins)
+	end
 	Bridge.MarkDirty(player)
 	render(plotId, tileIndex, nil, now)
 	Progression.AddXp(player, Config.Xp.harvest + (tile.mutation ~= "None" and Config.Xp.mutationBonus or 0), "harvest")
@@ -319,6 +359,7 @@ function Crops.TryHarvest(player: Player, plotId: any, tileIndex: any): Result
 		ok = true,
 		code = "harvested",
 		message = string.format("Harvested %d %s.%s", quantity, desc, bonusCrop and " (+1 from your Worker pet)" or ""),
+		bonusCoins = bonusCoins,
 	}
 end
 

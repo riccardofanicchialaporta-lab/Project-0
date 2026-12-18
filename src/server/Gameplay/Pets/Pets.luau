@@ -157,9 +157,34 @@ function Pets.Hatch(player: Player, eggId: any, forcedRoll: number?): Result
 	profile.pets.owned[id] = { species = species, level = 1, locked = false, obtainedAt = Clock.Now() }
 	Bridge.MarkDirty(player)
 	Net.MarkStateDirty(player)
-	Net.PetHatched:FireClient(player, { name = def.name, rarity = def.rarity })
+	Net.PetHatched:FireClient(player, { name = def.name, rarity = def.rarity, color = def.color })
+	if Config.Reveal.announcePetRarities[def.rarity] then
+		Net.Announce(string.format("%s hatched a %s %s!", player.DisplayName, def.rarity, def.name))
+	end
 	Log.Info("Pets", "u%d hatched %s (%s) from %s", player.UserId, species, id, egg.id)
 	return { ok = true, code = "hatched", message = string.format("You hatched a %s %s!", def.rarity, def.name), pet = id }
+end
+
+-- A fixed, free pet (the tutorial trader's gift). The caller sets its own once-only flag in
+-- the same step, with no yields in between. Equips it straight away if a slot is free.
+function Pets.GrantGift(player: Player, species: string): string?
+	local def = Config.GetPet(species)
+	local profile = Bridge.GetWritable(player)
+	if not def or not profile or count(profile.pets.owned) >= Config.MaxPets then
+		return nil
+	end
+	local id = tostring(profile.pets.nextId)
+	profile.pets.nextId += 1
+	profile.pets.owned[id] = { species = species, level = 1, locked = false, obtainedAt = Clock.Now() }
+	if #profile.pets.equipped < Bridge.PetSlots(profile) then
+		table.insert(profile.pets.equipped, id)
+	end
+	Bridge.MarkDirty(player)
+	Net.MarkStateDirty(player)
+	Net.PetHatched:FireClient(player, { name = def.name, rarity = def.rarity, color = def.color, gift = true })
+	Pets.RefreshFollowers(player)
+	Log.Info("Pets", "u%d got gift %s (%s)", player.UserId, species, id)
+	return id
 end
 
 ------------------------------------------------------------------------------------------
