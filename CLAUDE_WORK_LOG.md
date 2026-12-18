@@ -546,3 +546,10 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 - **Not tested:** two players (group tug helpers), phones, controller, Low effects on a weak device, new-player tests with 5 people. Known: the test-only Rejoin hook kicked the player once ("session lost"), likely an existing autosave-during-release race in ProfileStore; it could not be repeated, real players are not affected and no data is lost.
 - **ForgeGUI credits:** 0.
 - **Rollback:** git revert this commit; in Studio, restore place version 38.
+
+### 2026-12-18T12:10:27+01:00 [Europe/Rome] — CHANGE — credit-saving setup (session S16-stages-opus)
+- **User request (2026-12-18):** cut credit use but keep the work top quality; interview when a prompt is unclear; ideas from a video on Claude token use (effort, small context, the one-hour cache, short replies). User approved moving the long rules out of CLAUDE.md, building 9B to 12 in one go, and said Studio API access is not switched on yet.
+- **Changed:** CLAUDE.md is now a 4 KB short version (was 38 KB, read on every message); the full old text is in docs/RULES_FULL.md word for word. New: .claude/skills/studio-sync/SKILL.md, tools/studio_patch.py (sends only changed lines to Studio), tools/tests/checksums.luau, tools/tests/stage9a_server.luau (reusable tests).
+- **Rules added (short CLAUDE.md):** interview first when unclear, batch work, short replies, patch-only Studio sync, reuse saved tests, fresh session after an hour-long break, read only what a task needs.
+- **Not done (user's own settings):** turning off unused connectors and the GateGuard hook; suggested to the user.
+- **Rollback:** git revert this commit (CLAUDE.md can be restored from docs/RULES_FULL.md).
