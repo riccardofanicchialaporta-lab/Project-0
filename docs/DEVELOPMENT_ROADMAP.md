@@ -362,7 +362,7 @@ Use placeholder/native animations. Smooth, stylized, responsive movement is requ
 
 ### Stage 14 — Guardian pets, Raider pets, and owner-controlled defense
 
-**Goal:** Make raid roles and defensive choices function. Values: `SUCCESS_PLAN.md` B3. Adds the Dusk, Thicket and Tide Eggs (`PET_CATALOGUE.md`), 40 pets in all.
+**Goal:** Make raid roles and defensive choices function. Values: `SUCCESS_PLAN.md` B3. Adds the Dusk, Thicket and Tide Eggs (`PET_CATALOGUE.md`), 37 pets in all.
 
 **Build:**
 - Guardian automatic detection/defense at deliberately limited strength.
@@ -399,7 +399,7 @@ Use placeholder/native animations. Smooth, stylized, responsive movement is requ
 - Harvest All and/or online automated collection for eligible mature crops.
 - Storage-full pause and notifications.
 - Protected/favourited crop handling.
-- Configurable modest selling bonus if retained after balancing.
+- All 15 Harvesters and their shop, each with its own ability (`PET_CATALOGUE.md` section 4, D-089). No selling bonus.
 - Guaranteed direct purchase route where offered; do not hide the advertised effect behind paid randomness.
 - Animal product collection support only after Animal Farm exists and is approved.
 

@@ -263,11 +263,11 @@ Assist the owner when raiding: faster capture interaction, improved carrying, di
 
 A rare specialist that automates harvesting mature crops. The player can use a Harvest All interaction and/or online automatic collection. Harvester pets should unlock later and have guaranteed direct acquisition routes using earnable currency and/or a clearly disclosed Robux purchase; random paid acquisition is not required.
 
-**Settled values are in `SUCCESS_PLAN.md` B2: no sale bonus, one normal pet slot, Crop Farm only.** Older idea, replaced: +5% selling value. Still valid: one active Harvester bonus per player; no offline automatic harvesting; stop when storage is full; respect locked/favourited crops. These values/rules are provisional. Extending the same collection system to Animal Farm goods is a planned possibility, not yet finalized.
+**Settled values are in `SUCCESS_PLAN.md` B2 and `PET_CATALOGUE.md` section 4: 15 Harvesters, never in eggs, bought exactly with Coins or Robux from Level 30 (D-089); no sale bonus, one normal pet slot, Crop Farm only.** Older idea, replaced: +5% selling value. Still valid: one active Harvester bonus per player; no offline automatic harvesting; stop when storage is full; respect locked/favourited crops. These values/rules are provisional. Extending the same collection system to Animal Farm goods is a planned possibility, not yet finalized.
 
 ## 6.5 Rarity, duplicate merging, and pet progression
 
-Concept rarity tiers: Common, Uncommon, Rare, Epic, Legendary, Mythical. Higher tiers may have stronger or more unusual abilities, but lower-tier pets should remain useful. Pets may earn XP through their activities; advanced evolution can come later.
+Rarity tiers: Common, Uncommon, Rare, Epic, Legendary, **Mythic, the best rarity, already at launch (D-089)**. Higher tiers may have stronger or more unusual abilities, but lower-tier pets should remain useful. Pets may earn XP through their activities; advanced evolution can come later.
 
 ### 6.5.1 Duplicate pet merging
 

@@ -76,7 +76,7 @@ Rules:
 **Others:** rare results are a show for everyone nearby.
 
 **Ours:**
-- **Eggs:** shake, crack, coloured light by rarity, then the pet. 3 s for Common, up to 5 s for Legendary. Can be skipped after the first time.
+- **Eggs:** shake, crack, coloured light by rarity, then the pet. 3 s for Common, 5 s for Legendary, 6 s for Mythic. A Mythic hatch also changes the sky for a moment, for everyone nearby. Can be skipped after the first time.
 - **Crops:** size shows while growing. The mutation stays hidden and bursts out when the crop ripens.
 - **Signature moment: the Lightpillar.** A Colossal or Rainbow crop sends a pillar of light into the sky that the whole server sees. It tells everyone what you grew, and tells thieves where it is. Protected new players get the pillar without the risk.
 - Server message for Epic pets and above, and for Lightpillar crops. At most one message every 20 s.
@@ -192,9 +192,9 @@ These answer `GAME_DESIGN.md` section 18. All are starting values.
 
 ## B2. Pets and eggs
 
-**120 pets in 12 eggs at launch (D-087).** Every pet, egg, price, odds, power, move and ultimate is in **`PET_CATALOGUE.md`**. 56 Workers and 4 Harvesters farm. 30 Guardians and 30 Raiders fight.
+**120 pets in 12 eggs at launch (D-087).** Every pet, egg, price, odds, power, move and ultimate is in **`PET_CATALOGUE.md`**. 45 Workers farm, and **each helps only its favourite crop**. 30 Guardians and 30 Raiders fight. 15 Harvesters are never in eggs: they are bought directly (D-089). **Mythic is the best rarity**, with 3 of each type.
 
-- Each egg holds 10 pets. Odds: 20 / 16 / 14 / 12 / 11 / 9 / 7 / 5 / 4 / 2 percent, always shown before buying. This replaces the built Meadow Egg odds (40 / 25 / 20 / 11 / 4).
+- Eggs hold 8 to 10 pets. The odds of each egg are in `PET_CATALOGUE.md`, always shown before buying. The best pet in an egg is 1–2%. This replaces the built Meadow Egg odds (40 / 25 / 20 / 11 / 4).
 - **Coins are never sold for Robux.** If they were, every egg would become a paid random item under Roblox rules.
 - **Merging:** Levels 2–5 need 1 copy each, 6–10 need 2, 11–15 need 3: 29 copies in all. Same species, level-1 copies only, so a trained pet cannot be used up. Cost: 100 Coins × the new level. **Essence** from released pets can replace a missing copy (`PET_CATALOGUE.md` section 5).
 - Each level adds 4% of the pet's own starting effect, so Level 15 is +56%. Existing caps stay.
@@ -211,11 +211,11 @@ Each kind of pet has its own set of three. With 120 pets this keeps the choice c
 | Worker: sell | +5% sale of mutated crops | +5% sale of Giant and larger | +10% on the first sale each day |
 | Guardian | Holds thieves 0.5 s longer | Rests 8 s instead of 10 s | Warns you 1 s before a thief can grab |
 | Raider | Carry speed 31.5 instead of 30 | Grab takes 0.3 s less | Pet move is ready the moment you grab |
-| Harvester | Works 10% faster | Replants if you have the seed | Takes mutated crops first |
+| Harvester | Works 10% faster | Finds 5 free seeds of your best crop each day | Takes mutated crops first |
 
 Guardian and Raider choices never count inside a duel or the Arena.
 
-- **Harvester:** Level 30. Silver Stag can be bought directly for 50,000 Coins, or with Robux as a guaranteed purchase. Three more are in the late eggs. Uses a normal pet slot. No sale bonus. Works only while the owner is online. Crop Farm only at launch.
+- **Harvesters (D-089):** 15, never in eggs. Each is bought exactly, with Coins or Robux: Rare from Level 30, Epic 35, Legendary 42, Mythic 50. Prices and abilities: `PET_CATALOGUE.md` section 4. One Harvester works at a time, in a normal pet slot. No sale bonus. Works only while the owner is online. Crop Farm only at launch.
 
 ## B3. Full raids and defence (after simple stealing works)
 
@@ -269,7 +269,7 @@ See **`COMBAT_DESIGN.md`**. It holds every move, number, control, fairness limit
 | Second Wind: healing starts sooner | −1 / 2 / 3 s |
 | Pet Bond: shorter pet move cooldown | −1 / 2 / 3 s |
 
-**What each Player Level opens:** 3 Duskgrain · 5 expansion 1, stealing, and one free fighting pet · 6 Thornberry · 8 Dusk Egg · 10 Stormgourd, expansion 2 and first trait · 12 Thicket Egg · 15 Moonpepper and Tide Egg · 18 Storm Egg · 20 Glassmelon and second trait · 21 Frost Egg · 24 Cinder Egg · 25 Animal Farm (update) · 27 Hollow Egg · 28 Wyrmvine · 30 Harvester, Crystal Egg and third trait · 33 Ruin Egg · 35 Voidbloom · 36 Eclipse Egg · 40 Moonfall Egg and trait · 50 trait. The XP curve stays as built.
+**What each Player Level opens:** 3 Duskgrain · 5 expansion 1, stealing, and one free fighting pet · 6 Thornberry · 8 Dusk Egg · 10 Stormgourd, expansion 2 and first trait · 12 Thicket Egg · 15 Moonpepper and Tide Egg · 18 Storm Egg · 20 Glassmelon and second trait · 21 Frost Egg · 24 Cinder Egg · 25 Animal Farm (update) · 27 Hollow Egg · 28 Wyrmvine · 30 Rare Harvesters, Crystal Egg and third trait · 33 Ruin Egg · 35 Voidbloom and Epic Harvesters · 36 Eclipse Egg · 40 Moonfall Egg and trait · 42 Legendary Harvesters · 50 trait and Mythic Harvesters. The XP curve stays as built.
 
 ## B7. Friends
 
@@ -290,8 +290,8 @@ Owner plus up to 4 active helpers. Helpers can plant the owner's seeds, and harv
 | Item | Starting price | Rule |
 |---|---|---|
 | Fifth pet slot (D-073) | 299 Robux | Once per player |
-| Harvester pet | 399 Robux | Guaranteed, also earnable |
-| **Choose your fighter:** buy any exact Guardian or Raider (approved, D-086) | Common 99, Uncommon 149, Rare 249, Epic 499, Legendary 999 Robux | Guaranteed, never random. Every pet sold can also be hatched with Coins. One of each per player |
+| Harvester pets | Rare 399, Epic 699, Legendary 1,199, Mythic 1,999 Robux | The exact pet, never random. Also sold for Coins. The Level is needed either way |
+| **Choose your fighter:** buy any exact Guardian or Raider (approved, D-086) | Common 99, Uncommon 149, Rare 249, Epic 499, Legendary 999, Mythic 1,999 Robux | Guaranteed, never random. Every pet sold can also be hatched with Coins. One of each per player |
 | **Ultimate and hit effects** for pets you own | 149–399 Robux | Looks only |
 | Supporter pack: title, farm decorations, trail | 249 Robux | Looks only |
 | Decoration sets | 99–199 Robux | Looks only |

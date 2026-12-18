@@ -90,6 +90,16 @@ Suggested first picks: 1, 2 and 6.
 
 The approved plan built from this research is `SUCCESS_PLAN.md`.
 
+## 3. Pets and ultimates in viral games (checked 2026-12-18)
+
+- **Steal An Egg:** pet names join an animal with a place or sky word (for example Cosmic Gorilla, Glacier Elk, Luminous Abyss Shark). Rarities climb past Mythic to Secret, Divine and Eternal. Sources 16, 17.
+- **Grow a Garden:** the most wanted pets each do one surprising thing: Dragonfly turns a fruit gold, Raccoon copies a fruit from another player's plot, Queen Bee refreshes another pet's ability. Source 18.
+- **Pet Simulator 99:** chase pets are huge or extremely rare, around 1 in 5,000,000. Source 19.
+- **The Strongest Battlegrounds:** loved ultimates fill the screen, and Death Counter punishes whoever attacks at the wrong moment. Source 20.
+- Little written detail was found on rare animals in Throw An Egg Into Space and Snipe For Animals.
+
+How this was used: `PET_CATALOGUE.md` section 7. Ideas only; none of these names, pets or moves is copied.
+
 ## Sources
 
 1. Roblox discovery guide: https://create.roblox.com/docs/discovery
@@ -107,3 +117,8 @@ The approved plan built from this research is `SUCCESS_PLAN.md`.
 13. Grow a Garden seed shop: https://growagarden.fandom.com/wiki/Seed_Shop
 14. Roblox paid random items policy: https://create.roblox.com/docs/production/monetization/paid-random-items
 15. Roblox charts: https://www.roblox.com/charts
+16. Steal An Egg pets: https://stealanegg.fandom.com/wiki/Pets
+17. Steal An Egg pet list: https://www.stealanegg.pet/
+18. Grow a Garden pets: https://growagarden.fandom.com/wiki/Pets
+19. Pet Simulator 99 Mystical Kitsune: https://pet-simulator.fandom.com/wiki/Mystical_Kitsune_(Pet_Simulator_99)
+20. The Strongest Battlegrounds: https://the-strongest-battlegrounds-rblx.fandom.com/wiki/The_Strongest_Hero

@@ -526,3 +526,12 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 - **Risks told to the user:** 120 pets is the largest block of work; art cost must be measured with one finished pet first.
 - **ForgeGUI credits:** 0.
 - **Rollback:** git revert this commit.
+
+### 2026-12-18T11:05:26+01:00 [Europe/Rome] — CHANGE — 45 Workers, 15 Harvesters, Mythic rarity (session S14-pets-opus)
+- **User request:** 45 Workers instead of 56, the rest moved to Harvesters, which are mostly bought or reached late; strong Legendary and Rare pets; Mythic as the best rarity at launch, at least 3 per type; each Worker helps only its favourite crop; names, art and ultimates inspired by the viral games named earlier (D-089).
+- **Changed:** tools/pet_catalogue/pets.py and generate.py, docs/PET_CATALOGUE.md (rebuilt), docs/SUCCESS_PLAN.md (A3, B2, B6, B9), docs/COMBAT_DESIGN.md (5.2, test table), docs/GAME_DESIGN.md (6.4, 6.5), docs/DEVELOPMENT_ROADMAP.md (14, 16), docs/TUTORIAL.md, docs/DECISIONS.md (D-089), docs/MARKET_RESEARCH.md (section 3, sources 16-20), docs/PROJECT_STATUS.md, CLAUDE.md, systems/Pets/CLAUDE.md, docs/ACTIVE_WORK.md.
+- **Previous state:** 56 Workers helping every crop (x1.5 on a favourite), 4 Harvesters (3 in eggs), Legendary as the top rarity, 10 pets per egg.
+- **Checks (script asserts):** 45/30/30/15 and 120 unique names; 3+ Mythics per type; all 40 crop and power pairs covered; no two identical Workers; 60 unique ultimate names, each kind used 3 times; 14-16 fighters per class; egg odds total 100; a Level 15 Mythic Worker lands just under each limit; Mythic Heavy still needs 4 combos. Docs searched for old rules. Documents only; no game code; nothing playtested.
+- **Note:** the user said 12 Workers to move; 11 makes the total 120.
+- **ForgeGUI credits:** 0.
+- **Rollback:** git revert this commit.

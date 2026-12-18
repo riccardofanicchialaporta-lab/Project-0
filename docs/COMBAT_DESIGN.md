@@ -106,9 +106,9 @@ Every Guardian and every Raider belongs to one class. **The class of your Battle
 | Rare | +4% | Trails on every hit, small burst on the fourth |
 | Epic | +6% | Aura around you and the pet, large burst on the fourth, bigger ultimate effects |
 | Legendary | +8% | Its own fourth-hit animation, an entrance before the fight, and an ultimate that turns the whole arena to moonlit night |
-| Mythical (later updates) | +10% | Everything above, plus its own music moment |
+| **Mythic** (D-089) | +10% | Everything above, twice as big, the sky changes during its ultimate, and its own music moment |
 
-- **Why 8% and not more:** a Legendary Balanced combo does about 30 instead of 28. With the pet's light hit included, **every class needs four full combos to win, at every rarity up to Legendary**. That is why player health is 110. Recheck this sum whenever damage or health changes.
+- **Why 8% and not more:** a Legendary Balanced combo does about 30 instead of 28. With the pet's light hit included, **every class needs four full combos to win, at every rarity, Mythic included**. A Mythic Heavy combo with the pet's hit does about 36, so it still needs four. That is why player health is 110. Recheck this sum whenever damage or health changes.
 - Looks never change timing, reach or the area a move hits. What you see is always fair to read.
 - In a chase or the Wilds, pet level also helps. Rarity and level together never add more than 20%. In duels and the Arena only rarity counts.
 - Ranked (update): suggested without any rarity bonus, so the ladder stays pure skill. The user decides then.
@@ -269,6 +269,7 @@ Use one duel ground as the test yard. Which stage adds what:
 | Combo, Block and Slam | All three used in most fights |
 | Each class against the others | None wins more than 55% |
 | Legendary against Common, equal skill | Legendary wins at most 58% |
+| Mythic against Common, equal skill | Mythic wins at most 60% |
 | A new player in their first duel offer | Can say what happens if they win or lose |
 | Each kind of ultimate | Can be avoided by a player who has seen it twice |
 | With simulated lag of 150 ms | Still playable, no unfair hits |

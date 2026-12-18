@@ -21,7 +21,7 @@ Then follow the approved build order table in `DEVELOPMENT_ROADMAP.md`.
 
 **Known gaps in what is built:** never tested with 2 or more players; real saving untested; no reusable test script in the repo; Max Players must be set to 16 by the user in Game Settings; only one crop and one egg exist.
 
-**Still open for the user:** the public name of the game; any pet names they want changed (`PET_CATALOGUE.md`).
+**Still open for the user:** the public name of the game; any pet names they want changed (`PET_CATALOGUE.md`); the new Worker, Harvester and Mythic numbers (D-089, Claude's proposals).
 
 Everything below is history, oldest parts first. If it disagrees with this section, this section wins.
 
