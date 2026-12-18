@@ -560,3 +560,7 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 - **Tests (Studio, one player, in-memory store):** tools/tests/stage9b_server.luau 23/25 on first run; the 2 failures were the test's fault (tile 1 holds the tutorial's ripe crop; Welcome Boost doubles XP), fixed and rerun: Stormgourd harvest = 42 XP, pass. Client: shop opens from the real prompt and lists 4 crops with stock, prices, level locks and ♥; buy 5 works; bad amount refused; buying 120 studs away refused ("Walk to the Seed Shop"); bad seed name ignored; plant prompt text follows the chosen seed; world pill shows night countdown and next weather. Regression tools/tests/stage9a_server.luau 14/15, the failure was test positioning after reset (rerun with a wait: pass; test fixed). No script errors in the console.
 - **Not tested:** two players; phone/controller; rain/snow look on a device; measured mutation rates.
 - **ForgeGUI credits:** 0.
+
+### 2026-12-18T12:33:11+01:00 [Europe/Rome] — CHANGE — credit-saving guide for both Claudes (session S16-stages-opus)
+- **User request:** put the credit-saving skills in GitHub, in a file the other Claude can use.
+- **Added:** docs/CREDIT_SAVING.md (one guide: ask first, read little, batch, patch-only Studio sync, saved tests, fresh sessions, settings only the user changes); linked from CLAUDE.md. Skill .claude/skills/studio-sync, tools/studio_patch.py and tools/tests/ were already pushed.

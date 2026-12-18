@@ -15,6 +15,7 @@ A farming-and-collection Roblox game where fighting grows out of farming: grow, 
 | What the user decided | `docs/DECISIONS.md`, newest rows (search for the topic) |
 | Who is working on what | `docs/ACTIVE_WORK.md` and the **last ~40 lines** of `CLAUDE_WORK_LOG.md` |
 | Putting code into Studio | skill `.claude/skills/studio-sync` |
+| How to save credits (read once per session) | `docs/CREDIT_SAVING.md` |
 | Anything else (security, testing, collaboration, ForgeGUI, 3D tools, reports) | `docs/RULES_FULL.md`, the matching section |
 
 **Read only what the task needs.** Use `grep` and line ranges for big files. Do not re-read a file you already have in context.
@@ -32,6 +33,7 @@ A farming-and-collection Roblox game where fighting grows out of farming: grow, 
 10. After a meaningful change update `PROJECT_STATUS.md` (top), `DECISIONS.md` if something was decided, and the work log. Do not create extra log files.
 
 ## Saving credits (user's standing request, 2026-12-18)
+Full guide for every Claude on this project: `docs/CREDIT_SAVING.md`.
 - **Interview first.** If a request is unclear or needs guesswork, ask the user a few short multiple-choice questions before working. A wrong guess costs far more than a question.
 - **Batch the work.** Do a whole agreed piece in one go; don't stop for small confirmations the user already gave.
 - **Short replies.** Plain, simple words (the user is not technical and often uses voice). No long recaps.
