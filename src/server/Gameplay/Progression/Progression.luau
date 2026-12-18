@@ -10,7 +10,7 @@ local Net = require(Gameplay.Net)
 local Progression = {}
 
 -- XP earned in the current one-minute window, per player (anti-farming cap)
-local xpWindow: { [Player]: { start: number, amount: number } } = {}
+local xpWindow: { [Player]: { start: number, counts: { [string]: number } } } = {}
 
 function Progression.IsBoostActive(player: Player): boolean
 	local profile = Bridge.Get(player)
@@ -100,9 +100,10 @@ local function grantRewards(player: Player, profile: any): { string }
 	return granted
 end
 
--- Adds XP for a legitimate action. Applies the Welcome Boost, then the per-minute cap.
--- Returns the XP actually added.
-function Progression.AddXp(player: Player, base: number, _reason: string): number
+-- Adds XP for a legitimate action. Applies the Welcome Boost. Anti-farming (Stage 9B, B1):
+-- each limited reason (plant, harvest, tug help) gives XP only so many times per minute, so
+-- long crops can give big XP without a flat XP-per-minute cap. Returns the XP actually added.
+function Progression.AddXp(player: Player, base: number, reason: string): number
 	local profile = Bridge.GetWritable(player)
 	if not profile or type(base) ~= "number" or base <= 0 or base ~= base then
 		return 0
@@ -111,15 +112,20 @@ function Progression.AddXp(player: Player, base: number, _reason: string): numbe
 	local now = os.clock()
 	local w = xpWindow[player]
 	if not w or now - w.start >= 60 then
-		w = { start = now, amount = 0 }
+		w = { start = now, counts = {} }
 		xpWindow[player] = w
 	end
-	local room = math.max(0, Config.Xp.perMinuteCap - w.amount)
-	amount = math.min(amount, room)
+	local limit = (Config.Xp.perMinuteLimit :: any)[reason]
+	if limit then
+		local n = w.counts[reason] or 0
+		if n >= limit then
+			return 0
+		end
+		w.counts[reason] = n + 1
+	end
 	if amount <= 0 then
 		return 0
 	end
-	w.amount += amount
 
 	local p = profile.progression
 	if p.level >= Config.MaxLevel then

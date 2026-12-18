@@ -20,8 +20,10 @@ function WorkerEffects.None(): Effects
 	return { growth = 0, size = 0, yield = 0, mutation = 0, sell = 0 }
 end
 
--- Pure: the effects of a list of pet species.
-function WorkerEffects.Compute(species: { string }): Effects
+-- Pure: the effects of a list of pet species on one crop. Every Worker helps every crop; on
+-- its favourite crop its value counts Config.WorkerFavoriteMult times (D-089). With no crop
+-- given (HUD summary) the plain values are used.
+function WorkerEffects.Compute(species: { string }, cropId: string?): Effects
 	local byEffect: { [string]: { number } } = {}
 	for _, id in ipairs(species) do
 		local def = Config.GetPet(id)
@@ -31,7 +33,7 @@ function WorkerEffects.Compute(species: { string }): Effects
 				list = {}
 				byEffect[def.effect] = list
 			end
-			table.insert(list, def.value)
+			table.insert(list, (cropId ~= nil and def.crop == cropId) and def.value * Config.WorkerFavoriteMult or def.value)
 		end
 	end
 	local out = WorkerEffects.None()
@@ -49,20 +51,34 @@ function WorkerEffects.Compute(species: { string }): Effects
 	return out
 end
 
--- The effects of this player's currently equipped pets.
-function WorkerEffects.For(player: Player): Effects
+local function equippedSpecies(player: Player): { string }
 	local profile = Bridge.Get(player)
-	if not profile then
-		return WorkerEffects.None()
-	end
 	local species = {}
-	for _, id in ipairs(profile.pets.equipped) do
-		local pet = profile.pets.owned[id]
-		if pet then
-			table.insert(species, pet.species)
+	if profile then
+		for _, id in ipairs(profile.pets.equipped) do
+			local pet = profile.pets.owned[id]
+			if pet then
+				table.insert(species, pet.species)
+			end
 		end
 	end
-	return WorkerEffects.Compute(species)
+	return species
+end
+
+-- The effects of this player's currently equipped pets (on cropId, if given).
+function WorkerEffects.For(player: Player, cropId: string?): Effects
+	return WorkerEffects.Compute(equippedSpecies(player), cropId)
+end
+
+-- Does an equipped Worker love this crop? (A heart shows on its tiles.)
+function WorkerEffects.Loves(player: Player, cropId: string): boolean
+	for _, id in ipairs(equippedSpecies(player)) do
+		local def = Config.GetPet(id)
+		if def and def.role == "Worker" and def.crop == cropId then
+			return true
+		end
+	end
+	return false
 end
 
 -- Readable lines such as "+10% faster growth", for the HUD.

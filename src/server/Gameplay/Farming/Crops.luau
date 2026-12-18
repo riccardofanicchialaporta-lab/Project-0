@@ -14,6 +14,7 @@ local Progression = require(Gameplay.Progression.Progression)
 local Economy = require(Gameplay.Economy.Economy)
 local FarmPlots = require(Gameplay.Farming.FarmPlots)
 local WorkerEffects = require(Gameplay.Pets.WorkerEffects)
+local World = require(Gameplay.Farming.World)
 
 local Crops = {}
 
@@ -96,10 +97,10 @@ local function labelFor(tile: Bridge.Tile, crop: Config.CropDef, stage: string, 
 			table.insert(extra, tile.mutation)
 		end
 		local suffix = #extra > 0 and (" (" .. table.concat(extra, ", ") .. ")") or ""
-		return crop.displayName .. suffix .. " — Ready!"
+		return (tile.fav and "♥ " or "") .. crop.displayName .. suffix .. " — Ready!"
 	end
 	local left = math.max(0, tile.readyAt - now)
-	return string.format("%s — %s, %d:%02d", crop.displayName, stage, left // 60, left % 60)
+	return string.format("%s%s — %s, %d:%02d", tile.fav and "♥ " or "", crop.displayName, stage, left // 60, left % 60)
 end
 
 -- Draws one saved tile (or clears it) on the owner's lot.
@@ -257,7 +258,7 @@ function Crops.TryPlant(player: Player, plotId: any, tileIndex: any, cropId: any
 
 	-- apply (no yields above, so this cannot interleave with another request)
 	local now = Clock.Now()
-	local effects = WorkerEffects.For(player) -- decided now and saved with the crop
+	local effects = WorkerEffects.For(player, crop.id) -- decided now and saved with the crop
 	local growSeconds = Crops.GrowSeconds(crop, Progression.IsBoostActive(player), effects.growth)
 	local override = Crops.PlantSecondsOverride and Crops.PlantSecondsOverride(player)
 	if override then
@@ -270,6 +271,7 @@ function Crops.TryPlant(player: Player, plotId: any, tileIndex: any, cropId: any
 		readyAt = now + growSeconds,
 		size = rollSize(effects.size),
 		mutation = rollMutation(effects.mutation),
+		fav = WorkerEffects.Loves(player, crop.id) or nil,
 	}
 	Bridge.MarkDirty(player)
 	Net.MarkStateDirty(player)
@@ -280,6 +282,71 @@ function Crops.TryPlant(player: Player, plotId: any, tileIndex: any, cropId: any
 		code = "planted",
 		message = string.format("Planted %s. Ready in %d:%02d. Seeds left: %d", crop.displayName, growSeconds // 60, growSeconds % 60, have - 1),
 	}
+end
+
+-- Night and weather (Stage 9B, A5.2-4). Called every tick for ONLINE players only, so crops
+-- of offline owners never get these effects. Changes only chances and speed, never harm.
+local rainCarry: { [Player]: number } = {}
+local function pickMutation(): string
+	local total = 0
+	for _, m in ipairs(Config.Mutations) do
+		total += m.chance
+	end
+	local r = rng:NextNumber() * total
+	for _, m in ipairs(Config.Mutations) do
+		r -= m.chance
+		if r < 0 then
+			return m.id
+		end
+	end
+	return Config.Mutations[1].id
+end
+
+function Crops.ApplyWorld(player: Player, world: World.State, dt: number)
+	local profile = Bridge.GetWritable(player)
+	if not profile then
+		return
+	end
+	local now = Clock.Now()
+	local weather = world.weather
+	local rainSeconds = 0
+	if weather and weather.growthSpeed then
+		local carry = (rainCarry[player] or 0) + math.clamp(dt, 0, 5) * (weather.growthSpeed - 1)
+		rainSeconds = math.floor(carry)
+		rainCarry[player] = carry - rainSeconds
+	end
+	local changed = false
+	for _, tile in pairs(profile.farming.tiles) do
+		if now < tile.readyAt then
+			if rainSeconds > 0 then
+				tile.readyAt = math.max(now, tile.readyAt - rainSeconds)
+				changed = true
+			end
+			local bonus = 1 + WorkerEffects.For(player, tile.crop).mutation
+			if world.night and tile.nightRoll ~= world.nightIndex then
+				tile.nightRoll = world.nightIndex
+				changed = true
+				if tile.mutation == "None" and rng:NextNumber() < Config.World.nightMutationChance * bonus then
+					tile.mutation = pickMutation()
+				end
+			end
+			if weather and weather.mutation and tile.weatherRoll ~= world.weatherIndex then
+				tile.weatherRoll = world.weatherIndex
+				changed = true
+				local m = Config.GetMutation(weather.mutation)
+				if m and tile.mutation == "None" and rng:NextNumber() < m.chance * (weather.mult or 1) * bonus then
+					tile.mutation = m.id
+				end
+			end
+		end
+	end
+	if changed then
+		Bridge.MarkDirty(player)
+	end
+end
+
+function Crops.Forget(player: Player)
+	rainCarry[player] = nil
 end
 
 -- Is this tile's crop Giant or larger (a tug of several pulls)? Pure read, no checks.
@@ -327,7 +394,7 @@ function Crops.TryHarvest(player: Player, plotId: any, tileIndex: any, opts: { b
 	if Progression.IsBoostActive(player) then
 		quantity = math.floor(quantity * Config.WelcomeBoost.harvestQuantity)
 	end
-	local bonusCrop = rng:NextNumber() < WorkerEffects.For(player).yield
+	local bonusCrop = rng:NextNumber() < WorkerEffects.For(player, crop.id).yield
 	if bonusCrop then
 		quantity += 1
 	end
@@ -342,7 +409,7 @@ function Crops.TryHarvest(player: Player, plotId: any, tileIndex: any, opts: { b
 	end
 	Bridge.MarkDirty(player)
 	render(plotId, tileIndex, nil, now)
-	Progression.AddXp(player, Config.Xp.harvest + (tile.mutation ~= "None" and Config.Xp.mutationBonus or 0), "harvest")
+	Progression.AddXp(player, Config.HarvestXp(tile.crop) + (tile.mutation ~= "None" and Config.Xp.mutationBonus or 0), "harvest")
 
 	local desc = crop.displayName
 	if tile.size ~= "Normal" or tile.mutation ~= "None" then

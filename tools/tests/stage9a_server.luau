@@ -33,9 +33,10 @@ check("pull on another farm ignored", hook:Invoke("PullRelease", p, plot % 16 + 
 hook:Invoke("ResetProfile", p)
 local d = data()
 check("new player starts the tutorial", d and not d.tutorial.done and d.tutorial.step == 1)
+task.wait(3) -- the reset puts the player back on their farm; wait before moving them
 local trader = lot:FindFirstChild("TutorialTrader")
 p.Character:PivotTo(CFrame.new(trader.PrimaryPart.Position + Vector3.new(0, 2, -4)))
-task.wait(0.8)
+task.wait(1)
 local r = hook:Invoke("TraderSell", p)
 check("trader gives the egg even with an empty bag", r and r.ok and petCount() == 1, r and r.message)
 task.wait(0.6)

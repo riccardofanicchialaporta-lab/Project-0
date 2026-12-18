@@ -8,6 +8,7 @@ export type CropDef = {
 	id: string,
 	displayName: string,
 	category: string,
+	level: number, -- Player Level needed to buy its seeds (Stage 9B)
 	seedPrice: number, -- Coins per seed
 	growSeconds: number, -- real seconds from planting to mature (before boosts)
 	sellPrice: number, -- Coins per harvested unit at Normal size, no mutation
@@ -21,6 +22,7 @@ Config.Crops = {
 		id = "Emberroot",
 		displayName = "Emberroot",
 		category = "Basic",
+		level = 1,
 		seedPrice = 10,
 		growSeconds = 120,
 		sellPrice = 25,
@@ -28,7 +30,78 @@ Config.Crops = {
 		sproutColor = Color3.fromRGB(110, 150, 60),
 		matureColor = Color3.fromRGB(230, 100, 35),
 	} :: CropDef,
+	-- Stage 9B (SUCCESS_PLAN B1): sale per tile = sellPrice x 2 units.
+	Duskgrain = {
+		id = "Duskgrain",
+		displayName = "Duskgrain",
+		category = "Basic",
+		level = 3,
+		seedPrice = 40,
+		growSeconds = 240,
+		sellPrice = 80,
+		harvestQuantity = 2,
+		sproutColor = Color3.fromRGB(120, 130, 70),
+		matureColor = Color3.fromRGB(150, 110, 190),
+	} :: CropDef,
+	Thornberry = {
+		id = "Thornberry",
+		displayName = "Thornberry",
+		category = "Basic",
+		level = 6,
+		seedPrice = 150,
+		growSeconds = 480,
+		sellPrice = 255,
+		harvestQuantity = 2,
+		sproutColor = Color3.fromRGB(70, 120, 60),
+		matureColor = Color3.fromRGB(200, 40, 90),
+	} :: CropDef,
+	Stormgourd = {
+		id = "Stormgourd",
+		displayName = "Stormgourd",
+		category = "Basic",
+		level = 10,
+		seedPrice = 600,
+		growSeconds = 900,
+		sellPrice = 825,
+		harvestQuantity = 2,
+		sproutColor = Color3.fromRGB(80, 110, 110),
+		matureColor = Color3.fromRGB(60, 140, 230),
+	} :: CropDef,
 } :: { [string]: CropDef }
+-- Shop and seed-bar order (cheapest first).
+Config.CropOrder = { "Emberroot", "Duskgrain", "Thornberry", "Stormgourd" }
+
+-- Seed Shop stock (A5.5): changes every windowSeconds, per player (nobody can buy it all).
+-- chance = how often the seed is in stock; amount = seeds on sale when it is (nil = no limit).
+Config.ShopStock = {
+	windowSeconds = 300,
+	maxPerBuy = 10,
+	items = {
+		Emberroot = { chance = 1 },
+		Duskgrain = { chance = 0.8, min = 6, max = 12 },
+		Thornberry = { chance = 0.5, min = 3, max = 6 },
+		Stormgourd = { chance = 0.25, min = 1, max = 3 },
+	},
+}
+
+-- Night and weather (A5.2-4), the same on every server because they follow the real clock.
+-- They only change chances or speed, never harm crops, and only touch crops whose owner is
+-- online. Night: each growing crop gets one extra mutation roll per night. Mutation weather:
+-- each growing crop gets one extra roll for that mutation at chance x mult. Soft Rain: growth
+-- x speed while it lasts.
+Config.World = {
+	daySeconds = 600,
+	nightSeconds = 180,
+	nightMutationChance = 0.02,
+	weatherEverySeconds = 1200,
+	weatherSeconds = 180,
+	weathers = {
+		{ id = "Storm", name = "Storm", icon = "⛈", mutation = "Electric", mult = 5 },
+		{ id = "Frost", name = "Frost", icon = "❄", mutation = "Frozen", mult = 5 },
+		{ id = "GoldHaze", name = "Gold Haze", icon = "✨", mutation = "Golden", mult = 3 },
+		{ id = "SoftRain", name = "Soft Rain", icon = "🌧", growthSpeed = 1.5 },
+	},
+}
 
 Config.FirstCrop = "Emberroot"
 Config.StarterSeeds = { Emberroot = 6 } -- one-time grant: enough to fill all 6 starter tiles
@@ -71,10 +144,19 @@ Config.OfflineGrowthCapSeconds = 8 * 3600
 -- Stage 6: Player Level and XP.
 Config.Xp = {
 	plant = 5,
-	harvest = 10,
 	mutationBonus = 25, -- extra XP when harvesting a mutated crop
-	perMinuteCap = 400, -- anti-farming: XP above this in one minute is discarded (after boosts)
+	-- harvest XP = harvestBase + harvestPerMinute x minutes of growth (B1): Emberroot 10,
+	-- Duskgrain 15, Thornberry 25, Stormgourd 42
+	harvestBase = 5,
+	harvestPerMinute = 2.5,
+	-- anti-farming (B1): only this many plants / harvests / tug helps per minute give XP
+	perMinuteLimit = { plant = 24, harvest = 24, tug_help = 12 },
 }
+function Config.HarvestXp(cropId: string): number
+	local crop = Config.Crops[cropId]
+	local minutes = crop and crop.growSeconds / 60 or 2
+	return math.floor(Config.Xp.harvestBase + Config.Xp.harvestPerMinute * minutes)
+end
 Config.MaxLevel = 100
 function Config.XpToNext(level: number): number
 	return 60 + 40 * (level - 1) -- L5 at 480 total XP, L10 at 1,980 (targets: GDD 10.3)
@@ -85,11 +167,12 @@ end
 export type Reward = { coins: number?, seeds: { [string]: number }?, unlock: string? }
 Config.LevelRewards = {
 	[2] = { coins = 25 },
-	[3] = { seeds = { Emberroot = 3 } },
+	[3] = { seeds = { Duskgrain = 3 } }, -- a first taste of the new crop
 	[4] = { coins = 75 },
 	[5] = { coins = 100, unlock = "CropExpansionT1" },
+	[6] = { seeds = { Thornberry = 2 } },
 	[7] = { seeds = { Emberroot = 5 } },
-	[10] = { coins = 300, unlock = "CropExpansionT2" },
+	[10] = { coins = 300, seeds = { Stormgourd = 1 }, unlock = "CropExpansionT2" },
 } :: { [number]: Reward }
 
 Config.UnlockNames = {
@@ -172,14 +255,19 @@ export type PetDef = {
 	rarity: string,
 	effect: string,
 	value: number,
+	crop: string, -- favourite crop: the power is favoriteMult times as strong on it (D-089)
 	color: Color3,
 }
 Config.Pets = {
-	DuskRabbit = { id = "DuskRabbit", name = "Dusk Rabbit", role = "Worker", rarity = "Common", effect = "growth", value = 0.10, color = Color3.fromRGB(150, 140, 170) },
-	StoneshellTurtle = { id = "StoneshellTurtle", name = "Stoneshell Turtle", role = "Worker", rarity = "Uncommon", effect = "size", value = 0.20, color = Color3.fromRGB(110, 130, 100) },
-	RootMole = { id = "RootMole", name = "Root Mole", role = "Worker", rarity = "Uncommon", effect = "yield", value = 0.25, color = Color3.fromRGB(120, 90, 70) },
-	EmberBee = { id = "EmberBee", name = "Ember Bee", role = "Worker", rarity = "Rare", effect = "mutation", value = 0.50, color = Color3.fromRGB(255, 160, 40) },
-	LanternFox = { id = "LanternFox", name = "Lantern Fox", role = "Worker", rarity = "Epic", effect = "sell", value = 0.10, color = Color3.fromRGB(240, 110, 40) },
+	-- The 8 Meadow Egg Workers (PET_CATALOGUE.md section 5). Fighters join in Stage 13.
+	DuskRabbit = { id = "DuskRabbit", name = "Dusk Rabbit", role = "Worker", rarity = "Common", effect = "growth", value = 0.10, crop = "Emberroot", color = Color3.fromRGB(150, 140, 170) },
+	CloverHen = { id = "CloverHen", name = "Clover Hen", role = "Worker", rarity = "Common", effect = "yield", value = 0.20, crop = "Emberroot", color = Color3.fromRGB(235, 225, 200) },
+	StoneshellTurtle = { id = "StoneshellTurtle", name = "Stoneshell Turtle", role = "Worker", rarity = "Uncommon", effect = "size", value = 0.20, crop = "Emberroot", color = Color3.fromRGB(110, 130, 100) },
+	RootMole = { id = "RootMole", name = "Root Mole", role = "Worker", rarity = "Uncommon", effect = "yield", value = 0.25, crop = "Duskgrain", color = Color3.fromRGB(120, 90, 70) },
+	BrambleMouse = { id = "BrambleMouse", name = "Bramble Mouse", role = "Worker", rarity = "Uncommon", effect = "sell", value = 0.07, crop = "Duskgrain", color = Color3.fromRGB(140, 110, 90) },
+	EmberBee = { id = "EmberBee", name = "Ember Bee", role = "Worker", rarity = "Rare", effect = "mutation", value = 0.50, crop = "Emberroot", color = Color3.fromRGB(255, 160, 40) },
+	MoonwoolSheep = { id = "MoonwoolSheep", name = "Moonwool Sheep", role = "Worker", rarity = "Rare", effect = "size", value = 0.24, crop = "Duskgrain", color = Color3.fromRGB(215, 215, 240) },
+	LanternFox = { id = "LanternFox", name = "Lantern Fox", role = "Worker", rarity = "Epic", effect = "sell", value = 0.10, crop = "Emberroot", color = Color3.fromRGB(240, 110, 40) },
 } :: { [string]: PetDef }
 
 -- How each Worker effect is described to the player.
@@ -194,7 +282,9 @@ Config.WorkerEffectNames = {
 -- Stacking: equipped Workers with the same effect add with diminishing returns (the
 -- strongest counts fully, the next half, the next a quarter...), then the total is capped.
 Config.WorkerDiminishing = 0.5
-Config.WorkerCaps = { growth = 0.30, size = 0.50, yield = 0.50, mutation = 1.00, sell = 0.25 }
+-- Limits per crop from all pets together (PET_CATALOGUE.md section 2, D-089).
+Config.WorkerCaps = { growth = 0.45, size = 0.75, yield = 0.75, mutation = 1.50, sell = 0.30 }
+Config.WorkerFavoriteMult = 1.5
 
 -- Eggs are bought with Coins only (earnable currency; no Robux, no paid random items).
 -- weight = relative chance; the odds are shown to the player before buying (GDD 9.7).
@@ -205,12 +295,16 @@ Config.Eggs = {
 		name = "Meadow Egg",
 		price = 300,
 		level = 1,
+		-- catalogue odds of the 8 Workers (20/12/11/9/7/5/4/2), scaled to 100% until fighters exist
 		odds = {
-			{ pet = "DuskRabbit", weight = 40 },
-			{ pet = "StoneshellTurtle", weight = 25 },
-			{ pet = "RootMole", weight = 20 },
-			{ pet = "EmberBee", weight = 11 },
-			{ pet = "LanternFox", weight = 4 },
+			{ pet = "DuskRabbit", weight = 20 },
+			{ pet = "CloverHen", weight = 12 },
+			{ pet = "StoneshellTurtle", weight = 11 },
+			{ pet = "RootMole", weight = 9 },
+			{ pet = "BrambleMouse", weight = 7 },
+			{ pet = "EmberBee", weight = 5 },
+			{ pet = "MoonwoolSheep", weight = 4 },
+			{ pet = "LanternFox", weight = 2 },
 		},
 	},
 } :: { [string]: EggDef }
@@ -230,7 +324,7 @@ Config.TraitCards = {} -- Stage 22
 Config.Items = {} -- consumables, later
 
 -- Seed shop: amounts a player can buy per prompt use.
-Config.SeedShopAmounts = { 1, 5 }
+Config.SeedShopAmounts = { 1, 5 } -- the two buy buttons in the shop panel
 
 -- Safety limits.
 Config.MaxSeeds = 9999
@@ -248,6 +342,7 @@ Config.RateLimits = {
 	expansionAnswer = 0.5,
 	hatch = 1,
 	petAction = 0.2,
+	shop = 0.5,
 	pullStart = 0.15,
 	tutorial = 0.5,
 	setting = 0.3,

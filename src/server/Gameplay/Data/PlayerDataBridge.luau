@@ -9,7 +9,18 @@ local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Conf
 local Clock = require(Gameplay.Data.Clock)
 local ProfileStore = require(Gameplay.Data.ProfileStore)
 
-export type Tile = { crop: string, plantedAt: number, readyAt: number, size: string, mutation: string }
+-- nightRoll / weatherRoll: the night or weather window whose extra mutation roll this crop
+-- already had (Stage 9B), so it gets at most one each. fav: a Worker loves this crop.
+export type Tile = {
+	crop: string,
+	plantedAt: number,
+	readyAt: number,
+	size: string,
+	mutation: string,
+	nightRoll: number?,
+	weatherRoll: number?,
+	fav: boolean?,
+}
 export type FarmingData = {
 	version: number,
 	starterSeedsGranted: boolean,
@@ -17,6 +28,9 @@ export type FarmingData = {
 	expansionTier: number,
 	lastSeenAt: number,
 	tiles: { [string]: Tile },
+	plantSeed: string, -- seed the plant prompt uses (chosen in the seed bar)
+	shopWindow: number, -- Seed Shop stock window the counts below belong to
+	shopBought: { [string]: number }, -- seeds bought in that window, per crop
 }
 export type Stack = { crop: string, size: string, mutation: string, count: number, favorite: boolean }
 export type EconomyData = { version: number, coins: number, inventory: { [string]: Stack } }
@@ -77,9 +91,28 @@ end
 
 -- Never trust stored data: rebuild clean sections from known fields only.
 local function normalizeFarming(raw: any): FarmingData
-	local d: FarmingData = { version = 2, starterSeedsGranted = false, seeds = {}, expansionTier = 0, lastSeenAt = 0, tiles = {} }
+	local d: FarmingData = {
+		version = 2,
+		starterSeedsGranted = false,
+		seeds = {},
+		expansionTier = 0,
+		lastSeenAt = 0,
+		tiles = {},
+		plantSeed = Config.FirstCrop,
+		shopWindow = 0,
+		shopBought = {},
+	}
 	if type(raw) ~= "table" then
 		return d
+	end
+	d.plantSeed = Config.GetCrop(raw.plantSeed) and raw.plantSeed or Config.FirstCrop
+	d.shopWindow = int(raw.shopWindow, 0, 2 ^ 40, 0)
+	if type(raw.shopBought) == "table" then
+		for cropId, n in pairs(raw.shopBought) do
+			if Config.GetCrop(cropId) then
+				d.shopBought[cropId] = int(n, 0, 1000, 0)
+			end
+		end
 	end
 	d.starterSeedsGranted = raw.starterSeedsGranted == true
 	d.expansionTier = int(raw.expansionTier, 0, #Config.Expansion, 0)
@@ -106,6 +139,9 @@ local function normalizeFarming(raw: any): FarmingData
 						readyAt = readyAt,
 						size = Config.GetSize(t.size) and t.size or "Normal",
 						mutation = Config.GetMutation(t.mutation) and t.mutation or "None",
+						nightRoll = type(t.nightRoll) == "number" and int(t.nightRoll, 0, 2 ^ 40, 0) or nil,
+						weatherRoll = type(t.weatherRoll) == "number" and int(t.weatherRoll, 0, 2 ^ 40, 0) or nil,
+						fav = t.fav == true or nil,
 					}
 				end
 			end

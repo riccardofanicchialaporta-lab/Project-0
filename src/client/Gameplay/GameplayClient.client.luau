@@ -26,6 +26,7 @@ local AnswerRemote = Remotes:WaitForChild("ExpansionAnswer") :: RemoteEvent
 local PetActionRemote = Remotes:WaitForChild("PetAction") :: RemoteEvent
 local OpenPanelRemote = Remotes:WaitForChild("OpenPanel") :: RemoteEvent
 local FirstFiveMinutes = require(script.Parent:WaitForChild("FirstFiveMinutes"))
+local FarmWorld = require(script.Parent:WaitForChild("FarmWorld"))
 
 local BUTTON_H = 44 -- minimum touch target
 local ROW_BUTTON_H = 40
@@ -183,6 +184,7 @@ local function refreshPrompts()
 				local unlocked = tile:GetAttribute("Unlocked") == true
 				if plant then
 					plant.Enabled = mine and unlocked and tile:GetAttribute("Occupied") ~= true
+					plant.ActionText = FarmWorld.PlantText()
 				end
 				if harvest then
 					-- other players can help with a Giant crop's tug once the owner starts it
@@ -411,7 +413,11 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 end)
 OpenPanelRemote.OnClientEvent:Connect(function(which)
-	if which == "Pets" then
+	if which == "Shop" then
+		FarmWorld.OpenShop()
+		petPanel.Visible = false
+		invPanel.Visible = false
+	elseif which == "Pets" then
 		petPanel.Visible = true
 		invPanel.Visible = false
 	end
@@ -498,7 +504,15 @@ local function renderPets(s: { [string]: any })
 			TextSize = 13,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextWrapped = true,
-			Text = string.format("%s%s · %s\n+%d%% %s", pet.equipped and "✔ " or "", pet.name, pet.rarity, math.floor(pet.value * 100 + 0.5), effectName),
+			Text = string.format(
+				"%s%s · %s\n+%d%% %s%s",
+				pet.equipped and "✔ " or "",
+				pet.name,
+				pet.rarity,
+				math.floor(pet.value * 100 + 0.5),
+				effectName,
+				pet.crop and string.format(" · ♥ %s ×%.1f", pet.crop, Config.WorkerFavoriteMult) or ""
+			),
 		}, row)
 		local id = pet.id
 		local eq = rowButton(row, pet.equipped and "Unequip" or "Equip", -136, 86, pet.equipped and Color3.fromRGB(110, 70, 60) or Color3.fromRGB(50, 120, 70))
@@ -572,6 +586,13 @@ FirstFiveMinutes.Init({
 	floatText = floatText,
 	myLot = myLot,
 	rarityColor = rarityColor,
+})
+FarmWorld.Init({
+	gui = gui,
+	make = make,
+	corner = corner,
+	commas = commas,
+	tutorialActive = FirstFiveMinutes.TutorialActive,
 })
 
 ------------------------------------------------------------------------------------------
@@ -687,6 +708,7 @@ StateRemote.OnClientEvent:Connect(function(s)
 	end
 	lastState = s
 	FirstFiveMinutes.OnState(s)
+	FarmWorld.OnState(s)
 	goalLabel.Text = nextStep(s)
 	goalLabel.Visible = not FirstFiveMinutes.TutorialActive() -- one instruction at a time
 	coinsLabel.Text = "Coins: " .. commas(s.coins or 0)

@@ -8,6 +8,7 @@ local Bridge = require(Gameplay.Data.PlayerDataBridge)
 local Net = require(Gameplay.Net)
 local Progression = require(Gameplay.Progression.Progression)
 local WorkerEffects = require(Gameplay.Pets.WorkerEffects)
+local Clock = require(Gameplay.Data.Clock)
 
 local Economy = {}
 
@@ -45,11 +46,16 @@ function Economy.SellAll(player: Player): Result
 	end
 	local total, units, kept = 0, 0, 0
 	local sold = {}
+	local sellBonus: { [string]: number } = {} -- per crop: Worker sell power, favourites stronger
+	local boost = Progression.IsBoostActive(player) and Config.WelcomeBoost.sellIncome or 1
 	for key, stack in pairs(profile.economy.inventory) do
 		if stack.favorite then
 			kept += stack.count
 		else
-			total += Config.UnitValue(stack.crop, stack.size, stack.mutation) * stack.count
+			if not sellBonus[stack.crop] then
+				sellBonus[stack.crop] = WorkerEffects.For(player, stack.crop).sell
+			end
+			total += Config.UnitValue(stack.crop, stack.size, stack.mutation) * stack.count * (1 + sellBonus[stack.crop]) * boost
 			units += stack.count
 			table.insert(sold, key)
 		end
@@ -57,11 +63,7 @@ function Economy.SellAll(player: Player): Result
 	if units == 0 then
 		return fail("nothing", kept > 0 and "Nothing to sell (favourites are kept)." or "You have no crops to sell.")
 	end
-	local multiplier = 1 + WorkerEffects.For(player).sell
-	if Progression.IsBoostActive(player) then
-		multiplier *= Config.WelcomeBoost.sellIncome
-	end
-	total = math.floor(total * multiplier)
+	total = math.floor(total)
 	for _, key in ipairs(sold) do
 		profile.economy.inventory[key] = nil
 	end
@@ -75,12 +77,48 @@ function Economy.SellAll(player: Player): Result
 	return { ok = true, code = "sold", message = msg }
 end
 
+-- Seed Shop stock (Stage 9B, A5.5). Stock is decided from the player's id and the current
+-- window, so it is the same after rejoining and on any server, and differs per player.
+-- Only the count bought in the current window is saved.
+function Economy.ShopWindow(now: number): number
+	return now // Config.ShopStock.windowSeconds
+end
+
+export type StockItem = { crop: string, level: number, price: number, inStock: boolean, left: number? }
+function Economy.ShopStock(player: Player): ({ StockItem }, number)
+	local now = Clock.Now()
+	local window = Economy.ShopWindow(now)
+	local profile = Bridge.Get(player)
+	local bought = (profile and profile.farming.shopWindow == window) and profile.farming.shopBought or {}
+	local rng = Random.new((player.UserId % 1000003) * 7919 + window)
+	local out = {}
+	for _, cropId in ipairs(Config.CropOrder) do
+		local crop = Config.Crops[cropId]
+		local rule = Config.ShopStock.items[cropId]
+		-- always draw the same numbers in the same order, so one crop never shifts another
+		local roll, amountRoll = rng:NextNumber(), rng:NextNumber()
+		local item: StockItem = { crop = cropId, level = crop.level, price = crop.seedPrice, inStock = false, left = 0 }
+		if rule and roll < rule.chance then
+			item.inStock = true
+			if rule.min and rule.max then
+				local amount = rule.min + math.floor(amountRoll * (rule.max - rule.min + 1))
+				item.left = math.max(0, amount - (bought[cropId] or 0))
+				item.inStock = item.left > 0
+			else
+				item.left = nil -- no limit
+			end
+		end
+		table.insert(out, item)
+	end
+	return out, (window + 1) * Config.ShopStock.windowSeconds
+end
+
 function Economy.BuySeeds(player: Player, cropId: any, amount: any): Result
 	local crop = Config.GetCrop(cropId)
 	if not crop then
 		return fail("bad_crop", "Unknown seed.")
 	end
-	if type(amount) ~= "number" or table.find(Config.SeedShopAmounts, amount) == nil then
+	if type(amount) ~= "number" or amount ~= math.floor(amount) or amount < 1 or amount > Config.ShopStock.maxPerBuy then
 		return fail("bad_amount", "You can't buy that amount.")
 	end
 	if not Net.Allow(player, "buy") then
@@ -90,16 +128,40 @@ function Economy.BuySeeds(player: Player, cropId: any, amount: any): Result
 	if not profile then
 		return fail("not_ready", "Your data isn't loaded, so the shop is paused.")
 	end
+	if profile.progression.level < crop.level then
+		return fail("locked", string.format("%s seeds unlock at Level %d.", crop.displayName, crop.level))
+	end
+	local stock, restockAt = Economy.ShopStock(player)
+	local item: StockItem? = nil
+	for _, it in ipairs(stock) do
+		if it.crop == crop.id then
+			item = it
+		end
+	end
+	local secondsLeft = math.max(0, restockAt - Clock.Now())
+	local restock = string.format("New stock in %d:%02d.", secondsLeft // 60, secondsLeft % 60)
+	if not item or not item.inStock then
+		return fail("out_of_stock", string.format("No %s seeds right now. %s", crop.displayName, restock))
+	end
+	if item.left and amount > item.left then
+		return fail("not_enough_stock", string.format("Only %d %s seed%s left. %s", item.left, crop.displayName, item.left == 1 and "" or "s", restock))
+	end
 	local cost = crop.seedPrice * amount
 	local have = profile.farming.seeds[crop.id] or 0
 	if have + amount > Config.MaxSeeds then
 		return fail("too_many", "You can't carry more of those seeds.")
 	end
 	if profile.economy.coins < cost then
-		return fail("no_coins", string.format("You need %d Coins (you have %d).", cost, profile.economy.coins))
+		return fail("no_coins", string.format("You need %d Coins (you have %d). Sell crops at the Market.", cost, profile.economy.coins))
 	end
 	profile.economy.coins -= cost
 	profile.farming.seeds[crop.id] = have + amount
+	local window = Economy.ShopWindow(Clock.Now())
+	if profile.farming.shopWindow ~= window then
+		profile.farming.shopWindow = window
+		profile.farming.shopBought = {}
+	end
+	profile.farming.shopBought[crop.id] = (profile.farming.shopBought[crop.id] or 0) + amount
 	Bridge.MarkDirty(player)
 	Net.MarkStateDirty(player)
 	return {
@@ -107,6 +169,25 @@ function Economy.BuySeeds(player: Player, cropId: any, amount: any): Result
 		code = "bought",
 		message = string.format("Bought %d %s seed%s for %d Coins.", amount, crop.displayName, amount == 1 and "" or "s", cost),
 	}
+end
+
+-- The seed the plant prompt uses: the chosen one if the player has it, otherwise the first
+-- seed they own in shop order. nil when they have no seeds.
+function Economy.SeedToPlant(player: Player): string?
+	local profile = Bridge.Get(player)
+	if not profile then
+		return nil
+	end
+	local seeds = profile.farming.seeds
+	if (seeds[profile.farming.plantSeed] or 0) > 0 then
+		return profile.farming.plantSeed
+	end
+	for _, cropId in ipairs(Config.CropOrder) do
+		if (seeds[cropId] or 0) > 0 then
+			return cropId
+		end
+	end
+	return nil
 end
 
 function Economy.ToggleFavorite(player: Player, key: any): Result

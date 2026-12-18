@@ -22,6 +22,7 @@ local Pets = require(Gameplay.Pets.Pets)
 local WorkerEffects = require(Gameplay.Pets.WorkerEffects)
 local ProfileStore = require(Gameplay.Data.ProfileStore)
 local Pull = require(Gameplay.Farming.Pull)
+local World = require(Gameplay.Farming.World)
 local Tutorial = require(Gameplay.Tutorial.FirstSession)
 local Log = require(Gameplay.Log)
 
@@ -69,22 +70,11 @@ local function servicePrompt(pad: BasePart, name: string, action: string, object
 end
 
 do
+	-- Stage 9B: one prompt opens the Seed Shop panel (four crops with changing stock); the
+	-- panel sends Net.BuySeeds, which is checked here and in Economy.BuySeeds.
 	local seedPad = servicePad("SeedShop")
 	if seedPad then
-		local crop = Config.Crops[Config.FirstCrop]
-		for i, amount in ipairs(Config.SeedShopAmounts) do
-			local prompt = servicePrompt(
-				seedPad,
-				"BuySeeds_" .. amount,
-				string.format("Buy %d (%d Coins)", amount, crop.seedPrice * amount),
-				crop.displayName .. " seeds",
-				"BuySeeds",
-				{ Crop = crop.id, Amount = amount }
-			)
-			prompt.KeyboardKeyCode = i == 1 and Enum.KeyCode.E or Enum.KeyCode.R
-			prompt.GamepadKeyCode = i == 1 and Enum.KeyCode.ButtonX or Enum.KeyCode.ButtonY
-			prompt.UIOffset = Vector2.new(0, (i - 1) * 72)
-		end
+		servicePrompt(seedPad, "OpenShop", "Open Seed Shop", "Seed Shop", "OpenShop")
 	end
 	for _, name in ipairs({ "SellingMarket_West", "SellingMarket_East" }) do
 		local pad = servicePad(name)
@@ -223,6 +213,12 @@ local function snapshot(player: Player): { [string]: any }?
 		maxPets = Config.MaxPets,
 		workerEffects = WorkerEffects.Describe(WorkerEffects.For(player)),
 		settings = table.clone(profile.settings),
+		shop = (function()
+			local items, restockAt = Economy.ShopStock(player)
+			return { items = items, restockAt = restockAt }
+		end)(),
+		plantSeed = profile.farming.plantSeed,
+		seedToPlant = Economy.SeedToPlant(player),
 		tutorial = Tutorial.State(player),
 		streak = Pull.StreakOf(player),
 	}
@@ -359,6 +355,7 @@ Players.PlayerRemoving:Connect(function(player)
 	Progression.Forget(player)
 	Pets.Forget(player)
 	Pull.Forget(player)
+	Crops.Forget(player)
 	Tutorial.Forget(player)
 	lastRescue[player] = nil
 	Net.Forget(player)
@@ -386,7 +383,9 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt,
 	if tile and tile:IsA("BasePart") and tile:GetAttribute("TileIndex") then
 		local plotId, index = tile:GetAttribute("PlotId"), tile:GetAttribute("TileIndex")
 		if prompt.Name == "PlantPrompt" then
-			local r = Crops.TryPlant(player, plotId, index, Config.FirstCrop)
+			local seed = Economy.SeedToPlant(player)
+			local r = seed and Crops.TryPlant(player, plotId, index, seed)
+				or { ok = false, code = "no_seeds", message = "You have no seeds. Buy some at the Seed Shop (west side of the hub plaza)." }
 			report(player, r)
 			if r.ok then
 				Tutorial.OnPlanted(player)
@@ -415,12 +414,8 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt,
 		Net.Tell(player, "Move closer.")
 		return
 	end
-	if kind == "BuySeeds" then
-		local r = Economy.BuySeeds(player, prompt:GetAttribute("Crop"), prompt:GetAttribute("Amount"))
-		report(player, r)
-		if r.ok then
-			Tutorial.OnBought(player)
-		end
+	if kind == "OpenShop" then
+		Net.OpenPanel:FireClient(player, "Shop")
 	elseif kind == "Trader" then
 		report(player, Tutorial.SellToTrader(player, pad.Parent))
 	elseif kind == "SellAll" then
@@ -496,7 +491,11 @@ end)
 
 local SETTINGS = { easyPull = true, lowEffects = true, seenReveal = true }
 Net.SetSetting.OnServerEvent:Connect(function(player, name, value)
-	if not joined[player] or type(name) ~= "string" or not SETTINGS[name] or type(value) ~= "boolean" then
+	if not joined[player] or type(name) ~= "string" then
+		return
+	end
+	local seed = name == "plantSeed" and Config.GetCrop(value)
+	if not seed and not (SETTINGS[name] and type(value) == "boolean") then
 		return
 	end
 	if not Net.Allow(player, "setting") then
@@ -504,9 +503,33 @@ Net.SetSetting.OnServerEvent:Connect(function(player, name, value)
 	end
 	local profile = Bridge.GetWritable(player)
 	if profile then
-		(profile.settings :: any)[name] = value
+		if seed then
+			profile.farming.plantSeed = seed.id
+		else
+			(profile.settings :: any)[name] = value
+		end
 		Bridge.MarkDirty(player)
 		Net.MarkStateDirty(player)
+	end
+end)
+
+-- Stage 9B: buying from the Seed Shop panel. The player must stand at the shop.
+local function nearSeedShop(player: Player): boolean
+	local pad = servicePad("SeedShop")
+	return pad ~= nil and Net.IsNear(player, pad.Position, SERVICE_PROMPT_RANGE + 12)
+end
+Net.BuySeeds.OnServerEvent:Connect(function(player, cropId, amount)
+	if not joined[player] then
+		return
+	end
+	if not nearSeedShop(player) then
+		report(player, { ok = false, code = "too_far", message = "Walk to the Seed Shop to buy seeds." })
+		return
+	end
+	local r = Economy.BuySeeds(player, cropId, amount)
+	report(player, r)
+	if r.ok then
+		Tutorial.OnBought(player)
 	end
 end)
 
@@ -523,15 +546,25 @@ end)
 -- Tick: boost countdown, growth visuals, batched state pushes.
 ------------------------------------------------------------------------------------------
 local lastTick = os.clock()
+local lastShopWindow = 0
 task.spawn(function()
 	while true do
 		task.wait(1)
 		local now = os.clock()
 		local dt = now - lastTick
 		lastTick = now
+		local world = World.Now()
+		World.Publish(world)
+		local shopWindow = Economy.ShopWindow(Clock.Now())
+		local restocked = shopWindow ~= lastShopWindow
+		lastShopWindow = shopWindow
 		for player in pairs(joined) do
 			Progression.TickBoost(player, dt)
+			Crops.ApplyWorld(player, world, dt) -- online owners only (A5.4)
 			Crops.RenderFarm(player)
+			if restocked then
+				Net.MarkStateDirty(player) -- new Seed Shop stock
+			end
 			if Progression.IsBoostActive(player) then
 				Net.MarkStateDirty(player) -- keep the boost timer moving on screen
 			end
@@ -571,7 +604,7 @@ if RunService:IsStudio() then
 		elseif action == "Log" then
 			return Log.Recent(a)
 		elseif action == "WorkerCompute" then
-			return WorkerEffects.Compute(a)
+			return WorkerEffects.Compute(a, b)
 		elseif action == "RollEgg" then
 			return Pets.RollEgg(Config.Eggs[a], b)
 		end
@@ -593,7 +626,7 @@ if RunService:IsStudio() then
 			end
 			return r
 		elseif action == "TryPlantReal" then
-			local r = Crops.TryPlant(player, a, b, Config.FirstCrop) -- same as the real plant prompt
+			local r = Crops.TryPlant(player, a, b, Economy.SeedToPlant(player) or Config.FirstCrop) -- same as the real plant prompt
 			if r.ok then
 				Tutorial.OnPlanted(player)
 			end
@@ -659,9 +692,38 @@ if RunService:IsStudio() then
 		elseif action == "Lock" then
 			return Pets.ToggleLock(player, a)
 		elseif action == "Effects" then
-			return WorkerEffects.For(player)
+			return WorkerEffects.For(player, a)
+		elseif action == "World" then -- (night: bool?, weather: id?, seconds)
+			World.ForceForTests(a, b, c or 60)
+			return World.Now()
+		elseif action == "ShopStock" then
+			local items, restockAt = Economy.ShopStock(player)
+			return { items = items, restockAt = restockAt }
+		elseif action == "SetLevel" then
+			local profile = Bridge.GetWritable(player)
+			if profile and type(a) == "number" then
+				profile.progression.level = math.clamp(math.floor(a), 1, Config.MaxLevel)
+				profile.progression.rewardsGrantedThrough = math.max(profile.progression.rewardsGrantedThrough, profile.progression.level)
+				Net.MarkStateDirty(player)
+			end
+			return profile and profile.progression.level
+		elseif action == "PlantSeed" then
+			local profile = Bridge.GetWritable(player)
+			if profile and Config.GetCrop(a) then
+				profile.farming.plantSeed = a
+			end
+			return Economy.SeedToPlant(player)
+		elseif action == "GiveSeeds" then
+			local profile = Bridge.GetWritable(player)
+			if profile and Config.GetCrop(a) and type(b) == "number" then
+				profile.farming.seeds[a] = math.clamp((profile.farming.seeds[a] or 0) + math.floor(b), 0, Config.MaxSeeds)
+				Net.MarkStateDirty(player)
+			end
+			return profile and profile.farming.seeds[a]
+
 		elseif action == "GrowSeconds" then
-			return Crops.GrowSeconds(Config.Crops[Config.FirstCrop], Progression.IsBoostActive(player), WorkerEffects.For(player).growth)
+			local crop = Config.GetCrop(a) or Config.Crops[Config.FirstCrop]
+			return Crops.GrowSeconds(crop, Progression.IsBoostActive(player), WorkerEffects.For(player, crop.id).growth)
 		elseif action == "Save" then
 			return Bridge.Save(player)
 		elseif action == "IsReadOnly" then

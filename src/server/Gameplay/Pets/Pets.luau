@@ -286,6 +286,7 @@ function Pets.Snapshot(player: Player): { any }
 			role = def.role,
 			effect = def.effect,
 			value = def.value,
+			crop = def.crop,
 			level = pet.level,
 			locked = pet.locked,
 			equipped = isEquipped(profile.pets, id),

@@ -42,7 +42,8 @@ Net.PetAction = remote("PetAction") -- (action: "equip" | "unequip" | "lock", pe
 Net.PullStart = remote("PullStart") -- (plotId, tileIndex)
 Net.PullRelease = remote("PullRelease") -- (plotId, tileIndex)
 Net.TutorialAction = remote("TutorialAction") -- ("skip")
-Net.SetSetting = remote("SetSetting") -- (name: "easyPull" | "lowEffects" | "seenReveal", value: boolean)
+Net.SetSetting = remote("SetSetting") -- (name: "easyPull" | "lowEffects" | "seenReveal", value: boolean) or ("plantSeed", cropId)
+Net.BuySeeds = remote("BuySeeds") -- (cropId: string, amount: number), only near the Seed Shop
 
 -- kind "info" (default) shows a notification; "success" shows a short floating line, so
 -- routine results (planted, harvested, sold) don't stack up as notifications.

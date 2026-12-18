@@ -6,22 +6,22 @@
 
 | | |
 |---|---|
-| **Built** | Stages 1–9, map v2.1 and **Stage 9A** (first five minutes with Glim and the trader, Perfect Pull with streaks and group tug, egg reveal, mutation burst, Lightpillar, server messages, Easy pull and Low effects settings) |
+| **Built** | Stages 1–9, map v2.1, **9A** (first five minutes, Perfect Pull, reveals) and **9B** (four crops, Seed Shop panel with stock that changes every 5 minutes, seed bar, day/night, four weather types, Worker favourite crops, all 8 Meadow Egg Workers) |
 | **Approved** | Stages 1, 3, 4, 5, 6, 7 |
-| **Waiting for the user's approval** | Stages 2, 8, 9, map v2.1 and **9A** |
-| **Designed and approved, not built** | Everything in `SUCCESS_PLAN.md`, `COMBAT_DESIGN.md`, `PET_CATALOGUE.md` (120 pets) and `TUTORIAL.md` |
+| **Waiting for the user's approval** | Stages 2, 8, 9, map v2.1, **9A** and **9B** |
+| **Designed and approved, not built** | Everything else in `SUCCESS_PLAN.md`, `COMBAT_DESIGN.md`, `PET_CATALOGUE.md` (120 pets) and `TUTORIAL.md` |
 | **ForgeGUI credits spent** | 0 |
 
 **Next tasks, in this order:**
-1. **Step 0: real saving. Cause found 2026-12-18:** the game setting **Game Settings → Security → Enable Studio Access to API Services** is off (Roblox says "Studio access to APIs is not allowed"). **The user switches it on** (an experience setting: Claude does not change it). Then test with a harmless key, never a real player's data, and play once to check progress reloads.
-2. **The user approves** Stages 2, 8, 9, 9A and map v2.1.
-3. **Stage 9B** (four crops, shop stock, night and weather), once the user says to start. Spec: `SUCCESS_PLAN.md` A5 and B1, roadmap Stage 9B. Also then: give Workers their favourite crop (D-089: every crop, x1.5 on the favourite).
+1. **Stage 9C** (Field Guide and reasons to come back). The user already said to build up to Stage 12 in one go (2026-12-18): 9C, 9D, the tracking part of 9E, 10, 11, 12. Start it in a **fresh session** (cheaper). Spec: roadmap Stage 9C, `SUCCESS_PLAN.md` A4, A5 (1, 6, 7, 9, 10) and A9. The 8 Meadow Egg Workers listed for 9C are already done in 9B.
+2. **Step 0: real saving.** The user switches on **Game Settings → Security → Enable Studio Access to API Services** (Claude does not change it). Then test with a harmless key.
+3. **The user approves** Stages 2, 8, 9, 9A, 9B and map v2.1.
 
-Then follow the approved build order table in `DEVELOPMENT_ROADMAP.md`.
+How to work cheaply: skill `.claude/skills/studio-sync` (send only changes), saved tests in `tools/tests/` (`stage9a_server.luau`, `stage9b_server.luau`, `checksums.luau`).
 
-**Known gaps in what is built:** never tested with 2 or more players (the group tug is built but has only been tested by one player); 9A not yet tried by new people (the A1 and A2 tests need 5 newcomers); Low effects and phone layout only checked in code; the test-only Rejoin hook can be kicked by an autosave race (no data lost, see the work log); real saving untested; no reusable test script in the repo; Max Players must be set to 16 by the user in Game Settings; only one crop and one egg exist.
+**Known gaps in what is built:** never tested with 2 or more players; 9A not yet tried by new people; Low effects, rain/snow and phone layout only checked in code (not on a device); mutation chances from night and weather are checked in code, not measured; the test-only Rejoin hook can be kicked by an autosave race (no data lost); real saving untested; Max Players must be set to 16 by the user; an older server would drop seeds or crops of a crop it doesn't know (only matters if servers of two versions run at once); only one egg exists.
 
-**Still open for the user:** the public name of the game; any pet names they want changed (`PET_CATALOGUE.md`); the new Worker, Harvester and Mythic numbers (D-089, Claude's proposals).
+**Still open for the user:** the public name of the game; any pet names they want changed (`PET_CATALOGUE.md`); the Worker, Harvester and Mythic numbers (D-089) and the 9B numbers (D-092), all Claude's proposals.
 
 Everything below is history, oldest parts first. If it disagrees with this section, this section wins.
 
