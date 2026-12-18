@@ -192,7 +192,7 @@ These answer `GAME_DESIGN.md` section 18. All are starting values.
 
 ## B2. Pets and eggs
 
-**120 pets in 12 eggs at launch (D-087).** Every pet, egg, price, odds, power, move and ultimate is in **`PET_CATALOGUE.md`**. 45 Workers farm, and **each helps only its favourite crop**. 30 Guardians and 30 Raiders fight. 15 Harvesters are never in eggs: they are bought directly (D-089). **Mythic is the best rarity**, with 3 of each type.
+**120 pets in 12 eggs at launch (D-087).** Every pet, egg, price, odds, power, move and ultimate is in **`PET_CATALOGUE.md`**. 45 Workers farm. **Each boosts every crop, and its favourite crop 1.5 times as much.** 30 Guardians and 30 Raiders fight. 15 Harvesters are never in eggs: they are bought directly (D-089). **Mythic is the best rarity**, with 3 of each type.
 
 - Eggs hold 8 to 10 pets. The odds of each egg are in `PET_CATALOGUE.md`, always shown before buying. The best pet in an egg is 1–2%. This replaces the built Meadow Egg odds (40 / 25 / 20 / 11 / 4).
 - **Coins are never sold for Robux.** If they were, every egg would become a paid random item under Roblox rules.

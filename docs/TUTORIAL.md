@@ -93,7 +93,7 @@ Each lesson appears the **first time** it matters. Each takes 5–30 seconds.
 | Buying an egg | Can afford one | "Get a new friend!" | Sees every pet in the egg and its chance as a bar, then hatches one |
 | Choosing pets | Second pet | "Four can help you!" | Drags or taps a pet into a slot |
 | What a pet does | First look at a pet | Picture only: for example a clock with an arrow | Taps it to watch the pet do it |
-| Favourite crop | First pet | "It only helps this crop!" | A heart pops over the pet on its crop. On another crop, the pet holds up a picture of its own |
+| Favourite crop | First pet on its crop | "It loves this crop!" | A heart pops over the tile: extra boost |
 | Keeping a pet safe | First Rare or better | "Lock it. Keep it forever!" | Taps the lock |
 | Merging | First spare copy | "Two the same? Make one stronger!" | Merges, watches it glow and level up |
 | Essence | Storage 80% full | "Let some go, get Essence!" | Releases one Common pet after a clear "Are you sure?" |

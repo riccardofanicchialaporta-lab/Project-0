@@ -32,24 +32,24 @@ Rules:
 
 Odds are always shown before buying, with a picture of each pet. Eggs cost Coins only. The last pet in each list is the hardest to get.
 
-## 2. Workers: one power, one crop
+## 2. Workers: one power, one favourite crop
 
-**A Worker only helps its favourite crop.** It does nothing for other crops. So players choose Workers for the crop they grow now, and swap them when they move to a better crop. Swapping is free (D-073).
+**A Worker boosts farming on every crop. On its favourite crop the boost is 1.5 times as strong.** So any Worker is useful, and the best farm picks Workers that love the crop it grows now. Swapping is free (D-073).
 
 - All 40 pairs of crop and power exist, so no crop is left out.
 - The egg board, the pet card and the seed shop all show the crop's picture next to the pet.
-- If none of a player's equipped Workers likes the crop just planted, they hold up a picture of their own crop, so the player sees why nothing happens.
-- Stacking stays as built: same power on the same crop counts 100%, then 50%, then 25%. The limits are higher than the built ones, because each pet now covers one crop instead of all.
+- When a Worker helps its favourite crop, a small heart shows over that tile, so the player sees the extra boost.
+- Stacking stays as built: same power on the same crop counts 100%, then 50%, then 25%. The limits below are the most one crop can get from all pets together.
 
-| Power | Common | Uncommon | Rare | Epic | Legendary | Mythic | Limit |
+| Power, on every crop | Common | Uncommon | Rare | Epic | Legendary | Mythic | Limit |
 |---|---|---|---|---|---|---|---|
-| **growth**: its crop grows faster | +15% | +18% | +22% | +27% | +32% | +38% | 60% |
-| **size**: its crop gets big more often | +25% | +30% | +36% | +44% | +56% | +75% | 120% |
-| **yield**: chance of one extra of its crop | +28% | +33% | +40% | +47% | +55% | +64% | 100% |
-| **mutation**: its crop mutates more often | +50% | +60% | +72% | +88% | +106% | +128% | 200% |
-| **sell**: its crop sells for more | +9% | +11% | +13% | +16% | +20% | +25% | 40% |
+| **growth**: crops grow faster | +10% | +12% | +14% | +17% | +20% | +24% | 45% |
+| **size**: big sizes are more likely | +17% | +20% | +24% | +28% | +33% | +40% | 75% |
+| **yield**: chance of one extra crop | +20% | +25% | +30% | +35% | +40% | +48% | 75% |
+| **mutation**: mutations are more likely | +35% | +42% | +50% | +60% | +70% | +85% | 150% |
+| **sell**: crops sell for more | +6% | +7% | +8% | +10% | +12% | +15% | 30% |
 
-**Legendary and Mythic Workers also do something special**, for their own crop only:
+**Legendary and Mythic Workers also do something special** with their favourite crop:
 
 | Pet | Rarity | Special |
 |---|---|---|
@@ -169,42 +169,42 @@ Harvesters pull ripe crops for you. They are **never in an egg**. You buy the ex
 
 | # | Pet | Type | Rarity | Odds | Power, or class and move | Its only crop, or ultimate (kind) |
 |---|---|---|---|---|---|---|
-| 1 | Dusk Rabbit | Worker | Common | 20% | growth +15% | Emberroot |
+| 1 | Dusk Rabbit | Worker | Common | 20% | growth +10% | Emberroot |
 | 2 | Gravel Hound | Guardian | Common | 16% | Balanced · Grip | **Pack of Stone** (Pack) |
 | 3 | Ash Crow | Raider | Common | 14% | Balanced · Ash Step | **Murder of Crows** (Wave) |
-| 4 | Clover Hen | Worker | Common | 12% | yield +28% | Emberroot |
-| 5 | Stoneshell Turtle | Worker | Uncommon | 11% | size +30% | Emberroot |
-| 6 | Root Mole | Worker | Uncommon | 9% | yield +33% | Duskgrain |
-| 7 | Bramble Mouse | Worker | Uncommon | 7% | sell +11% | Duskgrain |
-| 8 | Ember Bee | Worker | Rare | 5% | mutation +72% | Emberroot |
-| 9 | Moonwool Sheep | Worker | Rare | 4% | size +36% | Duskgrain |
-| 10 | Lantern Fox | Worker | Epic | 2% | sell +16% | Emberroot |
+| 4 | Clover Hen | Worker | Common | 12% | yield +20% | Emberroot |
+| 5 | Stoneshell Turtle | Worker | Uncommon | 11% | size +20% | Emberroot |
+| 6 | Root Mole | Worker | Uncommon | 9% | yield +25% | Duskgrain |
+| 7 | Bramble Mouse | Worker | Uncommon | 7% | sell +7% | Duskgrain |
+| 8 | Ember Bee | Worker | Rare | 5% | mutation +50% | Emberroot |
+| 9 | Moonwool Sheep | Worker | Rare | 4% | size +24% | Duskgrain |
+| 10 | Lantern Fox | Worker | Epic | 2% | sell +10% | Emberroot |
 
 ### Dusk Egg (Level 8, 2,500 Coins)
 
 | # | Pet | Type | Rarity | Odds | Power, or class and move | Its only crop, or ultimate (kind) |
 |---|---|---|---|---|---|---|
-| 11 | Twilight Toad | Worker | Common | 22% | growth +15% | Duskgrain |
+| 11 | Twilight Toad | Worker | Common | 22% | growth +10% | Duskgrain |
 | 12 | Burr Hedgehog | Guardian | Common | 18% | Heavy · Brace | **Thousand Quills** (Rain) |
 | 13 | Soot Weasel | Raider | Common | 15% | Fast · Twin Leap | **Cinder Dash** (Passes) |
-| 14 | Candle Cat | Worker | Uncommon | 13% | sell +11% | Thornberry |
+| 14 | Candle Cat | Worker | Uncommon | 13% | sell +7% | Thornberry |
 | 15 | Shade Ferret | Raider | Uncommon | 11% | Fast · Slip | **Nine Shadows** (Copies) |
 | 16 | Copper Goat | Guardian | Uncommon | 9% | Reach · Ram | **Copper Avalanche** (Charge) |
 | 17 | Thornback Boar | Guardian | Rare | 6% | Heavy · Brace | **Briar Charge** (Charge) |
 | 18 | Night Heron | Raider | Rare | 4% | Reach · Lash | **Moonspear** (Line) |
-| 19 | Embercrest Rooster | Worker | Epic | 2% | growth +27% | Thornberry |
+| 19 | Embercrest Rooster | Worker | Epic | 2% | growth +17% | Thornberry |
 
 ### Thicket Egg (Level 12, 5,000 Coins)
 
 | # | Pet | Type | Rarity | Odds | Power, or class and move | Its only crop, or ultimate (kind) |
 |---|---|---|---|---|---|---|
-| 20 | Twig Squirrel | Worker | Common | 22% | yield +28% | Thornberry |
+| 20 | Twig Squirrel | Worker | Common | 22% | yield +20% | Thornberry |
 | 21 | Bark Badger | Guardian | Common | 18% | Balanced · Grip | **Timberfall** (Crash) |
-| 22 | Fern Fawn | Worker | Uncommon | 15% | mutation +60% | Duskgrain |
+| 22 | Fern Fawn | Worker | Uncommon | 15% | mutation +42% | Duskgrain |
 | 23 | Briar Viper | Raider | Uncommon | 13% | Reach · Lash | **Vinewhip Coil** (Pull) |
-| 24 | Mushroom Hog | Worker | Uncommon | 11% | size +30% | Thornberry |
+| 24 | Mushroom Hog | Worker | Uncommon | 11% | size +20% | Thornberry |
 | 25 | Rootback Tortoise | Guardian | Rare | 9% | Heavy · Shelter | **Rootquake** (Quake) |
-| 26 | Hollow Woodpecker | Worker | Rare | 6% | mutation +72% | Thornberry |
+| 26 | Hollow Woodpecker | Worker | Rare | 6% | mutation +50% | Thornberry |
 | 27 | Nightwatch Owl | Guardian | Rare | 4% | Fast · Screech | **Silent Dive** (Dive) |
 | 28 | Wildcrown Lynx | Raider | Epic | 2% | Fast · Flare | **Thicket Flurry** (Flurry) |
 
@@ -212,26 +212,26 @@ Harvesters pull ripe crops for you. They are **never in an egg**. You buy the ex
 
 | # | Pet | Type | Rarity | Odds | Power, or class and move | Its only crop, or ultimate (kind) |
 |---|---|---|---|---|---|---|
-| 29 | Dew Frog | Worker | Uncommon | 22% | growth +18% | Stormgourd |
+| 29 | Dew Frog | Worker | Uncommon | 22% | growth +12% | Stormgourd |
 | 30 | Brook Otter | Raider | Uncommon | 18% | Balanced · Twin Leap | **Rapids Rush** (Wave) |
-| 31 | Pearl Swan | Worker | Uncommon | 15% | size +30% | Stormgourd |
+| 31 | Pearl Swan | Worker | Uncommon | 15% | size +20% | Stormgourd |
 | 32 | Shellguard Crab | Guardian | Rare | 13% | Heavy · Wall | **Tidal Pincers** (Ring) |
-| 33 | Mist Newt | Worker | Rare | 11% | mutation +72% | Stormgourd |
+| 33 | Mist Newt | Worker | Rare | 11% | mutation +50% | Stormgourd |
 | 34 | Riptide Eel | Raider | Rare | 9% | Reach · Lash | **Undertow** (Pull) |
 | 35 | Harbor Seal | Guardian | Epic | 6% | Balanced · Stomp | **Breaker Roll** (Rebound) |
 | 36 | Stormtide Gull | Raider | Epic | 4% | Fast · Flare | **Skybreaker Dive** (Dive) |
-| 37 | Lagoon Koi | Worker | Legendary | 2% | yield +55% | Moonpepper |
+| 37 | Lagoon Koi | Worker | Legendary | 2% | yield +40% | Moonpepper |
 
 ### Storm Egg (Level 18, 15,000 Coins)
 
 | # | Pet | Type | Rarity | Odds | Power, or class and move | Its only crop, or ultimate (kind) |
 |---|---|---|---|---|---|---|
-| 38 | Static Lamb | Worker | Uncommon | 22% | sell +11% | Stormgourd |
+| 38 | Static Lamb | Worker | Uncommon | 22% | sell +7% | Stormgourd |
 | 39 | Hail Hound | Guardian | Uncommon | 18% | Fast · Snare | **Hailstone Pack** (Pack) |
-| 40 | Thunder Donkey | Worker | Rare | 15% | yield +40% | Stormgourd |
+| 40 | Thunder Donkey | Worker | Rare | 15% | yield +30% | Stormgourd |
 | 41 | Squall Jackal | Raider | Rare | 13% | Heavy · Slip | **Whirlwind Pull** (Pull) |
 | 42 | Cloud Yak | Guardian | Rare | 11% | Heavy · Stomp | **Cloudstampede** (Rebound) |
-| 43 | Rain Crane | Worker | Epic | 9% | growth +27% | Moonpepper |
+| 43 | Rain Crane | Worker | Epic | 9% | growth +17% | Moonpepper |
 | 44 | Voltclaw Bear | Raider | Epic | 7% | Heavy · Upheaval | **Chain Lightning Claws** (Flurry) |
 | 45 | Stormhorn Ram | Guardian | Legendary | 4% | Reach · Ram | **Thunder Charge** (Charge) |
 | 46 | Phantom Fox | Raider | Mythic | 1% | Reach · Fade | **Spirit Hunt** (Passes) |
@@ -240,42 +240,42 @@ Harvesters pull ripe crops for you. They are **never in an egg**. You buy the ex
 
 | # | Pet | Type | Rarity | Odds | Power, or class and move | Its only crop, or ultimate (kind) |
 |---|---|---|---|---|---|---|
-| 47 | Snowdrift Hare | Worker | Uncommon | 22% | size +30% | Moonpepper |
+| 47 | Snowdrift Hare | Worker | Uncommon | 22% | size +20% | Moonpepper |
 | 48 | Frostjaw Wolf | Guardian | Uncommon | 18% | Balanced · Grip | **Winter Howl** (Howl) |
-| 49 | Rime Goose | Worker | Rare | 15% | sell +13% | Moonpepper |
+| 49 | Rime Goose | Worker | Rare | 15% | sell +8% | Moonpepper |
 | 50 | Glacier Walrus | Guardian | Rare | 13% | Reach · Wall | **Iceshelf Break** (Quake) |
 | 51 | Sleet Marten | Raider | Rare | 11% | Fast · Fade | **Blizzard Copies** (Copies) |
-| 52 | Hoarfrost Ox | Worker | Epic | 9% | yield +47% | Glassmelon |
+| 52 | Hoarfrost Ox | Worker | Epic | 9% | yield +35% | Glassmelon |
 | 53 | Snowveil Leopard | Raider | Epic | 7% | Balanced · Slip | **White Silence** (Dive) |
-| 54 | Aurora Reindeer | Worker | Legendary | 4% | growth +32% | Glassmelon |
+| 54 | Aurora Reindeer | Worker | Legendary | 4% | growth +20% | Glassmelon |
 | 55 | Permafrost Mammoth | Guardian | Mythic | 1% | Reach · Ram | **Age of Ice** (Line) |
 
 ### Cinder Egg (Level 24, 40,000 Coins)
 
 | # | Pet | Type | Rarity | Odds | Power, or class and move | Its only crop, or ultimate (kind) |
 |---|---|---|---|---|---|---|
-| 56 | Coal Piglet | Worker | Uncommon | 22% | mutation +60% | Moonpepper |
+| 56 | Coal Piglet | Worker | Uncommon | 22% | mutation +42% | Moonpepper |
 | 57 | Flame Stoat | Raider | Uncommon | 18% | Fast · Twin Leap | **Wildfire Chase** (Swarm) |
-| 58 | Sunflare Quail | Worker | Rare | 15% | sell +13% | Glassmelon |
+| 58 | Sunflare Quail | Worker | Rare | 15% | sell +8% | Glassmelon |
 | 59 | Slagback Armadillo | Guardian | Rare | 13% | Reach · Shelter | **Molten Roll** (Rebound) |
 | 60 | Brand Bull | Raider | Rare | 11% | Heavy · Upheaval | **Red Stampede** (Eruption) |
-| 61 | Kiln Beetle | Worker | Epic | 9% | mutation +88% | Glassmelon |
+| 61 | Kiln Beetle | Worker | Epic | 9% | mutation +60% | Glassmelon |
 | 62 | Smoke Panther | Raider | Epic | 7% | Balanced · Fade | **Smoke and Claw** (Swarm) |
 | 63 | Furnace Lion | Guardian | Legendary | 4% | Balanced · Screech | **King's Blaze** (Howl) |
-| 64 | Ashborn Phoenix | Worker | Mythic | 1% | growth +38% | Wyrmvine |
+| 64 | Ashborn Phoenix | Worker | Mythic | 1% | growth +24% | Wyrmvine |
 
 ### Hollow Egg (Level 27, 65,000 Coins)
 
 | # | Pet | Type | Rarity | Odds | Power, or class and move | Its only crop, or ultimate (kind) |
 |---|---|---|---|---|---|---|
 | 65 | Echo Bat | Raider | Uncommon | 22% | Heavy · Flare | **Echo Storm** (Howl) |
-| 66 | Gloom Salamander | Worker | Uncommon | 18% | size +30% | Glassmelon |
+| 66 | Gloom Salamander | Worker | Uncommon | 18% | size +20% | Glassmelon |
 | 67 | Bonehorn Elk | Guardian | Rare | 15% | Reach · Ram | **Antler Fall** (Rain) |
-| 68 | Tomb Scarab | Worker | Rare | 13% | sell +13% | Wyrmvine |
+| 68 | Tomb Scarab | Worker | Rare | 13% | sell +8% | Wyrmvine |
 | 69 | Grave Raven | Raider | Rare | 11% | Reach · Ash Step | **Black Feather Rain** (Rain) |
 | 70 | Stalagmite Lizard | Guardian | Epic | 9% | Heavy · Wall | **Spires Below** (Line) |
 | 71 | Silkwing Mantis | Guardian | Epic | 7% | Fast · Snare | **Midnight Web** (Cage) |
-| 72 | Glowcap Opossum | Worker | Legendary | 4% | mutation +106% | Voidbloom |
+| 72 | Glowcap Opossum | Worker | Legendary | 4% | mutation +70% | Voidbloom |
 | 73 | Nightmare Stallion | Raider | Mythic | 1% | Heavy · Mark | **Ride of Shadows** (Wave) |
 
 ### Crystal Egg (Level 30, 100,000 Coins)
@@ -284,23 +284,23 @@ Harvesters pull ripe crops for you. They are **never in an egg**. You buy the ex
 |---|---|---|---|---|---|---|
 | 74 | Opal Chameleon | Raider | Rare | 24% | Balanced · Fade | **Prism Beam** (Beam) |
 | 75 | Geode Pangolin | Guardian | Rare | 20% | Fast · Shelter | **Geode Burst** (Ring) |
-| 76 | Sapphire Peacock | Worker | Rare | 17% | size +36% | Wyrmvine |
+| 76 | Sapphire Peacock | Worker | Rare | 17% | size +24% | Wyrmvine |
 | 77 | Shardhorn Rhino | Guardian | Epic | 14% | Reach · Ram | **Shard Storm** (Eruption) |
-| 78 | Glimmer Firefly | Worker | Epic | 11% | mutation +88% | Wyrmvine |
+| 78 | Glimmer Firefly | Worker | Epic | 11% | mutation +60% | Wyrmvine |
 | 79 | Mirrorwing Falcon | Guardian | Epic | 8% | Fast · Screech | **Hall of Mirrors** (Copies) |
 | 80 | Diamondback Cobra | Raider | Legendary | 5% | Reach · Lash | **Diamond Coil** (Cage) |
-| 81 | Prism Unicorn | Worker | Mythic | 1% | sell +25% | Voidbloom |
+| 81 | Prism Unicorn | Worker | Mythic | 1% | sell +15% | Voidbloom |
 
 ### Ruin Egg (Level 33, 160,000 Coins)
 
 | # | Pet | Type | Rarity | Odds | Power, or class and move | Its only crop, or ultimate (kind) |
 |---|---|---|---|---|---|---|
-| 82 | Relic Ibis | Worker | Rare | 24% | growth +22% | Wyrmvine |
+| 82 | Relic Ibis | Worker | Rare | 24% | growth +14% | Wyrmvine |
 | 83 | Dune Fennec | Raider | Rare | 20% | Fast · Twin Leap | **Sandstorm** (Swarm) |
 | 84 | Idol Baboon | Raider | Rare | 17% | Balanced · Mark | **Temple Drums** (Quake) |
-| 85 | Rune Buffalo | Worker | Epic | 14% | yield +47% | Wyrmvine |
+| 85 | Rune Buffalo | Worker | Epic | 14% | yield +35% | Wyrmvine |
 | 86 | Obelisk Crocodile | Guardian | Epic | 11% | Heavy · Wall | **Jaws of the Deep** (Crash) |
-| 87 | Oracle Cat | Worker | Epic | 8% | sell +16% | Voidbloom |
+| 87 | Oracle Cat | Worker | Epic | 8% | sell +10% | Voidbloom |
 | 88 | Dune Scorpion | Raider | Legendary | 5% | Reach · Lash | **Desert Sting** (Eruption) |
 | 89 | Sphinx Lioness | Guardian | Mythic | 1% | Balanced · Grip | **Riddle of Light** (Beam) |
 
@@ -308,12 +308,12 @@ Harvesters pull ripe crops for you. They are **never in an egg**. You buy the ex
 
 | # | Pet | Type | Rarity | Odds | Power, or class and move | Its only crop, or ultimate (kind) |
 |---|---|---|---|---|---|---|
-| 90 | Umbra Goose | Worker | Rare | 24% | yield +40% | Voidbloom |
+| 90 | Umbra Goose | Worker | Rare | 24% | yield +30% | Voidbloom |
 | 91 | Sunspot Cheetah | Raider | Rare | 20% | Fast · Slip | **Solar Flurry** (Flurry) |
 | 92 | Corona Hawk | Guardian | Rare | 17% | Fast · Screech | **Ring of Fire** (Ring) |
-| 93 | Penumbra Deer | Worker | Epic | 14% | growth +27% | Voidbloom |
+| 93 | Penumbra Deer | Worker | Epic | 14% | growth +17% | Voidbloom |
 | 94 | Darkside Gorilla | Raider | Epic | 11% | Heavy · Upheaval | **Blackout** (Eclipse) |
-| 95 | Starfall Dove | Worker | Epic | 8% | size +44% | Voidbloom |
+| 95 | Starfall Dove | Worker | Epic | 8% | size +28% | Voidbloom |
 | 96 | Dawnshield Elephant | Guardian | Legendary | 5% | Heavy · Shelter | **First Light** (Eclipse) |
 | 97 | Eclipse Wolf | Raider | Mythic | 1% | Balanced · Mark | **Total Eclipse** (Eclipse) |
 
@@ -324,11 +324,11 @@ Harvesters pull ripe crops for you. They are **never in an egg**. You buy the ex
 | 98 | Moonwatch Mastiff | Guardian | Rare | 25% | Balanced · Snare | **Moonlit Pack** (Pack) |
 | 99 | Comet Jackrabbit | Raider | Rare | 21% | Heavy · Twin Leap | **Moonfall Kick** (Crash) |
 | 100 | Crescent Stork | Guardian | Rare | 18% | Fast · Stomp | **Crescent Sweep** (Beam) |
-| 101 | Moonbeam Cow | Worker | Epic | 14% | growth +27% | Wyrmvine |
-| 102 | Nebula Alpaca | Worker | Epic | 11% | sell +16% | Wyrmvine |
+| 101 | Moonbeam Cow | Worker | Epic | 14% | growth +17% | Wyrmvine |
+| 102 | Nebula Alpaca | Worker | Epic | 11% | sell +10% | Wyrmvine |
 | 103 | Moonshade Tiger | Raider | Legendary | 9% | Balanced · Mark | **Lunar Passes** (Passes) |
 | 104 | Starhide Bear | Guardian | Mythic | 1% | Balanced · Stomp | **Constellation Cage** (Cage) |
-| 105 | Moonmother Moth | Worker | Mythic | 1% | mutation +128% | Voidbloom |
+| 105 | Moonmother Moth | Worker | Mythic | 1% | mutation +85% | Voidbloom |
 
 ## 6. Getting and using 120 pets
 

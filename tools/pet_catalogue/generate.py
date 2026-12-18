@@ -1,8 +1,9 @@
 from pathlib import Path
 from pets import *
-# Strength on the Worker's own crop only, by rarity, then the limit. A Mythic at Level 15 (+56%) lands just under the limit.
-EFF=dict(growth=("Its crop grows faster",[15,18,22,27,32,38],60),size=("Its crop gets big more often",[25,30,36,44,56,75],120),**{"yield":("Chance of one extra of its crop",[28,33,40,47,55,64],100)},mutation=("Its crop mutates more often",[50,60,72,88,106,128],200),sell=("Its crop sells for more",[9,11,13,16,20,25],40))
-for _,v,cap in EFF.values(): assert v==sorted(v) and cap*0.95<=v[-1]*1.56<=cap
+# Strength on every crop, by rarity, then the limit. On the favourite crop it is 1.5 times as strong.
+# A Mythic at Level 15 (+56%) stays under each limit on normal crops and reaches it on its favourite.
+EFF=dict(growth=("Crops grow faster",[10,12,14,17,20,24],45),size=("Big sizes are more likely",[17,20,24,28,33,40],75),**{"yield":("Chance of one extra crop",[20,25,30,35,40,48],75)},mutation=("Mutations are more likely",[35,42,50,60,70,85],150),sell=("Crops sell for more",[6,7,8,10,12,15],30))
+for _,v,cap in EFF.values(): assert v==sorted(v) and v[-1]*1.56<=cap<=v[-1]*1.56*1.5
 RI=["Common","Uncommon","Rare","Epic","Legendary","Mythic"]
 MV=[("Guardian","Grip","Bites and holds the enemy for 1 s"),("Guardian","Brace","The next hit you take is thrown back"),("Guardian","Screech","Stops an attack the enemy is starting"),("Guardian","Ram","A far push that cannot be blocked"),("Guardian","Wall","Raises a small wall in front of you for 3 s"),("Guardian","Snare","Leaves a trap on the ground that holds for 1 s"),("Guardian","Stomp","A shockwave slows the enemy for 2 s"),("Guardian","Shelter","Blocks the next two hits from any side, for up to 3 s"),
 ("Raider","Ash Step","You jump back and leave a cloud"),("Raider","Slip","You dash behind the enemy"),("Raider","Fade","You are hard to see for 1.5 s, but can still be hit"),("Raider","Flare","Your next hit cannot be blocked. Bright glow as a warning"),("Raider","Twin Leap","Refills your dodge and speeds you up for 2 s"),("Raider","Upheaval","The ground cracks under the enemy after 0.6 s and trips them"),("Raider","Lash","Pulls the enemy closer"),("Raider","Mark","Your next fourth hit does +5")]
@@ -36,20 +37,20 @@ for e in EGGS:
 a("""
 Odds are always shown before buying, with a picture of each pet. Eggs cost Coins only. The last pet in each list is the hardest to get.
 
-## 2. Workers: one power, one crop
+## 2. Workers: one power, one favourite crop
 
-**A Worker only helps its favourite crop.** It does nothing for other crops. So players choose Workers for the crop they grow now, and swap them when they move to a better crop. Swapping is free (D-073).
+**A Worker boosts farming on every crop. On its favourite crop the boost is 1.5 times as strong.** So any Worker is useful, and the best farm picks Workers that love the crop it grows now. Swapping is free (D-073).
 
 - All 40 pairs of crop and power exist, so no crop is left out.
 - The egg board, the pet card and the seed shop all show the crop's picture next to the pet.
-- If none of a player's equipped Workers likes the crop just planted, they hold up a picture of their own crop, so the player sees why nothing happens.
-- Stacking stays as built: same power on the same crop counts 100%, then 50%, then 25%. The limits are higher than the built ones, because each pet now covers one crop instead of all.
+- When a Worker helps its favourite crop, a small heart shows over that tile, so the player sees the extra boost.
+- Stacking stays as built: same power on the same crop counts 100%, then 50%, then 25%. The limits below are the most one crop can get from all pets together.
 
-| Power | """+" | ".join(RI)+""" | Limit |
+| Power, on every crop | """+" | ".join(RI)+""" | Limit |
 |---|---|---|---|---|---|---|---|""")
 for k,(d,v,cap) in EFF.items(): a(f"| **{k}**: {d.lower()} | "+" | ".join(f"+{x}%" for x in v)+f" | {cap}% |")
 a("""
-**Legendary and Mythic Workers also do something special**, for their own crop only:
+**Legendary and Mythic Workers also do something special** with their favourite crop:
 
 | Pet | Rarity | Special |
 |---|---|---|""")

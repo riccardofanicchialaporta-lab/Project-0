@@ -158,7 +158,7 @@ See `.claude/rules/staged-development-workflow.md`.
 - **Next:** Step 0 (make real saving work, HTTP 401), then Stage **9A**. Start 9A only after the user says so.
 - **Order:** the approved build order table at the top of `docs/DEVELOPMENT_ROADMAP.md`.
 - **How to build things:** `docs/SUCCESS_PLAN.md` for features and starting values, `docs/COMBAT_DESIGN.md` for anything about fighting, `docs/PET_CATALOGUE.md` for pets, `docs/TUTORIAL.md` for teaching the player.
-- **Launch needs 120 pets (D-087, D-089):** 45 Workers that each help only their own crop, 30 Guardians, 30 Raiders, and 15 Harvesters bought directly. Mythic is the best rarity. Built one egg at a time. **Every feature ships with its own very simple lesson (D-088).**
+- **Launch needs 120 pets (D-087, D-089):** 45 Workers that boost every crop and their favourite crop 1.5 times as much, 30 Guardians, 30 Raiders, and 15 Harvesters bought directly. Mythic is the best rarity. Built one egg at a time. **Every feature ships with its own very simple lesson (D-088).**
 - **After launch only (D-079):** Ranked (18), team fights (19), Animal Farm (20, 21), player classes (U1). Do not build them before launch.
 - **Do not improvise.** If the files do not answer something, check `docs/DECISIONS.md`, then propose one answer and ask the user.
 
