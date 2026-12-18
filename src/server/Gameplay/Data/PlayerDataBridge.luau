@@ -31,6 +31,7 @@ export type FarmingData = {
 	plantSeed: string, -- seed the plant prompt uses (chosen in the seed bar)
 	shopWindow: number, -- Seed Shop stock window the counts below belong to
 	shopBought: { [string]: number }, -- seeds bought in that window, per crop
+	roles: { [string]: string }, -- Stage 11: userId -> "Visitor" | "Helper" | "Manager"
 }
 export type Stack = { crop: string, size: string, mutation: string, count: number, favorite: boolean }
 export type EconomyData = { version: number, coins: number, inventory: { [string]: Stack } }
@@ -41,7 +42,8 @@ export type ProgressionData = {
 	rewardsGrantedThrough: number,
 	welcomeBoost: { granted: boolean, remaining: number },
 }
-export type Pet = { species: string, level: number, locked: boolean, obtainedAt: number }
+-- choice: the permanent Level 15 choice (1-3), 0 = not chosen (Stage 10)
+export type Pet = { species: string, level: number, locked: boolean, obtainedAt: number, choice: number }
 export type PetsData = {
 	version: number,
 	nextId: number, -- pet ids are "1", "2", ... and are never reused
@@ -67,6 +69,17 @@ export type TutorialData = {
 	harvests: number,
 }
 export type SettingsData = { version: number, easyPull: boolean, lowEffects: boolean, seenReveal: boolean }
+-- Stage 9C. Days are UTC day numbers (Clock.Now() // 86400). Every claim is a flag set in the
+-- same step as the reward, and a profile is only open on one server at a time (session lock),
+-- so nothing can be claimed twice, not even on two servers.
+export type SocialData = {
+	version: number,
+	daily: { lastDay: number, streak: number },
+	tasks: { day: number, list: { string }, progress: { [string]: number }, claimed: { [string]: boolean } },
+	guide: { crops: { [string]: boolean }, pets: { [string]: boolean }, claimed: { [string]: boolean } },
+	stats: { coinsEarned: number, bestCrop: number, recovered: number, stolen: number },
+	perks: { day: number, used: { [string]: boolean } }, -- Level 15 once-a-day perks
+}
 export type Profile = {
 	farming: FarmingData,
 	economy: EconomyData,
@@ -74,6 +87,7 @@ export type Profile = {
 	pets: PetsData,
 	tutorial: TutorialData,
 	settings: SettingsData,
+	social: SocialData,
 }
 
 local Bridge = {}
@@ -101,12 +115,22 @@ local function normalizeFarming(raw: any): FarmingData
 		plantSeed = Config.FirstCrop,
 		shopWindow = 0,
 		shopBought = {},
+		roles = {},
 	}
 	if type(raw) ~= "table" then
 		return d
 	end
 	d.plantSeed = Config.GetCrop(raw.plantSeed) and raw.plantSeed or Config.FirstCrop
 	d.shopWindow = int(raw.shopWindow, 0, 2 ^ 40, 0)
+	if type(raw.roles) == "table" then
+		local n = 0
+		for uid, role in pairs(raw.roles) do
+			if n < 50 and tonumber(uid) and (role == "Visitor" or role == "Helper" or role == "Manager") then
+				d.roles[tostring(math.floor(tonumber(uid) :: number))] = role
+				n += 1
+			end
+		end
+	end
 	if type(raw.shopBought) == "table" then
 		for cropId, n in pairs(raw.shopBought) do
 			if Config.GetCrop(cropId) then
@@ -223,6 +247,7 @@ local function normalizePets(raw: any): PetsData
 				level = int(pet.level, 1, 15, 1),
 				locked = pet.locked == true,
 				obtainedAt = int(pet.obtainedAt, 0, 2 ^ 40, 0),
+				choice = int(pet.level, 1, 15, 1) >= 15 and int(pet.choice, 0, 3, 0) or 0,
 			}
 		elseif #pet.species <= 40 and unknownCount < Config.MaxPets then
 			unknownCount += 1
@@ -281,6 +306,79 @@ local function normalizeSettings(raw: any): SettingsData
 	return d
 end
 
+local function flags(raw: any, valid: (string) -> boolean, max: number): { [string]: boolean }
+	local out, n = {}, 0
+	if type(raw) == "table" then
+		for k, v in pairs(raw) do
+			if v == true and type(k) == "string" and n < max and valid(k) then
+				out[k] = true
+				n += 1
+			end
+		end
+	end
+	return out
+end
+
+local function validCropKey(k: string): boolean
+	local c, sz, m = string.match(k, "^(%w+)|(%w+)|(%w+)$")
+	return c ~= nil and Config.GetCrop(c) ~= nil and Config.GetSize(sz) ~= nil and (m == "None" or Config.GetMutation(m) ~= nil)
+end
+
+local function normalizeSocial(raw: any): SocialData
+	local d: SocialData = {
+		version = 1,
+		daily = { lastDay = 0, streak = 0 },
+		tasks = { day = 0, list = {}, progress = {}, claimed = {} },
+		guide = { crops = {}, pets = {}, claimed = {} },
+		stats = { coinsEarned = 0, bestCrop = 0, recovered = 0, stolen = 0 },
+		perks = { day = 0, used = {} },
+	}
+	if type(raw) ~= "table" then
+		return d
+	end
+	if type(raw.daily) == "table" then
+		d.daily.lastDay = int(raw.daily.lastDay, 0, 2 ^ 31, 0)
+		d.daily.streak = int(raw.daily.streak, 0, #Config.DailyGifts, 0)
+	end
+	local taskIds = {}
+	for _, t in ipairs(Config.DailyTasks.pool) do
+		taskIds[t.id] = true
+	end
+	if type(raw.tasks) == "table" then
+		d.tasks.day = int(raw.tasks.day, 0, 2 ^ 31, 0)
+		if type(raw.tasks.list) == "table" then
+			for _, id in ipairs(raw.tasks.list) do
+				if taskIds[id] and #d.tasks.list < Config.DailyTasks.count and not table.find(d.tasks.list, id) then
+					table.insert(d.tasks.list, id)
+				end
+			end
+		end
+		if type(raw.tasks.progress) == "table" then
+			for id, n in pairs(raw.tasks.progress) do
+				if taskIds[id] then
+					d.tasks.progress[id] = int(n, 0, 1e9, 0)
+				end
+			end
+		end
+		d.tasks.claimed = flags(raw.tasks.claimed, function(k) return taskIds[k] == true end, 10)
+	end
+	if type(raw.guide) == "table" then
+		d.guide.crops = flags(raw.guide.crops, validCropKey, 1000)
+		d.guide.pets = flags(raw.guide.pets, function(k) return Config.GetPet(k) ~= nil end, 1000)
+		d.guide.claimed = flags(raw.guide.claimed, function(k) return #k <= 40 end, 200)
+	end
+	if type(raw.stats) == "table" then
+		for _, k in ipairs({ "coinsEarned", "bestCrop", "recovered", "stolen" }) do
+			(d.stats :: any)[k] = int(raw.stats[k], 0, Config.MaxCoins, 0)
+		end
+	end
+	if type(raw.perks) == "table" then
+		d.perks.day = int(raw.perks.day, 0, 2 ^ 31, 0)
+		d.perks.used = flags(raw.perks.used, function(k) return #k <= 20 end, 20)
+	end
+	return d
+end
+
 -- Cleans every section in place inside the stored data table.
 local function normalizeInto(data: { [string]: any })
 	data.farming = normalizeFarming(data.farming)
@@ -289,6 +387,7 @@ local function normalizeInto(data: { [string]: any })
 	data.pets = normalizePets(data.pets)
 	data.tutorial = normalizeTutorial(data.tutorial)
 	data.settings = normalizeSettings(data.settings)
+	data.social = normalizeSocial(data.social)
 end
 
 ProfileStore.BeforeSave = function(_player: Player, data: { [string]: any })

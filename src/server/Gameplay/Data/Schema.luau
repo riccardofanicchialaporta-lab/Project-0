@@ -13,7 +13,7 @@
 -- normalizers in PlayerDataBridge, which rebuild them from known fields only.
 local Schema = {}
 
-Schema.Version = 3
+Schema.Version = 4
 
 function Schema.NewData(now: number): { [string]: any }
 	return { meta = { createdAt = now } }
@@ -32,6 +32,31 @@ Schema.Migrations = {
 	[2] = function(data: { [string]: any }): { [string]: any }
 		if type(data.tutorial) ~= "table" then
 			data.tutorial = { version = 1, step = 0, done = true }
+		end
+		return data
+	end,
+	-- v3 -> v4 (Stage 9C): Field Guide, daily gift and tasks, stats. The Field Guide starts
+	-- with what the player already has, so old players don't lose credit for past finds.
+	[3] = function(data: { [string]: any }): { [string]: any }
+		if type(data.social) ~= "table" then
+			local crops, pets = {}, {}
+			local inv = type(data.economy) == "table" and data.economy.inventory
+			if type(inv) == "table" then
+				for key in pairs(inv) do
+					if type(key) == "string" then
+						crops[key] = true
+					end
+				end
+			end
+			local owned = type(data.pets) == "table" and data.pets.owned
+			if type(owned) == "table" then
+				for _, pet in pairs(owned) do
+					if type(pet) == "table" and type(pet.species) == "string" then
+						pets[pet.species] = true
+					end
+				end
+			end
+			data.social = { version = 1, guide = { crops = crops, pets = pets, claimed = {} } }
 		end
 		return data
 	end,

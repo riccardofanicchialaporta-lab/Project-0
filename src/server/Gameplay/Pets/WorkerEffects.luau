@@ -23,9 +23,13 @@ end
 -- Pure: the effects of a list of pet species on one crop. Every Worker helps every crop; on
 -- its favourite crop its value counts Config.WorkerFavoriteMult times (D-089). With no crop
 -- given (HUD summary) the plain values are used.
-function WorkerEffects.Compute(species: { string }, cropId: string?): Effects
+-- Each entry is a species id, or { species, level } (Stage 10: each level above 1 adds
+-- Config.PetMerge.levelBonus of the starting value).
+function WorkerEffects.Compute(species: { any }, cropId: string?): Effects
 	local byEffect: { [string]: { number } } = {}
-	for _, id in ipairs(species) do
+	for _, entry in ipairs(species) do
+		local id = type(entry) == "table" and entry.species or entry
+		local level = type(entry) == "table" and entry.level or 1
 		local def = Config.GetPet(id)
 		if def and def.role == "Worker" and (Config.WorkerCaps :: any)[def.effect] then
 			local list = byEffect[def.effect]
@@ -33,7 +37,8 @@ function WorkerEffects.Compute(species: { string }, cropId: string?): Effects
 				list = {}
 				byEffect[def.effect] = list
 			end
-			table.insert(list, (cropId ~= nil and def.crop == cropId) and def.value * Config.WorkerFavoriteMult or def.value)
+			local value = def.value * (1 + Config.PetMerge.levelBonus * (level - 1))
+			table.insert(list, (cropId ~= nil and def.crop == cropId) and value * Config.WorkerFavoriteMult or value)
 		end
 	end
 	local out = WorkerEffects.None()
@@ -51,18 +56,30 @@ function WorkerEffects.Compute(species: { string }, cropId: string?): Effects
 	return out
 end
 
-local function equippedSpecies(player: Player): { string }
+local function equippedSpecies(player: Player): { any }
 	local profile = Bridge.Get(player)
 	local species = {}
 	if profile then
 		for _, id in ipairs(profile.pets.equipped) do
 			local pet = profile.pets.owned[id]
 			if pet then
-				table.insert(species, pet.species)
+				table.insert(species, { species = pet.species, level = pet.level, choice = pet.choice })
 			end
 		end
 	end
 	return species
+end
+
+-- Level 15 powers of equipped Workers, as a set like { growth1 = true, sell3 = true }.
+function WorkerEffects.Perks(player: Player): { [string]: boolean }
+	local out = {}
+	for _, e in ipairs(equippedSpecies(player)) do
+		local def = Config.GetPet(e.species)
+		if def and def.role == "Worker" and e.level >= Config.PetMerge.maxLevel and e.choice > 0 then
+			out[def.effect .. e.choice] = true
+		end
+	end
+	return out
 end
 
 -- The effects of this player's currently equipped pets (on cropId, if given).
@@ -72,8 +89,8 @@ end
 
 -- Does an equipped Worker love this crop? (A heart shows on its tiles.)
 function WorkerEffects.Loves(player: Player, cropId: string): boolean
-	for _, id in ipairs(equippedSpecies(player)) do
-		local def = Config.GetPet(id)
+	for _, e in ipairs(equippedSpecies(player)) do
+		local def = Config.GetPet(e.species)
 		if def and def.role == "Worker" and def.crop == cropId then
 			return true
 		end

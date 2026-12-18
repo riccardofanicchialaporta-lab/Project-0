@@ -15,6 +15,8 @@ local Economy = require(Gameplay.Economy.Economy)
 local FarmPlots = require(Gameplay.Farming.FarmPlots)
 local WorkerEffects = require(Gameplay.Pets.WorkerEffects)
 local World = require(Gameplay.Farming.World)
+local Social = require(Gameplay.Social.Social)
+local FarmRoles = require(Gameplay.Social.FarmRoles)
 
 local Crops = {}
 
@@ -24,6 +26,7 @@ Crops.PlantSecondsOverride = nil :: ((player: Player) -> number?)?
 
 local MAX_DISTANCE = 14 -- studs from tile centre to character root (prompt range is 10)
 local rng = Random.new()
+local plantedThisSession: { [Player]: boolean } = {}
 
 export type Result = { ok: boolean, code: string, message: string, bonusCoins: number? }
 local function fail(code: string, message: string): Result
@@ -31,19 +34,27 @@ local function fail(code: string, message: string): Result
 end
 
 -- Size weight after a Worker size bonus: sizes above Normal become more likely.
-function Crops.SizeWeight(index: number, sizeBonus: number): number
+-- perks: Level 15 powers (size1 = Colossal x1.25, size3 = never Small).
+function Crops.SizeWeight(index: number, sizeBonus: number, perks: { [string]: boolean }?): number
 	local s = Config.Sizes[index]
-	return index > 2 and s.weight * (1 + sizeBonus) or s.weight
+	local w = index > 2 and s.weight * (1 + sizeBonus) or s.weight
+	if perks and perks.size1 and s.id == "Colossal" then
+		w *= 1.25
+	end
+	if perks and perks.size3 and s.id == "Small" then
+		w = 0
+	end
+	return w
 end
 
-local function rollSize(sizeBonus: number): string
+local function rollSize(sizeBonus: number, perks: { [string]: boolean }?): string
 	local total = 0
 	for i in ipairs(Config.Sizes) do
-		total += Crops.SizeWeight(i, sizeBonus)
+		total += Crops.SizeWeight(i, sizeBonus, perks)
 	end
 	local pick = rng:NextNumber() * total
 	for i, s in ipairs(Config.Sizes) do
-		pick -= Crops.SizeWeight(i, sizeBonus)
+		pick -= Crops.SizeWeight(i, sizeBonus, perks)
 		if pick < 0 then
 			return s.id
 		end
@@ -60,6 +71,22 @@ local function rollMutation(mutationBonus: number): string
 		end
 	end
 	return "None"
+end
+
+-- A mutation picked by the normal relative chances (night rolls, Level 15 power).
+local function pickMutation(): string
+	local total = 0
+	for _, m in ipairs(Config.Mutations) do
+		total += m.chance
+	end
+	local r = rng:NextNumber() * total
+	for _, m in ipairs(Config.Mutations) do
+		r -= m.chance
+		if r < 0 then
+			return m.id
+		end
+	end
+	return Config.Mutations[1].id
 end
 
 -- Grow time for a crop planted now, after the Welcome Boost and Worker growth bonus.
@@ -230,9 +257,13 @@ function Crops.TryPlant(player: Player, plotId: any, tileIndex: any, cropId: any
 	if not Net.Allow(player, "plant") then
 		return fail("rate_limited", "Slow down a little.")
 	end
-	if FarmPlots.OwnerOf(plotId) ~= player then
+	-- Stage 11: a Helper or Manager may plant on the owner's farm, with the owner's seeds.
+	local actor = player
+	local owner = FarmPlots.OwnerOf(plotId)
+	if not owner or (owner ~= actor and not FarmRoles.Can(owner, actor, "plant")) then
 		return fail("not_owner", "This isn't your farm.")
 	end
+	player = owner -- from here on, the farm's owner (their seeds, pets and boosts)
 	local profile = Bridge.GetWritable(player)
 	if not profile then
 		return fail("not_ready", "Your farm data isn't loaded, so planting is paused. Try rejoining.")
@@ -244,7 +275,7 @@ function Crops.TryPlant(player: Player, plotId: any, tileIndex: any, cropId: any
 	if not part then
 		return fail("no_tile", "That soil doesn't exist.")
 	end
-	if not Net.IsNear(player, part.Position, MAX_DISTANCE) then
+	if not Net.IsNear(actor, part.Position, MAX_DISTANCE) then
 		return fail("too_far", "Move closer to the soil.")
 	end
 	local key = tostring(tileIndex)
@@ -264,43 +295,46 @@ function Crops.TryPlant(player: Player, plotId: any, tileIndex: any, cropId: any
 	if override then
 		growSeconds = math.min(growSeconds, override)
 	end
+	-- Level 15 powers (Stage 10)
+	local perks = WorkerEffects.Perks(player)
+	local perkNote = ""
+	if perks.growth2 and Social.UsePerk(player, "growth2") then
+		growSeconds = 0
+		perkNote = " Your pet made it ripen at once!"
+	elseif perks.growth3 and not plantedThisSession[player] and Social.UsePerk(player, "growth3") then
+		growSeconds = math.max(1, growSeconds // 2)
+		perkNote = " Your pet doubled its growth speed!"
+	end
+	plantedThisSession[player] = true
+	local mutation = rollMutation(effects.mutation)
+	if perks.mutation3 and mutation == "None" and Social.UsePerk(player, "mutation3") then
+		mutation = pickMutation()
+	end
 	profile.farming.seeds[crop.id] = have - 1
 	profile.farming.tiles[key] = {
 		crop = crop.id,
 		plantedAt = now,
 		readyAt = now + growSeconds,
-		size = rollSize(effects.size),
-		mutation = rollMutation(effects.mutation),
+		size = rollSize(effects.size, perks),
+		mutation = mutation,
 		fav = WorkerEffects.Loves(player, crop.id) or nil,
 	}
 	Bridge.MarkDirty(player)
 	Net.MarkStateDirty(player)
 	render(plotId, tileIndex, profile.farming.tiles[key], now)
-	Progression.AddXp(player, Config.Xp.plant, "plant")
+	Progression.AddXp(actor, Config.Xp.plant, "plant")
+	Social.Task(actor, "plant", 1)
+	FarmRoles.Note(owner, actor, "planted")
 	return {
 		ok = true,
 		code = "planted",
-		message = string.format("Planted %s. Ready in %d:%02d. Seeds left: %d", crop.displayName, growSeconds // 60, growSeconds % 60, have - 1),
+		message = string.format("Planted %s. Ready in %d:%02d. Seeds left: %d%s", crop.displayName, growSeconds // 60, growSeconds % 60, have - 1, perkNote),
 	}
 end
 
 -- Night and weather (Stage 9B, A5.2-4). Called every tick for ONLINE players only, so crops
 -- of offline owners never get these effects. Changes only chances and speed, never harm.
 local rainCarry: { [Player]: number } = {}
-local function pickMutation(): string
-	local total = 0
-	for _, m in ipairs(Config.Mutations) do
-		total += m.chance
-	end
-	local r = rng:NextNumber() * total
-	for _, m in ipairs(Config.Mutations) do
-		r -= m.chance
-		if r < 0 then
-			return m.id
-		end
-	end
-	return Config.Mutations[1].id
-end
 
 function Crops.ApplyWorld(player: Player, world: World.State, dt: number)
 	local profile = Bridge.GetWritable(player)
@@ -315,6 +349,21 @@ function Crops.ApplyWorld(player: Player, world: World.State, dt: number)
 		rainSeconds = math.floor(carry)
 		rainCarry[player] = carry - rainSeconds
 	end
+	local perks = WorkerEffects.Perks(player)
+	local speed = (weather and weather.growthSpeed or 1) + ((world.night and perks.growth1) and 0.10 or 0)
+	if speed > 1 and not (weather and weather.growthSpeed) then
+		-- night growth power without rain: same carry as rain
+		local carry = (rainCarry[player] or 0) + math.clamp(dt, 0, 5) * (speed - 1)
+		rainSeconds = math.floor(carry)
+		rainCarry[player] = carry - rainSeconds
+	elseif weather and weather.growthSpeed and speed > weather.growthSpeed then
+		local carry = (rainCarry[player] or 0) + math.clamp(dt, 0, 5) * 0.10
+		local extra = math.floor(carry)
+		rainCarry[player] = carry - extra
+		rainSeconds += extra
+	end
+	local nightChance = Config.World.nightMutationChance + (perks.mutation2 and 0.01 or 0)
+	local weatherMult = perks.mutation1 and 1.25 or 1
 	local changed = false
 	for _, tile in pairs(profile.farming.tiles) do
 		if now < tile.readyAt then
@@ -326,7 +375,7 @@ function Crops.ApplyWorld(player: Player, world: World.State, dt: number)
 			if world.night and tile.nightRoll ~= world.nightIndex then
 				tile.nightRoll = world.nightIndex
 				changed = true
-				if tile.mutation == "None" and rng:NextNumber() < Config.World.nightMutationChance * bonus then
+				if tile.mutation == "None" and rng:NextNumber() < nightChance * bonus then
 					tile.mutation = pickMutation()
 				end
 			end
@@ -334,7 +383,7 @@ function Crops.ApplyWorld(player: Player, world: World.State, dt: number)
 				tile.weatherRoll = world.weatherIndex
 				changed = true
 				local m = Config.GetMutation(weather.mutation)
-				if m and tile.mutation == "None" and rng:NextNumber() < m.chance * (weather.mult or 1) * bonus then
+				if m and tile.mutation == "None" and rng:NextNumber() < m.chance * (weather.mult or 1) * weatherMult * bonus then
 					tile.mutation = m.id
 				end
 			end
@@ -347,6 +396,7 @@ end
 
 function Crops.Forget(player: Player)
 	rainCarry[player] = nil
+	plantedThisSession[player] = nil
 end
 
 -- Is this tile's crop Giant or larger (a tug of several pulls)? Pure read, no checks.
@@ -394,14 +444,22 @@ function Crops.TryHarvest(player: Player, plotId: any, tileIndex: any, opts: { b
 	if Progression.IsBoostActive(player) then
 		quantity = math.floor(quantity * Config.WelcomeBoost.harvestQuantity)
 	end
-	local bonusCrop = rng:NextNumber() < WorkerEffects.For(player, crop.id).yield
+	local perks = WorkerEffects.Perks(player)
+	local bonusCrop = rng:NextNumber() < WorkerEffects.For(player, crop.id).yield + (perks.yield1 and 0.05 or 0)
 	if bonusCrop then
 		quantity += 1
 	end
+	if perks.yield3 and (opts and opts.bonus or 0) > 0 and rng:NextNumber() < 0.10 then
+		quantity += 1 -- a Perfect Pull found one more
+	end
+	local seedBack = perks.yield2 and rng:NextNumber() < 0.10
 
 	-- apply: remove the crop first, then add it to the inventory (no yields in between)
 	profile.farming.tiles[key] = nil
 	Economy.AddCrop(player, tile.crop, tile.size, tile.mutation, quantity)
+	if seedBack then
+		profile.farming.seeds[tile.crop] = math.min((profile.farming.seeds[tile.crop] or 0) + 1, Config.MaxSeeds)
+	end
 	local bonus = math.clamp(opts and opts.bonus or 0, 0, Config.Pull.maxBonus)
 	local bonusCoins = math.floor(Config.UnitValue(tile.crop, tile.size, tile.mutation) * quantity * bonus)
 	if bonusCoins > 0 then
@@ -410,6 +468,7 @@ function Crops.TryHarvest(player: Player, plotId: any, tileIndex: any, opts: { b
 	Bridge.MarkDirty(player)
 	render(plotId, tileIndex, nil, now)
 	Progression.AddXp(player, Config.HarvestXp(tile.crop) + (tile.mutation ~= "None" and Config.Xp.mutationBonus or 0), "harvest")
+	Social.Task(player, "harvest", 1)
 
 	local desc = crop.displayName
 	if tile.size ~= "Normal" or tile.mutation ~= "None" then
@@ -425,7 +484,7 @@ function Crops.TryHarvest(player: Player, plotId: any, tileIndex: any, opts: { b
 	return {
 		ok = true,
 		code = "harvested",
-		message = string.format("Harvested %d %s.%s", quantity, desc, bonusCrop and " (+1 from your Worker pet)" or ""),
+		message = string.format("Harvested %d %s.%s%s", quantity, desc, bonusCrop and " (+1 from your Worker pet)" or "", seedBack and " Your pet found the seed!" or ""),
 		bonusCoins = bonusCoins,
 	}
 end

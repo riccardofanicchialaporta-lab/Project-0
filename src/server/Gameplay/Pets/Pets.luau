@@ -8,6 +8,7 @@ local Gameplay = script:FindFirstAncestor("Gameplay") :: Instance
 local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Config)
 local Bridge = require(Gameplay.Data.PlayerDataBridge)
 local Clock = require(Gameplay.Data.Clock)
+local Social = require(Gameplay.Social.Social)
 local Net = require(Gameplay.Net)
 local Log = require(Gameplay.Log)
 
@@ -154,10 +155,12 @@ function Pets.Hatch(player: Player, eggId: any, forcedRoll: number?): Result
 	local id = tostring(profile.pets.nextId)
 	profile.economy.coins -= egg.price
 	profile.pets.nextId += 1
-	profile.pets.owned[id] = { species = species, level = 1, locked = false, obtainedAt = Clock.Now() }
+	profile.pets.owned[id] = { species = species, level = 1, locked = false, obtainedAt = Clock.Now(), choice = 0 }
 	Bridge.MarkDirty(player)
 	Net.MarkStateDirty(player)
 	Net.PetHatched:FireClient(player, { name = def.name, rarity = def.rarity, color = def.color })
+	Social.OnPet(player, species)
+	Social.Task(player, "hatch", 1)
 	if Config.Reveal.announcePetRarities[def.rarity] then
 		Net.Announce(string.format("%s hatched a %s %s!", player.DisplayName, def.rarity, def.name))
 	end
@@ -175,13 +178,14 @@ function Pets.GrantGift(player: Player, species: string): string?
 	end
 	local id = tostring(profile.pets.nextId)
 	profile.pets.nextId += 1
-	profile.pets.owned[id] = { species = species, level = 1, locked = false, obtainedAt = Clock.Now() }
+	profile.pets.owned[id] = { species = species, level = 1, locked = false, obtainedAt = Clock.Now(), choice = 0 }
 	if #profile.pets.equipped < Bridge.PetSlots(profile) then
 		table.insert(profile.pets.equipped, id)
 	end
 	Bridge.MarkDirty(player)
 	Net.MarkStateDirty(player)
 	Net.PetHatched:FireClient(player, { name = def.name, rarity = def.rarity, color = def.color, gift = true })
+	Social.OnPet(player, species)
 	Pets.RefreshFollowers(player)
 	Log.Info("Pets", "u%d got gift %s (%s)", player.UserId, species, id)
 	return id
@@ -266,6 +270,106 @@ function Pets.ToggleLock(player: Player, petId: any): Result
 	return { ok = true, code = p.locked and "locked" or "unlocked", message = "" }
 end
 
+------------------------------------------------------------------------------------------
+-- Stage 10: merging and the Level 15 choice
+------------------------------------------------------------------------------------------
+-- Copies that may be used up to level `targetId`: same species, Level 1, not locked, not
+-- equipped, not the target. Sorted by id so the oldest spare copies go first.
+local function spareCopies(pets: Bridge.PetsData, targetId: string, species: string): { string }
+	local out = {}
+	for id, pet in pairs(pets.owned) do
+		if id ~= targetId and pet.species == species and pet.level == 1 and not pet.locked and not isEquipped(pets, id) then
+			table.insert(out, id)
+		end
+	end
+	table.sort(out, function(a, b)
+		return (tonumber(a) or 0) < (tonumber(b) or 0)
+	end)
+	return out
+end
+
+function Pets.MergeInfo(profile: Bridge.Profile, petId: string): { [string]: any }?
+	local pet = profile.pets.owned[petId]
+	if not pet then
+		return nil
+	end
+	local newLevel = pet.level + 1
+	return {
+		maxed = pet.level >= Config.PetMerge.maxLevel,
+		need = pet.level < Config.PetMerge.maxLevel and Config.CopiesForLevel(newLevel) or 0,
+		have = #spareCopies(profile.pets, petId, pet.species),
+		cost = Config.PetMerge.coinsPerLevel * newLevel,
+	}
+end
+
+-- Merges spare Level 1 copies into `petId`: exactly one level up, or nothing at all.
+-- Every check comes first; the change is one step with no yields, so an interrupted or
+-- invalid merge uses up nothing.
+function Pets.Merge(player: Player, petId: any): Result
+	if not Net.Allow(player, "merge") then
+		return fail("rate_limited", "Slow down a little.")
+	end
+	local profile, pet, err = ownedPet(player, petId)
+	if err then
+		return err
+	end
+	local prof, p = profile :: Bridge.Profile, pet :: Bridge.Pet
+	local def = Config.GetPet(p.species) :: Config.PetDef
+	if p.level >= Config.PetMerge.maxLevel then
+		return fail("max", def.name .. " is already Level 15.")
+	end
+	local newLevel = p.level + 1
+	local need = Config.CopiesForLevel(newLevel)
+	local spare = spareCopies(prof.pets, petId, p.species)
+	if #spare < need then
+		return fail("no_copies", string.format("Level %d needs %d spare Level 1 %s (you have %d). Locked and equipped pets are never used.", newLevel, need, def.name, #spare))
+	end
+	local cost = Config.PetMerge.coinsPerLevel * newLevel
+	if prof.economy.coins < cost then
+		return fail("no_coins", string.format("Merging costs %d Coins (you have %d).", cost, prof.economy.coins))
+	end
+	prof.economy.coins -= cost
+	for i = 1, need do
+		prof.pets.owned[spare[i]] = nil
+	end
+	p.level = newLevel
+	Bridge.MarkDirty(player)
+	Net.MarkStateDirty(player)
+	return {
+		ok = true,
+		code = "merged",
+		message = newLevel >= Config.PetMerge.maxLevel and (def.name .. " reached Level 15! Choose its special power.")
+			or string.format("%s is now Level %d.", def.name, newLevel),
+	}
+end
+
+-- The permanent Level 15 choice (1-3). Can be made once only.
+function Pets.Choose(player: Player, petId: any, choice: any): Result
+	if not Net.Allow(player, "merge") then
+		return fail("rate_limited", "Slow down a little.")
+	end
+	local _profile, pet, err = ownedPet(player, petId)
+	if err then
+		return err
+	end
+	local p = pet :: Bridge.Pet
+	local def = Config.GetPet(p.species) :: Config.PetDef
+	local options = Config.PetChoices[def.effect]
+	if p.level < Config.PetMerge.maxLevel then
+		return fail("not_max", def.name .. " must reach Level 15 first.")
+	end
+	if p.choice ~= 0 then
+		return fail("chosen", def.name .. "'s choice is already made. It is permanent.")
+	end
+	if not options or type(choice) ~= "number" or choice ~= math.floor(choice) or choice < 1 or choice > #options then
+		return fail("bad_request", "That choice doesn't exist.")
+	end
+	p.choice = choice
+	Bridge.MarkDirty(player)
+	Net.MarkStateDirty(player)
+	return { ok = true, code = "chosen", message = def.name .. ": " .. options[choice] }
+end
+
 -- Snapshot of the collection for the player's own UI (display only).
 function Pets.Snapshot(player: Player): { any }
 	local profile = Bridge.Get(player)
@@ -288,6 +392,9 @@ function Pets.Snapshot(player: Player): { any }
 			value = def.value,
 			crop = def.crop,
 			level = pet.level,
+			choice = pet.choice,
+			choices = Config.PetChoices[def.effect],
+			merge = Pets.MergeInfo(profile, id),
 			locked = pet.locked,
 			equipped = isEquipped(profile.pets, id),
 			rank = order[def.rarity] or 0,

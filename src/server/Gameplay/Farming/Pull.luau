@@ -11,6 +11,8 @@ local Net = require(Gameplay.Net)
 local Progression = require(Gameplay.Progression.Progression)
 local FarmPlots = require(Gameplay.Farming.FarmPlots)
 local Crops = require(Gameplay.Farming.Crops)
+local Social = require(Gameplay.Social.Social)
+local FarmRoles = require(Gameplay.Social.FarmRoles)
 
 local Pull = {}
 
@@ -79,8 +81,8 @@ function Pull.Start(player: Player, plotId: any, tileIndex: any)
 		return
 	end
 	local owner = FarmPlots.OwnerOf(plotId)
-	if owner ~= player and not liveTug(plotId, tileIndex) then
-		return -- other people's crops can only be helped with during a tug
+	if owner ~= player and not liveTug(plotId, tileIndex) and not FarmRoles.Can(owner, player, "harvest") then
+		return -- others can only help during a tug, unless they are a Helper or Manager (Stage 11)
 	end
 	active[player] = { plotId = plotId, tile = tileIndex, t0 = os.clock() }
 end
@@ -141,14 +143,20 @@ function Pull.Release(player: Player, plotId: any, tileIndex: any): Result?
 			bonus = 0 -- the Perfect bonus is only for the owner's own pull
 		end
 	elseif player ~= owner then
-		return nil
+		if not FarmRoles.Can(owner, player, "harvest") then
+			return nil
+		end
+		bonus = 0 -- the Perfect bonus is only for the owner's own pull
 	end
 
 	local result = Crops.TryHarvest(owner, a.plotId, a.tile, { bonus = bonus, skipNear = player ~= owner })
 	if result.ok then
+		if perfect and player == owner then
+			Social.Task(owner, "perfect", 1)
+		end
 		Net.PullResult:FireClient(owner, { perfect = perfect and player == owner, streak = streak[owner] or 0, bonusCoins = result.bonusCoins or 0 })
 		if player ~= owner then
-			Net.Tell(owner, "Your giant crop was pulled out with help!", "success")
+			FarmRoles.Note(owner, player, "pulled")
 		end
 	end
 	return result

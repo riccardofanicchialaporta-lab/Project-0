@@ -12,10 +12,26 @@
 | **Designed and approved, not built** | Everything else in `SUCCESS_PLAN.md`, `COMBAT_DESIGN.md`, `PET_CATALOGUE.md` (120 pets) and `TUTORIAL.md` |
 | **ForgeGUI credits spent** | 0 |
 
-**Next tasks, in this order:**
-1. **Stage 9C** (Field Guide and reasons to come back). The user already said to build up to Stage 12 in one go (2026-12-18): 9C, 9D, the tracking part of 9E, 10, 11, 12. Start it in a **fresh session** (cheaper). Spec: roadmap Stage 9C, `SUCCESS_PLAN.md` A4, A5 (1, 6, 7, 9, 10) and A9. The 8 Meadow Egg Workers listed for 9C are already done in 9B.
-2. **Step 0: real saving.** The user switches on **Game Settings → Security → Enable Studio Access to API Services** (Claude does not change it). Then test with a harmless key.
-3. **The user approves** Stages 2, 8, 9, 9A, 9B and map v2.1.
+**HANDOFF (2026-12-18, session S16 stopped to save credits). Stages 9C, 9D, 10 and 11 are HALF BUILT: server code written, NOT wired up, NOT in Studio, NOT tested.**
+
+Already written (in the repo, not in Studio):
+- `server/Gameplay/Social/Social.luau` (9C): daily gift, 3 daily tasks, Field Guide + rewards, stats, friend boost, Farm Worth, return card, leaderboards (OrderedDataStore, fails safely). Hooked into Economy (AddCrop, SellAll), Crops (plant/harvest tasks), Pull (Perfect task), Pets (hatch/gift).
+- `server/Gameplay/Social/FarmRoles.luau` (11): invite/answer/revoke, Visitor/Helper/Manager, audit notes. Crops.TryPlant and Pull already check roles.
+- `server/Gameplay/Stealing/Steal.luau` (9D): steal hold (server-timed), carry, deliver, one-hit drop, Ward, protection, cooldowns, leave handling.
+- Pets.luau (10): `Pets.Merge`, `Pets.Choose`, merge info in the snapshot; WorkerEffects uses pet levels and `WorkerEffects.Perks`; all 15 Level 15 Worker powers applied in Crops/Economy (Steal uses size2).
+- Data: Schema v4 (social section, seeded from old inventory/pets), farming.roles, pet.choice. Config: DailyGifts, DailyTasks, FieldGuide, FriendBoost, Leaderboards, PetMerge, PetChoices, Steal, new rate limits.
+
+**Still to do, in this order (next Claude):**
+1. **GameplayService wiring:** `Social.GrantPet = Pets.GrantGift`; on join `task.spawn(Social.LoadFriends)` and send `Social.ReturnCard` (away time = now - farming.lastSeenAt, read before it changes); snapshot adds `social = Social.Snapshot`, `roles = FarmRoles.Snapshot`, `ward = Steal.PlotInfo(plot)`, `carrying`; tick calls `Steal.Tick()`, `FarmRoles.FlushNotes()` every 30 s, `Social.Publish` / `Social.RefreshTops` in a spawned loop, Farm Worth + shield on the owner sign (add a FarmPlots function to set the sign text); `FarmRoles.RefreshAttributes()` on join/leave; in PlayerRemoving call `Steal.Forget` and `Social.Publish(player, true)` **before** `Bridge.Release`, plus `Social.Forget`, `FarmRoles.Forget`; refuse Sell/Buy/OpenShop while `Steal.IsCarrying`.
+2. **Net remotes:** Claim(kind, id) -> Social.ClaimDaily/ClaimTask/ClaimGuide; PetAction "merge"/"choose" -> Pets.Merge/Choose; RoleInvite (server->client), RoleAction(invite/revoke), RoleAnswer; Ward; Strike; Comeback (server->client); Leaders (server->client, `Social.Tops()`).
+3. **FarmPlots:** add a "StealPrompt" on each tile (hold `Config.Steal.holdSeconds`); in GameplayService, PromptButtonHoldBegan -> `Steal.HoldBegan`, Triggered -> `Steal.Try`. Plant prompt seed for helpers: `Economy.SeedToPlant(owner)`.
+4. **Client:** one Panels module: Daily (gift + tasks), Field Guide, Leaderboards, Farm (roles: invite/revoke + accept dialog), Ward button, Strike button (click / big phone button / RT, only near a carrier), merge + Level 15 choice in the pet list, return card, beam from owner to thief (attribute `CarryingFrom`), revenge marker (`RevengePlot`/`RevengeUntil`); enable Plant/Pull/Steal prompts using the `FarmRoles` player attribute.
+5. **9E tracking:** AnalyticsService onboarding funnel steps for the tutorial, custom events for steals, merges, daily claims (pcall).
+6. **Decision D-093** in DECISIONS.md: all 9C/9D/10/11 numbers above are Claude's placeholders; Level 15 "growth 2" was read as "once a day, your next planting ripens at once".
+7. Sync to Studio (skill `studio-sync`), write saved tests in `tools/tests/` (claims once only incl. rejoin; merge uses up nothing when invalid; steal/return/leave never copies or loses a crop; roles revoke at once), test with 2+ players if possible.
+8. **Stage 12 needs the user first:** Roblox now recommends the Character Controller Library (user turns it on in Avatar Settings > Movement; custom dash needs a Studio beta) and the Input Action System (user sets Workspace.PlayerScriptsUseInputActionSystem). Ask the user which way before building.
+
+Also still for the user: switch on Game Settings → Security → Enable Studio Access to API Services (real saving); approve Stages 2, 8, 9, 9A, 9B and map v2.1.
 
 How to work cheaply: skill `.claude/skills/studio-sync` (send only changes), saved tests in `tools/tests/` (`stage9a_server.luau`, `stage9b_server.luau`, `checksums.luau`).
 

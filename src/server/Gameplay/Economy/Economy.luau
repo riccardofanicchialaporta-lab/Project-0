@@ -9,6 +9,7 @@ local Net = require(Gameplay.Net)
 local Progression = require(Gameplay.Progression.Progression)
 local WorkerEffects = require(Gameplay.Pets.WorkerEffects)
 local Clock = require(Gameplay.Data.Clock)
+local Social = require(Gameplay.Social.Social)
 
 local Economy = {}
 
@@ -30,6 +31,7 @@ function Economy.AddCrop(player: Player, crop: string, size: string, mutation: s
 	else
 		profile.economy.inventory[key] = { crop = crop, size = size, mutation = mutation, count = count, favorite = false }
 	end
+	Social.OnCrop(player, crop, size, mutation) -- Field Guide entry and best-crop stat
 	Bridge.MarkDirty(player)
 	Net.MarkStateDirty(player)
 	return true
@@ -46,8 +48,10 @@ function Economy.SellAll(player: Player): Result
 	end
 	local total, units, kept = 0, 0, 0
 	local sold = {}
+	local perks = WorkerEffects.Perks(player) -- Level 15 sale powers (Stage 10)
 	local sellBonus: { [string]: number } = {} -- per crop: Worker sell power, favourites stronger
-	local boost = Progression.IsBoostActive(player) and Config.WelcomeBoost.sellIncome or 1
+	-- Welcome Boost and friend boost (A8: +10% per friend in the server, up to +30%)
+	local boost = (Progression.IsBoostActive(player) and Config.WelcomeBoost.sellIncome or 1) * (1 + Social.FriendBoost(player))
 	for key, stack in pairs(profile.economy.inventory) do
 		if stack.favorite then
 			kept += stack.count
@@ -55,7 +59,9 @@ function Economy.SellAll(player: Player): Result
 			if not sellBonus[stack.crop] then
 				sellBonus[stack.crop] = WorkerEffects.For(player, stack.crop).sell
 			end
-			total += Config.UnitValue(stack.crop, stack.size, stack.mutation) * stack.count * (1 + sellBonus[stack.crop]) * boost
+			local perkBonus = ((perks.sell1 and stack.mutation ~= "None") and 0.05 or 0)
+				+ ((perks.sell2 and (stack.size == "Giant" or stack.size == "Colossal")) and 0.05 or 0)
+			total += Config.UnitValue(stack.crop, stack.size, stack.mutation) * stack.count * (1 + sellBonus[stack.crop] + perkBonus) * boost
 			units += stack.count
 			table.insert(sold, key)
 		end
@@ -63,11 +69,16 @@ function Economy.SellAll(player: Player): Result
 	if units == 0 then
 		return fail("nothing", kept > 0 and "Nothing to sell (favourites are kept)." or "You have no crops to sell.")
 	end
+	local firstSale = perks.sell3 and Social.UsePerk(player, "sell3")
+	if firstSale then
+		total *= 1.10
+	end
 	total = math.floor(total)
 	for _, key in ipairs(sold) do
 		profile.economy.inventory[key] = nil
 	end
 	profile.economy.coins = math.min(profile.economy.coins + total, Config.MaxCoins)
+	Social.OnSold(player, total)
 	Bridge.MarkDirty(player)
 	Net.MarkStateDirty(player)
 	local msg = string.format("Sold %d crops for %d Coins.", units, total)

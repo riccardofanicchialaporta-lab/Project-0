@@ -164,12 +164,12 @@ end
 
 -- Level rewards are granted exactly once when the level is first reached.
 -- unlock = a feature flag that becomes true at that level.
-export type Reward = { coins: number?, seeds: { [string]: number }?, unlock: string? }
+export type Reward = { coins: number?, seeds: { [string]: number }?, unlock: string?, note: string? }
 Config.LevelRewards = {
 	[2] = { coins = 25 },
 	[3] = { seeds = { Duskgrain = 3 } }, -- a first taste of the new crop
 	[4] = { coins = 75 },
-	[5] = { coins = 100, unlock = "CropExpansionT1" },
+	[5] = { coins = 100, unlock = "CropExpansionT1", note = "you can now steal ripe crops, and others can steal yours (raise your Ward to stop them)" },
 	[6] = { seeds = { Thornberry = 2 } },
 	[7] = { seeds = { Emberroot = 5 } },
 	[10] = { coins = 300, seeds = { Stormgourd = 1 }, unlock = "CropExpansionT2" },
@@ -343,6 +343,13 @@ Config.RateLimits = {
 	hatch = 1,
 	petAction = 0.2,
 	shop = 0.5,
+	claim = 0.3,
+	roles = 0.5,
+	merge = 0.5,
+	ward = 1,
+	strike = 0.35,
+	steal = 0.5,
+	move = 0.1,
 	pullStart = 0.15,
 	tutorial = 0.5,
 	setting = 0.3,
@@ -398,6 +405,100 @@ Config.Tutorial = {
 }
 
 Config.ExpansionOfferSeconds = 30
+
+-- Stage 9C (SUCCESS_PLAN A4, A5, A8, A9). ALL PLACEHOLDERS (D-093).
+-- Daily gift: seven gifts in a row; a missed day pauses the row and never resets it.
+Config.DailyGifts = {
+	{ coins = 100 },
+	{ seeds = { Emberroot = 10 } },
+	{ coins = 250 },
+	{ seeds = { Duskgrain = 5 } },
+	{ coins = 500 },
+	{ seeds = { Thornberry = 3 } },
+	{ coins = 1000, seeds = { Stormgourd = 1 } },
+}
+-- Three daily tasks from the core loop, about 10-15 minutes in all. Never stealing or fighting.
+Config.DailyTasks = {
+	count = 3,
+	pool = {
+		{ id = "perfect", text = "Make %d Perfect Pulls", goal = 10, reward = { coins = 150 } },
+		{ id = "harvest", text = "Pull %d crops", goal = 20, reward = { coins = 150 } },
+		{ id = "plant", text = "Plant %d seeds", goal = 20, reward = { coins = 100 } },
+		{ id = "earn", text = "Earn %d Coins from sales", goal = 1000, reward = { coins = 200 } },
+		{ id = "sell", text = "Sell crops %d times", goal = 3, reward = { coins = 100 } },
+		{ id = "hatch", text = "Hatch %d egg", goal = 1, reward = { coins = 150 } },
+	},
+}
+-- Field Guide (A4): an entry counts when a crop reaches your bag (grown or stolen) or a pet
+-- reaches your collection. Rewards are granted once each by the server. Titles and farm
+-- decorations come with the cosmetics stage; until then rewards are Coins, seeds and pets.
+Config.FieldGuide = {
+	cropRewards = {
+		{ at = 5, reward = { coins = 200 } },
+		{ at = 15, reward = { seeds = { Duskgrain = 5 } } },
+		{ at = 30, reward = { coins = 1500 } },
+		{ at = 60, reward = { coins = 5000, seeds = { Stormgourd = 2 } } },
+		{ at = 100, reward = { pet = "LanternFox" } }, -- one guaranteed Epic pet
+		{ at = 150, reward = { coins = 25000 } },
+		{ at = 200, reward = { coins = 60000 } },
+	},
+	petRewards = {
+		{ at = 10, reward = { coins = 2000 } },
+		{ at = 25, reward = { coins = 6000 } },
+		{ at = 40, reward = { coins = 12000 } },
+		{ at = 60, reward = { coins = 25000 } },
+		{ at = 80, reward = { coins = 40000 } },
+		{ at = 100, reward = { coins = 60000 } },
+		{ at = 120, reward = { coins = 100000 } },
+	},
+	eggSetReward = { coins = 1500 }, -- every pet of one egg found
+}
+Config.FriendBoost = { perFriend = 0.10, max = 0.30 } -- extra sale income per friend in the server
+Config.ReturnCardMinAway = 600 -- seconds away before the "while you were away" card shows
+Config.Leaderboards = {
+	store = "Nightgarden_Leaders_v1",
+	publishSeconds = 300, -- how often a player's scores are sent
+	refreshSeconds = 120, -- how often the top lists are read
+	top = 10,
+	boards = {
+		{ id = "coinsEarned", name = "Most Coins earned" },
+		{ id = "bestCrop", name = "Best single crop" },
+		{ id = "recovered", name = "Crops won back from thieves" },
+	},
+}
+
+-- Stage 10 (SUCCESS_PLAN B2): pet merging. Levels 2-5 need 1 copy, 6-10 need 2, 11-15 need 3
+-- (29 copies in all). Copies must be the same species, Level 1, not locked, not equipped.
+-- Cost: coinsPerLevel x the new level. Each level adds levelBonus of the pet's starting value.
+Config.PetMerge = { maxLevel = 15, coinsPerLevel = 100, levelBonus = 0.04 }
+function Config.CopiesForLevel(newLevel: number): number
+	return newLevel <= 5 and 1 or (newLevel <= 10 and 2 or 3)
+end
+-- Level 15: one permanent choice of three per kind of Worker (B2 table).
+Config.PetChoices = {
+	growth = { "Crops grow 10% faster at night", "Once a day, your next planting ripens at once", "First planting after joining grows twice as fast, once a day" },
+	size = { "Colossal chance is 1.25 times higher", "Giant crops take 1 s longer to steal", "Small size never appears" },
+	yield = { "Extra-crop chance +5%", "10% chance to get the seed back", "Perfect Pulls have a 10% chance of +1 crop" },
+	mutation = { "Weather mutation chances are 1.25 times higher", "Night chance 2% becomes 3%", "One crop a day is sure to mutate" },
+	sell = { "+5% sale of mutated crops", "+5% sale of Giant and larger", "+10% on the first sale each day" },
+}
+
+-- Stage 9D (SUCCESS_PLAN A6, A7): simple stealing. ALL PLACEHOLDERS (D-093).
+Config.Steal = {
+	minLevel = 5, -- nobody below this can steal or be stolen from
+	holdSeconds = 2.5,
+	holdTolerance = 0.25, -- lag allowance on the server's hold check
+	carrySpeedRatio = 0.6, -- carrying is 30 when normal speed is 50 (COMBAT_DESIGN)
+	homeRadius = 40, -- studs from the centre of your farm that count as home
+	strikeRange = 9,
+	wardSeconds = 60,
+	wardRechargeSeconds = 120,
+	stealsBeforeProtection = 2,
+	protectionSeconds = 300,
+	sameFarmCooldown = 900, -- same thief, same farm
+	revengeSeconds = 300, -- the thief's farm is marked for the owner
+	repeatKnockdownSeconds = 600, -- A7: same attacker, same target: credit once per 10 min
+}
 
 function Config.GetCrop(id: any): CropDef?
 	if type(id) ~= "string" then
@@ -474,6 +575,9 @@ function Config.DescribeReward(reward: Reward): string
 	end
 	if reward.unlock then
 		table.insert(parts, "unlocks " .. (Config.UnlockNames[reward.unlock] or reward.unlock))
+	end
+	if reward.note then
+		table.insert(parts, reward.note)
 	end
 	return table.concat(parts, ", ")
 end

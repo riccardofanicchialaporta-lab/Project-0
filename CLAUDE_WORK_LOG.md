@@ -564,3 +564,9 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 ### 2026-12-18T12:33:11+01:00 [Europe/Rome] — CHANGE — credit-saving guide for both Claudes (session S16-stages-opus)
 - **User request:** put the credit-saving skills in GitHub, in a file the other Claude can use.
 - **Added:** docs/CREDIT_SAVING.md (one guide: ask first, read little, batch, patch-only Studio sync, saved tests, fresh sessions, settings only the user changes); linked from CLAUDE.md. Skill .claude/skills/studio-sync, tools/studio_patch.py and tools/tests/ were already pushed.
+
+### 2026-12-18T12:45:44+01:00 [Europe/Rome] — PAUSE — Stages 9C/9D/10/11 half built, handed off (session S16-stages-opus)
+- **User request:** stop to save credits; push what is done so the other Claude can continue.
+- **Written, not wired, not in Studio, not tested:** Social/Social.luau (9C), Social/FarmRoles.luau (11), Stealing/Steal.luau (9D), pet merging + Level 15 powers (10), Schema v4, Config sections. Hooks added in Economy, Crops, Pull, Pets, WorkerEffects.
+- **Studio is unchanged** (still matches commit b8e7e9f + the WorkerCompute hook tweak). The exact to-do list is at the top of docs/PROJECT_STATUS.md.
+- **Tests:** none run on this code. **ForgeGUI credits:** 0.
