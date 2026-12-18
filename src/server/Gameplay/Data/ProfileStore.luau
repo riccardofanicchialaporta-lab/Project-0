@@ -60,7 +60,13 @@ do
 	local ok, result = pcall(function()
 		return DataStoreService:GetDataStore(STORE_NAME)
 	end)
-	if ok then
+	-- Studio only: the attribute ServerStorage.UseTestStore = true forces the in-memory store,
+	-- so tests can run while Studio API access is on without touching real saves.
+	-- Live servers never read it (IsStudio is false there).
+	if RunService:IsStudio() and game:GetService("ServerStorage"):GetAttribute("UseTestStore") == true then
+		backend, usingMock = MockDataStore, true
+		Log.Warn("Data", "UseTestStore is on: using the in-memory store (nothing persists)")
+	elseif ok then
 		backend = result
 	elseif RunService:IsStudio() then
 		backend, usingMock = MockDataStore, true

@@ -581,3 +581,8 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 - **Not tested:** two players, phone, controller, the published game, the full steal flow, the 9A tutorial with the new movement.
 - **Studio:** 23/23 scripts as intended, place version 45, not published. **ForgeGUI credits:** 0.
 - **Rollback:** Avatar Settings > Movement > Legacy Humanoid; git revert this commit; Studio place version 44.
+
+### 2026-12-19T00:30:40+0100 [Europe/Rome] — START — Stages 9C–13 build (session S18-stages9-13-opus)
+- **User request:** finish what is missing in Stage 9 (9C, 9D, 9E tracking) and build Stages 10–13. Opus leads and rechecks; Fable 5.2 (high) agents write code, 2–3 at a time.
+- **Checked first:** the new movement is on (playtest: ControllerManager and AbilityManagerActor on the character, speed 50).
+- **Safety:** new Studio-only switch `ServerStorage.UseTestStore = true` forces the in-memory store, so tests never touch real saves while API access is on (ProfileStore.luau). Set in Studio now.
