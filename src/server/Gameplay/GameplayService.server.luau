@@ -13,6 +13,7 @@ local Config = require(ReplicatedStorage.Shared.Gameplay.Config)
 local Bridge = require(Gameplay.Data.PlayerDataBridge)
 local Clock = require(Gameplay.Data.Clock)
 local Net = require(Gameplay.Net)
+local Movement = require(Gameplay.Movement)
 local Progression = require(Gameplay.Progression.Progression)
 local Economy = require(Gameplay.Economy.Economy)
 local FarmPlots = require(Gameplay.Farming.FarmPlots)
@@ -29,6 +30,7 @@ local Log = require(Gameplay.Log)
 local SERVICE_PROMPT_RANGE = 12
 
 FarmPlots.BuildAllTiles()
+Movement.Start()
 
 ------------------------------------------------------------------------------------------
 -- Service prompts at the Seed Shop, the two Selling Market counters and the Farm

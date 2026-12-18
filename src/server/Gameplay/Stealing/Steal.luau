@@ -325,12 +325,13 @@ function Steal.Strike(attacker: Player): Result?
 	local c = carrying[thief] :: Carry
 	clearCarry(thief, c)
 	returnCrop(c)
-	-- a small, readable knockback
+	-- a small, readable knockback (about 10 studs). The thief's device runs their physics:
+	-- setting the velocity here does nothing with the Character Controller Library.
 	local t = root(thief)
 	if t then
 		local dir = (t.Position - a.Position) * Vector3.new(1, 0, 1)
 		if dir.Magnitude > 0.1 then
-			t.AssemblyLinearVelocity = dir.Unit * 40 + Vector3.new(0, 25, 0)
+			Net.Knockback:FireClient(thief, dir.Unit * 40 + Vector3.new(0, 25, 0))
 		end
 	end
 	-- A7: the same attacker gets credit only once in 10 minutes for the same target

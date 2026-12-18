@@ -500,6 +500,11 @@ Config.Steal = {
 	repeatKnockdownSeconds = 600, -- A7: same attacker, same target: credit once per 10 min
 }
 
+-- Character Controller Library abilities the game does not use yet (see server Movement.luau)
+Config.Movement = {
+	disabledAbilities = { "Sprinting", "Crouching" },
+}
+
 function Config.GetCrop(id: any): CropDef?
 	if type(id) ~= "string" then
 		return nil

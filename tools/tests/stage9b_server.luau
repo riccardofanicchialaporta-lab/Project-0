@@ -20,7 +20,11 @@ end
 local function item(stock, crop) for _, it in ipairs(stock.items) do if it.crop == crop then return it end end end
 local plot = p:GetAttribute("CropPlotId")
 local lot = workspace.NightgardenMap.CropFarmDistrict:FindFirstChild(string.format("CropPlot_%02d", plot))
-hook:Invoke("ResetProfile", p)
+-- SAFETY: ResetProfile only works with the in-memory test store. If it refuses, Studio is using
+-- REAL saves (API access on), so stop before changing anything.
+if hook:Invoke("ResetProfile", p) ~= true then
+	return "STOPPED: real saving is on. Turn off Studio access to API services to run this test."
+end
 data()
 hook:Invoke("TutorialSkip", p)
 -- shop stock
@@ -48,7 +52,12 @@ for _, crop in ipairs({ "Duskgrain", "Thornberry", "Stormgourd" }) do
 		check(crop .. " in stock: buy 1 works", r and r.ok, r and r.message)
 		bought[crop] = (it.left or 0) - 1
 		task.wait(0.4)
-		local over = hook:Invoke("BuySeeds", p, crop, math.min(10, (it.left or 0)))
+		if bought[crop] >= 10 then -- at most 10 per buy: bring the stock below 10 first
+			hook:Invoke("BuySeeds", p, crop, bought[crop] - 8)
+			bought[crop] = 8
+			task.wait(0.4)
+		end
+		local over = hook:Invoke("BuySeeds", p, crop, bought[crop] + 1)
 		check(crop .. ": buying more than is left refused", over and not over.ok and (over.code == "not_enough_stock" or over.code == "out_of_stock"), over and over.message)
 	else
 		check(crop .. " sold out: buy refused with restock time", r and not r.ok and r.code == "out_of_stock" and string.find(r.message, "New stock in") ~= nil, r and r.message)
@@ -58,7 +67,13 @@ end
 local before = data()
 hook:Invoke("Rejoin", p, 3)
 local after = data()
-check("rejoin keeps seeds", H:JSONEncode(before.farming.seeds) == H:JSONEncode(after.farming.seeds))
+local function seedList(d) -- sorted: JSON key order can change
+	local l = {}
+	for k, v in pairs(d.farming.seeds) do table.insert(l, k .. "=" .. v) end
+	table.sort(l)
+	return table.concat(l, ",")
+end
+check("rejoin keeps seeds", seedList(before) == seedList(after))
 local same = true
 for crop, left in pairs(bought) do
 	local it = item(hook:Invoke("ShopStock", p), crop)

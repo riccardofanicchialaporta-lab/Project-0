@@ -18,6 +18,11 @@ local function data()
 	end
 end
 local function petCount() local n = 0 for _ in pairs((data() or { pets = { owned = {} } }).pets.owned) do n += 1 end return n end
+-- SAFETY: ResetProfile only works with the in-memory test store. If it refuses, Studio is using
+-- REAL saves (API access on), so stop before changing anything.
+if hook:Invoke("ResetProfile", p) ~= true then
+	return "STOPPED: real saving is on. Turn off Studio access to API services to run this test."
+end
 local lot = workspace.NightgardenMap.CropFarmDistrict:FindFirstChild(string.format("CropPlot_%02d", p:GetAttribute("CropPlotId")))
 local plot = p:GetAttribute("CropPlotId")
 local function J(h, e, s) return table.unpack(hook:Invoke("Judge", p, h, e, s) or {}) end

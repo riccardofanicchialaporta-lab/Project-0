@@ -135,6 +135,17 @@ local function notify(text: string)
 		task.wait(0.5)
 	end
 end
+-- A hit pushes you. Only the player's own device can push its character (it runs the physics),
+-- so the server sends the push here; what the hit costs you is decided on the server.
+local KnockbackRemote = Remotes:WaitForChild("Knockback") :: RemoteEvent
+KnockbackRemote.OnClientEvent:Connect(function(velocity)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root and typeof(velocity) == "Vector3" then
+		root.AssemblyLinearVelocity = velocity
+	end
+end)
+
 NoticeRemote.OnClientEvent:Connect(function(text, kind)
 	if type(text) ~= "string" then
 		return

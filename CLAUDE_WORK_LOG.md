@@ -570,3 +570,14 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 - **Written, not wired, not in Studio, not tested:** Social/Social.luau (9C), Social/FarmRoles.luau (11), Stealing/Steal.luau (9D), pet merging + Level 15 powers (10), Schema v4, Config sections. Hooks added in Economy, Crops, Pull, Pets, WorkerEffects.
 - **Studio is unchanged** (still matches commit b8e7e9f + the WorkerCompute hook tweak). The exact to-do list is at the top of docs/PROJECT_STATUS.md.
 - **Tests:** none run on this code. **ForgeGUI credits:** 0.
+
+### 2026-12-18T23:14:34+01:00 [Europe/Rome] — COMPLETE — new Roblox movement on, steal knockback fixed (session S17-movement-opus)
+- **User request:** turn on the new movement in Avatar Settings, tick the beta, test everything, fix what breaks, update the stealing code if needed.
+- **Settings:** beta "AvatarAbilities Character Controller Library" ticked; Avatar Settings > Movement > Classic Movement saved for the experience. Studio updated itself to 0.751.0.7511598 during the restart.
+- **Measured with real keys, old -> new:** speed 50.0 -> 50.0; jump 7.3 -> 6.9 (normal 7.2); slow-down to 30 gives 30.0.
+- **Broke and fixed:** (1) Shift sprinted at 75, and at 45 while slowed: Sprint and Crouch off on every spawn (Movement.luau; checked on join and after respawn). (2) Server-set knockback pushed 0 studs: now sent to the hit player's device (Net.Knockback), 10.4 studs. Steal.luau uses it; Steal.luau itself is still not in Studio or run.
+- **Regression:** stage9b 22/25. The 3 failures were the test's fault (stock of 11 against a 10-per-buy limit, twice; JSON key order), checked by hand. The test file is fixed but not rerun. The Seed Shop opens from its real prompt. stage9a did NOT complete: its reset was refused.
+- **Mistake to know about:** Studio API access had been switched on, so stage9b ran on the user's REAL save (set Level 10 and 100,000 Coins, added seeds, skipped the tutorial). The level was below 3 before. Not undone: waiting for the user. Both server tests now stop if the store is real.
+- **Not tested:** two players, phone, controller, the published game, the full steal flow, the 9A tutorial with the new movement.
+- **Studio:** 23/23 scripts as intended, place version 45, not published. **ForgeGUI credits:** 0.
+- **Rollback:** Avatar Settings > Movement > Legacy Humanoid; git revert this commit; Studio place version 44.

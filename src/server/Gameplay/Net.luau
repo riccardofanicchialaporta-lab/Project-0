@@ -35,6 +35,7 @@ Net.OpenPanel = remote("OpenPanel")
 Net.Tutorial = remote("Tutorial") -- (state: {step, id, text, hint, target, done})
 Net.PullResult = remote("PullResult") -- ({perfect, streak, bonusCoins, tug, tugPulls})
 Net.Reveal = remote("Reveal") -- ({kind = "message", text}) to everyone
+Net.Knockback = remote("Knockback") -- (velocity: Vector3) pushes the receiving player's own character
 -- client -> server
 Net.ToggleFavorite = remote("ToggleFavorite")
 Net.ExpansionAnswer = remote("ExpansionAnswer")

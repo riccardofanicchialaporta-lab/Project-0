@@ -12,6 +12,12 @@
 | **Designed and approved, not built** | Everything else in `SUCCESS_PLAN.md`, `COMBAT_DESIGN.md`, `PET_CATALOGUE.md` (120 pets) and `TUTORIAL.md` |
 | **ForgeGUI credits spent** | 0 |
 
+**MOVEMENT (2026-12-18, session S17, D-094): the new Roblox movement is ON** (Avatar Settings > Movement > Classic Movement, the Character Controller Library). Sprint (Shift) and Crouch (Ctrl) are switched off by `server/Gameplay/Movement.luau` until Stage 12 designs them. The steal knockback now goes through `Net.Knockback`, because a push set on the server does nothing with this library. Both collaborators need File > Beta Features > "AvatarAbilities Character Controller Library" ticked in their own Studio. `StarterPlayer.LuaCharacterController` still reads Default; check the character for a `ControllerManager` instead.
+
+**REAL SAVING IS NOW ON in Studio** (data access confirmed with a harmless key). The saved server tests now stop by themselves on a real save. To run them, the user must switch Studio API access off first.
+
+**Studio now = Stage 9B + this movement change** (23 scripts, checked; place version 45, not published). For the next sync: `GameplayService`, `Net`, `Movement` and `GameplayClient` already equal the repo; `Config.luau` in Studio has the Movement block but not the 9C-11 blocks, so replace that one file whole; patch everything else with `--base b8e7e9f`.
+
 **HANDOFF (2026-12-18, session S16 stopped to save credits). Stages 9C, 9D, 10 and 11 are HALF BUILT: server code written, NOT wired up, NOT in Studio, NOT tested.**
 
 Already written (in the repo, not in Studio):
@@ -29,9 +35,9 @@ Already written (in the repo, not in Studio):
 5. **9E tracking:** AnalyticsService onboarding funnel steps for the tutorial, custom events for steals, merges, daily claims (pcall).
 6. **Decision D-093** in DECISIONS.md: all 9C/9D/10/11 numbers above are Claude's placeholders; Level 15 "growth 2" was read as "once a day, your next planting ripens at once".
 7. Sync to Studio (skill `studio-sync`), write saved tests in `tools/tests/` (claims once only incl. rejoin; merge uses up nothing when invalid; steal/return/leave never copies or loses a crop; roles revoke at once), test with 2+ players if possible.
-8. **Stage 12 needs the user first:** Roblox now recommends the Character Controller Library (user turns it on in Avatar Settings > Movement; custom dash needs a Studio beta) and the Input Action System (user sets Workspace.PlayerScriptsUseInputActionSystem). Ask the user which way before building.
+8. **Stage 12:** the Character Controller Library is on (D-094), so build the dash and dodge as its custom abilities. Still ask the user about the Input Action System (Workspace.PlayerScriptsUseInputActionSystem) before building.
 
-Also still for the user: switch on Game Settings → Security → Enable Studio Access to API Services (real saving); approve Stages 2, 8, 9, 9A, 9B and map v2.1.
+Also still for the user: approve Stages 2, 8, 9, 9A, 9B and map v2.1.
 
 How to work cheaply: skill `.claude/skills/studio-sync` (send only changes), saved tests in `tools/tests/` (`stage9a_server.luau`, `stage9b_server.luau`, `checksums.luau`).
 
