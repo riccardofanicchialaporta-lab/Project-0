@@ -36,15 +36,47 @@ Net.Tutorial = remote("Tutorial") -- (state: {step, id, text, hint, target, done
 Net.PullResult = remote("PullResult") -- ({perfect, streak, bonusCoins, tug, tugPulls})
 Net.Reveal = remote("Reveal") -- ({kind = "message", text}) to everyone
 Net.Knockback = remote("Knockback") -- (velocity: Vector3) pushes the receiving player's own character
+Net.RoleInvite = remote("RoleInvite") -- ({ id: string, from: string, role: string }) to the invited player (Stage 11)
+Net.Comeback = remote("Comeback") -- (card) the "while you were away" card, once on join (Social.ReturnCard)
+Net.Leaders = remote("Leaders") -- (Social.Tops()) on join and after every leaderboard refresh
+-- Stage 13 combat (server/Gameplay/Combat). Times are workspace:GetServerTimeNow() seconds.
+-- CombatFx (fx) to players within Config.Combat.fxRange: { kind = "windup" | "hit" | "block" | "perfect" |
+--   "guardBreak" | "knockdown" | "getup" | "petMove" | "moonbond" | "ultimate" | "miss", attacker: Instance?
+--   (a Player or a dummy Model), target: Instance?, damage: number?, position: Vector3?, finisher: boolean?,
+--   move: string?, direction: Vector3?, duration: number? }
+Net.CombatFx = remote("CombatFx")
+-- CombatState (s) to the player only, on change, at most 10 a second: { health, maxHealth, inCombat,
+--   blocking, downUntil, immuneUntil, petMoveReadyAt, breakoutReadyAt, bond (0 to 1), moonbondUntil,
+--   ultimateReady, class, pet, comboStep, stunUntil, lost }
+Net.CombatState = remote("CombatState")
 -- client -> server
 Net.ToggleFavorite = remote("ToggleFavorite")
 Net.ExpansionAnswer = remote("ExpansionAnswer")
-Net.PetAction = remote("PetAction") -- (action: "equip" | "unequip" | "lock", petId: string)
+-- (action: "equip" | "unequip" | "lock" | "merge", petId: string) or ("choose", petId, choice: 1-3)
+Net.PetAction = remote("PetAction")
 Net.PullStart = remote("PullStart") -- (plotId, tileIndex)
 Net.PullRelease = remote("PullRelease") -- (plotId, tileIndex)
 Net.TutorialAction = remote("TutorialAction") -- ("skip")
 Net.SetSetting = remote("SetSetting") -- (name: "easyPull" | "lowEffects" | "seenReveal", value: boolean) or ("plantSeed", cropId)
 Net.BuySeeds = remote("BuySeeds") -- (cropId: string, amount: number), only near the Seed Shop
+Net.Claim = remote("Claim") -- (kind: "daily" | "task" | "guide", id: string?)
+Net.RoleAction = remote("RoleAction") -- (action: "invite" | "revoke", targetUserId: number, role: string?)
+Net.RoleAnswer = remote("RoleAnswer") -- (id: string, accept: boolean)
+Net.Ward = remote("Ward") -- () raise the Ward of my farm (or the farm I manage)
+Net.Strike = remote("Strike") -- () the same as Combat("strike"): kept from Stage 9D
+-- (action: "strike" | "blockStart" | "blockEnd" | "petMove" | "moonbond" | "breakout", aim: Vector3?)
+-- Only a button press and the direction the player faces. The server decides everything else.
+Net.Combat = remote("Combat")
+
+-- Argument checks for remote handlers: a client can send anything at all.
+-- A whole number between lo and hi (rejects NaN, infinity, fractions and other types).
+function Net.IsInt(v: any, lo: number, hi: number): boolean
+	return type(v) == "number" and v == v and v >= lo and v <= hi and v == math.floor(v)
+end
+-- A string of at most maxLength bytes.
+function Net.IsText(v: any, maxLength: number): boolean
+	return type(v) == "string" and #v <= maxLength
+end
 
 -- kind "info" (default) shows a notification; "success" shows a short floating line, so
 -- routine results (planted, harvested, sold) don't stack up as notifications.

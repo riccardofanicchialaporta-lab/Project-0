@@ -49,6 +49,7 @@ local Store = {}
 Store.SessionId = HttpService:GenerateGUID(false)
 Store.KickOnLostSession = true -- the test suite turns this off so the test player stays
 Store.BeforeSave = nil :: ((Player, { [string]: any }) -> ())?
+Store.BeforeShutdown = nil :: (() -> ())? -- runs first on shutdown, before the last saves (Steal returns carried crops)
 Store.LockRetrySeconds = LOCK_RETRY_SECONDS -- shortened by tests
 
 local profiles: { [Player]: Profile } = {}
@@ -342,6 +343,9 @@ task.spawn(function()
 end)
 
 game:BindToClose(function()
+	if Store.BeforeShutdown then
+		pcall(Store.BeforeShutdown :: () -> ())
+	end
 	local pending = 0
 	for player in pairs(profiles) do
 		pending += 1

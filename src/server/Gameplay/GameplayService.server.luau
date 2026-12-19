@@ -1,5 +1,5 @@
 --!strict
--- Entry point for the gameplay stages (2–9). Wires players, prompts, remotes and the
+-- Entry point for the gameplay stages (2–13). Wires players, prompts, remotes and the
 -- 1-second tick together. Game rules live in the modules; this script only routes.
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
@@ -25,12 +25,29 @@ local ProfileStore = require(Gameplay.Data.ProfileStore)
 local Pull = require(Gameplay.Farming.Pull)
 local World = require(Gameplay.Farming.World)
 local Tutorial = require(Gameplay.Tutorial.FirstSession)
+local Social = require(Gameplay.Social.Social)
+local FarmRoles = require(Gameplay.Social.FarmRoles)
+local Steal = require(Gameplay.Stealing.Steal)
+local Combat = require(Gameplay.Combat.Combat)
+local Analytics = require(Gameplay.Analytics)
 local Log = require(Gameplay.Log)
 
 local SERVICE_PROMPT_RANGE = 12
+local CARRYING_REASON = "Take the crop home first." -- no shop and no selling while carrying a stolen crop (A6)
 
 FarmPlots.BuildAllTiles()
 Movement.Start()
+Social.GrantPet = Pets.GrantGift -- pet rewards (Field Guide); set here to avoid a require loop
+-- shutdown: carried crops go home before the last saves copy anyone's data
+ProfileStore.BeforeShutdown = Steal.ReturnAll
+-- Stage 13: one combat controller. Steal hands the Strike button and the carrier's walk speed
+-- over to it (set here to avoid a require loop). Combat.Start builds the test yard beside the
+-- Arena in its own thread and runs the one combat loop.
+Steal.CombatStrike = function(attacker: Player)
+	Combat.Act(attacker, "strike", nil)
+end
+Steal.RefreshSpeed = Combat.RefreshSpeed
+Combat.Start()
 
 ------------------------------------------------------------------------------------------
 -- Service prompts at the Seed Shop, the two Selling Market counters and the Farm
@@ -223,6 +240,11 @@ local function snapshot(player: Player): { [string]: any }?
 		seedToPlant = Economy.SeedToPlant(player),
 		tutorial = Tutorial.State(player),
 		streak = Pull.StreakOf(player),
+		-- Stages 9C, 9D and 11
+		social = Social.Snapshot(player),
+		roles = FarmRoles.Snapshot(player),
+		ward = Steal.PlotInfo(FarmPlots.PlotOf(player)),
+		carrying = Steal.IsCarrying(player),
 	}
 end
 
@@ -237,6 +259,54 @@ end
 -- Join / leave
 ------------------------------------------------------------------------------------------
 local joined: { [Player]: boolean } = {}
+
+-- The lists of who is here (Farm panel) and the friend boost depend on everyone present.
+local function markEveryoneDirty()
+	for p in pairs(joined) do
+		Net.MarkStateDirty(p)
+	end
+end
+
+local function withCommas(n: number): string
+	local text = tostring(math.floor(n))
+	while true do
+		local replaced, count = string.gsub(text, "^(%d+)(%d%d%d)", "%1,%2")
+		text = replaced
+		if count == 0 then
+			return text
+		end
+	end
+end
+
+-- The sign above a farm (A9): the owner, Farm Worth (ripe crops in the ground) and a shield
+-- while the farm cannot be stolen from. The same facts go on the lot as attributes
+-- (FarmWorth: number, Shield: boolean) for any client that wants to show them.
+local function refreshSign(player: Player)
+	local plotId = FarmPlots.PlotOf(player)
+	if not plotId then
+		return
+	end
+	local worth = Social.FarmWorth(player)
+	local shield = Steal.IsWarded(plotId) or Steal.IsProtected(plotId)
+	FarmPlots.SetSign(plotId, string.format("%s%s's Farm\nFarm Worth: %s Coins", shield and "🛡 " or "", player.DisplayName, withCommas(worth)))
+	local lot = FarmPlots.GetLot(plotId)
+	if lot then
+		if lot:GetAttribute("FarmWorth") ~= worth then
+			lot:SetAttribute("FarmWorth", worth)
+		end
+		if lot:GetAttribute("Shield") ~= shield then
+			lot:SetAttribute("Shield", shield)
+		end
+	end
+end
+
+-- Other players' clients need each player's level to know whether stealing can be offered.
+local function refreshLevel(player: Player)
+	local profile = Bridge.Get(player)
+	if profile and player:GetAttribute("Level") ~= profile.progression.level then
+		player:SetAttribute("Level", profile.progression.level)
+	end
+end
 
 -- Soft-lock guard: no seeds, nothing planted, no crops to sell and not enough Coins for a
 -- seed means the player can never farm again, so give them a few seeds (rate-limited).
@@ -278,6 +348,10 @@ local function onPlayerAdded(player: Player)
 		Bridge.Release(player)
 		return
 	end
+	-- Time away, for the "while you were away" card. Read NOW: every save stamps lastSeenAt
+	-- with the current time, and the first save can start a few lines below.
+	local lastSeenAt = profile.farming.lastSeenAt
+	local awaySeconds = (not readOnly and not isNew and lastSeenAt > 0) and math.max(0, Clock.Now() - lastSeenAt) or 0
 	Progression.OnJoin(player, isNew) -- before the first save, so the boost is saved with the seeds
 	if not readOnly then
 		if not profile.farming.starterSeedsGranted then
@@ -300,9 +374,31 @@ local function onPlayerAdded(player: Player)
 		Crops.RenderFarm(player)
 	end
 	joined[player] = true
+	Combat.Watch(player) -- Stage 13: health 110 for the session, Balanced class, no pet; sends CombatState
 	Tutorial.OnJoin(player)
 	rescueIfStuck(player)
+	-- Stages 9C-11: roles shown to every client, level and sign, friends, leaderboards
+	FarmRoles.RefreshAttributes()
+	refreshLevel(player)
+	refreshSign(player)
+	task.spawn(function()
+		-- asks Roblox who is friends with whom (slow): never on the join path itself
+		local ok, err = pcall(Social.LoadFriends, player)
+		if not ok then
+			Log.Warn("Social", "friend check failed: %s", tostring(err))
+		end
+		markEveryoneDirty() -- the friend boost of this player and of their friends changed
+	end)
+	markEveryoneDirty() -- everyone's Farm panel lists the players who are here
 	pushState(player)
+	Net.Leaders:FireClient(player, Social.Tops())
+	local returnCard: { [string]: any }? = nil
+	if awaySeconds > 0 and not Tutorial.IsActive(player) then
+		returnCard = Social.ReturnCard(player, awaySeconds)
+		if returnCard then
+			Net.Comeback:FireClient(player, returnCard)
+		end
+	end
 	-- first-time players start on their own farm, facing the ripe crop (A1)
 	if Tutorial.IsActive(player) then
 		local function place(character: Model)
@@ -329,7 +425,7 @@ local function onPlayerAdded(player: Player)
 	elseif plotId then
 		table.insert(notes, string.format("Your farm is Crop Plot %d: follow the green beam to it.", plotId))
 		local farm = Crops.FarmSummary(player)
-		if farm.ready > 0 then
+		if farm.ready > 0 and not returnCard then -- the return card already says it
 			table.insert(notes, string.format("%d crop%s grew while you were away and %s ready to harvest!", farm.ready, farm.ready == 1 and "" or "s", farm.ready == 1 and "is" or "are"))
 		end
 	else
@@ -351,16 +447,36 @@ for _, p in ipairs(Players:GetPlayers()) do
 end
 
 Players.PlayerRemoving:Connect(function(player)
+	local wasJoined = joined[player] == true
 	joined[player] = nil
+	-- Stage 9D: a crop this player carries, and any crop carried away from their farm, goes
+	-- home now, while both players' data is still open (before FarmPlots and Bridge release).
+	Steal.Forget(player)
+	Combat.Forget(player)
+	if wasJoined then
+		-- Final leaderboard scores. Publish reads the data before its first wait, so it is
+		-- started here, before the release; its own thread means it never delays the save.
+		task.spawn(function()
+			local ok, err = pcall(Social.Publish, player, true)
+			if not ok then
+				Log.Warn("leaderboard", "final publish failed: %s", tostring(err))
+			end
+		end)
+	end
 	FarmPlots.Release(player)
+	FarmRoles.Forget(player)
+	FarmRoles.RefreshAttributes() -- after the farm is released: helpers lose this farm at once
+	Social.Forget(player)
 	Expansion.Forget(player)
 	Progression.Forget(player)
 	Pets.Forget(player)
 	Pull.Forget(player)
 	Crops.Forget(player)
 	Tutorial.Forget(player)
+	Analytics.Forget(player)
 	lastRescue[player] = nil
 	Net.Forget(player)
+	markEveryoneDirty()
 	Bridge.Release(player)
 end)
 
@@ -377,6 +493,18 @@ local function report(player: Player, result: { ok: boolean, code: string, messa
 	Net.MarkStateDirty(player)
 end
 
+-- Stage 9D: the server times the steal hold itself. This only says "the hold began"; the
+-- tile comes from the prompt's own (server-made) attributes, never from the client.
+ProximityPromptService.PromptButtonHoldBegan:Connect(function(prompt: ProximityPrompt, player: Player)
+	if not joined[player] or prompt.Name ~= "StealPrompt" then
+		return
+	end
+	local tile = prompt.Parent
+	if tile and tile:IsA("BasePart") and tile:GetAttribute("TileIndex") then
+		Steal.HoldBegan(player, tile:GetAttribute("PlotId"), tile:GetAttribute("TileIndex"))
+	end
+end)
+
 ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, player: Player)
 	if not joined[player] then
 		return
@@ -385,13 +513,25 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt,
 	if tile and tile:IsA("BasePart") and tile:GetAttribute("TileIndex") then
 		local plotId, index = tile:GetAttribute("PlotId"), tile:GetAttribute("TileIndex")
 		if prompt.Name == "PlantPrompt" then
-			local seed = Economy.SeedToPlant(player)
+			-- Stage 11: a Helper plants with the OWNER's seeds, so the owner's seed choice is
+			-- used (Crops.TryPlant checks the role, the distance and the seed count).
+			local owner = type(plotId) == "number" and FarmPlots.OwnerOf(plotId) or nil
+			local seedOwner: Player = (owner and owner ~= player and FarmRoles.Can(owner, player, "plant")) and owner or player
+			local seed = Economy.SeedToPlant(seedOwner)
 			local r = seed and Crops.TryPlant(player, plotId, index, seed)
-				or { ok = false, code = "no_seeds", message = "You have no seeds. Buy some at the Seed Shop (west side of the hub plaza)." }
+				or {
+					ok = false,
+					code = "no_seeds",
+					message = seedOwner == player and "You have no seeds. Buy some at the Seed Shop (west side of the hub plaza)."
+						or (seedOwner.DisplayName .. " has no seeds to plant."),
+				}
 			report(player, r)
 			if r.ok then
-				Tutorial.OnPlanted(player)
+				Tutorial.OnPlanted(seedOwner) -- the farm's owner: their tutorial watches their farm
 			end
+		end
+		if prompt.Name == "StealPrompt" then
+			report(player, Steal.Try(player, plotId, index))
 		end
 		-- HarvestPrompt: harvesting is the Perfect Pull (PullStart / PullRelease below).
 		-- Holding it all the way to the end fires Triggered, which counts as letting go.
@@ -414,6 +554,10 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt,
 	local pad = prompt.Parent
 	if not (pad and pad:IsA("BasePart") and Net.IsNear(player, pad.Position, SERVICE_PROMPT_RANGE + 6)) then
 		Net.Tell(player, "Move closer.")
+		return
+	end
+	if (kind == "OpenShop" or kind == "SellAll" or kind == "Trader") and Steal.IsCarrying(player) then
+		Net.Tell(player, CARRYING_REASON)
 		return
 	end
 	if kind == "OpenShop" then
@@ -443,8 +587,8 @@ Net.ToggleFavorite.OnServerEvent:Connect(function(player, key)
 	end
 end)
 
-Net.PetAction.OnServerEvent:Connect(function(player, action, petId)
-	if not joined[player] then
+Net.PetAction.OnServerEvent:Connect(function(player, action, petId, choice)
+	if not joined[player] or type(action) ~= "string" then
 		return
 	end
 	local r
@@ -454,6 +598,17 @@ Net.PetAction.OnServerEvent:Connect(function(player, action, petId)
 		r = Pets.Unequip(player, petId)
 	elseif action == "lock" then
 		r = Pets.ToggleLock(player, petId)
+	elseif action == "merge" then -- Stage 10; Pets.Merge checks the pet, the copies and the Coins
+		report(player, Pets.Merge(player, petId))
+		return
+	elseif action == "choose" then
+		-- the Level 15 choice is 1, 2 or 3; a client may send the number or its text
+		local n: any = choice
+		if type(choice) == "string" then
+			n = #choice <= 2 and tonumber(choice) or nil
+		end
+		report(player, Pets.Choose(player, petId, n))
+		return
 	else
 		return
 	end
@@ -463,14 +618,19 @@ Net.PetAction.OnServerEvent:Connect(function(player, action, petId)
 end)
 
 -- Perfect Pull: the client only says when the hold started and ended; the server times it.
+-- A tile named by a client: whole numbers in range only (no NaN, infinity or fractions).
+local function tileArgsOk(plotId: any, tileIndex: any): boolean
+	return Net.IsInt(plotId, 1, 1000) and Net.IsInt(tileIndex, 1, #Config.TileLayout)
+end
+
 Net.PullStart.OnServerEvent:Connect(function(player, plotId, tileIndex)
-	if joined[player] then
+	if joined[player] and tileArgsOk(plotId, tileIndex) then
 		Pull.Start(player, plotId, tileIndex)
 	end
 end)
 
 Net.PullRelease.OnServerEvent:Connect(function(player, plotId, tileIndex)
-	if not joined[player] then
+	if not joined[player] or not tileArgsOk(plotId, tileIndex) then
 		return
 	end
 	local r = Pull.Release(player, plotId, tileIndex)
@@ -524,6 +684,10 @@ Net.BuySeeds.OnServerEvent:Connect(function(player, cropId, amount)
 	if not joined[player] then
 		return
 	end
+	if Steal.IsCarrying(player) then
+		report(player, { ok = false, code = "carrying", message = CARRYING_REASON })
+		return
+	end
 	if not nearSeedShop(player) then
 		report(player, { ok = false, code = "too_far", message = "Walk to the Seed Shop to buy seeds." })
 		return
@@ -545,10 +709,89 @@ Net.ExpansionAnswer.OnServerEvent:Connect(function(player, offerId, accept)
 end)
 
 ------------------------------------------------------------------------------------------
+-- Stages 9C, 9D, 10, 11: new client -> server remotes. Every argument is type-checked here
+-- (wrong type, NaN, infinity, long text: dropped without an answer). Each request passes
+-- exactly one Net.Allow rate limit, inside the module function it calls (calling it here as
+-- well would use up the same allowance and refuse every request). The module then checks
+-- ownership, distance and state against saved data. The client never sends an amount, a
+-- price, a reward or a user id that is trusted: only what it would like to happen.
+------------------------------------------------------------------------------------------
+Net.Claim.OnServerEvent:Connect(function(player, kind, id)
+	if not joined[player] or type(kind) ~= "string" then
+		return
+	end
+	if kind == "daily" then
+		report(player, Social.ClaimDaily(player))
+	elseif kind == "task" and Net.IsText(id, 40) then
+		report(player, Social.ClaimTask(player, id))
+	elseif kind == "guide" and Net.IsText(id, 40) then
+		report(player, Social.ClaimGuide(player, id))
+	end
+end)
+
+-- Roles on MY farm. The target is looked up among the players in this server; a user id
+-- from the client only names who to ask, it never grants anything by itself.
+Net.RoleAction.OnServerEvent:Connect(function(player, action, targetUserId, role)
+	-- Studio test players have negative ids, so the range allows them
+	if not joined[player] or type(action) ~= "string" or not Net.IsInt(targetUserId, -2 ^ 53, 2 ^ 53) then
+		return
+	end
+	if action == "invite" and Net.IsText(role, 16) then
+		report(player, FarmRoles.Invite(player, targetUserId, role))
+	elseif action == "revoke" then
+		report(player, FarmRoles.Revoke(player, targetUserId))
+	end
+end)
+
+Net.RoleAnswer.OnServerEvent:Connect(function(player, id, accept)
+	if not joined[player] or not Net.IsText(id, 12) or type(accept) ~= "boolean" then
+		return
+	end
+	report(player, FarmRoles.Answer(player, id, accept))
+end)
+
+Net.Ward.OnServerEvent:Connect(function(player)
+	if joined[player] then
+		report(player, Steal.RaiseWard(player))
+	end
+end)
+
+-- Stage 13 combat. A client sends only which button was pressed and the direction it faces.
+-- Combat.Act checks the action name, the direction (a finite Vector3 of about length 1), its
+-- own request limit, and then state, distance, angle, zone and cooldowns before anything
+-- happens. A refused or missed press gives no answer; the fight itself is told through
+-- CombatFx and CombatState.
+Net.Combat.OnServerEvent:Connect(function(player, action, aim)
+	if joined[player] and Net.IsText(action, 16) and (aim == nil or typeof(aim) == "Vector3") then
+		Combat.Act(player, action, aim)
+	end
+end)
+
+-- The Stage 9D Strike button: the same as Combat("strike").
+Net.Strike.OnServerEvent:Connect(function(player)
+	if joined[player] then
+		Combat.Act(player, "strike", nil)
+	end
+end)
+
+------------------------------------------------------------------------------------------
 -- Tick: boost countdown, growth visuals, batched state pushes.
 ------------------------------------------------------------------------------------------
+-- Runs a Stage 9C-11 step so that an error in it can never stop the tick (which would
+-- freeze growth and every screen). The warning is shown at most once every 30 seconds.
+local lastStepWarning = -math.huge
+local function safely(what: string, fn: any, ...: any)
+	local ok, err = pcall(fn, ...)
+	if not ok and os.clock() - lastStepWarning >= 30 then
+		lastStepWarning = os.clock()
+		Log.Warn("Tick", "%s failed: %s", what, tostring(err))
+	end
+end
+
 local lastTick = os.clock()
 local lastShopWindow = 0
+local lastDay = Social.Today()
+local lastNotesFlush = os.clock()
 task.spawn(function()
 	while true do
 		task.wait(1)
@@ -571,11 +814,57 @@ task.spawn(function()
 				Net.MarkStateDirty(player) -- keep the boost timer moving on screen
 			end
 		end
+		-- Stage 9D: deliveries, drops, the Ward. Stage 9C/11: signs, levels, helper notes.
+		safely("Steal.Tick", Steal.Tick)
+		for player in pairs(joined) do
+			safely("farm sign", refreshSign, player)
+			safely("level", refreshLevel, player)
+			safely("steal prompts", Steal.SyncPrompts, player)
+		end
+		if now - lastNotesFlush >= 30 then
+			lastNotesFlush = now
+			safely("FarmRoles.FlushNotes", FarmRoles.FlushNotes)
+		end
+		-- a new day: the daily gift and tasks change for everyone (screens must show it)
+		local today = Social.Today()
+		if today ~= lastDay then
+			lastDay = today
+			markEveryoneDirty()
+		end
 		for _, player in ipairs(Net.TakeDirty()) do
 			if joined[player] then
-				pushState(player)
+				safely("state push", pushState, player) -- one bad snapshot must never stop the tick
 			end
 		end
+	end
+end)
+
+------------------------------------------------------------------------------------------
+-- Leaderboards (Stage 9C). Their own slow loop: these calls wait on Roblox's data service,
+-- so they must never sit in the tick. Any failure (for example Studio without API access)
+-- only means the boards stay empty; nothing else is touched.
+------------------------------------------------------------------------------------------
+task.spawn(function()
+	local lastRefresh = -math.huge
+	while true do
+		for _, player in ipairs(Players:GetPlayers()) do
+			if joined[player] then
+				-- Publish limits itself to one send per player every Config.Leaderboards.publishSeconds
+				local ok, err = pcall(Social.Publish, player)
+				if not ok then
+					Log.Warn("leaderboard", "publish failed: %s", tostring(err))
+				end
+			end
+		end
+		if os.clock() - lastRefresh >= Config.Leaderboards.refreshSeconds then
+			lastRefresh = os.clock()
+			local ok, err = pcall(Social.RefreshTops)
+			if not ok then
+				Log.Warn("leaderboard", "refresh failed: %s", tostring(err))
+			end
+			Net.Leaders:FireAllClients(Social.Tops())
+		end
+		task.wait(30)
 	end
 end)
 
@@ -671,6 +960,8 @@ if RunService:IsStudio() then
 		elseif action == "Rejoin" then
 			-- simulate leave + rejoin with the same stored data; `a` = seconds spent offline
 			joined[player] = nil
+			Steal.Forget(player) -- carried crops go home before the data is released
+			Combat.Forget(player)
 			FarmPlots.Release(player)
 			Expansion.Forget(player)
 			Bridge.Release(player)
@@ -778,8 +1069,69 @@ if RunService:IsStudio() then
 				return true
 			end
 			return false
+		elseif action == "ClaimDaily" then
+			return Social.ClaimDaily(player)
+		elseif action == "ClaimTask" then
+			return Social.ClaimTask(player, a)
+		elseif action == "ClaimGuide" then
+			return Social.ClaimGuide(player, a)
+		elseif action == "TaskProgress" then -- (taskId, amount)
+			Social.Task(player, a, b)
+			return true
+		elseif action == "ReturnCard" then -- (seconds away)
+			return Social.ReturnCard(player, a)
+		elseif action == "Tops" then
+			return Social.Tops()
+		elseif action == "Merge" then
+			return Pets.Merge(player, a)
+		elseif action == "Choose" then
+			return Pets.Choose(player, a, b)
+		elseif action == "GivePet" then -- (species): a free Level 1 copy, for merge tests
+			return Pets.GrantGift(player, a)
+		elseif action == "RoleInvite" then -- (target Player, role)
+			return typeof(a) == "Instance" and a:IsA("Player") and FarmRoles.Invite(player, a.UserId, b) or nil
+		elseif action == "RoleAnswer" then -- (invite id, accept)
+			return FarmRoles.Answer(player, a, b)
+		elseif action == "RoleRevoke" then -- (target Player)
+			return typeof(a) == "Instance" and a:IsA("Player") and FarmRoles.Revoke(player, a.UserId) or nil
+		elseif action == "RoleOf" then -- (actor Player): the actor's role on this player's farm
+			return typeof(a) == "Instance" and a:IsA("Player") and FarmRoles.RoleOf(player, a) or nil
+		elseif action == "StealHold" then -- (plotId, tileIndex)
+			Steal.HoldBegan(player, a, b)
+			return true
+		elseif action == "StealTry" then -- (plotId, tileIndex)
+			return Steal.Try(player, a, b)
+		elseif action == "StealBlocker" then -- (plotId)
+			return type(a) == "number" and Steal.Blocker(player, FarmPlots.OwnerOf(a), a) or nil
+		elseif action == "Strike" then
+			return Steal.Strike(player)
+		elseif action == "CombatAct" then -- (action, aim): the same path as the Combat remote
+			return Combat.Act(player, a, b)
+		elseif action == "CombatState" then
+			return Combat.Debug(player)
+		elseif action == "CombatSet" then -- ("health" | "bond" | "class" | "pet" | "cooldowns", value)
+			return Combat.SetForTests(player, a, b)
+		elseif action == "CombatPick" then -- (pick): the fighter stand, without the distance check
+			Combat.Pick(player, a, nil)
+			return Combat.Debug(player)
+		elseif action == "CombatYard" then
+			return Combat.YardInfo()
+		elseif action == "Ward" then
+			return Steal.RaiseWard(player)
+		elseif action == "StealTick" then
+			Steal.Tick()
+			return true
+		elseif action == "IsCarrying" then
+			return Steal.IsCarrying(player)
+		elseif action == "PlotInfo" then
+			return Steal.PlotInfo(FarmPlots.PlotOf(player))
+		elseif action == "StealReset" then
+			Steal.ResetForTests()
+			return true
 		elseif action == "ResetProfile" then
 			joined[player] = nil
+			Steal.Forget(player)
+			Combat.Forget(player)
 			FarmPlots.Release(player)
 			Expansion.Forget(player)
 			local ok = Bridge.ResetTestProfile(player)

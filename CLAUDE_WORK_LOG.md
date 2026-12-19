@@ -586,3 +586,11 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 - **User request:** finish what is missing in Stage 9 (9C, 9D, 9E tracking) and build Stages 10–13. Opus leads and rechecks; Fable 5.2 (high) agents write code, 2–3 at a time.
 - **Checked first:** the new movement is on (playtest: ControllerManager and AbilityManagerActor on the character, speed 50).
 - **Safety:** new Studio-only switch `ServerStorage.UseTestStore = true` forces the in-memory store, so tests never touch real saves while API access is on (ProfileStore.luau). Set in Studio now.
+
+### 2026-12-19T01:40:01+0100 [Europe/Rome] — PAUSED (usage limit) — Stages 9C–13 written, NOT yet in Studio (session S18-stages9-13-opus)
+- **Written (Fable 5.2 agents, rechecked by Opus):** 9C/9D/10/11 server wiring + Analytics (9E) + client Panels; Stage 12 movement (MoveRules, Movement, MovementInput; fallback because the custom-ability API is missing in Studio 0.751); Stage 13 combat server (src/server/Gameplay/Combat/*) and client (src/client/Gameplay/Combat/*).
+- **Reviews:** independent review of 9C-11 (no crash or copy bugs; 7 fixes applied by Opus: helper tug, Manager Ward rule, safe state push, day-change refresh, carry limit 120 s, seed back at delivery, revenge mark cleared). Independent security review of movement: 10 fixes applied and retested.
+- **Tested live (Studio, one player, test store):** movement only: 30/30 + carry 6/6. Everything else: NOT run yet, NOT synced to Studio.
+- **Possibly unfinished:** the movement agent was doing a last pass (carry budget 0.4 s, Movement.Allow walk fix, Stunned refusal, DodgeCooldown) when the limit hit. Check git diff of Movement files before trusting them.
+- **Next:** sync all to Studio (whole files; base is mixed), fix compile errors, run tests (steal hold via real prompt: PromptButtonHoldBegan on server is unproven), write D-095 (combat choices list in this log's S18 notes), best-possible checklist. Combat design choices to confirm with the user: hit-back for 10 s, owner can't be hit, hub fully safe, yard loss = respawn at door full health, Grip through block.
+- **Known gap:** existing .wav sounds (click, ping, swoosh, victory) do not exist in this Studio build, so they are silent. ForgeGUI credits: 0.

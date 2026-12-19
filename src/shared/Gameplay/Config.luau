@@ -345,6 +345,7 @@ Config.RateLimits = {
 	shop = 0.5,
 	claim = 0.3,
 	roles = 0.5,
+	roleAnswer = 0.3,
 	merge = 0.5,
 	ward = 1,
 	strike = 0.35,
@@ -496,13 +497,229 @@ Config.Steal = {
 	stealsBeforeProtection = 2,
 	protectionSeconds = 300,
 	sameFarmCooldown = 900, -- same thief, same farm
+	maxCarrySeconds = 120, -- a carried crop goes home after this long (no endless limbo)
 	revengeSeconds = 300, -- the thief's farm is marked for the owner
 	repeatKnockdownSeconds = 600, -- A7: same attacker, same target: credit once per 10 min
 }
 
--- Character Controller Library abilities the game does not use yet (see server Movement.luau)
+-- Stage 12 movement (COMBAT_DESIGN 4 and 7). Normal speed stays 50 and the normal jump stays
+-- as it is (StarterPlayer). Speeds are studs per second. All placeholders (D-066).
+-- Rules: shared/Gameplay/Abilities/MoveRules. Server checks: server/Gameplay/Movement.
 Config.Movement = {
+	-- Character Controller Library abilities the game does not use (kept off on every spawn)
 	disabledAbilities = { "Sprinting", "Crouching" },
+	doubleJump = { height = 8, perAir = 1, minGap = 0.3 }, -- once per time in the air
+	-- Dodge: a burst in any direction. In the air it is the air dash / side jump (once per air time).
+	dodge = { speed = 80, seconds = 0.2, cooldown = 2.5, perAir = 1, invulnerableSeconds = 0.15 },
+	-- Slide: only while running on the ground; starts fast and eases off.
+	slide = { startSpeed = 72, endSpeed = 40, seconds = 0.7, cooldown = 2, minSpeedRatio = 0.8 },
+	-- Dash-jump: press Jump during a ground dodge or a slide for a long forward leap.
+	dashJump = { speed = 72, seconds = 0.35, chainGrace = 0.1 },
+	exitSpeed = 14, -- flat speed kept after a move when no direction is held
+	flipSeconds = 0.4, -- looks only
+	trailSeconds = 0.35, -- looks only
+	touchButtonSize = 64, -- pixels; the phone Dodge and Slide buttons
+	server = {
+		enforce = true, -- false: only log, never put a player back
+		cooldownSlack = 0.25, -- seconds forgiven for network delay
+		requestsPerSecond = 8, -- move requests above this are dropped
+		groundMemory = 0.35, -- seconds a player still counts as "on the ground" for slide and dash-jump
+		groundReach = 1.2, -- studs below the feet that still count as ground
+		speedTolerance = 1.15, -- allowed flat speed = walk speed x this
+		budgetSeconds = 1.0, -- how much allowed distance can be saved up (covers a short network stall)
+		carryBudgetSeconds = 0.4, -- the same while carrying a stolen crop: shorter, so no long jump ahead
+		extraBudget = 30, -- studs of approved moves on top of that, at most
+		extraDrain = 60, -- studs per second: unused extra drains away, so it cannot be saved up
+		allowMax = 60, -- studs the server itself may add for one knockback (Movement.Allow)
+		budgetSlack = 12, -- studs: room for one knockback and network jitter
+		anchorBudget = 0.9, -- a spot is only remembered as "fine" while this share of that distance is unused
+		movePad = 3, -- studs added to each approved move
+		riseSlack = 6, -- studs above jump + double jump before a player is put back
+		hoverSeconds = 1.5, -- after this long in the air a player must be lower than before ...
+		hoverDrop = 2, -- ... by at least this many studs
+		spawnGrace = 3, -- seconds without checks after spawning
+		teleportGrace = 1, -- and after the server itself moved the player
+	},
+}
+
+-- Stage 13 combat (COMBAT_DESIGN.md sections 3 to 7; pets: PET_CATALOGUE.md section 3).
+-- Every number of the fight lives here. Seconds, studs and health points. ALL PLACEHOLDERS (D-066).
+-- Server: server/Gameplay/Combat. The server decides every hit; the client only sends presses.
+export type CombatClass = {
+	id: string,
+	hits: { number }, -- damage of the first three hits
+	interval: number, -- seconds between hits of the combo
+	reach: number,
+	petHealth: number, -- not used yet (no rule says what hurts a pet)
+	petMoveCooldown: number?, -- Balanced: 13 s
+	dodgeCooldown: number?, -- Fast: 2.2 s (the movement system must read this)
+	blockBreakHits: number?, -- Heavy: the block breaks on the 7th hit
+	thirdHitPull: boolean?, -- Reach: the third hit pulls the target in a little
+	fourthName: string,
+}
+export type CombatPet = { id: string, name: string, role: string, rarity: string, class: string, move: string, ultimate: string, color: Color3 }
+export type CombatMove = {
+	id: string,
+	name: string,
+	kind: string, -- effect block: "hold" | "retreat"
+	windup: number,
+	range: number?,
+	coneDegrees: number?,
+	holdSeconds: number?,
+	distance: number?,
+	cloudSeconds: number?,
+	cloudRadius: number?,
+}
+export type CombatUltimate = {
+	id: string,
+	name: string,
+	kind: string, -- PET_CATALOGUE kind: "Pack" | "Wave"
+	damage: number,
+	windup: number, -- at least 0.7 s (COMBAT_DESIGN 5.3)
+	speed: number, -- studs per second of the sweep
+	distance: number,
+	lanes: { number }, -- sideways offsets of the things that run forward
+	laneHalfWidth: number,
+	jumpAvoids: boolean,
+	blockRatio: number, -- share of the damage that gets through a block (0: a block stops it)
+	knockdown: boolean,
+}
+Config.Combat = {
+	maxHealth = 110,
+	loseDownSeconds = 3, -- lying down after losing a fight in the world
+	loseHealth = 30, -- health when standing up at your own farm
+	loseSafeSeconds = 2, -- cannot be hit right after standing up at home
+	regen = { delaySeconds = 8, fractionPerSecond = 0.04, stepSeconds = 0.5 },
+	-- Pace: after a hit both fighters ease to fightSpeed; back to normal holdSeconds after the last hit.
+	pace = { fightSpeed = 34, holdSeconds = 3, easePerSecond = 45, blockSpeedRatio = 0.5 },
+	hudSeconds = 8, -- player attribute InCombat stays true this long after the last hit
+
+	firstHitWindup = 0.2, -- the first hit lands this long after pressing
+	fourthDamage = 12,
+	fourthKnockback = 14, -- studs
+	petHitDamage = 3, -- the Battle Pet's light hit on each fourth hit
+	spiritStrikeDamage = 4, -- during Moonbond, after each fourth hit
+	slam = { damage = 12, windup = 0.45, recovery = 0.3, missRecovery = 0.6 },
+	dashStrike = { damage = 10, windup = 0.2, recovery = 0.45, missRecovery = 0.5, forwardDot = 0.3 },
+	comboResetSeconds = 0.9, -- a longer pause starts the combo again at the first hit
+	finisherRecovery = 0.45, -- the attacker cannot act this long after a fourth hit
+	missRecovery = 0.4, -- the opening after hitting nothing
+	hitStunSeconds = 0.35, -- a normal hit stops the target this long (and cancels its attack)
+	getUpSeconds = 1, -- a knocked-down player gets up by themselves
+	hitDowned = false, -- a player lying down cannot be hit
+
+	block = {
+		damageRatio = 0.3,
+		breakHits = 6, -- normal hits: the block breaks on this one
+		brokenSeconds = 1,
+		countResetSeconds = 3, -- blocked hits are forgotten after this long without one
+		perfectWindow = 0.2,
+		perfectStagger = 0.6,
+		perfectRearm = 0.6, -- the block must have been down this long for a Perfect Guard (no mashing)
+		frontDegrees = 75, -- a block covers this far to each side of where the blocker faces
+	},
+	breakout = { rechargeSeconds = 20, immuneSeconds = 0.5 },
+	-- Fairness limits (COMBAT_DESIGN 4). These always apply, whoever attacks and however many.
+	fairness = {
+		maxHelplessSeconds = 2,
+		helplessGapSeconds = 0.4, -- free for less than this still counts as "in a row"
+		comboDamageCap = 45,
+		comboWindowSeconds = 1.5, -- hits closer together than this are one combo
+		releaseImmuneSeconds = 0.5,
+	},
+	-- Hit checks on the server.
+	hit = {
+		coneDegrees = 60, -- the target must be this close to the direction of the attack
+		closeRange = 3.5, -- closer than this the direction is not checked
+		aimHelpDegrees = 35, -- the client's aim is only used this far from where the server sees it face
+		lagSeconds = 0.2, -- reach is stretched by at most this much movement ...
+		lagStudsMax = 4, -- ... and never by more than this
+		verticalReach = 7,
+		slamVerticalReach = 16,
+		pushSpeed = 12, -- the small push of a normal hit (studs per second, on the hit player's device)
+		pullSpeed = 14, -- Reach class, third hit
+		pushStuds = 3,
+	},
+	knockback = { speedPerStud = 4, upSpeed = 25 }, -- 14 studs: 56 flat + 25 up (Stage 9D used 40 + 25 for about 10)
+
+	petMoveCooldown = 15,
+	moonbond = { seconds = 8, damageTakenRatio = 0.85, emptyAfterSeconds = 30, petRestSeconds = 10 },
+	-- How the Bond bar fills (1 = full). Never faster for Robux, level or rarity.
+	bond = { fourthHit = 0.2, perfectGuard = 0.15, stopThief = 0.25, petMove = 0.1, perDamageTaken = 0.003 },
+	rarityBonus = { Common = 0, Uncommon = 0.02, Rare = 0.04, Epic = 0.06, Legendary = 0.08, Mythic = 0.10 },
+
+	classOrder = { "Balanced", "Fast", "Heavy", "Reach" },
+	classes = {
+		Balanced = { id = "Balanced", hits = { 5, 5, 6 }, interval = 0.25, reach = 8, petHealth = 90, petMoveCooldown = 13, fourthName = "rising palm punch" },
+		Fast = { id = "Fast", hits = { 4, 4, 5 }, interval = 0.20, reach = 8, petHealth = 70, dodgeCooldown = 2.2, fourthName = "spinning kick" },
+		Heavy = { id = "Heavy", hits = { 6, 6, 6 }, interval = 0.30, reach = 8, petHealth = 120, blockBreakHits = 7, fourthName = "two-handed shove punch" },
+		Reach = { id = "Reach", hits = { 5, 5, 5 }, interval = 0.27, reach = 10, petHealth = 80, thirdHitPull = true, fourthName = "wide sweeping kick" },
+	} :: { [string]: CombatClass },
+	-- The two test fighters of Stage 13 (picked at the yard's fighter stand, never saved or owned).
+	petOrder = { "GravelHound", "AshCrow" },
+	pets = {
+		GravelHound = { id = "GravelHound", name = "Gravel Hound", role = "Guardian", rarity = "Common", class = "Balanced", move = "Grip", ultimate = "PackOfStone", color = Color3.fromRGB(140, 135, 125) },
+		AshCrow = { id = "AshCrow", name = "Ash Crow", role = "Raider", rarity = "Common", class = "Balanced", move = "AshStep", ultimate = "MurderOfCrows", color = Color3.fromRGB(60, 60, 75) },
+	} :: { [string]: CombatPet },
+	petMoves = {
+		Grip = { id = "Grip", name = "Grip", kind = "hold", windup = 0.3, range = 12, coneDegrees = 70, holdSeconds = 1 },
+		AshStep = { id = "AshStep", name = "Ash Step", kind = "retreat", windup = 0, distance = 16, cloudSeconds = 2.5, cloudRadius = 7 },
+	} :: { [string]: CombatMove },
+	ultimates = {
+		-- Pack: three run in side by side. Avoid: jump, or stand between two.
+		PackOfStone = { id = "PackOfStone", name = "Pack of Stone", kind = "Pack", damage = 25, windup = 0.8, speed = 50, distance = 40, lanes = { -7, 0, 7 }, laneHalfWidth = 2, jumpAvoids = true, blockRatio = 0.3, knockdown = true },
+		-- Wave: a wide wall sweeps forward. Avoid: block it.
+		MurderOfCrows = { id = "MurderOfCrows", name = "Murder of Crows", kind = "Wave", damage = 25, windup = 0.9, speed = 45, distance = 36, lanes = { 0 }, laneHalfWidth = 15, jumpAvoids = false, blockRatio = 0, knockdown = true },
+	} :: { [string]: CombatUltimate },
+	jumpClearStuds = 3, -- feet this far above the ground count as "jumped over it"
+
+	-- The chase (COMBAT_DESIGN 6.3 to 6.5).
+	chase = {
+		dropDamage = 30, -- damage since picking the crop up that makes the thief drop it
+		chaserSeconds = 10, -- someone who hit a thief can be hit for this long
+		retaliateSeconds = 10, -- someone who hit YOU can be hit back by you for this long (0: off)
+		carrierDodgeCooldown = 4, -- for the movement system (it refuses the carrier's dodge today)
+	},
+	-- Requests from one player: a small bucket, so holding or mashing a button never floods the server.
+	rate = { perSecond = 12, burst = 8, bufferSeconds = 0.3, pickSeconds = 0.4 },
+	fxRange = 120, -- CombatFx goes to players this close
+	statePushSeconds = 0.1, -- CombatState: at most 10 a second
+
+	-- Used only when the map has no zone parts to read (SafeZones_PROVISIONAL, WildsCombatBelt).
+	zones = { hubHalf = 220, wildsInner = 560, wildsOuter = 630 },
+
+	-- The test yard: one duel ground beside the Arena, built by the server when the game starts.
+	yard = {
+		modelName = "CombatTestYard",
+		arenaName = "ArenaDistrict",
+		-- ground the yard may stand on (name starts with); anything else under it counts as "in the way"
+		groundNames = { "PvPField_", "Clearing_" },
+		ignoreNames = { "GroundLabel_", "ContestedTravel_" }, -- flat markers that may be covered
+		searchRadius = 200, -- studs around the Arena that are searched
+		-- inside sizes tried in this order (x, z); the first that fits somewhere clear is used
+		sizes = { { 90, 90 }, { 80, 80 }, { 90, 60 }, { 60, 90 }, { 90, 50 }, { 50, 90 }, { 60, 60 }, { 50, 50 } },
+		-- set to { x = , z = , sizeX = , sizeZ = , entrance = "W" | "E" | "N" | "S" } to skip the search
+		fixed = nil :: { x: number, z: number, sizeX: number, sizeZ: number, entrance: string }?,
+		wallHeight = 12,
+		wallThickness = 2,
+		margin = 1,
+		entranceWidth = 14,
+		floorThickness = 0.6,
+		loseStaysInYard = true, -- losing in the yard: stand up at the yard's door with full health (training)
+		standRange = 9, -- reach of the fighter stand's prompts
+	},
+	dummies = {
+		health = 110,
+		restSeconds = 4, -- back to full health this long after the last hit
+		downSeconds = 2, -- lying down at zero health
+		thinkSeconds = 0.2,
+		list = {
+			{ id = "Stand", name = "Straw Dummy", hint = "Hit me: 4 hits" },
+			{ id = "Block", name = "Blocking Dummy", hint = "I block. Jump and hit!" },
+			{ id = "Swing", name = "Swinging Dummy", hint = "I swing slowly" },
+		},
+		swing = { everySeconds = 3, windup = 0.9, strikeDamage = 6, slamDamage = 10, reach = 9, pattern = { "strike", "slam" } },
+	},
 }
 
 function Config.GetCrop(id: any): CropDef?

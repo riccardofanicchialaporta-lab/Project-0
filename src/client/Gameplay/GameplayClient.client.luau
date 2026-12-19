@@ -3,9 +3,13 @@
 -- level/XP, Welcome Boost, next reward, Worker pets, next expansion), floating +Coins/+XP
 -- feedback with simple sounds, a beam that leads the player to their own farm, the crop
 -- inventory with favourites, the pet collection, the hatch banner, the farm expansion
--- confirmation dialog, and which planting prompts apply to this player.
+-- confirmation dialog, and which planting, pulling and stealing prompts apply to this player
+-- (own farm, farms where the player is a Helper or Manager, and farms that can be stolen from).
+-- The Stage 9C-11 panels (Daily, Field Guide, leaderboards, helpers, Ward, Strike) are in Panels.
 -- Display only: every action is decided by the server. Placeholder UI (no ForgeGUI).
--- Sized for touch (44 px buttons), keyboard (C = crops, P = pets) and gamepad (dialog focus).
+-- Sized for touch (44 px buttons), keyboard (C crops, P pets, T daily, B guide, H helpers,
+-- L leaderboards, V Ward) and gamepad (dialog focus). The device in use comes from
+-- UserInputService.PreferredInput and can change while playing.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
@@ -27,6 +31,31 @@ local PetActionRemote = Remotes:WaitForChild("PetAction") :: RemoteEvent
 local OpenPanelRemote = Remotes:WaitForChild("OpenPanel") :: RemoteEvent
 local FirstFiveMinutes = require(script.Parent:WaitForChild("FirstFiveMinutes"))
 local FarmWorld = require(script.Parent:WaitForChild("FarmWorld"))
+-- Panels is new (Stages 9C-11). If it is missing or fails to load, the rest of the HUD (the
+-- core loop) still runs: a stand-in with the same functions does nothing.
+local Panels: any = nil
+do
+	local ok, result = pcall(function(): any
+		return require(script.Parent:WaitForChild("Panels", 10) :: any)
+	end)
+	if ok and type(result) == "table" then
+		Panels = result
+	else
+		warn("[GameplayClient] Panels did not load: " .. tostring(result))
+		local function nothing() end
+		Panels = {
+			Init = nothing,
+			OnState = nothing,
+			OnInput = nothing,
+			Toggle = nothing,
+			Ward = nothing,
+			OpenChoice = nothing,
+			RolesByPlot = function(): { [number]: string }
+				return {}
+			end,
+		}
+	end
+end
 
 local BUTTON_H = 44 -- minimum touch target
 local ROW_BUTTON_H = 40
@@ -53,6 +82,25 @@ end
 
 local function corner(parent: Instance, r: number)
 	make("UICorner", { CornerRadius = UDim.new(0, r) }, parent)
+end
+
+-- The device the player is using right now: "KeyboardAndMouse", "Gamepad" or "Touch".
+-- Roblox decides it (UserInputService.PreferredInput); it changes when the player switches.
+local function preferredInput(): string
+	local ok, kind = pcall(function(): string
+		local value = (UserInputService :: any).PreferredInput
+		local kinds = (Enum :: any).PreferredInput
+		if value == kinds.Touch then
+			return "Touch"
+		elseif value == kinds.Gamepad then
+			return "Gamepad"
+		end
+		return "KeyboardAndMouse"
+	end)
+	if ok and type(kind) == "string" then
+		return kind
+	end
+	return "KeyboardAndMouse"
 end
 
 local gui = make("ScreenGui", { Name = "GameplayHUD", ResetOnSpawn = false, IgnoreGuiInset = false }, player:WaitForChild("PlayerGui"))
@@ -158,8 +206,13 @@ NoticeRemote.OnClientEvent:Connect(function(text, kind)
 end)
 
 ------------------------------------------------------------------------------------------
--- Prompts: show only the ones that apply to this player's own farm.
+-- Prompts: show only the ones that apply to this player. Plant and Pull on the player's own
+-- farm and on farms where they are a Helper or Manager (player attribute "FarmRoles"); Steal
+-- on other players' ripe crops when the steal rules allow it. This only shows and hides:
+-- the server checks every plant, pull and steal again.
 ------------------------------------------------------------------------------------------
+local myLevel = 0 -- from the latest state update; only decides whether Steal is shown
+
 local function district(): Instance?
 	local map = workspace:FindFirstChild("NightgardenMap")
 	return map and map:FindFirstChild("CropFarmDistrict")
@@ -185,25 +238,59 @@ local function refreshPrompts()
 		return
 	end
 	local myPlot = player:GetAttribute("CropPlotId")
+	local roles = Panels.RolesByPlot()
+	local steal = Config.Steal
+	local now = workspace:GetServerTimeNow()
+	local carrying = player:GetAttribute("CarryingFrom") ~= nil
 	for _, lot in ipairs(d:GetChildren()) do
-		local mine = myPlot ~= nil and lot:GetAttribute("PlotId") == myPlot
+		local plotId = lot:GetAttribute("PlotId")
+		local mine = myPlot ~= nil and plotId == myPlot
+		local role: string? = nil
+		if not mine and type(plotId) == "number" then
+			role = roles[plotId]
+		end
+		local helper = role == "Helper" or role == "Manager" -- may plant and pull here
+		-- Steal: another online player's farm where I have no role, both of us at the steal
+		-- level (player attribute "Level"), I have a farm to carry it to, my hands are free,
+		-- and the farm has no Ward up and is not protected (lot attributes "WardUntil", "Shield").
+		local canSteal = false
+		if steal and not mine and role == nil and myPlot ~= nil and not carrying and myLevel >= steal.minLevel then
+			local ownerId = lot:GetAttribute("OwnerUserId")
+			local owner: Player? = nil
+			if type(ownerId) == "number" then
+				owner = Players:GetPlayerByUserId(ownerId)
+			end
+			local wardUntil = lot:GetAttribute("WardUntil")
+			local ownerLevel = owner and owner:GetAttribute("Level")
+			canSteal = owner ~= nil
+				and owner ~= player
+				and lot:GetAttribute("Shield") ~= true
+				and not (type(wardUntil) == "number" and wardUntil > now)
+				and not (type(ownerLevel) == "number" and ownerLevel < steal.minLevel)
+		end
 		local tiles = lot:FindFirstChild("PlantingTiles")
 		if tiles then
 			for _, tile in ipairs(tiles:GetChildren()) do
 				local plant = tile:FindFirstChild("PlantPrompt") :: ProximityPrompt?
 				local harvest = tile:FindFirstChild("HarvestPrompt") :: ProximityPrompt?
+				local stealPrompt = tile:FindFirstChild("StealPrompt") :: ProximityPrompt?
 				local unlocked = tile:GetAttribute("Unlocked") == true
+				local ready = tile:GetAttribute("Ready") == true
+				-- other players can help with a Giant crop's tug once the owner starts it
+				local tug = tile:GetAttribute("Tug") == true
+				local helping = not mine and not helper and tug
 				if plant then
-					plant.Enabled = mine and unlocked and tile:GetAttribute("Occupied") ~= true
-					plant.ActionText = FarmWorld.PlantText()
+					plant.Enabled = (mine or helper) and unlocked and tile:GetAttribute("Occupied") ~= true
+					-- a helper plants the owner's seeds; the server picks which seed
+					plant.ActionText = mine and FarmWorld.PlantText() or "Plant (helping)"
 				end
 				if harvest then
-					-- other players can help with a Giant crop's tug once the owner starts it
-					local tug = tile:GetAttribute("Tug") == true
-					local helping = not mine and tug
-					harvest.Enabled = unlocked and tile:GetAttribute("Ready") == true and (mine or helping)
+					harvest.Enabled = unlocked and ready and (mine or helper or helping)
 					harvest.ActionText = helping and "Help pull!"
 						or (tug and string.format("Pull %d/%d", (tile:GetAttribute("TugCount") or 0) + 1, Config.Pull.tugPulls) or "Pull")
+				end
+				if stealPrompt then
+					stealPrompt.Enabled = canSteal and unlocked and ready and not tug
 				end
 			end
 		end
@@ -330,35 +417,48 @@ local workerLabel = line(7, 13)
 workerLabel.TextColor3 = Color3.fromRGB(255, 200, 140)
 local expansionLabel = line(8, 13)
 
-local buttonRow = make("Frame", { LayoutOrder = 2, Size = UDim2.new(1, 0, 0, BUTTON_H), BackgroundTransparency = 1 }, column)
-local keyHints = UserInputService.KeyboardEnabled
-local function hudButton(text: string, x: number, color: Color3): TextButton
+-- Menu: a grid of buttons, three in a row (Crops, Pets and the four Panels buttons), and
+-- under it the Ward button that Panels adds.
+local menu = make("Frame", { Name = "Menu", LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, column)
+make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, menu)
+local buttonRow = make("Frame", { Name = "Buttons", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, BUTTON_H), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, menu)
+make("UIGridLayout", {
+	CellSize = UDim2.new(1 / 3, -5, 0, BUTTON_H),
+	CellPadding = UDim2.new(0, 6, 0, 6),
+	FillDirectionMaxCells = 3,
+	SortOrder = Enum.SortOrder.LayoutOrder,
+}, buttonRow)
+local hudButtons = 0
+local function hudButton(text: string, color: Color3): TextButton
+	hudButtons += 1
 	local b = make("TextButton", {
-		Position = UDim2.new(x, x > 0 and 3 or 0, 0, 0),
-		Size = UDim2.new(0.5, -3, 1, 0),
+		LayoutOrder = hudButtons,
 		BackgroundColor3 = color,
 		TextColor3 = Color3.new(1, 1, 1),
 		Font = Enum.Font.GothamBold,
-		TextSize = 15,
+		TextSize = 14,
+		TextWrapped = true,
 		Text = text,
 	}, buttonRow)
 	corner(b, 8)
 	return b
 end
-local invButton = hudButton("Crops", 0, Color3.fromRGB(60, 90, 60))
-local petButton = hudButton("Pets", 0.5, Color3.fromRGB(110, 70, 120))
+local invButton = hudButton("Crops", Color3.fromRGB(60, 90, 60))
+local petButton = hudButton("Pets", Color3.fromRGB(110, 70, 120))
 
--- Side panels open to the right of the column, each with a close button.
-local function sidePanel(name: string, title: string, color: Color3): (Frame, ScrollingFrame)
+-- Side panels open to the right of the column, each with a close button. Only one is open.
+local sidePanels: { Frame } = {}
+local function sidePanel(name: string, title: string, color: Color3, height: number?): (Frame, ScrollingFrame)
 	local frame = make("Frame", {
 		Name = name,
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 312, 0.48, 0),
-		Size = UDim2.new(0, 340, 0, 300),
+		Size = UDim2.new(0, 340, 0, height or 300),
 		BackgroundColor3 = color,
 		BackgroundTransparency = 0.12,
 		Visible = false,
 	}, gui)
+	table.insert(sidePanels, frame)
 	corner(frame, 8)
 	make("TextLabel", {
 		Position = UDim2.new(0, 12, 0, 0),
@@ -384,6 +484,10 @@ local function sidePanel(name: string, title: string, color: Color3): (Frame, Sc
 	corner(close, 8)
 	close.MouseButton1Click:Connect(function()
 		frame.Visible = false
+		local selected = GuiService.SelectedObject
+		if selected and selected:IsDescendantOf(frame) then
+			GuiService.SelectedObject = nil
+		end
 	end)
 	local list = make("ScrollingFrame", {
 		Name = "List",
@@ -401,36 +505,68 @@ end
 local invPanel, invList = sidePanel("Inventory", "Your crops", Color3.fromRGB(20, 26, 34))
 local petPanel, petList = sidePanel("PetCollection", "Your pets", Color3.fromRGB(26, 20, 34))
 
-local function toggle(which: Frame, other: Frame)
-	which.Visible = not which.Visible
-	if which.Visible then
-		other.Visible = false
+-- Shows or hides one side panel and closes the others. `open` nil = switch.
+local function togglePanel(which: Frame?, open: boolean?)
+	local show = false
+	if which then
+		show = if open == nil then not which.Visible else open
+	end
+	for _, p in ipairs(sidePanels) do
+		p.Visible = p == which and show
+	end
+	if preferredInput() == "Gamepad" then
+		-- put the controller's selection on the open panel (or take it off a closed one)
+		local close: Instance? = nil
+		if which and show then
+			close = which:FindFirstChild("Close")
+		end
+		if close and close:IsA("GuiObject") then
+			GuiService.SelectedObject = close
+		else
+			local selected = GuiService.SelectedObject
+			for _, p in ipairs(sidePanels) do
+				if selected and selected:IsDescendantOf(p) then
+					GuiService.SelectedObject = nil
+				end
+			end
+		end
 	end
 end
 invButton.MouseButton1Click:Connect(function()
-	toggle(invPanel, petPanel)
+	togglePanel(invPanel)
 end)
 petButton.MouseButton1Click:Connect(function()
-	toggle(petPanel, invPanel)
+	togglePanel(petPanel)
 end)
+-- Keyboard shortcuts. None of these keys is used by movement or by the planned combat
+-- (COMBAT_DESIGN: F, Q, R, G, Ctrl, Space).
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed then
 		return
 	end
-	if input.KeyCode == Enum.KeyCode.C then
-		toggle(invPanel, petPanel)
-	elseif input.KeyCode == Enum.KeyCode.P then
-		toggle(petPanel, invPanel)
+	local key = input.KeyCode
+	if key == Enum.KeyCode.C then
+		togglePanel(invPanel)
+	elseif key == Enum.KeyCode.P then
+		togglePanel(petPanel)
+	elseif key == Enum.KeyCode.T then
+		Panels.Toggle("Daily")
+	elseif key == Enum.KeyCode.B then
+		Panels.Toggle("Guide")
+	elseif key == Enum.KeyCode.H then
+		Panels.Toggle("Farm")
+	elseif key == Enum.KeyCode.L then
+		Panels.Toggle("Top")
+	elseif key == Enum.KeyCode.V then
+		Panels.Ward()
 	end
 end)
 OpenPanelRemote.OnClientEvent:Connect(function(which)
 	if which == "Shop" then
 		FarmWorld.OpenShop()
-		petPanel.Visible = false
-		invPanel.Visible = false
+		togglePanel(nil)
 	elseif which == "Pets" then
-		petPanel.Visible = true
-		invPanel.Visible = false
+		togglePanel(petPanel, true)
 	end
 end)
 
@@ -482,15 +618,34 @@ local function note(list: ScrollingFrame, order: number, text: string, color: Co
 end
 
 ------------------------------------------------------------------------------------------
--- Pet collection (equip / unequip / lock). Rebuilt only when something it shows changes:
--- state pushes arrive every second while the Welcome Boost runs, and rebuilding each time
--- would swallow clicks on the buttons.
+-- Pet collection (equip / unequip / lock, and Stage 10: merge and the Level 15 choice).
+-- Rebuilt only when something it shows changes: state pushes arrive every second while the
+-- Welcome Boost runs, and rebuilding each time would swallow clicks on the buttons.
 ------------------------------------------------------------------------------------------
+local function plural(n: number, one: string, many: string): string
+	return n == 1 and one or many
+end
+
 local lastPetSignature = ""
 local function renderPets(s: { [string]: any })
+	local coins = s.coins or 0
 	local parts = { tostring(s.equippedCount), tostring(s.petSlots), tostring(s.maxPets) }
 	for _, p in ipairs(s.pets or {}) do
-		table.insert(parts, string.format("%s:%s:%s:%s:%s", p.id, tostring(p.level), tostring(p.locked), tostring(p.equipped), tostring(p.name)))
+		local m = type(p.merge) == "table" and p.merge or nil
+		table.insert(
+			parts,
+			string.format(
+				"%s:%s:%s:%s:%s:%s:%s",
+				p.id,
+				tostring(p.level),
+				tostring(p.locked),
+				tostring(p.equipped),
+				tostring(p.name),
+				tostring(p.choice),
+				-- merge info, and whether the Coins are enough (not the Coins themselves)
+				m and string.format("%s/%s/%s/%s/%s", tostring(m.maxed), tostring(m.need), tostring(m.have), tostring(m.cost), tostring(coins >= (tonumber(m.cost) or 0))) or "-"
+			)
+		)
 	end
 	local signature = table.concat(parts, "|")
 	if signature == lastPetSignature then
@@ -504,9 +659,21 @@ local function renderPets(s: { [string]: any })
 		note(petList, 1, string.format("No pets yet. Buy and hatch a Meadow Egg (%s Coins) at the Egg / Pet Shop, south of the plaza.", commas(Config.Eggs[Config.FirstEgg].price)), Color3.fromRGB(200, 200, 200))
 		return
 	end
+	local levelBonus = Config.PetMerge and Config.PetMerge.levelBonus or 0
+	local showedMergeTip = false
 	for i, pet in ipairs(pets) do
-		local row = make("Frame", { LayoutOrder = i, Size = UDim2.new(1, 0, 0, ROW_BUTTON_H + 4), BackgroundTransparency = 1 }, petList)
+		local level = tonumber(pet.level) or 1
+		local merge = type(pet.merge) == "table" and pet.merge or nil -- nil on an older server
+		if merge and not showedMergeTip then
+			showedMergeTip = true
+			note(petList, 1, "Two the same? Make one stronger! Merging uses up spare Level 1 copies. Locked and equipped pets are never used.", Color3.fromRGB(200, 200, 215))
+		end
+		local row = make("Frame", { LayoutOrder = i + 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, petList)
+		make("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, row)
+		local top = make("Frame", { LayoutOrder = 1, Size = UDim2.new(1, 0, 0, ROW_BUTTON_H + 4), BackgroundTransparency = 1 }, row)
 		local effectName = Config.WorkerEffectNames[pet.effect] or pet.effect
+		-- each level above 1 adds levelBonus of the starting value (same sum as the server)
+		local shownValue = pet.value * (1 + levelBonus * (level - 1))
 		make("TextLabel", {
 			Size = UDim2.new(1, -140, 1, 0),
 			BackgroundTransparency = 1,
@@ -516,24 +683,106 @@ local function renderPets(s: { [string]: any })
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextWrapped = true,
 			Text = string.format(
-				"%s%s · %s\n+%d%% %s%s",
+				"%s%s · %s · Lv %d\n+%d%% %s%s",
 				pet.equipped and "✔ " or "",
 				pet.name,
 				pet.rarity,
-				math.floor(pet.value * 100 + 0.5),
+				level,
+				math.floor(shownValue * 100 + 0.5),
 				effectName,
 				pet.crop and string.format(" · ♥ %s ×%.1f", pet.crop, Config.WorkerFavoriteMult) or ""
 			),
-		}, row)
+		}, top)
 		local id = pet.id
-		local eq = rowButton(row, pet.equipped and "Unequip" or "Equip", -136, 86, pet.equipped and Color3.fromRGB(110, 70, 60) or Color3.fromRGB(50, 120, 70))
+		local eq = rowButton(top, pet.equipped and "Unequip" or "Equip", -136, 86, pet.equipped and Color3.fromRGB(110, 70, 60) or Color3.fromRGB(50, 120, 70))
 		eq.MouseButton1Click:Connect(function()
 			PetActionRemote:FireServer(pet.equipped and "unequip" or "equip", id)
 		end)
-		local lock = rowButton(row, pet.locked and "🔒" or "🔓", -44, 42, pet.locked and Color3.fromRGB(160, 120, 30) or Color3.fromRGB(70, 70, 80))
+		local lock = rowButton(top, pet.locked and "🔒" or "🔓", -44, 42, pet.locked and Color3.fromRGB(160, 120, 30) or Color3.fromRGB(70, 70, 80))
 		lock.MouseButton1Click:Connect(function()
 			PetActionRemote:FireServer("lock", id)
 		end)
+		if merge then
+			-- Stage 10: what the next level costs and what is missing, or the Level 15 choice
+			local text: string
+			local buttonText: string? = nil
+			local buttonColor = Color3.fromRGB(80, 84, 96)
+			local onClick: (() -> ())? = nil
+			if merge.maxed then
+				local options = type(pet.choices) == "table" and pet.choices or {}
+				local chosen = tonumber(pet.choice) or 0
+				if options[chosen] then
+					text = "★ Level 15 power: " .. tostring(options[chosen])
+				elseif #options > 0 then
+					text = "Level 15! Pick its power. It stays forever."
+					buttonText = "Choose"
+					buttonColor = Color3.fromRGB(170, 125, 30)
+					onClick = function()
+						Panels.OpenChoice({ id = id, name = pet.name, choices = options })
+					end
+				else
+					text = "Level 15 (the highest level)"
+				end
+			else
+				local need, have, cost = tonumber(merge.need) or 0, tonumber(merge.have) or 0, tonumber(merge.cost) or 0
+				local missing = {}
+				if have < need then
+					table.insert(missing, string.format("%d more spare %s", need - have, plural(need - have, "copy", "copies")))
+				end
+				if coins < cost then
+					table.insert(missing, commas(cost - coins) .. " more Coins")
+				end
+				text = string.format("Level %d: %s Coins + %d spare %s (you have %d)", level + 1, commas(cost), need, plural(need, "copy", "copies"), have)
+				if #missing > 0 then
+					text ..= "\nMissing: " .. table.concat(missing, ", ")
+				end
+				buttonText = "Merge"
+				buttonColor = #missing == 0 and Color3.fromRGB(50, 120, 70) or Color3.fromRGB(80, 84, 96)
+				-- a grey Merge can still be pressed: the server then says exactly what is missing
+				onClick = function()
+					PetActionRemote:FireServer("merge", id)
+				end
+			end
+			local bottom = make("Frame", {
+				LayoutOrder = 2,
+				Size = UDim2.new(1, 0, 0, ROW_BUTTON_H + 8),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				BackgroundColor3 = Color3.fromRGB(44, 36, 58),
+				BackgroundTransparency = 0.3,
+			}, row)
+			corner(bottom, 8)
+			make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) }, bottom)
+			make("TextLabel", {
+				Size = UDim2.new(1, buttonText and -94 or -4, 0, ROW_BUTTON_H),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				BackgroundTransparency = 1,
+				TextColor3 = Color3.fromRGB(225, 220, 240),
+				Font = Enum.Font.Gotham,
+				TextSize = 13,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextWrapped = true,
+				Text = text,
+			}, bottom)
+			if buttonText then
+				local b = make("TextButton", {
+					AnchorPoint = Vector2.new(1, 0),
+					Position = UDim2.new(1, 0, 0, 0),
+					Size = UDim2.new(0, 86, 0, ROW_BUTTON_H),
+					BackgroundColor3 = buttonColor,
+					TextColor3 = Color3.new(1, 1, 1),
+					Font = Enum.Font.GothamBold,
+					TextSize = 14,
+					Text = buttonText,
+				}, bottom)
+				corner(b, 8)
+				local click = onClick
+				b.MouseButton1Click:Connect(function()
+					if click then
+						click()
+					end
+				end)
+			end
+		end
 	end
 end
 
@@ -605,6 +854,62 @@ FarmWorld.Init({
 	commas = commas,
 	tutorialActive = FirstFiveMinutes.TutorialActive,
 })
+-- If Panels fails to start, the rest of the HUD keeps working.
+do
+	local ok, err = pcall(Panels.Init, {
+		gui = gui,
+		menu = menu,
+		make = make,
+		corner = corner,
+		commas = commas,
+		floatText = floatText,
+		note = note,
+		clearList = clearList,
+		sidePanel = sidePanel,
+		togglePanel = togglePanel,
+		hudButton = hudButton,
+		preferredInput = preferredInput,
+		tutorialActive = FirstFiveMinutes.TutorialActive,
+	})
+	if not ok then
+		warn("[GameplayClient] Panels.Init failed: " .. tostring(err))
+	end
+end
+
+-- Stage 12 movement (double jump, dodge, slide, dash-jump) and Stage 13 combat (controls, HUD,
+-- effects). Both are optional: if one is missing or fails, the rest of the HUD keeps working.
+local CombatClient: any = nil
+task.spawn(function()
+	local ok, err = pcall(function()
+		local module = script.Parent:WaitForChild("MovementInput", 10)
+		if not module then
+			error("MovementInput not found")
+		end
+		local MovementInput = require(module) :: any
+		MovementInput.Start()
+	end)
+	if not ok then
+		warn("[GameplayClient] Movement did not start: " .. tostring(err))
+	end
+end)
+task.spawn(function()
+	local ok, err = pcall(function()
+		local folder = script.Parent:WaitForChild("Combat", 10)
+		local module = folder and folder:WaitForChild("CombatClient", 10)
+		if not module then
+			error("Combat/CombatClient not found")
+		end
+		CombatClient = require(module) :: any
+		CombatClient.Start({
+			preferredInput = preferredInput,
+			tutorialActive = FirstFiveMinutes.TutorialActive,
+			panels = Panels,
+		})
+	end)
+	if not ok then
+		warn("[GameplayClient] Combat did not start: " .. tostring(err))
+	end
+end)
 
 ------------------------------------------------------------------------------------------
 -- "Next step" guidance, chosen from the player's own state
@@ -680,6 +985,11 @@ local cachedExpansionPrompts: { ProximityPrompt } = {}
 -- State updates: HUD text plus floating feedback for what changed
 ------------------------------------------------------------------------------------------
 local lastState: { [string]: any }? = nil
+local function refreshMenuText(s: { [string]: any })
+	local keys = preferredInput() == "KeyboardAndMouse"
+	invButton.Text = string.format("Crops (%d)%s", sum(s.inventory, "count"), keys and " [C]" or "")
+	petButton.Text = string.format("Pets (%d)%s", #(s.pets or {}), keys and " [P]" or "")
+end
 local function feedback(prev: { [string]: any }, s: { [string]: any })
 	local dCoins = (s.coins or 0) - (prev.coins or 0)
 	local prevCrops, crops = sum(prev.inventory, "count"), sum(s.inventory, "count")
@@ -718,6 +1028,7 @@ StateRemote.OnClientEvent:Connect(function(s)
 		feedback(lastState, s)
 	end
 	lastState = s
+	myLevel = tonumber(s.level) or 0
 	FirstFiveMinutes.OnState(s)
 	FarmWorld.OnState(s)
 	goalLabel.Text = nextStep(s)
@@ -760,8 +1071,7 @@ StateRemote.OnClientEvent:Connect(function(s)
 	for _, prompt in ipairs(cachedExpansionPrompts) do
 		prompt.ObjectText = exp and string.format("Next: Level %d · %s Coins", exp.level, commas(exp.coins)) or "Fully expanded"
 	end
-	invButton.Text = string.format("Crops (%d)%s", sum(s.inventory, "count"), keyHints and " [C]" or "")
-	petButton.Text = string.format("Pets (%d)%s", #(s.pets or {}), keyHints and " [P]" or "")
+	refreshMenuText(s)
 	if FirstFiveMinutes.TutorialActive() then
 		-- one thing at a time (TUTORIAL.md section 3): only Coins, seeds and Level stay
 		for _, label in ipairs({ rewardLabel, boostLabel, workerLabel, expansionLabel }) do
@@ -773,6 +1083,27 @@ StateRemote.OnClientEvent:Connect(function(s)
 	end
 	renderInventory(s.inventory or {})
 	renderPets(s)
+	-- last, and guarded: the new snapshot keys (social, roles, ward, carrying) are optional
+	local ok, err = pcall(Panels.OnState, s)
+	if not ok then
+		warn("[GameplayClient] Panels.OnState failed: " .. tostring(err))
+	end
+end)
+
+-- The player switched device (keyboard + mouse, gamepad or touch): new key hints and layout.
+pcall(function()
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+		if lastState then
+			refreshMenuText(lastState)
+		end
+		local ok, err = pcall(Panels.OnInput)
+		if not ok then
+			warn("[GameplayClient] Panels.OnInput failed: " .. tostring(err))
+		end
+		if CombatClient then
+			pcall(CombatClient.OnInput)
+		end
+	end)
 end)
 
 ------------------------------------------------------------------------------------------
@@ -837,16 +1168,6 @@ cancelButton.MouseButton1Click:Connect(function()
 	answer(false)
 end)
 
-local function gamepadInUse(): boolean
-	local ok, isPad = pcall(function()
-		return (UserInputService :: any).PreferredInput == (Enum :: any).PreferredInput.Gamepad
-	end)
-	if ok then
-		return isPad == true
-	end
-	return UserInputService.GamepadEnabled and not UserInputService.MouseEnabled
-end
-
 OfferRemote.OnClientEvent:Connect(function(offer)
 	if type(offer) ~= "table" or type(offer.offerId) ~= "string" then
 		return
@@ -862,7 +1183,7 @@ OfferRemote.OnClientEvent:Connect(function(offer)
 		now + added
 	)
 	dialog.Visible = true
-	if gamepadInUse() then
+	if preferredInput() == "Gamepad" then
 		GuiService.SelectedObject = buyButton
 	end
 	local id = offer.offerId

@@ -1,8 +1,10 @@
 --!strict
 -- Stage 9D (SUCCESS_PLAN A6, A7): simple stealing, the Ward and protection.
 -- A thief holds Steal on another online player's ripe crop (both Level 5+), carries it home
--- slowly, and keeps it on reaching their own farm. One hit (the first Strike of the combat
--- system, COMBAT_DESIGN) makes them drop it, and it goes straight back to the owner's farm.
+-- slowly, and keeps it on reaching their own farm. Being hit makes them drop it, and it goes
+-- straight back to the owner's farm. Stage 13 (COMBAT_DESIGN 6.3): the combat controller
+-- decides every hit and tells this module through Steal.OnHit; the thief drops the crop on a
+-- fourth hit, a Slam, a guard break, losing the fight, or 30 damage since picking it up.
 -- The crop moves in single server steps with no yields: it is always in exactly one place
 -- (the owner's tile, a carrier, or a bag), so leaving, lag or spam cannot copy or lose it.
 local Players = game:GetService("Players")
@@ -19,10 +21,18 @@ local Economy = require(Gameplay.Economy.Economy)
 local Social = require(Gameplay.Social.Social)
 local FarmRoles = require(Gameplay.Social.FarmRoles)
 local WorkerEffects = require(Gameplay.Pets.WorkerEffects)
+local Analytics = require(Gameplay.Analytics)
 local Log = require(Gameplay.Log)
 
 local Steal = {}
 local S = Config.Steal
+-- Stage 13 hooks, set by GameplayService (the combat controller requires this module, so this
+-- module cannot require it back). While they are not set, the Stage 9D behaviour is used:
+-- one hit drops the crop, and this module sets the carrier's walk speed itself.
+Steal.CombatStrike = nil :: ((attacker: Player) -> ())? -- Steal.Strike is passed on to the combat controller
+Steal.RefreshSpeed = nil :: ((player: Player) -> ())? -- the combat controller owns walk speed (pace, carrying)
+local STEAL_RANGE = 14 -- studs from the crop, checked by the server (the prompt reaches 10)
+local HOLD_STALE_SECONDS = 3 -- a hold that began longer ago than needed + this doesn't count
 
 export type Result = { ok: boolean, code: string, message: string }
 local function fail(code: string, message: string): Result
@@ -41,6 +51,9 @@ type Carry = {
 	readyAt: number,
 	part: BasePart?,
 	speed: number,
+	damage: number, -- damage taken since picking the crop up (Stage 13: 30 makes them drop it)
+	startedAt: number, -- os.clock() when picked up (a carry has a time limit)
+	character: Model?, -- the body that picked the crop up: a new body drops it
 }
 local carrying: { [Player]: Carry } = {}
 local holdStart: { [Player]: { plotId: number, tile: number, t: number } } = {}
@@ -76,6 +89,18 @@ end
 
 local function flatDistance(a: Vector3, b: Vector3): number
 	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
+end
+
+-- Whole numbers in range only (rejects NaN, infinity, fractions and other types).
+local function tileOk(plotId: any, tileIndex: any): boolean
+	return type(plotId) == "number"
+		and plotId == math.floor(plotId)
+		and plotId >= 1
+		and plotId <= 1000
+		and type(tileIndex) == "number"
+		and tileIndex == math.floor(tileIndex)
+		and tileIndex >= 1
+		and tileIndex <= #Config.TileLayout
 end
 
 function Steal.IsCarrying(player: Player): boolean
@@ -116,6 +141,9 @@ function Steal.Blocker(thief: Player, owner: Player?, plotId: number): string?
 	if not FarmPlots.PlotOf(thief) then
 		return "You need your own farm to bring a crop home."
 	end
+	if not Bridge.GetWritable(thief) then
+		return "Your data isn't loaded, so you can't steal right now. Try rejoining."
+	end
 	if carrying[thief] then
 		return "You're already carrying a crop. Take it home first."
 	end
@@ -142,7 +170,10 @@ local function setCarryLook(thief: Player, c: Carry?)
 	local head = char and char:FindFirstChild("Head") :: BasePart?
 	if c then
 		thief:SetAttribute("CarryingFrom", c.owner.UserId)
-		if hum then
+		c.character = char
+		if Steal.RefreshSpeed then
+			Steal.RefreshSpeed(thief) -- Stage 13: one place sets walk speed
+		elseif hum then
 			c.speed = hum.WalkSpeed
 			hum.WalkSpeed = c.speed * S.carrySpeedRatio
 		end
@@ -175,10 +206,13 @@ local function clearCarry(thief: Player, c: Carry)
 	end
 	local char = thief.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if hum and c.speed > 0 then
+	if Steal.RefreshSpeed then
+		Steal.RefreshSpeed(thief) -- carrying[thief] is already cleared: back to the normal pace
+	elseif hum and c.speed > 0 and char == c.character then
 		hum.WalkSpeed = c.speed
 	end
 	setCarryLook(thief, nil)
+	Net.MarkStateDirty(thief) -- their screen shows "carrying"
 end
 
 -- Puts a carried crop back with its owner: on its tile as a ripe crop if the tile is free,
@@ -186,8 +220,12 @@ end
 local function returnCrop(c: Carry): boolean
 	local profile = Bridge.GetWritable(c.owner)
 	if not profile then
+		-- only when the owner's data stopped being writable after the steal (lost session):
+		-- nothing of theirs is being saved any more, so there is nowhere to put it
+		Log.Warn("steal", "could not return %s to %d: their data is not open", c.crop, c.owner.UserId)
 		return false
 	end
+	Bridge.MarkDirty(c.owner)
 	local key = tostring(c.tileIndex)
 	if not profile.farming.tiles[key] then
 		local now = Clock.Now()
@@ -208,20 +246,37 @@ local function returnCrop(c: Carry): boolean
 	return true
 end
 
+-- The carrier loses the crop and it goes straight home ("hit", "died", "left", "owner left").
+local function drop(thief: Player, c: Carry, why: string)
+	clearCarry(thief, c)
+	returnCrop(c)
+	Log.Info("steal", "%d dropped %s (%s)", thief.UserId, c.crop, why)
+	Analytics.Event(thief, "StealDropped", 1, "Reason - " .. why, "Crop - " .. c.crop)
+end
+
 ------------------------------------------------------------------------------------------
 -- Stealing
 ------------------------------------------------------------------------------------------
 -- The thief started holding Steal: remember when, and warn the owner (rate-limited).
 function Steal.HoldBegan(thief: Player, plotId: any, tileIndex: any)
-	if type(plotId) ~= "number" or type(tileIndex) ~= "number" then
+	holdStart[thief] = nil -- a new hold always starts the clock again
+	if not tileOk(plotId, tileIndex) then
 		return
 	end
 	local owner = FarmPlots.OwnerOf(plotId)
 	if Steal.Blocker(thief, owner, plotId) then
+		return -- Steal.Try gives the reason when the hold ends
+	end
+	local o = owner :: Player
+	-- the hold only counts next to a crop that is really ripe (so nobody can start the
+	-- clock from far away and then walk in)
+	local part = FarmPlots.GetTile(plotId, tileIndex)
+	local profile = Bridge.Get(o)
+	local tile = profile and profile.farming.tiles[tostring(tileIndex)]
+	if not part or not tile or Clock.Now() < tile.readyAt or not Net.IsNear(thief, part.Position, STEAL_RANGE) then
 		return
 	end
 	holdStart[thief] = { plotId = plotId, tile = tileIndex, t = os.clock() }
-	local o = owner :: Player
 	if (lastAlert[o] or 0) + 8 < os.clock() then
 		lastAlert[o] = os.clock()
 		Net.Tell(o, string.format("⚠ %s is stealing from your farm! Hit them or raise your Ward.", thief.DisplayName))
@@ -229,7 +284,7 @@ function Steal.HoldBegan(thief: Player, plotId: any, tileIndex: any)
 end
 
 function Steal.Try(thief: Player, plotId: any, tileIndex: any): Result
-	if type(plotId) ~= "number" or type(tileIndex) ~= "number" then
+	if not tileOk(plotId, tileIndex) then
 		return fail("bad_request", "That can't be stolen.")
 	end
 	if not Net.Allow(thief, "steal") then
@@ -246,7 +301,7 @@ function Steal.Try(thief: Player, plotId: any, tileIndex: any): Result
 	if not profile or not part then
 		return fail("no_tile", "That crop isn't there.")
 	end
-	if not Net.IsNear(thief, part.Position, 14) then
+	if not Net.IsNear(thief, part.Position, STEAL_RANGE) then
 		return fail("too_far", "Move closer to the crop.")
 	end
 	local key = tostring(tileIndex)
@@ -257,18 +312,20 @@ function Steal.Try(thief: Player, plotId: any, tileIndex: any): Result
 	-- the hold must really have lasted (the server times it, not the client)
 	local h = holdStart[thief]
 	holdStart[thief] = nil
-	if not h or h.plotId ~= plotId or h.tile ~= tileIndex or os.clock() - h.t < Steal.HoldSeconds(o, tile.size) - S.holdTolerance then
+	local need = Steal.HoldSeconds(o, tile.size)
+	local held = h and os.clock() - h.t or 0
+	if not h or h.plotId ~= plotId or h.tile ~= tileIndex or held < need - S.holdTolerance or held > need + HOLD_STALE_SECONDS then
 		return fail("too_fast", "Hold Steal a little longer.")
 	end
 
-	-- apply: tile -> carrier, seed back to the owner (one step, no yields)
+	-- apply: tile -> carrier (one step, no yields). The owner gets the seed back only when the
+	-- thief really gets away (Steal.Tick), so a failed steal never creates a seed.
 	local crop = Config.Crops[tile.crop]
 	local quantity = crop and crop.harvestQuantity or 1
 	if levelOf(o) * 2 < levelOf(thief) then
 		quantity = math.max(1, quantity // 2) -- stealing from someone under half your level: half
 	end
 	profile.farming.tiles[key] = nil
-	profile.farming.seeds[tile.crop] = math.min((profile.farming.seeds[tile.crop] or 0) + 1, Config.MaxSeeds)
 	Bridge.MarkDirty(o)
 	Net.MarkStateDirty(o)
 	Crops.RenderFarm(o)
@@ -284,6 +341,9 @@ function Steal.Try(thief: Player, plotId: any, tileIndex: any): Result
 		readyAt = tile.readyAt,
 		part = nil,
 		speed = 0,
+		damage = 0,
+		startedAt = os.clock(),
+		character = nil,
 	}
 	carrying[thief] = c
 	setCarryLook(thief, c)
@@ -295,18 +355,83 @@ function Steal.Try(thief: Player, plotId: any, tileIndex: any): Result
 		st.protectedUntil = os.clock() + S.protectionSeconds
 	end
 	Log.Info("steal", "%d took %s from %d", thief.UserId, tile.crop, o.UserId)
-	Net.Tell(o, string.format("%s stole your %s! Chase them: one hit sends it home. You got the seed back.", thief.DisplayName, tile.crop))
-	return { ok = true, code = "stolen", message = "Got it! Run to your own farm. Anyone who hits you makes you drop it." }
+	Net.Tell(o, string.format("%s stole your %s! Chase and hit them to send it home.", thief.DisplayName, tile.crop))
+	return { ok = true, code = "stolen", message = "Got it! Run to your own farm. If you get knocked down, you drop it." }
 end
 
--- One hit on a carrier makes them drop the crop; it returns to its owner at once.
+-- A hit made the thief drop the crop: it goes home, the attacker gets credit and everyone is
+-- told. One step, no yields. `attacker` is nil when a training dummy did it.
+local function stopThief(thief: Player, c: Carry, attacker: Player?)
+	drop(thief, c, "hit")
+	if not attacker then
+		Net.Tell(thief, "You dropped the crop. It went back to its farm.")
+		Net.Tell(c.owner, thief.DisplayName .. " dropped your crop. It is back on your farm!", "success")
+		return
+	end
+	-- A7: the same attacker gets credit only once in 10 minutes for the same target
+	local key = attacker.UserId .. ":" .. thief.UserId
+	if (knockdowns[key] or 0) <= os.clock() then
+		knockdowns[key] = os.clock() + S.repeatKnockdownSeconds
+		if game.PrivateServerId == "" then
+			Social.AddStat(attacker, "recovered", 1)
+		end
+	end
+	Net.Tell(thief, attacker.DisplayName .. " hit you! The crop went back to its farm.")
+	if attacker ~= c.owner then
+		Net.Tell(c.owner, attacker.DisplayName .. " stopped the thief. Your crop is back!", "success")
+	end
+	Net.Tell(attacker, "Hit! The crop went back to " .. c.owner.DisplayName .. "'s farm.", "success")
+	Net.MarkStateDirty(attacker)
+end
+
+-- Stage 13 chase rule (COMBAT_DESIGN 6.3), called by the combat controller for every hit
+-- that lands on a player carrying a stolen crop. The hit itself (range, damage, block,
+-- dodge) was decided there; this only decides whether the crop is dropped, and moves it.
+-- Drops on: a fourth hit, a Slam, a guard break, losing the fight, or dropDamage (30) taken
+-- since the crop was picked up. Returns true if the crop was dropped.
+export type HitInfo = { damage: number, finisher: boolean?, slam: boolean?, guardBreak: boolean?, defeated: boolean? }
+function Steal.OnHit(target: Player, attacker: Player?, info: HitInfo): boolean
+	local c = carrying[target]
+	if not c then
+		return false
+	end
+	local damage = info.damage
+	if type(damage) == "number" and damage == damage and damage > 0 then
+		c.damage += damage
+	end
+	if not (info.finisher or info.slam or info.guardBreak or info.defeated or c.damage >= Config.Combat.chase.dropDamage) then
+		return false
+	end
+	stopThief(target, c, attacker)
+	return true
+end
+
+-- Is a crop from this player's farm being carried away right now? (Stage 13: during a chase
+-- nobody may hit the owner of the stolen crop.)
+function Steal.IsRobbed(owner: Player): boolean
+	for _, c in pairs(carrying) do
+		if c.owner == owner then
+			return true
+		end
+	end
+	return false
+end
+
+-- The Strike button. Stage 13: it is the first hit of the combo, so it goes to the combat
+-- controller, which finds the target, checks the range and calls Steal.OnHit. Without the
+-- combat controller (Stage 9D), one hit on the nearest carrier makes them drop the crop.
 function Steal.Strike(attacker: Player): Result?
+	if Steal.CombatStrike then
+		Steal.CombatStrike(attacker)
+		return nil -- the fight shows what happened; a crop drop is told by stopThief
+	end
 	if not Net.Allow(attacker, "strike") then
 		return nil
 	end
 	local a = root(attacker)
-	if not a then
-		return nil
+	local attackerHum = attacker.Character and attacker.Character:FindFirstChildOfClass("Humanoid")
+	if not a or not attackerHum or attackerHum.Health <= 0 then
+		return nil -- no body, or knocked out: no hit
 	end
 	local best, bestDist = nil, S.strikeRange
 	for thief in pairs(carrying) do
@@ -323,8 +448,7 @@ function Steal.Strike(attacker: Player): Result?
 	end
 	local thief = best :: Player
 	local c = carrying[thief] :: Carry
-	clearCarry(thief, c)
-	returnCrop(c)
+	stopThief(thief, c, attacker)
 	-- a small, readable knockback (about 10 studs). The thief's device runs their physics:
 	-- setting the velocity here does nothing with the Character Controller Library.
 	local t = root(thief)
@@ -334,35 +458,34 @@ function Steal.Strike(attacker: Player): Result?
 			Net.Knockback:FireClient(thief, dir.Unit * 40 + Vector3.new(0, 25, 0))
 		end
 	end
-	-- A7: the same attacker gets credit only once in 10 minutes for the same target
-	local key = attacker.UserId .. ":" .. thief.UserId
-	if (knockdowns[key] or 0) <= os.clock() then
-		knockdowns[key] = os.clock() + S.repeatKnockdownSeconds
-		if game.PrivateServerId == "" then
-			Social.AddStat(attacker, "recovered", 1)
-		end
-	end
-	Net.Tell(thief, attacker.DisplayName .. " hit you! The crop went back to its farm.")
-	if attacker ~= c.owner then
-		Net.Tell(c.owner, attacker.DisplayName .. " stopped the thief. Your crop is back!", "success")
-	end
-	return { ok = true, code = "hit", message = "Hit! The crop went back to " .. c.owner.DisplayName .. "'s farm." }
+	return nil -- stopThief told everyone
 end
 
 function Steal.RaiseWard(actor: Player): Result
 	if not Net.Allow(actor, "ward") then
 		return fail("rate_limited", "Slow down a little.")
 	end
-	-- the actor's own farm, or the farm they manage
-	local plotId = FarmPlots.PlotOf(actor)
-	local owner: Player? = plotId and actor or nil
-	if not plotId then
-		for _, p in ipairs(Players:GetPlayers()) do
-			if p ~= actor and FarmRoles.Can(p, actor, "ward") then
-				owner, plotId = p, FarmPlots.PlotOf(p)
-				break
+	-- Which farm: a farm the actor manages AND stands on comes first, then their own farm,
+	-- then (only with no farm of their own) any farm they manage.
+	local own = FarmPlots.PlotOf(actor)
+	local plotId: number? = nil
+	local owner: Player? = nil
+	local r = root(actor)
+	for _, p in ipairs(Players:GetPlayers()) do
+		local pid = FarmPlots.PlotOf(p)
+		if p ~= actor and pid and FarmRoles.Can(p, actor, "ward") then
+			local centre = farmCenter(pid)
+			local onIt = r ~= nil and centre ~= nil and flatDistance(r.Position, centre) <= S.homeRadius + 15
+			if onIt or not own then
+				owner, plotId = p, pid
+				if onIt then
+					break
+				end
 			end
 		end
+	end
+	if not plotId and own then
+		owner, plotId = actor, own
 	end
 	if not plotId or not owner then
 		return fail("no_farm", "You don't have a farm to protect.")
@@ -389,7 +512,36 @@ function Steal.RaiseWard(actor: Player): Result
 	return { ok = true, code = "ward", message = string.format("Ward up for %d seconds. Nobody can enter your crops.", S.wardSeconds) }
 end
 
+-- Level 15 size power: this owner's Giant crops take 1 s longer to steal, so their Steal
+-- prompts must be held that much longer too (the prompt fires when its own hold time is
+-- over). Called every tick by the service; returns at once for owners without the power.
+local longHold: { [Player]: boolean } = {}
+function Steal.SyncPrompts(owner: Player)
+	local has = WorkerEffects.Perks(owner).size2 == true
+	if not has and not longHold[owner] then
+		return
+	end
+	longHold[owner] = has or nil -- one more pass after the power is gone puts the prompts back
+	local plotId = FarmPlots.PlotOf(owner)
+	local profile = Bridge.Get(owner)
+	if not plotId or not profile then
+		return
+	end
+	for index = 1, #Config.TileLayout do
+		local part = FarmPlots.GetTile(plotId, index)
+		local prompt = part and part:FindFirstChild("StealPrompt")
+		if prompt and prompt:IsA("ProximityPrompt") then
+			local tile = profile.farming.tiles[tostring(index)]
+			local want = tile and Steal.HoldSeconds(owner, tile.size) or S.holdSeconds
+			if math.abs(prompt.HoldDuration - want) > 0.01 then
+				prompt.HoldDuration = want
+			end
+		end
+	end
+end
+
 -- Every tick: deliveries, Ward pushback, and the Ward dome.
+local lastSweep = 0
 function Steal.Tick()
 	local now = os.clock()
 	for thief, c in pairs(carrying) do
@@ -397,18 +549,50 @@ function Steal.Tick()
 		local centre = home and farmCenter(home)
 		local r = root(thief)
 		local hum = thief.Character and thief.Character:FindFirstChildOfClass("Humanoid")
-		if not r or not hum or hum.Health <= 0 then
-			clearCarry(thief, c) -- died or lost the character: the crop goes home
-			returnCrop(c)
+		if r and hum and hum.Health > 0 and thief.Character == c.character and now - c.startedAt > S.maxCarrySeconds then
+			drop(thief, c, "too slow") -- a carry can't last forever: the crop goes home
+			Net.Tell(thief, "Too slow! The crop went back to its farm.")
+			Net.Tell(c.owner, "The thief was too slow. Your crop is back on your farm!", "success")
+		elseif not r or not hum or hum.Health <= 0 or thief.Character ~= c.character then
+			drop(thief, c, "died") -- died, respawned or lost the character: the crop goes home
+			Net.Tell(thief, "You dropped the crop. It went back to its farm.")
+			Net.Tell(c.owner, thief.DisplayName .. " dropped your crop. It is back on your farm!", "success")
 		elseif centre and flatDistance(r.Position, centre) <= S.homeRadius then
 			clearCarry(thief, c)
-			Economy.AddCrop(thief, c.crop, c.size, c.mutation, c.quantity)
-			Social.AddStat(thief, "stolen", 1)
-			Net.Tell(thief, string.format("You got away with %d %s!", c.quantity, c.crop), "success")
-			Net.Tell(c.owner, string.format("%s got away with your %s. Their farm is marked for 5 minutes: steal it back!", thief.DisplayName, c.crop))
-			c.owner:SetAttribute("RevengePlot", home)
-			c.owner:SetAttribute("RevengeUntil", workspace:GetServerTimeNow() + S.revengeSeconds)
-			Log.Info("steal", "%d delivered %s", thief.UserId, c.crop)
+			if Economy.AddCrop(thief, c.crop, c.size, c.mutation, c.quantity) then
+				Social.AddStat(thief, "stolen", 1)
+				-- A6: the robbed owner gets the seed back
+				local ownerProfile = Bridge.GetWritable(c.owner)
+				if ownerProfile then
+					ownerProfile.farming.seeds[c.crop] = math.min((ownerProfile.farming.seeds[c.crop] or 0) + 1, Config.MaxSeeds)
+					Bridge.MarkDirty(c.owner)
+					Net.MarkStateDirty(c.owner)
+				end
+				Net.Tell(thief, string.format("You got away with %d %s!", c.quantity, c.crop), "success")
+				Net.Tell(c.owner, string.format("%s got away with your %s. Their farm is marked for 5 minutes: steal it back! You got the seed back.", thief.DisplayName, c.crop))
+				c.owner:SetAttribute("RevengePlot", home)
+				c.owner:SetAttribute("RevengeUntil", workspace:GetServerTimeNow() + S.revengeSeconds)
+				Log.Info("steal", "%d delivered %s", thief.UserId, c.crop)
+				Analytics.Event(thief, "StealDelivered", 1, "Crop - " .. c.crop, "Size - " .. c.size)
+			else
+				-- the thief's data can't be changed any more: the crop is never lost, it goes home
+				returnCrop(c)
+				Net.Tell(thief, "Your data isn't loaded, so the crop went back to its farm.")
+			end
+		end
+	end
+	-- forget cooldowns that have run out, so these lists never grow without end
+	if now - lastSweep >= 120 then
+		lastSweep = now
+		for key, untilTime in pairs(pairCooldown) do
+			if untilTime <= now then
+				pairCooldown[key] = nil
+			end
+		end
+		for key, untilTime in pairs(knockdowns) do
+			if untilTime <= now then
+				knockdowns[key] = nil
+			end
 		end
 	end
 	for plotId, st in pairs(plots) do
@@ -472,26 +656,44 @@ end
 function Steal.Forget(player: Player)
 	local c = carrying[player]
 	if c then
-		clearCarry(player, c)
-		returnCrop(c)
+		drop(player, c, "left")
+		Net.Tell(c.owner, player.DisplayName .. " left the game. Your crop is back on your farm!", "success")
 	end
 	for thief, carried in pairs(carrying) do
 		if carried.owner == player then
-			clearCarry(thief, carried)
-			returnCrop(carried)
+			drop(thief, carried, "owner left")
 			Net.Tell(thief, player.DisplayName .. " left, so the crop went back.")
 		end
 	end
 	holdStart[player] = nil
 	lastAlert[player] = nil
+	longHold[player] = nil
 	local plotId = FarmPlots.PlotOf(player)
 	if plotId then
+		-- a revenge mark pointing at this farm would point at its next owner: clear it
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p:GetAttribute("RevengePlot") == plotId then
+				p:SetAttribute("RevengePlot", nil)
+				p:SetAttribute("RevengeUntil", nil)
+			end
+		end
 		plots[plotId] = nil
 		local lot = FarmPlots.GetLot(plotId)
-		local dome = lot and lot:FindFirstChild("WardDome")
-		if dome then
-			dome:Destroy()
+		if lot then
+			lot:SetAttribute("WardUntil", nil)
+			local dome = lot:FindFirstChild("WardDome")
+			if dome then
+				dome:Destroy()
+			end
 		end
+	end
+end
+
+-- Server shutdown: every crop in someone's hands goes home, so it is in its owner's data
+-- when the last save is made.
+function Steal.ReturnAll()
+	for thief, c in pairs(carrying) do
+		drop(thief, c, "shutdown")
 	end
 end
 

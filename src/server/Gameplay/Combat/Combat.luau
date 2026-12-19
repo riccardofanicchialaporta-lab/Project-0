@@ -1,0 +1,1587 @@
+--!strict
+-- Stage 13: the one combat controller (COMBAT_DESIGN.md sections 3 to 7 and 9). It runs every
+-- fight outside the hub: chases, the Wilds and the test yard. Duels and the Arena will add
+-- their own rules around it later; the fighting itself stays here.
+--
+-- The server decides everything: who can be hit, whether a hit lands, damage, cooldowns, the
+-- Bond bar, knockdowns and who lost. A device only sends button presses (remote "Combat") and
+-- where it faces. A hit lands `windup` seconds after the press, and range is checked then.
+--
+-- Fairness limits (COMBAT_DESIGN 4), each in one place:
+--   helpless at most 2 s in a row      helpless()
+--   one combo at most 45 damage        takeDamage() + release()
+--   up again after 1 s                 knockDown() + getUp()
+--   Perfect Guard, block, guard break  Combat.DealHit()
+--   no hit during a dodge              Combat.DealHit() (Movement.IsInvulnerable)
+--   Breakout                           tryBreakout()
+--
+-- A fighter is a player or a training dummy; both use the same code. Health is kept here for
+-- the session (it is not saved: a player who rejoins starts at full health).
+-- Timers: one Heartbeat runs everything (a short list of due times, and a step 10 times a second).
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local StarterPlayer = game:GetService("StarterPlayer")
+
+local Gameplay = script:FindFirstAncestor("Gameplay") :: Instance
+local Config = require(ReplicatedStorage.Shared.Gameplay.Config)
+local Net = require(Gameplay.Net)
+local Movement = require(Gameplay.Movement)
+local FarmPlots = require(Gameplay.Farming.FarmPlots)
+local Steal = require(Gameplay.Stealing.Steal)
+local Log = require(Gameplay.Log)
+local Zones = require(script.Parent.Zones)
+local TestYard = require(script.Parent.TestYard)
+local Dummies = require(script.Parent.Dummies)
+local BattlePet = require(script.Parent.BattlePet)
+local PetMoves = require(script.Parent.PetMoves)
+
+local Combat = {}
+
+local C = Config.Combat
+local F = C.fairness
+local B = C.block
+local STEP_SECONDS = 0.1
+local QUEUE_SECONDS = 0.5 -- a buffered press older than this is forgotten
+local ACTIONS: { [string]: boolean } = { strike = true, blockStart = true, blockEnd = true, petMove = true, moonbond = true, breakout = true }
+
+type Attack = {
+	kind: string, -- "strike" | "finisher" | "slam" | "dash"
+	step: number, -- which hit of the combo this is (1 to 4)
+	damage: number,
+	dir: Vector3,
+	windup: number,
+	reach: number?, -- dummies; players use their class
+}
+
+export type Fighter = {
+	inst: Instance, -- the Player, or the dummy's Model (what CombatFx names)
+	player: Player?,
+	dummy: any?, -- Dummies.Dummy
+	class: string,
+	pet: string?,
+	health: number,
+	maxHealth: number,
+	baseSpeed: number,
+	lastFightAt: number, -- last hit given or taken (pace, InCombat, Bond bar)
+	regenAt: number,
+	-- attacking
+	comboStep: number, -- hits already thrown in this combo (0 to 3)
+	fourthShownUntil: number, -- the fourth hit just landed: CombatState shows 4 until the combo is over
+	comboAt: number,
+	busyUntil: number,
+	pending: Attack?,
+	queuedAt: number, -- a Strike pressed a moment too early (0: none)
+	queuedAim: Vector3?,
+	-- defending
+	wantBlock: boolean, -- the Block button is held
+	blocking: boolean,
+	blockEndedAt: number,
+	perfectUntil: number,
+	blockHits: number,
+	blockHitAt: number,
+	-- helpless states
+	stunUntil: number,
+	down: boolean,
+	downUntil: number,
+	immuneUntil: number,
+	helplessSince: number,
+	helplessUntil: number,
+	longestHelpless: number, -- measured, for the Stage 13 test
+	chainDamage: number,
+	chainAt: number,
+	lostUntil: number, -- above 0 while lying down after losing
+	-- pet and bond
+	petMoveReadyAt: number,
+	breakoutReadyAt: number,
+	bond: number,
+	moonbondUntil: number,
+	ultimateReady: boolean,
+	-- who can be hit
+	chaserUntil: number,
+	struck: { [any]: number }, -- fighters I hit, and when (they may hit back)
+	target: any?, -- the fighter I fought last (the pet stands beside them)
+	targetAt: number,
+	-- bookkeeping
+	tokens: number,
+	tokenAt: number,
+	pickAt: number,
+	dirty: boolean,
+	pushedAt: number,
+	pushedHealth: number,
+	character: Model?,
+	conn: RBXScriptConnection?,
+}
+
+local fighters: { [any]: Fighter } = {} -- key: the Player, or the dummy's Model
+local timers: { { at: number, fn: () -> () } } = {}
+local yard: TestYard.Info? = nil
+local started = false
+local lastTimerWarning = -math.huge
+
+local resolveAttack: (f: Fighter, attack: Attack) -> ()
+local settle: (f: Fighter, now: number) -> ()
+local getUp: (f: Fighter, breakout: boolean) -> ()
+local lose: (f: Fighter, attacker: Fighter?, now: number) -> ()
+local refresh: (f: Fighter) -> ()
+
+------------------------------------------------------------------------------------------
+-- Small helpers
+------------------------------------------------------------------------------------------
+local function after(delay: number, fn: () -> ())
+	table.insert(timers, { at = os.clock() + math.max(delay, 0), fn = fn })
+end
+
+-- os.clock() time -> the clock every device shares (0 stays 0: "not set").
+local function shared(t: number): number
+	if t <= 0 then
+		return 0
+	end
+	return workspace:GetServerTimeNow() + (t - os.clock())
+end
+
+local function flat(v: Vector3): Vector3
+	return Vector3.new(v.X, 0, v.Z)
+end
+
+local function unitFlat(v: Vector3, fallback: Vector3): Vector3
+	local f = Vector3.new(v.X, 0, v.Z)
+	if f.Magnitude > 0.05 then
+		return f.Unit
+	end
+	return fallback
+end
+
+local function round1(n: number): number
+	return math.floor(n * 10 + 0.5) / 10
+end
+
+local function rootOf(f: Fighter): BasePart?
+	local player = f.player
+	if player then
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			return root
+		end
+		return nil
+	end
+	local d = f.dummy
+	if d and d.root.Parent then
+		return d.root
+	end
+	return nil
+end
+
+local function humanoidOf(f: Fighter): Humanoid?
+	local player = f.player
+	local character = player and player.Character
+	return character and character:FindFirstChildOfClass("Humanoid") or nil
+end
+
+local function carrying(f: Fighter): boolean
+	local player = f.player
+	return player ~= nil and Steal.IsCarrying(player)
+end
+
+-- Able to start something: standing, not stunned, not beaten.
+local function ready(f: Fighter, now: number): boolean
+	if f.lostUntil > 0 or f.down or now < f.stunUntil then
+		return false
+	end
+	local player = f.player
+	if player then
+		local hum = humanoidOf(f)
+		if not hum or hum.Health <= 0 then
+			return false
+		end
+	end
+	return rootOf(f) ~= nil
+end
+
+local function rarityBonus(f: Fighter): number
+	local pet = f.pet and C.pets[f.pet]
+	return pet and (C.rarityBonus :: any)[pet.rarity] or 0
+end
+
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+rayParams.RespectCanCollide = true
+
+-- Are the fighter's feet more than `clear` studs above the ground? (Slam; jumping over a Pack)
+local function airborne(f: Fighter, clear: number): boolean
+	local player = f.player
+	local root = rootOf(f)
+	if not player or not root then
+		return false
+	end
+	local hum = humanoidOf(f)
+	local standing = root.Size.Y / 2 + (hum and hum.HipHeight or 2)
+	rayParams.FilterDescendantsInstances = { player.Character :: Instance }
+	return workspace:Raycast(root.Position, Vector3.new(0, -(standing + clear), 0), rayParams) == nil
+end
+
+-- Is the fighter in the short forward burst of a dodge right now? (Dash Strike)
+local function dashing(player: Player, root: BasePart, look: Vector3): boolean
+	local untilTime = player:GetAttribute("InvulnerableUntil")
+	if type(untilTime) ~= "number" then
+		return false
+	end
+	local dodge = Config.Movement.dodge
+	local since = workspace:GetServerTimeNow() - (untilTime - dodge.invulnerableSeconds)
+	if since < 0 or since > dodge.seconds + C.hit.lagSeconds then
+		return false
+	end
+	local v = flat(root.AssemblyLinearVelocity)
+	return v.Magnitude > 1 and v.Unit:Dot(look) >= C.dashStrike.forwardDot
+end
+
+local function sendFx(fx: { [string]: any })
+	local pos: Vector3? = fx.position
+	local range = C.fxRange
+	for _, p in ipairs(Players:GetPlayers()) do
+		local character = p.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if not pos or (root and root:IsA("BasePart") and (root.Position - pos).Magnitude <= range) then
+			Net.CombatFx:FireClient(p, fx)
+		end
+	end
+end
+
+local function setAttribute(inst: Instance, name: string, value: any)
+	if inst:GetAttribute(name) ~= value then
+		inst:SetAttribute(name, value)
+	end
+end
+
+local function syncAttributes(f: Fighter, now: number)
+	local inst = f.inst
+	setAttribute(inst, "Health", math.ceil(f.health))
+	setAttribute(inst, "MaxHealth", f.maxHealth)
+	setAttribute(inst, "InCombat", now - f.lastFightAt < C.hudSeconds)
+	setAttribute(inst, "CombatClass", f.class)
+	setAttribute(inst, "BattlePet", f.pet)
+	setAttribute(inst, "Downed", f.down or f.lostUntil > 0)
+	setAttribute(inst, "Blocking", f.blocking)
+	setAttribute(inst, "Stunned", now < f.stunUntil)
+	local player = f.player
+	if player then
+		local root = rootOf(f)
+		local zone = root and Zones.Of(root.Position) or ""
+		setAttribute(inst, "CombatZone", if zone == "yard" or zone == "wilds" then zone else nil)
+		local cls = C.classes[f.class]
+		setAttribute(inst, "DodgeCooldown", cls.dodgeCooldown or Config.Movement.dodge.cooldown)
+	elseif f.dummy then
+		Dummies.Show(f.dummy, f, now)
+	end
+end
+
+local function stateOf(f: Fighter, now: number): { [string]: any }
+	return {
+		health = f.health,
+		maxHealth = f.maxHealth,
+		inCombat = now - f.lastFightAt < C.hudSeconds,
+		blocking = f.blocking,
+		downUntil = if f.lostUntil > 0 then shared(f.lostUntil) elseif f.down then shared(f.downUntil) else 0,
+		immuneUntil = if f.immuneUntil > now then shared(f.immuneUntil) else 0,
+		petMoveReadyAt = shared(f.petMoveReadyAt),
+		breakoutReadyAt = shared(f.breakoutReadyAt),
+		bond = f.bond,
+		moonbondUntil = if f.moonbondUntil > now then shared(f.moonbondUntil) else 0,
+		ultimateReady = f.ultimateReady and f.moonbondUntil > now,
+		class = f.class,
+		pet = f.pet or "",
+		comboStep = if now < f.fourthShownUntil then 4 else f.comboStep, -- hits done in this combo (0 to 4)
+		-- more than the contract asks for; a client may ignore these
+		stunUntil = if f.stunUntil > now then shared(f.stunUntil) else 0,
+		lost = f.lostUntil > 0,
+	}
+end
+
+local function pushState(f: Fighter, now: number)
+	local player = f.player
+	if player then
+		f.dirty = false
+		f.pushedAt = now
+		f.pushedHealth = f.health
+		Net.CombatState:FireClient(player, stateOf(f, now))
+	end
+end
+
+------------------------------------------------------------------------------------------
+-- Walk speed. This module is the only one that sets it: pace after a hit, carrying a stolen
+-- crop (Steal asks through Combat.RefreshSpeed), blocking, and standing still while helpless.
+------------------------------------------------------------------------------------------
+local function wantedSpeed(f: Fighter, now: number): number
+	if f.lostUntil > 0 or f.down or now < f.stunUntil then
+		return 0
+	end
+	local speed = f.baseSpeed
+	if now - f.lastFightAt < C.pace.holdSeconds then
+		speed = math.min(speed, C.pace.fightSpeed)
+	end
+	if carrying(f) then
+		speed = math.min(speed, f.baseSpeed * Config.Steal.carrySpeedRatio)
+	end
+	if f.blocking then
+		speed *= C.pace.blockSpeedRatio
+	end
+	return speed
+end
+
+local function applySpeed(f: Fighter, now: number, easeSeconds: number)
+	local hum = humanoidOf(f)
+	if not hum then
+		return
+	end
+	local want = wantedSpeed(f, now)
+	local have = hum.WalkSpeed
+	if have == want then
+		return
+	end
+	-- ease between walking speeds; stopping and starting again are at once
+	if easeSeconds > 0 and want > 0 and have > 0 then
+		local step = C.pace.easePerSecond * easeSeconds
+		want = have + math.clamp(want - have, -step, step)
+	end
+	hum.WalkSpeed = want
+end
+
+function Combat.RefreshSpeed(player: Player)
+	local f = fighters[player]
+	if f then
+		applySpeed(f, os.clock(), 0)
+	end
+end
+
+------------------------------------------------------------------------------------------
+-- Who can be hit (COMBAT_DESIGN 6.5 and the Stage 13 contract)
+------------------------------------------------------------------------------------------
+local function canHit(a: Fighter, t: Fighter, now: number): boolean
+	if a == t or t.lostUntil > 0 then
+		return false
+	end
+	local aRoot, tRoot = rootOf(a), rootOf(t)
+	if not aRoot or not tRoot then
+		return false
+	end
+	local aPos, tPos = aRoot.Position, tRoot.Position
+	local aYard, tYard = Zones.InYard(aPos), Zones.InYard(tPos)
+	local aPlayer, tPlayer = a.player, t.player
+	if tPlayer then
+		local hum = humanoidOf(t)
+		if not hum or hum.Health <= 0 then
+			return false
+		end
+	end
+	if not aPlayer or not tPlayer then
+		return aYard and tYard -- dummies stand in the yard: hits to and from them stay inside it
+	end
+	if aYard or tYard then
+		return aYard and tYard -- a hit never crosses the yard wall
+	end
+	if Zones.IsSafe(aPos) or Zones.IsSafe(tPos) then
+		return false -- the hub is always safe
+	end
+	if Steal.IsCarrying(tPlayer) then
+		return true -- a thief can be hit by anyone
+	end
+	-- During a chase nobody may hit the owner of the stolen crop. To keep that fair, the
+	-- owner may only hit the people carrying a crop while it lasts.
+	if Steal.IsRobbed(tPlayer) or Steal.IsRobbed(aPlayer) then
+		return false
+	end
+	if Zones.InWilds(aPos) and Zones.InWilds(tPos) then
+		return true
+	end
+	if now < t.chaserUntil then
+		return true -- they hit a thief in the last few seconds
+	end
+	local hitMe = t.struck[a]
+	return hitMe ~= nil and now - hitMe < C.chase.retaliateSeconds -- they hit me: I may hit back
+end
+
+------------------------------------------------------------------------------------------
+-- Fairness: helpless time and combo damage
+------------------------------------------------------------------------------------------
+-- Makes `f` helpless for up to `seconds`, never past the 2-second limit. Returns when it ends.
+-- When the limit is reached, the fighter is free at that moment and cannot be hit for a bit.
+local function helpless(f: Fighter, seconds: number, now: number): number
+	if now - f.helplessUntil > F.helplessGapSeconds then
+		f.helplessSince = now -- they were free long enough: a new count starts
+	end
+	local limit = f.helplessSince + F.maxHelplessSeconds
+	local untilTime = math.min(now + seconds, limit)
+	if now + seconds >= limit then
+		f.immuneUntil = math.max(f.immuneUntil, limit + F.releaseImmuneSeconds)
+	end
+	if untilTime > f.helplessUntil then
+		f.helplessUntil = untilTime
+	end
+	f.longestHelpless = math.max(f.longestHelpless, f.helplessUntil - f.helplessSince)
+	return untilTime
+end
+
+-- Takes health, never more than the combo limit allows. Returns what was really taken and
+-- whether the limit was reached (the target must then be released).
+local function takeDamage(target: Fighter, amount: number, now: number): (number, boolean)
+	if now - target.chainAt > F.comboWindowSeconds then
+		target.chainDamage = 0
+	end
+	local room = F.comboDamageCap - target.chainDamage
+	local released = false
+	if amount >= room then
+		amount = math.max(room, 0)
+		released = true
+	end
+	amount = round1(amount)
+	if amount > 0 or released then
+		target.chainAt = now
+	end
+	target.chainDamage += amount
+	target.health = math.max(0, target.health - amount)
+	return amount, released
+end
+
+-- Stops whatever the fighter was about to do.
+local function interrupt(f: Fighter)
+	f.pending = nil
+	f.queuedAt = 0
+	f.queuedAim = nil
+	f.comboStep = 0
+end
+
+local function dropBlock(f: Fighter, now: number)
+	if f.blocking then
+		f.blocking = false
+		f.blockEndedAt = now
+		f.perfectUntil = 0
+	end
+end
+
+-- The combo limit was reached: free at once and safe for a moment.
+local function release(f: Fighter, now: number)
+	f.chainDamage = 0
+	f.immuneUntil = math.max(f.immuneUntil, now + F.releaseImmuneSeconds)
+	f.stunUntil = math.min(f.stunUntil, now)
+	f.helplessUntil = math.min(f.helplessUntil, now)
+	if f.down then
+		getUp(f, false)
+	end
+end
+
+local function stun(f: Fighter, seconds: number, now: number)
+	interrupt(f)
+	dropBlock(f, now)
+	local untilTime = helpless(f, seconds, now)
+	if untilTime > f.stunUntil then
+		f.stunUntil = untilTime
+	end
+	after(f.stunUntil - now + 0.01, function()
+		refresh(f)
+	end)
+end
+
+local function knockDown(f: Fighter, attacker: Fighter?, now: number): boolean
+	local untilTime = helpless(f, C.getUpSeconds, now)
+	if untilTime - now < 0.05 then
+		return false -- the 2-second limit is used up: they stay on their feet
+	end
+	interrupt(f)
+	dropBlock(f, now)
+	f.down = true
+	f.downUntil = untilTime
+	local root = rootOf(f)
+	sendFx({ kind = "knockdown", attacker = attacker and attacker.inst or nil, target = f.inst, position = root and root.Position or nil })
+	after(untilTime - now, function()
+		if f.down and os.clock() >= f.downUntil - 0.005 then
+			getUp(f, false)
+		end
+	end)
+	return true
+end
+
+getUp = function(f: Fighter, breakout: boolean)
+	if fighters[f.inst] ~= f then
+		return -- the player left while lying down
+	end
+	local now = os.clock()
+	f.down = false
+	f.downUntil = 0
+	f.helplessUntil = math.min(f.helplessUntil, now)
+	if breakout then
+		f.immuneUntil = math.max(f.immuneUntil, now + C.breakout.immuneSeconds)
+		f.breakoutReadyAt = now + C.breakout.rechargeSeconds
+	end
+	local root = rootOf(f)
+	sendFx({ kind = "getup", target = f.inst, position = root and root.Position or nil, move = if breakout then "breakout" else nil })
+	refresh(f)
+end
+
+-- A push the hit player's own device applies (the server cannot push a player's character).
+local function knock(f: Fighter, dir: Vector3, studs: number)
+	local player = f.player
+	if player then
+		local room = studs + 6
+		local now = os.clock()
+		applySpeed(f, now, 0)
+		Movement.Allow(player, room)
+		Net.Knockback:FireClient(player, dir * (studs * C.knockback.speedPerStud) + Vector3.new(0, C.knockback.upSpeed, 0))
+		if wantedSpeed(f, now) < 1 then
+			-- Knocked down = walk speed 0. On its next step the movement check sees the speed drop
+			-- and cuts the room it had just been given, so the push would be undone. The room is
+			-- given once more after that step. (Cleaner: one line in Movement.Allow; see the report.)
+			after(0.06, function()
+				if fighters[player] == f then
+					Movement.Allow(player, room)
+				end
+			end)
+		end
+	elseif f.dummy then
+		Dummies.Push(f.dummy, dir, studs)
+	end
+end
+
+local function push(f: Fighter, velocity: Vector3)
+	local player = f.player
+	if player then
+		Movement.Allow(player, C.hit.pushStuds + 2)
+		Net.Knockback:FireClient(player, velocity)
+	end
+end
+
+local function addBond(f: Fighter, amount: number)
+	if f.pet and f.moonbondUntil <= os.clock() and amount > 0 then
+		f.bond = math.min(1, f.bond + amount)
+		f.dirty = true
+	end
+end
+
+-- Both are in a fight now: pace, healing delay, who hit whom.
+local function engage(attacker: Fighter?, target: Fighter, now: number)
+	target.lastFightAt = now
+	target.regenAt = now + (if target.dummy then C.dummies.restSeconds else C.regen.delaySeconds)
+	target.dirty = true
+	if attacker then
+		attacker.lastFightAt = now
+		attacker.regenAt = math.max(attacker.regenAt, now + (if attacker.dummy then C.dummies.restSeconds else C.regen.delaySeconds))
+		attacker.struck[target] = now
+		attacker.target = target
+		attacker.targetAt = now
+		attacker.dirty = true
+	end
+end
+
+-- Does the fighter's block face the place the hit comes from?
+local function facesAttack(target: Fighter, root: BasePart, from: Vector3): boolean
+	local toAttack = flat(from - root.Position)
+	if toAttack.Magnitude < 0.5 then
+		return true
+	end
+	local look = unitFlat(root.CFrame.LookVector, Vector3.zAxis)
+	return look:Dot(toAttack.Unit) >= math.cos(math.rad(B.frontDegrees))
+end
+
+------------------------------------------------------------------------------------------
+-- One hit. Every strike, pet move and ultimate ends here, so every rule is checked once.
+------------------------------------------------------------------------------------------
+export type HitSpec = {
+	damage: number,
+	move: string, -- shown by the client ("strike1", "finisher", "slam", "Grip", ...)
+	from: Vector3, -- where the hit comes from (block direction, knockback direction)
+	fourth: boolean?, -- a fourth hit (crop drop, Bond bar)
+	slam: boolean?,
+	unblockable: boolean?, -- breaks a block at once
+	ignoreBlock: boolean?, -- a block does not stop it and is not broken by it (a hold)
+	knockdown: boolean?,
+	knockback: number?, -- studs
+	stun: number?, -- seconds
+	push: number?, -- small push speed; negative pulls
+	extras: { { damage: number, move: string } }?, -- the pet's light hit, the spirit strike
+	blockRatio: number?,
+	noStagger: boolean?, -- a Perfect Guard does not stagger the attacker (things that run in)
+	big: boolean?, -- finisher feedback on the client
+}
+
+-- Returns "hit" | "block" | "guardBreak" | "perfect" | "dodged" | "immune" | "none".
+function Combat.DealHit(attacker: Fighter?, target: Fighter, spec: HitSpec): string
+	local now = os.clock()
+	local root = rootOf(target)
+	if not root or target.lostUntil > 0 or (target.down and not C.hitDowned) then
+		return "none"
+	end
+	local aInst = attacker and attacker.inst or nil
+	local pos = root.Position
+	local tPlayer = target.player
+	if tPlayer and Movement.IsInvulnerable(tPlayer) then
+		sendFx({ kind = "miss", attacker = aInst, target = target.inst, position = pos, move = "dodged" })
+		return "dodged"
+	end
+	if now < target.immuneUntil then
+		sendFx({ kind = "miss", attacker = aInst, target = target.inst, position = pos, move = "immune" })
+		return "immune"
+	end
+	local away = unitFlat(pos - spec.from, unitFlat(-root.CFrame.LookVector, Vector3.zAxis))
+	local reduce = if now < target.moonbondUntil then C.moonbond.damageTakenRatio else 1
+	local guardBroken = false
+	local total = 0
+	local released = false
+	local blocked = target.blocking and not spec.ignoreBlock and not carrying(target) and facesAttack(target, root, spec.from)
+
+	if blocked and not spec.unblockable then
+		if now <= target.perfectUntil then
+			-- Perfect Guard: no damage, and the attacker staggers
+			target.perfectUntil = 0
+			engage(attacker, target, now)
+			addBond(target, C.bond.perfectGuard)
+			if attacker and not spec.noStagger then
+				stun(attacker, B.perfectStagger, now)
+				refresh(attacker)
+			end
+			sendFx({ kind = "perfect", attacker = aInst, target = target.inst, position = pos, damage = 0, move = spec.move })
+			return "perfect"
+		end
+		total, released = takeDamage(target, spec.damage * (spec.blockRatio or B.damageRatio) * reduce, now)
+		if now - target.blockHitAt > B.countResetSeconds then
+			target.blockHits = 0
+		end
+		target.blockHits += 1
+		target.blockHitAt = now
+		local cls = C.classes[target.class]
+		guardBroken = target.blockHits >= (cls.blockBreakHits or B.breakHits)
+		sendFx({ kind = "block", attacker = aInst, target = target.inst, position = pos, damage = total, move = spec.move })
+	else
+		guardBroken = blocked -- an unblockable hit on a block
+		local dealt: number
+		dealt, released = takeDamage(target, spec.damage * reduce, now)
+		total = dealt
+		if spec.damage > 0 then
+			sendFx({ kind = "hit", attacker = aInst, target = target.inst, position = pos, damage = dealt, finisher = spec.big == true, move = spec.move })
+		end
+		if spec.extras then
+			for _, extra in ipairs(spec.extras) do
+				if released then
+					break
+				end
+				dealt, released = takeDamage(target, extra.damage * reduce, now)
+				total += dealt
+				sendFx({ kind = "hit", attacker = aInst, target = target.inst, position = pos, damage = dealt, finisher = false, move = extra.move })
+			end
+		end
+	end
+
+	engage(attacker, target, now)
+	addBond(target, total * C.bond.perDamageTaken)
+	if attacker and spec.fourth and not blocked then
+		addBond(attacker, C.bond.fourthHit)
+	end
+
+	-- what the hit does to the target's body
+	if released then
+		release(target, now)
+	elseif guardBroken then
+		target.blockHits = 0
+		sendFx({ kind = "guardBreak", attacker = aInst, target = target.inst, position = pos })
+		stun(target, B.brokenSeconds, now)
+	elseif not blocked then
+		if spec.knockdown then
+			if knockDown(target, attacker, now) and spec.knockback then
+				knock(target, away, spec.knockback)
+			end
+		elseif spec.stun then
+			stun(target, spec.stun, now)
+			if spec.push then
+				push(target, away * spec.push)
+			end
+		end
+	end
+
+	-- the chase: a thief who is hit may drop the crop (Steal decides and moves it)
+	if tPlayer and Steal.IsCarrying(tPlayer) then
+		if attacker then
+			attacker.chaserUntil = now + C.chase.chaserSeconds
+		end
+		local dropped = Steal.OnHit(tPlayer, attacker and attacker.player or nil, {
+			damage = total,
+			finisher = spec.fourth == true and not blocked,
+			slam = spec.slam == true,
+			guardBreak = guardBroken,
+			defeated = target.health <= 0,
+		})
+		if dropped and attacker then
+			addBond(attacker, C.bond.stopThief)
+		end
+	end
+
+	if target.health <= 0 then
+		lose(target, attacker, now)
+	end
+	refresh(target)
+	if attacker then
+		attacker.dirty = true
+	end
+	return if guardBroken then "guardBreak" elseif blocked then "block" else "hit"
+end
+
+------------------------------------------------------------------------------------------
+-- Losing (COMBAT_DESIGN 6.7): lie down 3 s, stand up at your own farm with 30 health.
+-- Nothing a player owns is lost. In the test yard a player stands up at the yard's door.
+------------------------------------------------------------------------------------------
+local function homeOf(player: Player): CFrame?
+	local plotId = FarmPlots.PlotOf(player)
+	local lot = plotId and FarmPlots.GetLot(plotId)
+	local starter = lot and lot:FindFirstChild("Starter_60x60", true)
+	if starter and starter:IsA("BasePart") then
+		local at = (starter.CFrame * CFrame.new(0, 4, -24)).Position
+		local toward = (starter.CFrame * CFrame.new(0, 4, 0)).Position
+		return CFrame.lookAt(at, toward)
+	end
+	return nil
+end
+
+local function standUpAfterLoss(f: Fighter, inYard: boolean)
+	if f.lostUntil <= 0 then
+		return
+	end
+	local now = os.clock()
+	f.lostUntil = 0
+	f.stunUntil = 0
+	f.down = false
+	f.helplessUntil = now
+	f.chainDamage = 0
+	f.immuneUntil = now + C.loseSafeSeconds
+	local d = f.dummy
+	if d then
+		f.health = f.maxHealth
+		Dummies.Reset(d)
+		refresh(f)
+		return
+	end
+	local player = f.player :: Player
+	if fighters[player] ~= f then
+		return
+	end
+	local y = yard
+	local to: CFrame? = nil
+	if inYard and C.yard.loseStaysInYard and y then
+		f.health = f.maxHealth
+		to = y.door
+	else
+		f.health = C.loseHealth
+		to = homeOf(player)
+	end
+	local character = player.Character
+	if character and to then
+		character:PivotTo(to)
+	end
+	local root = rootOf(f)
+	sendFx({ kind = "getup", target = f.inst, position = root and root.Position or nil, move = "defeat" })
+	refresh(f)
+end
+
+lose = function(f: Fighter, attacker: Fighter?, now: number)
+	if f.lostUntil > 0 then
+		return
+	end
+	interrupt(f)
+	dropBlock(f, now)
+	f.wantBlock = false
+	f.down = false
+	f.stunUntil = 0
+	f.moonbondUntil = 0
+	f.ultimateReady = false
+	f.bond = 0
+	local root = rootOf(f)
+	local inYard = root ~= nil and Zones.InYard(root.Position)
+	local seconds = if f.dummy then C.dummies.downSeconds else C.loseDownSeconds
+	local wholeSeconds = math.ceil(seconds)
+	f.lostUntil = now + seconds
+	sendFx({ kind = "knockdown", attacker = attacker and attacker.inst or nil, target = f.inst, position = root and root.Position or nil, finisher = true, move = "defeat" })
+	local player = f.player
+	if player then
+		if inYard and C.yard.loseStaysInYard then
+			Net.Tell(player, string.format("Knocked out! Back on your feet in %d seconds.", wholeSeconds))
+		else
+			Net.Tell(player, string.format("You lost the fight. You keep everything you own. Back at your farm in %d seconds.", wholeSeconds))
+		end
+		Log.Info("Combat", "%d lost a fight", player.UserId)
+	end
+	after(seconds, function()
+		standUpAfterLoss(f, inYard)
+	end)
+end
+
+------------------------------------------------------------------------------------------
+-- Strike: the combo, the Slam and the Dash Strike
+------------------------------------------------------------------------------------------
+local function findTarget(f: Fighter, root: BasePart, dir: Vector3, reach: number, coneDegrees: number, vertical: number, now: number): Fighter?
+	local pos = root.Position
+	local cosCone = math.cos(math.rad(coneDegrees))
+	local mySpeed = flat(root.AssemblyLinearVelocity).Magnitude
+	local best: Fighter? = nil
+	local bestDistance = math.huge
+	for _, t in pairs(fighters) do
+		local tRoot = if t ~= f then rootOf(t) else nil
+		if tRoot and (C.hitDowned or not t.down) then
+			local delta = tRoot.Position - pos
+			local across = flat(delta)
+			local distance = across.Magnitude
+			-- reach is stretched by what either fighter moves in the lag allowance, and no more
+			local speed = math.max(mySpeed, flat(tRoot.AssemblyLinearVelocity).Magnitude)
+			local stretch = math.min(C.hit.lagStudsMax, speed * C.hit.lagSeconds)
+			if distance <= reach + stretch and distance < bestDistance and math.abs(delta.Y) <= vertical then
+				if (distance <= C.hit.closeRange or across.Unit:Dot(dir) >= cosCone) and canHit(f, t, now) then
+					best, bestDistance = t, distance
+				end
+			end
+		end
+	end
+	return best
+end
+
+local function startAttack(f: Fighter, aim: Vector3?, now: number)
+	local root = rootOf(f) :: BasePart
+	local cls = C.classes[f.class]
+	local look = unitFlat(root.CFrame.LookVector, Vector3.zAxis)
+	local dir = look
+	-- aim help: the device's direction counts only close to where the server sees it face
+	if aim and aim:Dot(look) >= math.cos(math.rad(C.hit.aimHelpDegrees)) then
+		dir = aim
+	end
+	if now - f.comboAt > C.comboResetSeconds then
+		f.comboStep = 0
+	end
+	local step = f.comboStep + 1
+	local player = f.player
+	local attack: Attack
+	if player and dashing(player, root, look) then
+		attack = { kind = "dash", step = 1, damage = C.dashStrike.damage, dir = dir, windup = C.dashStrike.windup }
+	elseif airborne(f, 1.5) then
+		attack = { kind = "slam", step = step, damage = C.slam.damage, dir = dir, windup = C.slam.windup }
+	elseif step >= 4 then
+		attack = { kind = "finisher", step = 4, damage = C.fourthDamage, dir = dir, windup = cls.interval }
+	else
+		attack = { kind = "strike", step = step, damage = cls.hits[step], dir = dir, windup = if step == 1 then C.firstHitWindup else cls.interval }
+	end
+	f.pending = attack
+	f.busyUntil = now + attack.windup
+	f.comboAt = now + attack.windup
+	f.dirty = true
+	sendFx({ kind = "windup", attacker = f.inst, position = root.Position, move = if attack.kind == "strike" then "strike" .. attack.step else attack.kind, direction = dir, duration = attack.windup })
+	after(attack.windup, function()
+		if f.pending == attack then
+			resolveAttack(f, attack)
+		end
+	end)
+end
+
+resolveAttack = function(f: Fighter, attack: Attack)
+	local now = os.clock()
+	f.pending = nil
+	local root = rootOf(f)
+	if not root or not ready(f, now) or carrying(f) then
+		f.comboStep = 0
+		return
+	end
+	local cls = C.classes[f.class]
+	local slam = attack.kind == "slam"
+	local target = findTarget(f, root, attack.dir, attack.reach or cls.reach, C.hit.coneDegrees, if slam then C.hit.slamVerticalReach else C.hit.verticalReach, now)
+	local missRecovery = if slam then C.slam.missRecovery elseif attack.kind == "dash" then C.dashStrike.missRecovery else C.missRecovery
+	if not target then
+		-- hit nothing: a short opening
+		f.comboStep = 0
+		f.busyUntil = now + missRecovery
+		f.dirty = true
+		sendFx({ kind = "miss", attacker = f.inst, position = root.Position, move = attack.kind })
+		return
+	end
+	local bonus = 1 + rarityBonus(f)
+	local fourth = attack.step >= 4
+	local spec: HitSpec = {
+		damage = attack.damage * bonus,
+		move = if attack.kind == "strike" then "strike" .. attack.step else attack.kind,
+		from = root.Position,
+		fourth = fourth,
+	}
+	if attack.kind == "strike" or attack.kind == "dash" then
+		spec.stun = C.hitStunSeconds
+		spec.push = if attack.step == 3 and cls.thirdHitPull then -C.hit.pullSpeed else C.hit.pushSpeed
+	elseif attack.kind == "finisher" then
+		spec.knockdown = true
+		spec.knockback = C.fourthKnockback
+		spec.big = true
+	else -- slam: down where they stand, and it breaks a block
+		spec.slam = true
+		spec.unblockable = true
+		spec.knockdown = true
+		spec.big = true
+	end
+	if fourth and not f.dummy then
+		local extras = {}
+		if f.pet then
+			table.insert(extras, { damage = C.petHitDamage * bonus, move = "petHit" })
+		end
+		if now < f.moonbondUntil then
+			table.insert(extras, { damage = C.spiritStrikeDamage, move = "spirit" })
+		end
+		spec.extras = extras
+	end
+	local result = Combat.DealHit(f, target, spec)
+	if result == "perfect" then
+		return -- staggered by a Perfect Guard (DealHit did it)
+	end
+	if result == "dodged" then
+		f.comboStep = 0
+		f.busyUntil = now + missRecovery
+	elseif attack.kind == "strike" then
+		f.comboStep = attack.step
+		f.comboAt = now
+		f.busyUntil = now
+	else
+		f.comboStep = 0
+		f.busyUntil = now + (if attack.kind == "finisher" then C.finisherRecovery elseif slam then C.slam.recovery else C.dashStrike.recovery)
+		if fourth then
+			f.fourthShownUntil = f.busyUntil
+			after(f.busyUntil - now + 0.01, function()
+				f.dirty = true -- the combo is over: CombatState goes back to 0
+			end)
+		end
+	end
+	f.dirty = true
+	settle(f, now)
+end
+
+local function tryStrike(f: Fighter, aim: Vector3?, now: number): boolean
+	if not ready(f, now) or f.blocking or carrying(f) then
+		return false
+	end
+	local root = rootOf(f) :: BasePart
+	if f.player and Zones.IsSafe(root.Position) then
+		return false -- no fighting in the hub
+	end
+	if f.pending or now < f.busyUntil then
+		-- pressed a moment early (or the button is held): remember it for when the hit before is done
+		if f.pending or f.busyUntil - now <= C.rate.bufferSeconds then
+			f.queuedAt = now
+			f.queuedAim = aim
+			if not f.pending then
+				after(f.busyUntil - now + 0.001, function()
+					settle(f, os.clock())
+				end)
+			end
+		end
+		return false
+	end
+	startAttack(f, aim, now)
+	return true
+end
+
+------------------------------------------------------------------------------------------
+-- Block, Breakout, pet move, Moonbond
+------------------------------------------------------------------------------------------
+local function startBlock(f: Fighter, now: number, fresh: boolean): boolean
+	if f.blocking then
+		return true
+	end
+	if not ready(f, now) or f.pending or now < f.busyUntil or carrying(f) then
+		return false
+	end
+	f.blocking = true
+	-- Perfect Guard: only for a press made while free, and not right after the last block
+	f.perfectUntil = if fresh and now - f.blockEndedAt >= B.perfectRearm then now + B.perfectWindow else 0
+	f.dirty = true
+	return true
+end
+
+local function tryBreakout(f: Fighter, now: number): boolean
+	if not f.down or f.lostUntil > 0 or now < f.breakoutReadyAt then
+		return false
+	end
+	getUp(f, true)
+	return true
+end
+
+local function facing(f: Fighter, aim: Vector3?): Vector3
+	local root = rootOf(f) :: BasePart
+	local look = unitFlat(root.CFrame.LookVector, Vector3.zAxis)
+	if aim and aim:Dot(look) >= math.cos(math.rad(C.hit.aimHelpDegrees)) then
+		return aim
+	end
+	return look
+end
+
+local function tryPetMove(f: Fighter, aim: Vector3?, now: number): boolean
+	local pet = f.pet and C.pets[f.pet]
+	if not pet or not ready(f, now) or f.pending or now < f.petMoveReadyAt then
+		return false
+	end
+	local root = rootOf(f) :: BasePart
+	if Zones.IsSafe(root.Position) then
+		return false
+	end
+	local move = C.petMoves[pet.move]
+	local cls = C.classes[f.class]
+	f.petMoveReadyAt = now + (cls.petMoveCooldown or C.petMoveCooldown)
+	f.dirty = true
+	PetMoves.Run(Combat, f, move, facing(f, aim))
+	return true
+end
+
+local function tryMoonbond(f: Fighter, aim: Vector3?, now: number): boolean
+	local pet = f.pet and C.pets[f.pet]
+	if not pet or f.lostUntil > 0 then
+		return false
+	end
+	if now < f.moonbondUntil then
+		-- second press: the ultimate, once
+		if not f.ultimateReady or not ready(f, now) or f.pending or now < f.busyUntil or carrying(f) then
+			return false
+		end
+		local root = rootOf(f) :: BasePart
+		if Zones.IsSafe(root.Position) then
+			return false
+		end
+		local ult = C.ultimates[pet.ultimate]
+		local show = ult.windup + ult.distance / ult.speed
+		f.ultimateReady = false
+		dropBlock(f, now)
+		f.comboStep = 0
+		f.busyUntil = now + ult.windup
+		f.moonbondUntil = now + show -- the spirit fades when the ultimate is over
+		f.petMoveReadyAt = math.max(f.petMoveReadyAt, now + show + C.moonbond.petRestSeconds)
+		f.dirty = true
+		PetMoves.Ultimate(Combat, f, ult, facing(f, aim))
+		return true
+	end
+	if f.bond < 0.999 then -- ten times 0.1 is a hair under 1
+		return false
+	end
+	f.bond = 0
+	f.moonbondUntil = now + C.moonbond.seconds
+	f.ultimateReady = true
+	f.dirty = true
+	local root = rootOf(f)
+	sendFx({ kind = "moonbond", attacker = f.inst, position = root and root.Position or nil, move = pet.id, duration = C.moonbond.seconds })
+	return true
+end
+
+-- Runs what was waiting for the fighter to be free: a buffered Strike, a held Block.
+settle = function(f: Fighter, now: number)
+	if f.queuedAt > 0 then
+		if now - f.queuedAt > QUEUE_SECONDS then
+			f.queuedAt = 0
+			f.queuedAim = nil
+		elseif not f.pending and now >= f.busyUntil and ready(f, now) then
+			local aim = f.queuedAim
+			f.queuedAt = 0
+			f.queuedAim = nil
+			if not f.blocking and not carrying(f) then
+				startAttack(f, aim, now)
+			end
+			return
+		end
+	end
+	if f.wantBlock and not f.blocking then
+		startBlock(f, now, false)
+	end
+end
+
+refresh = function(f: Fighter)
+	local now = os.clock()
+	if fighters[f.inst] ~= f then
+		return
+	end
+	settle(f, now)
+	if f.player then
+		applySpeed(f, now, 0)
+	end
+	syncAttributes(f, now)
+	f.dirty = true
+end
+
+------------------------------------------------------------------------------------------
+-- Requests from a player's device
+------------------------------------------------------------------------------------------
+-- A direction from a client: a real, finite Vector3 of about length 1, flattened. Anything
+-- else: (false) for a bad request, or (true, nil) when there is simply no direction.
+local function cleanAim(aim: any): (boolean, Vector3?)
+	if aim == nil then
+		return true, nil
+	end
+	if typeof(aim) ~= "Vector3" then
+		return false, nil
+	end
+	local x, y, z = aim.X, aim.Y, aim.Z
+	if x ~= x or y ~= y or z ~= z then
+		return false, nil
+	end
+	local length = aim.Magnitude
+	if length ~= length or length < 0.5 or length > 1.5 then
+		return false, nil
+	end
+	local across = Vector3.new(x, 0, z)
+	if across.Magnitude < 0.1 then
+		return true, nil
+	end
+	return true, across.Unit
+end
+
+-- One button press. Returns whether it did something. Never trusts the arguments.
+function Combat.Act(player: Player, action: any, aim: any): boolean
+	local f = fighters[player]
+	if not f or type(action) ~= "string" or not ACTIONS[action] then
+		return false
+	end
+	local okAim, direction = cleanAim(aim)
+	if not okAim then
+		return false
+	end
+	local now = os.clock()
+	f.tokens = math.min(C.rate.burst, f.tokens + (now - f.tokenAt) * C.rate.perSecond)
+	f.tokenAt = now
+	if f.tokens < 1 then
+		return false -- too many requests: dropped without an answer
+	end
+	f.tokens -= 1
+	local did = false
+	if action == "strike" then
+		did = tryStrike(f, direction, now)
+	elseif action == "blockStart" then
+		f.wantBlock = true
+		did = startBlock(f, now, true)
+		if did then
+			applySpeed(f, now, 0)
+			syncAttributes(f, now)
+		end
+	elseif action == "blockEnd" then
+		f.wantBlock = false
+		did = f.blocking
+		dropBlock(f, now)
+		applySpeed(f, now, 0)
+		syncAttributes(f, now)
+		f.dirty = true
+	elseif action == "petMove" then
+		did = tryPetMove(f, direction, now)
+	elseif action == "moonbond" then
+		did = tryMoonbond(f, direction, now)
+	elseif action == "breakout" then
+		did = tryBreakout(f, now)
+	end
+	return did
+end
+
+-- The fighter stand in the test yard. Test picks are never saved and give no pet.
+function Combat.Pick(player: Player, pick: string, pedestal: BasePart?)
+	local f = fighters[player]
+	if not f then
+		return
+	end
+	local now = os.clock()
+	if now - f.pickAt < C.rate.pickSeconds then
+		return
+	end
+	f.pickAt = now
+	if pedestal and not Net.IsNear(player, pedestal.Position, C.yard.standRange + 6) then
+		Net.Tell(player, "Move closer to the fighter stand.")
+		return
+	end
+	if now - f.lastFightAt < C.hudSeconds or f.lostUntil > 0 or f.down or f.pending ~= nil then
+		Net.Tell(player, "You can't change this during a fight. Wait a few seconds.")
+		return
+	end
+	if pick == "rest" then
+		f.health = f.maxHealth
+		Net.Tell(player, "Rested: full health.", "success")
+	elseif string.sub(pick, 1, 6) == "class:" then
+		local cls = C.classes[string.sub(pick, 7)]
+		if not cls then
+			return
+		end
+		f.class = cls.id
+		f.comboStep = 0
+		Net.Tell(player, string.format("You fight as %s now: %d, %d, %d and a %s.", cls.id, cls.hits[1], cls.hits[2], cls.hits[3], cls.fourthName), "success")
+	elseif string.sub(pick, 1, 4) == "pet:" then
+		local id = string.sub(pick, 5)
+		local pet = C.pets[id]
+		if id ~= "" and not pet then
+			return
+		end
+		f.pet = if pet then pet.id else nil
+		f.bond = 0
+		f.moonbondUntil = 0
+		f.ultimateReady = false
+		f.petMoveReadyAt = 0
+		BattlePet.Set(f, pet, rootOf(f))
+		if pet then
+			Net.Tell(player, string.format("%s fights beside you. Pet move: %s.", pet.name, C.petMoves[pet.move].name), "success")
+		else
+			Net.Tell(player, "You fight without a pet now: no pet move and no Moonbond.", "success")
+		end
+	else
+		return
+	end
+	refresh(f)
+end
+
+------------------------------------------------------------------------------------------
+-- What the other combat modules may use (they get this table; no require loop)
+------------------------------------------------------------------------------------------
+Combat.After = after
+Combat.Fx = sendFx
+Combat.Root = rootOf
+Combat.CanHit = canHit
+Combat.Airborne = airborne
+Combat.AddBond = addBond
+Combat.Knock = knock
+Combat.RarityBonus = rarityBonus
+Combat.Ready = ready
+
+function Combat.Fighters(): { [any]: Fighter }
+	return fighters
+end
+
+-- The nearest fighter `f` may hit, in front of it (pet moves).
+function Combat.FindTarget(f: Fighter, dir: Vector3, reach: number, coneDegrees: number): Fighter?
+	local root = rootOf(f)
+	if not root then
+		return nil
+	end
+	return findTarget(f, root, dir, reach, coneDegrees, C.hit.verticalReach, os.clock())
+end
+
+-- Is somebody close by winding up an attack on `f`? (a "well-timed" pet move)
+function Combat.Threatened(f: Fighter): boolean
+	local root = rootOf(f)
+	if not root then
+		return false
+	end
+	local now = os.clock()
+	for _, t in pairs(fighters) do
+		local tRoot = if t ~= f and t.pending then rootOf(t) else nil
+		if tRoot and (tRoot.Position - root.Position).Magnitude <= C.classes[t.class].reach + 6 and canHit(t, f, now) then
+			return true
+		end
+	end
+	return false
+end
+
+-- A training dummy swings (Dummies decides when). Same path as a player's attack.
+function Combat.DummyAttack(f: Fighter, kind: string, dir: Vector3, windup: number, damage: number, reach: number): boolean
+	local now = os.clock()
+	local root = rootOf(f)
+	if not root or not ready(f, now) or f.pending or now < f.busyUntil then
+		return false
+	end
+	local attack: Attack = { kind = if kind == "slam" then "slam" else "strike", step = 1, damage = damage, dir = dir, windup = windup, reach = reach }
+	f.pending = attack
+	f.busyUntil = now + windup
+	sendFx({ kind = "windup", attacker = f.inst, position = root.Position, move = if kind == "slam" then "slam" else "strike1", direction = dir, duration = windup })
+	after(windup, function()
+		if f.pending == attack then
+			resolveAttack(f, attack)
+			f.comboStep = 0 -- a dummy has no combo
+		end
+	end)
+	return true
+end
+
+-- A dummy that blocks holds its guard whenever it can (no Perfect Guard for dummies).
+function Combat.DummyBlock(f: Fighter, on: boolean)
+	f.wantBlock = on
+	if not on then
+		dropBlock(f, os.clock())
+	end
+end
+
+------------------------------------------------------------------------------------------
+-- Fighters come and go
+------------------------------------------------------------------------------------------
+local function newFighter(inst: Instance, player: Player?, dummy: any?, maxHealth: number): Fighter
+	return {
+		inst = inst,
+		player = player,
+		dummy = dummy,
+		class = "Balanced",
+		pet = nil,
+		health = maxHealth,
+		maxHealth = maxHealth,
+		baseSpeed = StarterPlayer.CharacterWalkSpeed,
+		lastFightAt = -math.huge,
+		regenAt = 0,
+		comboStep = 0,
+		fourthShownUntil = 0,
+		comboAt = -math.huge,
+		busyUntil = 0,
+		pending = nil,
+		queuedAt = 0,
+		queuedAim = nil,
+		wantBlock = false,
+		blocking = false,
+		blockEndedAt = -math.huge,
+		perfectUntil = 0,
+		blockHits = 0,
+		blockHitAt = -math.huge,
+		stunUntil = 0,
+		down = false,
+		downUntil = 0,
+		immuneUntil = 0,
+		helplessSince = -math.huge,
+		helplessUntil = -math.huge,
+		longestHelpless = 0,
+		chainDamage = 0,
+		chainAt = -math.huge,
+		lostUntil = 0,
+		petMoveReadyAt = 0,
+		breakoutReadyAt = 0,
+		bond = 0,
+		moonbondUntil = 0,
+		ultimateReady = false,
+		chaserUntil = 0,
+		struck = {},
+		target = nil,
+		targetAt = -math.huge,
+		tokens = C.rate.burst,
+		tokenAt = os.clock(),
+		pickAt = -math.huge,
+		dirty = true,
+		pushedAt = -math.huge,
+		pushedHealth = -1,
+		character = nil,
+		conn = nil,
+	}
+end
+
+-- A new body (spawn or respawn): health stays, whatever was going on in the old body ends.
+local function bindCharacter(f: Fighter, character: Model)
+	local now = os.clock()
+	f.character = character
+	interrupt(f)
+	dropBlock(f, now)
+	f.wantBlock = false
+	f.down = false
+	f.downUntil = 0
+	f.stunUntil = 0
+	f.busyUntil = 0
+	local pet = f.pet and C.pets[f.pet]
+	task.spawn(function()
+		local root = character:WaitForChild("HumanoidRootPart", 10)
+		if fighters[f.inst] ~= f or f.character ~= character then
+			return
+		end
+		if pet and root and root:IsA("BasePart") then
+			BattlePet.Set(f, pet, root)
+		end
+		refresh(f)
+	end)
+end
+
+function Combat.Watch(player: Player)
+	if fighters[player] or player.Parent == nil then
+		return -- already watched, or they left while their data was loading
+	end
+	local f = newFighter(player, player, nil, C.maxHealth)
+	fighters[player] = f
+	f.conn = player.CharacterAdded:Connect(function(character)
+		bindCharacter(f, character)
+	end)
+	if player.Character then
+		bindCharacter(f, player.Character)
+	end
+	syncAttributes(f, os.clock())
+	pushState(f, os.clock())
+end
+
+function Combat.Forget(player: Player)
+	local f = fighters[player]
+	if not f then
+		return
+	end
+	fighters[player] = nil
+	if f.conn then
+		f.conn:Disconnect()
+	end
+	BattlePet.Set(f, nil, nil)
+	for _, other in pairs(fighters) do
+		other.struck[f] = nil
+		if other.target == f then
+			other.target = nil
+		end
+	end
+end
+
+------------------------------------------------------------------------------------------
+-- The loop
+------------------------------------------------------------------------------------------
+local lastSweep = 0
+
+local function slowStep(now: number, dt: number)
+	for _, f in pairs(fighters) do
+		-- healing: 4% a second, starting 8 s after the last hit; a dummy is simply whole again
+		if f.lostUntil <= 0 and f.health < f.maxHealth and now >= f.regenAt then
+			if f.dummy then
+				f.health = f.maxHealth
+			else
+				f.health = math.min(f.maxHealth, f.health + f.maxHealth * C.regen.fractionPerSecond * C.regen.stepSeconds)
+				f.regenAt = now + C.regen.stepSeconds
+			end
+			f.dirty = true
+		end
+		if f.moonbondUntil > 0 and now >= f.moonbondUntil then
+			f.moonbondUntil = 0
+			f.ultimateReady = false -- not used in time: lost
+			f.dirty = true
+		end
+		if f.bond > 0 and now - f.lastFightAt > C.moonbond.emptyAfterSeconds then
+			f.bond = 0
+			f.dirty = true
+		end
+		if f.blocking and carrying(f) then
+			dropBlock(f, now) -- picked a crop up while blocking: carriers cannot block
+			f.dirty = true
+		end
+		settle(f, now)
+		syncAttributes(f, now)
+		local player = f.player
+		if player then
+			applySpeed(f, now, dt)
+			local root = rootOf(f)
+			if f.pet and root then
+				local target: Fighter? = f.target
+				local targetRoot = if target and now - f.targetAt < C.pace.holdSeconds then rootOf(target) else nil
+				BattlePet.Step(f, root, targetRoot and targetRoot.Position or nil, now < f.moonbondUntil, now)
+			end
+			if (f.dirty or f.health ~= f.pushedHealth) and now - f.pushedAt >= C.statePushSeconds then
+				pushState(f, now)
+			end
+		end
+	end
+	Dummies.Think(Combat, now)
+	-- forget old "who hit whom" notes, so the lists stay short
+	if now - lastSweep >= 15 then
+		lastSweep = now
+		for _, f in pairs(fighters) do
+			for other, at in pairs(f.struck) do
+				if now - at > 30 or fighters[other.inst] ~= other then
+					f.struck[other] = nil
+				end
+			end
+		end
+	end
+end
+
+local function setUpYard()
+	local map = workspace:WaitForChild("NightgardenMap", 10) -- nil after 10 s: the numbers in Config are used
+	Zones.Init(map)
+	local info = TestYard.Build(map) -- yields while it looks for clear ground
+	yard = info
+	for _, pedestal in ipairs(info.pedestals) do
+		pedestal.prompt.Triggered:Connect(function(player: Player)
+			Combat.Pick(player, pedestal.pick, pedestal.part)
+		end)
+	end
+	local list = C.dummies.list
+	for i, spot in ipairs(info.dummySpots) do
+		local def = list[i]
+		if def then
+			local d = Dummies.Create(info.model, def, spot)
+			local f = newFighter(d.model, nil, d, C.dummies.health)
+			d.fighter = f
+			fighters[d.model] = f
+			syncAttributes(f, os.clock())
+		end
+	end
+end
+
+function Combat.Start()
+	if started then
+		return
+	end
+	started = true
+	task.spawn(function()
+		local ok, err = pcall(setUpYard)
+		if not ok then
+			Log.Warn("Combat", "the test yard could not be built: %s", tostring(err))
+		end
+	end)
+	local acc = 0
+	RunService.Heartbeat:Connect(function(dt: number)
+		local now = os.clock()
+		local i = 1
+		while i <= #timers do
+			local t = timers[i]
+			if t.at <= now then
+				timers[i] = timers[#timers]
+				timers[#timers] = nil
+				local ok, err = pcall(t.fn)
+				if not ok and now - lastTimerWarning >= 10 then
+					lastTimerWarning = now
+					Log.Warn("Combat", "a timed step failed: %s", tostring(err))
+				end
+			else
+				i += 1
+			end
+		end
+		PetMoves.Step(Combat, now)
+		acc += dt
+		if acc >= STEP_SECONDS then
+			local ok, err = pcall(slowStep, now, acc)
+			acc = 0
+			if not ok and now - lastTimerWarning >= 10 then
+				lastTimerWarning = now
+				Log.Warn("Combat", "the combat step failed: %s", tostring(err))
+			end
+		end
+	end)
+end
+
+------------------------------------------------------------------------------------------
+-- Studio tests (GameplayTestHook). Never reachable from a client.
+------------------------------------------------------------------------------------------
+function Combat.Debug(player: Player): { [string]: any }?
+	local f = fighters[player]
+	if not f then
+		return nil
+	end
+	local now = os.clock()
+	local s = stateOf(f, now)
+	s.longestHelpless = f.longestHelpless
+	s.chainDamage = f.chainDamage
+	s.blockHits = f.blockHits
+	s.helpless = f.down or now < f.stunUntil
+	s.busy = f.pending ~= nil or now < f.busyUntil
+	return s
+end
+
+function Combat.YardInfo(): { [string]: any }?
+	local y = yard
+	if not y then
+		return nil
+	end
+	return { center = y.cf.Position, sizeX = y.sizeX, sizeZ = y.sizeZ, door = y.door.Position, note = y.note, zones = Zones.Source() }
+end
+
+function Combat.SetForTests(player: Player, key: string, value: any): boolean
+	local f = fighters[player]
+	if not f or not RunService:IsStudio() then
+		return false
+	end
+	if key == "health" and type(value) == "number" then
+		f.health = math.clamp(value, 1, f.maxHealth)
+	elseif key == "bond" and type(value) == "number" then
+		f.bond = math.clamp(value, 0, 1)
+	elseif key == "class" and C.classes[value] then
+		f.class = value
+	elseif key == "pet" then
+		local pet = C.pets[value]
+		f.pet = if pet then pet.id else nil
+		BattlePet.Set(f, pet, rootOf(f))
+	elseif key == "cooldowns" then
+		f.petMoveReadyAt, f.breakoutReadyAt, f.busyUntil = 0, 0, 0
+	else
+		return false
+	end
+	refresh(f)
+	return true
+end
+
+return Combat

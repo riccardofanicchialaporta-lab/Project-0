@@ -18,6 +18,9 @@ local function district(): Instance
 end
 
 function FarmPlots.GetLot(plotId: number): Model?
+	if type(plotId) ~= "number" or plotId % 1 ~= 0 then
+		return nil -- not a whole number (NaN and infinity included): there is no such lot
+	end
 	return district():FindFirstChild(string.format("CropPlot_%02d", plotId)) :: Model?
 end
 
@@ -33,7 +36,7 @@ local function allPlotIds(): { number }
 	return ids
 end
 
-local function makePrompt(tile: BasePart, name: string, action: string, object: string)
+local function makePrompt(tile: BasePart, name: string, action: string, object: string): ProximityPrompt
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = name
 	prompt.ActionText = action
@@ -41,8 +44,9 @@ local function makePrompt(tile: BasePart, name: string, action: string, object: 
 	prompt.HoldDuration = 0.3
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
-	prompt.Enabled = false -- the owner's client enables the prompts that apply to them
+	prompt.Enabled = false -- each player's own client enables the prompts that apply to them
 	prompt.Parent = tile
+	return prompt
 end
 
 local function makeTile(folder: Folder, base: BasePart, plotId: number, index: number, spot: Config.TileSpot)
@@ -65,10 +69,13 @@ local function makeTile(folder: Folder, base: BasePart, plotId: number, index: n
 		tile.CanQuery = false
 	end
 	makePrompt(tile, "PlantPrompt", "Plant " .. Config.FirstCrop, string.format("Soil %d", index))
-	makePrompt(tile, "HarvestPrompt", "Pull", string.format("Soil %d", index))
 	-- Perfect Pull (Stage 9A): a long hold, so the player can let go inside the glow first
-	local harvestPrompt = tile:FindFirstChild("HarvestPrompt") :: ProximityPrompt
+	local harvestPrompt = makePrompt(tile, "HarvestPrompt", "Pull", string.format("Soil %d", index))
 	harvestPrompt.HoldDuration = Config.Pull.promptHoldSeconds
+	-- Stealing (Stage 9D): off by default. A visitor's own client shows it on a ripe crop
+	-- of another farm; the server re-checks everything (Steal.HoldBegan / Steal.Try).
+	local stealPrompt = makePrompt(tile, "StealPrompt", "Steal", "Ripe crop")
+	stealPrompt.HoldDuration = Config.Steal.holdSeconds
 	tile.Parent = folder
 end
 
@@ -158,9 +165,25 @@ function FarmPlots.OwnerOf(plotId: number): Player?
 end
 
 function FarmPlots.GetTile(plotId: number, index: number): BasePart?
+	if type(index) ~= "number" or index % 1 ~= 0 then
+		return nil
+	end
 	local lot = FarmPlots.GetLot(plotId)
 	local folder = lot and lot:FindFirstChild("PlantingTiles")
 	return folder and folder:FindFirstChild(string.format("Tile_%d", index)) :: BasePart?
+end
+
+-- Sets the words on the sign above a farm (owner, Farm Worth, shield: built by the gameplay
+-- service). Only writes when the text really changed, so it is cheap to call every tick.
+function FarmPlots.SetSign(plotId: number, text: string)
+	local lot = FarmPlots.GetLot(plotId)
+	local folder = lot and lot:FindFirstChild("PlantingTiles")
+	local sign = folder and folder:FindFirstChild("OwnerSignAnchor")
+	local gui = sign and sign:FindFirstChild("OwnerSign")
+	local label = gui and gui:FindFirstChildOfClass("TextLabel")
+	if label and label.Text ~= text then
+		label.Text = text
+	end
 end
 
 -- Shows the tiles and land for every expansion tier up to `tier` on this lot, and hides
@@ -209,11 +232,17 @@ function FarmPlots.Release(player: Player)
 	local lot = FarmPlots.GetLot(plotId)
 	if lot then
 		lot:SetAttribute("OwnerUserId", nil)
+		lot:SetAttribute("FarmWorth", nil)
+		lot:SetAttribute("Shield", nil)
 		local folder = lot:FindFirstChild("PlantingTiles")
 		if folder then
 			for _, tile in ipairs(folder:GetChildren()) do
 				if tile:IsA("BasePart") and tile:GetAttribute("TileIndex") then
 					FarmPlots.ClearTile(tile)
+					local steal = tile:FindFirstChild("StealPrompt")
+					if steal and steal:IsA("ProximityPrompt") then
+						steal.HoldDuration = Config.Steal.holdSeconds -- back to normal for the next owner
+					end
 				end
 			end
 			local sign = folder:FindFirstChild("OwnerSignAnchor")

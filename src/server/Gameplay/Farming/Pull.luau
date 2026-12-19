@@ -112,7 +112,8 @@ function Pull.Release(player: Player, plotId: any, tileIndex: any): Result?
 	if Crops.IsTug(a.plotId, a.tile) then
 		local tug = liveTug(a.plotId, a.tile)
 		if not tug then
-			if player ~= owner then
+			-- a Helper or Manager may start the tug on the owner's farm too (Stage 11)
+			if player ~= owner and not FarmRoles.Can(owner, player, "harvest") then
 				return nil
 			end
 			tug = { owner = owner, count = 0, expires = 0, helpers = {} }

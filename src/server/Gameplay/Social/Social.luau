@@ -12,6 +12,7 @@ local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Conf
 local Bridge = require(Gameplay.Data.PlayerDataBridge)
 local Clock = require(Gameplay.Data.Clock)
 local Net = require(Gameplay.Net)
+local Analytics = require(Gameplay.Analytics)
 local Log = require(Gameplay.Log)
 
 local Social = {}
@@ -52,6 +53,20 @@ function Social.Describe(r: Reward): string
 	end
 	return table.concat(parts, ", ")
 end
+
+-- A pet reward needs a free place in the collection. Checked BEFORE a claim is marked, so
+-- a full collection can never swallow the pet: the player makes room and claims again.
+local function roomFor(profile: Bridge.Profile, r: Reward): boolean
+	if not r.pet then
+		return true
+	end
+	local owned = 0
+	for _ in pairs(profile.pets.owned) do
+		owned += 1
+	end
+	return Social.GrantPet ~= nil and owned < Config.MaxPets
+end
+local PETS_FULL = "Your pet collection is full. Make room, then claim this reward."
 
 -- Applies a reward to a writable profile. No yields.
 local function grant(player: Player, profile: Bridge.Profile, r: Reward)
@@ -129,6 +144,9 @@ function Social.Task(player: Player, id: string, amount: number)
 end
 
 function Social.ClaimDaily(player: Player): Result
+	if not Net.Allow(player, "claim") then
+		return fail("rate_limited", "Slow down a little.")
+	end
 	local profile = Bridge.GetWritable(player)
 	if not profile then
 		return fail("not_ready", "Your data isn't loaded.")
@@ -140,18 +158,29 @@ function Social.ClaimDaily(player: Player): Result
 	end
 	-- a missed day pauses the row: the next gift is simply the next one (never reset)
 	local n = d.streak % #Config.DailyGifts + 1
+	local reward = Config.DailyGifts[n]
+	if not roomFor(profile, reward) then
+		return fail("pets_full", PETS_FULL)
+	end
+	-- the claimed mark and the gift, in one step with no yields
 	d.lastDay = today
 	d.streak = n
-	local reward = Config.DailyGifts[n]
 	grant(player, profile, reward)
 	Log.Info("daily", "%d claimed day %d", player.UserId, n)
+	Analytics.Event(player, "DailyGiftClaimed", 1, "Day - " .. n)
 	return { ok = true, code = "claimed", message = string.format("Day %d gift: %s!", n, Social.Describe(reward)) }
 end
 
 function Social.ClaimTask(player: Player, id: any): Result
-	local profile = Bridge.GetWritable(player)
-	if not profile or type(id) ~= "string" then
+	if type(id) ~= "string" or #id > 40 then
 		return fail("bad_request", "That task doesn't exist.")
+	end
+	if not Net.Allow(player, "claim") then
+		return fail("rate_limited", "Slow down a little.")
+	end
+	local profile = Bridge.GetWritable(player)
+	if not profile then
+		return fail("not_ready", "Your data isn't loaded.")
 	end
 	local social = profile.social
 	ensureTasks(player, social)
@@ -165,8 +194,13 @@ function Social.ClaimTask(player: Player, id: any): Result
 	if (social.tasks.progress[id] or 0) < def.goal then
 		return fail("not_done", "Finish the task first.")
 	end
+	if not roomFor(profile, def.reward) then
+		return fail("pets_full", PETS_FULL)
+	end
 	social.tasks.claimed[id] = true
 	grant(player, profile, def.reward)
+	Log.Info("daily", "%d claimed task %s", player.UserId, id)
+	Analytics.Event(player, "DailyTaskClaimed", 1, "Task - " .. id)
 	return { ok = true, code = "claimed", message = "Task reward: " .. Social.Describe(def.reward) }
 end
 
@@ -217,9 +251,15 @@ end
 
 -- key: "crop:5", "pet:10" or "egg:MeadowEgg"
 function Social.ClaimGuide(player: Player, key: any): Result
-	local profile = Bridge.GetWritable(player)
-	if not profile or type(key) ~= "string" or #key > 40 then
+	if type(key) ~= "string" or #key > 40 then
 		return fail("bad_request", "That reward doesn't exist.")
+	end
+	if not Net.Allow(player, "claim") then
+		return fail("rate_limited", "Slow down a little.")
+	end
+	local profile = Bridge.GetWritable(player)
+	if not profile then
+		return fail("not_ready", "Your data isn't loaded.")
 	end
 	local guide = profile.social.guide
 	if guide.claimed[key] then
@@ -251,9 +291,13 @@ function Social.ClaimGuide(player: Player, key: any): Result
 	if not reward then
 		return fail("bad_request", "That reward doesn't exist.")
 	end
+	if not roomFor(profile, reward) then
+		return fail("pets_full", PETS_FULL)
+	end
 	guide.claimed[key] = true
 	grant(player, profile, reward)
 	Log.Info("guide", "%d claimed %s", player.UserId, key)
+	Analytics.Event(player, "GuideRewardClaimed", 1, "Reward - " .. key)
 	return { ok = true, code = "claimed", message = "Field Guide reward: " .. Social.Describe(reward) }
 end
 
@@ -433,9 +477,12 @@ local function week(): number
 	return Clock.Now() // (7 * 86400)
 end
 
--- Sends this player's scores (yields). Private servers don't count (A8).
+-- Sends this player's scores (yields). Private servers don't count (A8), and neither does a
+-- Studio test session that runs on the in-memory store (test numbers stay off the boards).
+-- Reads the profile before its first yield, so a call started just before the player's data
+-- is released still sends their final scores.
 function Social.Publish(player: Player, force: boolean?)
-	if game.PrivateServerId ~= "" or not available then
+	if game.PrivateServerId ~= "" or not available or not Bridge.IsPersistent() then
 		return
 	end
 	local t = os.clock()

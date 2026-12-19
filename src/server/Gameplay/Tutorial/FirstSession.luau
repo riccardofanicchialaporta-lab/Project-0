@@ -14,6 +14,7 @@ local Economy = require(Gameplay.Economy.Economy)
 local FarmPlots = require(Gameplay.Farming.FarmPlots)
 local Crops = require(Gameplay.Farming.Crops)
 local Pets = require(Gameplay.Pets.Pets)
+local Analytics = require(Gameplay.Analytics)
 local Log = require(Gameplay.Log)
 
 local Tutorial = {}
@@ -27,6 +28,29 @@ local LOOP_SECONDS = 8 -- time the "whole game in one picture" stays up
 local TRADER_RANGE = 14
 
 export type Result = { ok: boolean, code: string, message: string }
+
+-- Stage 9E tracking: the onboarding funnel has one step per tutorial step, with the same
+-- number as in Config.TutorialSteps (1 = pull ... 8 = loop). A step is logged when the player
+-- REACHES it, so its name says what they just did. One more number at the end means the
+-- whole first session was finished. Never renumber: add new steps at the end.
+local FUNNEL_NAMES: { [string]: string } = {
+	pull = "Started on the farm (first ripe crop)",
+	plant = "Pulled the first crop",
+	grow = "Planted the first seeds",
+	sell = "Pulled the home-grown crops",
+	gift = "Sold to the trader and got the egg",
+	shop = "Met the pet, sent to the Seed Shop",
+	home = "Bought seeds at the Seed Shop",
+	loop = "Planted the bought seeds at home",
+}
+local FUNNEL_FINISHED = #Config.TutorialSteps + 1
+
+local function track(player: Player, step: number)
+	local s = Config.TutorialSteps[step]
+	if s then
+		Analytics.Onboarding(player, step, FUNNEL_NAMES[s.id] or s.id)
+	end
+end
 
 local function writable(player: Player): (Bridge.Profile?, Bridge.TutorialData?)
 	local profile = Bridge.GetWritable(player)
@@ -155,6 +179,14 @@ local function finish(player: Player, t: Bridge.TutorialData, why: string)
 	removeTrader(player)
 	task.spawn(Bridge.Save, player)
 	Log.Info("Tutorial", "u%d finished the first session (%s)", player.UserId, why)
+	if why == "completed" then
+		Analytics.Onboarding(player, FUNNEL_FINISHED, "Finished the first session")
+	else
+		-- a skip is not a funnel step (it would mark every earlier step as done): count it
+		-- on its own, with the step the player was on
+		local s = Config.TutorialSteps[t.step]
+		Analytics.Event(player, "TutorialSkipped", 1, "Step - " .. (s and s.id or "none"))
+	end
 	Tutorial.Push(player)
 	Net.MarkStateDirty(player)
 end
@@ -166,6 +198,7 @@ local function setStep(player: Player, t: Bridge.TutorialData, n: number)
 	t.step = n
 	Bridge.MarkDirty(player)
 	Log.Info("Tutorial", "u%d reached step %d (%s)", player.UserId, n, Config.TutorialSteps[n].id)
+	track(player, n)
 	Tutorial.Push(player)
 	if n == STEP.gift then
 		task.delay(GIFT_SECONDS, function()
@@ -221,6 +254,7 @@ function Tutorial.OnJoin(player: Player)
 	if t.step == 0 then
 		t.step = STEP.pull
 		Bridge.MarkDirty(player)
+		track(player, STEP.pull)
 	end
 	if not t.ripeGiven then
 		t.ripeGiven = true -- set with the gift, so it can never be given twice

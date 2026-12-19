@@ -25,6 +25,7 @@ end
 local ROLES = { Visitor = 1, Helper = 2, Manager = 3 }
 local NEEDS = { enter = 1, plant = 2, harvest = 2, ward = 3 }
 local INVITE_SECONDS = 60
+local INVITE_GAP_SECONDS = 15 -- same owner, same player: one invite this often (no pop-up spam)
 local MAX_ROLES = 50
 
 function FarmRoles.RoleOf(owner: Player, actor: Player): string?
@@ -75,12 +76,24 @@ end
 type Invite = { owner: Player, target: Player, role: string, expires: number }
 local invites: { [string]: Invite } = {}
 local nextInvite = 0
+local lastInviteAt: { [Player]: { [Player]: number } } = {} -- owner -> invited player -> os.clock()
+
+local function roleCount(roles: { [string]: string }): number
+	local n = 0
+	for _ in pairs(roles) do
+		n += 1
+	end
+	return n
+end
 
 function FarmRoles.Invite(owner: Player, targetUserId: any, role: any): Result
 	if not Net.Allow(owner, "roles") then
 		return fail("rate_limited", "Slow down a little.")
 	end
-	if type(targetUserId) ~= "number" or type(role) ~= "string" or not ROLES[role] then
+	if type(targetUserId) ~= "number" or targetUserId ~= math.floor(targetUserId) or math.abs(targetUserId) > 2 ^ 53 then
+		return fail("bad_request", "That invite isn't valid.") -- also rejects NaN and infinity
+	end
+	if type(role) ~= "string" or not ROLES[role] then
 		return fail("bad_request", "That invite isn't valid.")
 	end
 	local target = Players:GetPlayerByUserId(targetUserId)
@@ -94,27 +107,50 @@ function FarmRoles.Invite(owner: Player, targetUserId: any, role: any): Result
 	if not FarmPlots.PlotOf(owner) then
 		return fail("no_farm", "You don't have a farm on this server.")
 	end
-	local n = 0
-	for _ in pairs(profile.farming.roles) do
-		n += 1
+	local current = profile.farming.roles[tostring(target.UserId)]
+	if current == role then
+		return fail("already", string.format("%s is already a %s on your farm.", target.DisplayName, role))
 	end
-	if n >= MAX_ROLES and not profile.farming.roles[tostring(targetUserId)] then
+	if not current and roleCount(profile.farming.roles) >= MAX_ROLES then
 		return fail("full", "Your farm already has the most helpers it can have.")
+	end
+	local now = os.clock()
+	local mine = lastInviteAt[owner]
+	if not mine then
+		mine = {}
+		lastInviteAt[owner] = mine
+	end
+	if mine[target] and now - mine[target] < INVITE_GAP_SECONDS then
+		return fail("wait", string.format("You just invited %s. Give them a moment to answer.", target.DisplayName))
+	end
+	mine[target] = now
+	-- forget invites that ran out, and this owner's older invite to the same player
+	for oldId, old in pairs(invites) do
+		if now > old.expires or (old.owner == owner and old.target == target) then
+			invites[oldId] = nil
+		end
 	end
 	nextInvite += 1
 	local id = tostring(nextInvite)
-	invites[id] = { owner = owner, target = target, role = role, expires = os.clock() + INVITE_SECONDS }
+	invites[id] = { owner = owner, target = target, role = role, expires = now + INVITE_SECONDS }
 	Net.RoleInvite:FireClient(target, { id = id, from = owner.DisplayName, role = role })
 	return { ok = true, code = "invited", message = string.format("Invited %s as %s. Waiting for them to accept.", target.DisplayName, role) }
 end
 
 function FarmRoles.Answer(target: Player, id: any, accept: any): Result
-	if type(id) ~= "string" then
+	if type(id) ~= "string" or #id > 12 then
 		return fail("bad_request", "That invite isn't valid.")
 	end
+	if not Net.Allow(target, "roleAnswer") then
+		return fail("rate_limited", "Slow down a little.")
+	end
 	local inv = invites[id]
+	if not inv or inv.target ~= target then
+		-- not this player's invite: leave it alone, so nobody can cancel invites by guessing ids
+		return fail("expired", "That invite has ended.")
+	end
 	invites[id] = nil
-	if not inv or inv.target ~= target or os.clock() > inv.expires or not inv.owner.Parent then
+	if os.clock() > inv.expires or not inv.owner.Parent then
 		return fail("expired", "That invite has ended.")
 	end
 	if accept ~= true then
@@ -124,6 +160,10 @@ function FarmRoles.Answer(target: Player, id: any, accept: any): Result
 	local profile = Bridge.GetWritable(inv.owner)
 	if not profile then
 		return fail("not_ready", "That farm isn't ready. Try again.")
+	end
+	-- checked again here: several invites can be open at once
+	if not profile.farming.roles[tostring(target.UserId)] and roleCount(profile.farming.roles) >= MAX_ROLES then
+		return fail("full", "That farm already has the most helpers it can have.")
 	end
 	profile.farming.roles[tostring(target.UserId)] = inv.role
 	Bridge.MarkDirty(inv.owner)
@@ -140,8 +180,8 @@ function FarmRoles.Revoke(owner: Player, targetUserId: any): Result
 		return fail("rate_limited", "Slow down a little.")
 	end
 	local profile = Bridge.GetWritable(owner)
-	if not profile or type(targetUserId) ~= "number" then
-		return fail("bad_request", "That player has no role on your farm.")
+	if not profile or type(targetUserId) ~= "number" or targetUserId ~= math.floor(targetUserId) or math.abs(targetUserId) > 2 ^ 53 then
+		return fail("bad_request", "That player has no role on your farm.") -- also rejects NaN and infinity
 	end
 	local key = tostring(math.floor(targetUserId))
 	if not profile.farming.roles[key] then
@@ -212,6 +252,10 @@ end
 
 function FarmRoles.Forget(player: Player)
 	notes[player] = nil
+	lastInviteAt[player] = nil
+	for _, byTarget in pairs(lastInviteAt) do
+		byTarget[player] = nil
+	end
 	for id, inv in pairs(invites) do
 		if inv.owner == player or inv.target == player then
 			invites[id] = nil

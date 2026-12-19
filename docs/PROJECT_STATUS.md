@@ -12,6 +12,8 @@
 | **Designed and approved, not built** | Everything else in `SUCCESS_PLAN.md`, `COMBAT_DESIGN.md`, `PET_CATALOGUE.md` (120 pets) and `TUTORIAL.md` |
 | **ForgeGUI credits spent** | 0 |
 
+**S18 (2026-12-19, PAUSED at usage limit):** Stages 9C, 9D, 9E tracking, 10, 11, 12 and 13 are WRITTEN in the repo and reviewed, but NOT in Studio and NOT tested, except Stage 12 movement (30/30 live). Next: sync to Studio, fix errors, test. Details: last CLAUDE_WORK_LOG entry. `ServerStorage.UseTestStore = true` is set in Studio (tests use memory, not real saves).
+
 **MOVEMENT (2026-12-18, session S17, D-094): the new Roblox movement is ON** (Avatar Settings > Movement > Classic Movement, the Character Controller Library). Sprint (Shift) and Crouch (Ctrl) are switched off by `server/Gameplay/Movement.luau` until Stage 12 designs them. The steal knockback now goes through `Net.Knockback`, because a push set on the server does nothing with this library. Both collaborators need File > Beta Features > "AvatarAbilities Character Controller Library" ticked in their own Studio. `StarterPlayer.LuaCharacterController` still reads Default; check the character for a `ControllerManager` instead.
 
 **REAL SAVING IS NOW ON in Studio** (data access confirmed with a harmless key). The saved server tests now stop by themselves on a real save. To run them, the user must switch Studio API access off first.

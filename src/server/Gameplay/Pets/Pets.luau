@@ -10,6 +10,7 @@ local Bridge = require(Gameplay.Data.PlayerDataBridge)
 local Clock = require(Gameplay.Data.Clock)
 local Social = require(Gameplay.Social.Social)
 local Net = require(Gameplay.Net)
+local Analytics = require(Gameplay.Analytics)
 local Log = require(Gameplay.Log)
 
 local Pets = {}
@@ -335,6 +336,8 @@ function Pets.Merge(player: Player, petId: any): Result
 	p.level = newLevel
 	Bridge.MarkDirty(player)
 	Net.MarkStateDirty(player)
+	Log.Info("Pets", "u%d merged %s (%s) to level %d using %d copies", player.UserId, p.species, petId, newLevel, need)
+	Analytics.Event(player, "PetMerged", 1, string.format("Level - %02d", newLevel), "Rarity - " .. def.rarity)
 	return {
 		ok = true,
 		code = "merged",
@@ -367,6 +370,8 @@ function Pets.Choose(player: Player, petId: any, choice: any): Result
 	p.choice = choice
 	Bridge.MarkDirty(player)
 	Net.MarkStateDirty(player)
+	Log.Info("Pets", "u%d chose power %d for %s (%s)", player.UserId, choice, p.species, petId)
+	Analytics.Event(player, "PetPowerChosen", 1, "Power - " .. def.effect .. choice)
 	return { ok = true, code = "chosen", message = def.name .. ": " .. options[choice] }
 end
 

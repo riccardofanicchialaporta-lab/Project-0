@@ -1,0 +1,1563 @@
+--!strict
+-- Stages 9C, 9D, 10 and 11 client: the Daily panel (gift + three tasks), the Field Guide,
+-- the leaderboards, the Farm panel (helpers: invite, remove, accept or decline), the
+-- "while you were away" card, the Ward button, the Strike button, the Level 15 pet choice,
+-- the red beam to a thief who carries your crop, and the revenge marker.
+-- Display only: every claim, invite, Ward, hit, merge and choice is decided by the server,
+-- and every refusal text comes from the server (Notice remote). Placeholder UI (no ForgeGUI).
+-- Layout follows UserInputService.PreferredInput (keyboard + mouse, gamepad or touch).
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
+
+local player = Players.LocalPlayer
+local Shared = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gameplay")
+local Config = require(Shared:WaitForChild("Config")) :: any
+local Remotes = Shared:WaitForChild("Remotes")
+
+local M = {}
+local ctx: any = nil
+local state: any = {}
+local stateAt = os.clock() -- when `state` arrived: its countdowns are counted on from here
+
+local WHITE = Color3.new(1, 1, 1)
+local SOFT = Color3.fromRGB(200, 210, 225)
+local GOLD = Color3.fromRGB(255, 215, 90)
+local GREEN = Color3.fromRGB(50, 130, 70)
+local GREY = Color3.fromRGB(80, 84, 96)
+local RED = Color3.fromRGB(140, 60, 60)
+local BLUE = Color3.fromRGB(50, 110, 170)
+local AMBER = Color3.fromRGB(170, 125, 30)
+local ROW = Color3.fromRGB(40, 46, 60)
+local BUTTON_H = 44 -- minimum touch target
+local INVITE_SECONDS = 60 -- same as the server (FarmRoles.luau); the invite itself carries no time
+local TICK = 0.2 -- the thief / Strike / marker check runs 5 times a second
+
+local function make(className: string, props: { [string]: any }, parent: Instance?): any
+	return ctx.make(className, props, parent)
+end
+
+local function mmss(seconds: number): string
+	seconds = math.max(0, math.ceil(seconds))
+	return string.format("%d:%02d", seconds // 60, seconds % 60)
+end
+
+local function hms(seconds: number): string
+	seconds = math.max(0, math.ceil(seconds))
+	return string.format("%d:%02d:%02d", seconds // 3600, seconds % 3600 // 60, seconds % 60)
+end
+
+local function countKeys(t: any): number
+	local n = 0
+	if type(t) == "table" then
+		for _ in pairs(t) do
+			n += 1
+		end
+	end
+	return n
+end
+
+local function input(): string
+	return ctx.preferredInput()
+end
+
+------------------------------------------------------------------------------------------
+-- Remotes. Looked up without blocking, so a server that does not have them yet (an older
+-- version) only switches these features off and never stops the rest of the HUD.
+------------------------------------------------------------------------------------------
+local remotes: { [string]: RemoteEvent } = {}
+
+local function fire(name: string, ...: any)
+	local r = remotes[name]
+	if not r then
+		local found = Remotes:FindFirstChild(name)
+		if found and found:IsA("RemoteEvent") then
+			remotes[name] = found
+			r = found
+		end
+	end
+	if r then
+		r:FireServer(...)
+	else
+		warn("[Panels] remote missing: " .. name)
+		ctx.floatText("Not ready yet. Try again in a moment.", SOFT)
+	end
+end
+
+local function listen(name: string, handler: (...any) -> ())
+	task.spawn(function()
+		local r = Remotes:WaitForChild(name, 30)
+		if r and r:IsA("RemoteEvent") then
+			r.OnClientEvent:Connect(handler)
+		end
+	end)
+end
+
+------------------------------------------------------------------------------------------
+-- Small UI pieces
+------------------------------------------------------------------------------------------
+-- A row with text on the left and, if `buttonText` is given, one 44 px button on the right.
+local function actionRow(list: Instance, order: number, text: string, buttonText: string?, color: Color3?, onClick: (() -> ())?): Frame
+	local row = make("Frame", {
+		LayoutOrder = order,
+		Size = UDim2.new(1, 0, 0, BUTTON_H + 8),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = ROW,
+		BackgroundTransparency = 0.3,
+	}, list)
+	ctx.corner(row, 8)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) }, row)
+	make("TextLabel", {
+		Name = "Text",
+		Size = UDim2.new(1, buttonText and -104 or -4, 0, BUTTON_H),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		TextColor3 = WHITE,
+		Font = Enum.Font.Gotham,
+		TextSize = 14,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = text,
+	}, row)
+	if buttonText then
+		local b = make("TextButton", {
+			Name = "Action",
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, 0, 0, 0),
+			Size = UDim2.new(0, 96, 0, BUTTON_H),
+			BackgroundColor3 = color or GREEN,
+			TextColor3 = WHITE,
+			Font = Enum.Font.GothamBold,
+			TextSize = 14,
+			TextWrapped = true,
+			Text = buttonText,
+		}, row)
+		ctx.corner(b, 8)
+		if onClick then
+			local click = onClick
+			b.Activated:Connect(function()
+				click()
+			end)
+		end
+	end
+	return row
+end
+
+local function progressBar(list: Instance, order: number, fraction: number, color: Color3)
+	local back = make("Frame", { LayoutOrder = order, Size = UDim2.new(1, 0, 0, 8), BackgroundColor3 = Color3.fromRGB(60, 66, 80), BorderSizePixel = 0 }, list)
+	make("Frame", { Size = UDim2.new(math.clamp(fraction, 0, 1), 0, 1, 0), BackgroundColor3 = color, BorderSizePixel = 0 }, back)
+end
+
+-- Same words as the server uses (Social.Describe), built here only for display.
+local function describeReward(r: any): string
+	local parts = {}
+	if type(r) ~= "table" then
+		return ""
+	end
+	if type(r.coins) == "number" then
+		table.insert(parts, ctx.commas(r.coins) .. " Coins")
+	end
+	if type(r.seeds) == "table" then
+		for _, cropId in ipairs(Config.CropOrder) do
+			local n = r.seeds[cropId]
+			if n then
+				local crop = Config.Crops[cropId]
+				table.insert(parts, string.format("%d %s seed%s", n, crop and crop.displayName or cropId, n == 1 and "" or "s"))
+			end
+		end
+	end
+	if r.pet then
+		local def = Config.GetPet(r.pet)
+		table.insert(parts, def and (def.rarity .. " pet: " .. def.name) or tostring(r.pet))
+	end
+	return table.concat(parts, ", ")
+end
+
+-- A centred dialog with a text and two buttons. The ScreenGui uses global ZIndex, so every
+-- part of a dialog gets its own ZIndex to stay above the side panels.
+local function modal(name: string, height: number, z: number): (Frame, TextLabel, TextButton, TextButton)
+	local frame = make("Frame", {
+		Name = name,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(0, 380, 0, height),
+		BackgroundColor3 = Color3.fromRGB(24, 30, 40),
+		Visible = false,
+		ZIndex = z,
+	}, ctx.gui)
+	ctx.corner(frame, 10)
+	make("UIStroke", { Color = Color3.fromRGB(120, 200, 255), Thickness = 2 }, frame)
+	local text = make("TextLabel", {
+		Position = UDim2.new(0, 14, 0, 12),
+		Size = UDim2.new(1, -28, 1, -(BUTTON_H + 36)),
+		BackgroundTransparency = 1,
+		TextColor3 = WHITE,
+		Font = Enum.Font.GothamMedium,
+		TextSize = 16,
+		TextWrapped = true,
+		Text = "",
+		ZIndex = z + 1,
+	}, frame)
+	local function button(label: string, left: boolean, color: Color3): TextButton
+		local b = make("TextButton", {
+			AnchorPoint = Vector2.new(left and 0 or 1, 0),
+			Position = UDim2.new(left and 0 or 1, left and 14 or -14, 1, -(BUTTON_H + 12)),
+			Size = UDim2.new(0.5, -21, 0, BUTTON_H),
+			BackgroundColor3 = color,
+			TextColor3 = WHITE,
+			Font = Enum.Font.GothamBold,
+			TextSize = 16,
+			TextWrapped = true,
+			Text = label,
+			ZIndex = z + 1,
+		}, frame)
+		ctx.corner(b, 8)
+		return b
+	end
+	return frame, text, button("Yes", true, GREEN), button("No", false, RED)
+end
+
+local function openModal(frame: Frame, focus: GuiObject)
+	frame.Visible = true
+	if input() == "Gamepad" then
+		GuiService.SelectedObject = focus
+	end
+end
+
+local function closeModal(frame: Frame)
+	frame.Visible = false
+	local selected = GuiService.SelectedObject
+	if selected and selected:IsDescendantOf(frame) then
+		GuiService.SelectedObject = nil
+	end
+end
+
+------------------------------------------------------------------------------------------
+-- Daily panel: the gift and the three tasks (SUCCESS_PLAN A5)
+------------------------------------------------------------------------------------------
+local dailyPanel: Frame
+local dailyList: ScrollingFrame
+local dailyButton: TextButton
+local dailySignature = ""
+local giftTimer: TextLabel? = nil
+local taskTimer: TextLabel? = nil
+
+local function secondsToTomorrow(): number
+	local social = state.social
+	if type(social) ~= "table" then
+		return 0
+	end
+	return math.max(0, (tonumber(social.secondsToTomorrow) or 0) - (os.clock() - stateAt))
+end
+
+local function refreshDailyTimers()
+	local social = state.social
+	if type(social) ~= "table" then
+		return
+	end
+	local left = secondsToTomorrow()
+	local g = giftTimer
+	if g and g.Parent then
+		g.Text = string.format("Today's gift is taken ✔\nNext: Day %d (%s) in %s", tonumber(social.dailyDay) or 1, tostring(social.dailyNext or ""), hms(left))
+	end
+	local t = taskTimer
+	if t and t.Parent then
+		t.Text = "New jobs in " .. hms(left)
+	end
+end
+
+local function renderDaily()
+	local social = state.social
+	local parts = { "none" }
+	if type(social) == "table" then
+		parts = { tostring(social.dailyReady), tostring(social.dailyDay), tostring(social.dailyNext), tostring(social.friendBoost) }
+		for _, t in ipairs(social.tasks or {}) do
+			table.insert(parts, string.format("%s:%s:%s", tostring(t.id), tostring(t.progress), tostring(t.claimed)))
+		end
+	end
+	local signature = table.concat(parts, "|")
+	if signature == dailySignature then
+		return
+	end
+	dailySignature = signature
+	ctx.clearList(dailyList)
+	giftTimer, taskTimer = nil, nil
+	if type(social) ~= "table" then
+		ctx.note(dailyList, 0, "Daily gifts are not ready yet. Try again in a moment.", SOFT)
+		return
+	end
+	ctx.note(dailyList, 1, "A gift every day!", GOLD, true)
+	if social.dailyReady then
+		actionRow(dailyList, 2, string.format("Day %d gift: %s", tonumber(social.dailyDay) or 1, tostring(social.dailyNext or "")), "Claim gift", GREEN, function()
+			fire("Claim", "daily")
+		end)
+	else
+		giftTimer = actionRow(dailyList, 2, "", nil, nil, nil):FindFirstChild("Text") :: TextLabel?
+	end
+	ctx.note(dailyList, 3, "Three small jobs. Nice prizes!", GOLD, true)
+	for i, t in ipairs(social.tasks or {}) do
+		local goal = math.max(1, tonumber(t.goal) or 1)
+		local progress = math.clamp(tonumber(t.progress) or 0, 0, goal)
+		local text = string.format("%s\n%s / %s · Prize: %s", tostring(t.text), ctx.commas(progress), ctx.commas(goal), tostring(t.reward or ""))
+		local id = t.id
+		if t.claimed then
+			actionRow(dailyList, 10 + i * 2, "✔ " .. text, nil, nil, nil)
+		elseif progress >= goal then
+			actionRow(dailyList, 10 + i * 2, text, "Claim prize", GREEN, function()
+				fire("Claim", "task", id)
+			end)
+		else
+			actionRow(dailyList, 10 + i * 2, text, nil, nil, nil)
+		end
+		progressBar(dailyList, 11 + i * 2, progress / goal, t.claimed and GREY or Color3.fromRGB(120, 200, 255))
+	end
+	taskTimer = make("TextLabel", {
+		LayoutOrder = 40,
+		Size = UDim2.new(1, 0, 0, 20),
+		BackgroundTransparency = 1,
+		TextColor3 = SOFT,
+		Font = Enum.Font.Gotham,
+		TextSize = 14,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = "",
+	}, dailyList)
+	local boost = tonumber(social.friendBoost) or 0
+	local per = Config.FriendBoost and Config.FriendBoost.perFriend or 0.1
+	local max = Config.FriendBoost and Config.FriendBoost.max or 0.3
+	if boost > 0 then
+		ctx.note(dailyList, 41, string.format("Friends here: +%d%% Coins when you sell. Together you earn more!", math.floor(boost * 100 + 0.5)), Color3.fromRGB(140, 255, 160))
+	else
+		ctx.note(dailyList, 41, string.format("Play with a friend: +%d%% Coins when you sell, for each friend here (up to +%d%%).", math.floor(per * 100 + 0.5), math.floor(max * 100 + 0.5)), SOFT)
+	end
+	refreshDailyTimers()
+end
+
+local function dailyClaimable(): boolean
+	local social = state.social
+	if type(social) ~= "table" then
+		return false
+	end
+	if social.dailyReady then
+		return true
+	end
+	for _, t in ipairs(social.tasks or {}) do
+		if not t.claimed and (tonumber(t.progress) or 0) >= (tonumber(t.goal) or math.huge) then
+			return true
+		end
+	end
+	return false
+end
+
+------------------------------------------------------------------------------------------
+-- Field Guide: what was found, and the rewards that can be claimed (SUCCESS_PLAN A4)
+------------------------------------------------------------------------------------------
+local guidePanel: Frame
+local guideList: ScrollingFrame
+local guideButton: TextButton
+local guideSignature = ""
+
+local function eggIds(): { string }
+	local ids = {}
+	for id in pairs(Config.Eggs) do
+		table.insert(ids, id)
+	end
+	table.sort(ids)
+	return ids
+end
+
+local function eggFound(egg: any, pets: any): number
+	local n = 0
+	for _, o in ipairs(egg.odds) do
+		if pets[o.pet] then
+			n += 1
+		end
+	end
+	return n
+end
+
+local function guideClaimable(): boolean
+	local guide = type(state.social) == "table" and state.social.guide
+	if type(guide) ~= "table" or not Config.FieldGuide then
+		return false
+	end
+	local claimed, pets = guide.claimed or {}, guide.pets or {}
+	local crops, petCount = countKeys(guide.crops), countKeys(pets)
+	for _, m in ipairs(Config.FieldGuide.cropRewards or {}) do
+		if crops >= m.at and not claimed["crop:" .. tostring(m.at)] then
+			return true
+		end
+	end
+	for _, m in ipairs(Config.FieldGuide.petRewards or {}) do
+		if petCount >= m.at and not claimed["pet:" .. tostring(m.at)] then
+			return true
+		end
+	end
+	for _, id in ipairs(eggIds()) do
+		local egg = Config.Eggs[id]
+		if not claimed["egg:" .. id] and eggFound(egg, pets) >= #egg.odds then
+			return true
+		end
+	end
+	return false
+end
+
+-- Reward rows for one kind ("crop" or "pet"): every reward that can be claimed now, plus the
+-- next two that are still locked. Claimed rewards are not listed again. Returns the last order.
+local function rewardRows(order: number, kind: string, word: string, rewards: any, have: number, claimed: any): number
+	local locked = 0
+	for _, m in ipairs(rewards or {}) do
+		local key = kind .. ":" .. tostring(m.at)
+		local text = string.format("Find %d %s: %s", m.at, word, describeReward(m.reward))
+		if claimed[key] then
+			continue
+		elseif have >= m.at then
+			order += 1
+			actionRow(guideList, order, text, "Claim", GREEN, function()
+				fire("Claim", "guide", key)
+			end)
+		elseif locked < 2 then
+			locked += 1
+			order += 1
+			actionRow(guideList, order, string.format("%s\n%d / %d found", text, have, m.at), nil, nil, nil)
+		end
+	end
+	return order
+end
+
+local function renderGuide()
+	local guide = type(state.social) == "table" and state.social.guide
+	local signature = "none"
+	if type(guide) == "table" then
+		local claimedKeys = {}
+		for key in pairs(guide.claimed or {}) do
+			table.insert(claimedKeys, tostring(key))
+		end
+		table.sort(claimedKeys)
+		signature = string.format("%d|%d|%s|%s", countKeys(guide.crops), countKeys(guide.pets), tostring(guide.cropTotal), table.concat(claimedKeys, ","))
+	end
+	if signature == guideSignature then
+		return
+	end
+	guideSignature = signature
+	ctx.clearList(guideList)
+	if type(guide) ~= "table" or not Config.FieldGuide then
+		ctx.note(guideList, 0, "The Field Guide is not ready yet. Try again in a moment.", SOFT)
+		return
+	end
+	local crops, pets, claimed = guide.crops or {}, guide.pets or {}, guide.claimed or {}
+	local cropCount, petCount = countKeys(crops), countKeys(pets)
+	local perCropTotal = #Config.Sizes * (#Config.Mutations + 1)
+	local cropTotal = tonumber(guide.cropTotal) or (#Config.CropOrder * perCropTotal)
+	ctx.note(guideList, 1, "Collect them all!", GOLD, true)
+	ctx.note(guideList, 2, "Every new kind of crop (size and mutation count) and every new pet is one find.", SOFT)
+
+	-- crops
+	ctx.note(guideList, 10, string.format("Crops found: %d / %d", cropCount, cropTotal), WHITE, true)
+	progressBar(guideList, 11, cropCount / math.max(1, cropTotal), Color3.fromRGB(120, 220, 140))
+	local perCrop: { [string]: number } = {}
+	for key in pairs(crops) do
+		local cropId = string.match(tostring(key), "^([^|]+)")
+		if cropId then
+			perCrop[cropId] = (perCrop[cropId] or 0) + 1
+		end
+	end
+	local lines = {}
+	for _, cropId in ipairs(Config.CropOrder) do
+		local crop = Config.Crops[cropId]
+		table.insert(lines, string.format("%s %d / %d", crop and crop.displayName or cropId, perCrop[cropId] or 0, perCropTotal))
+	end
+	ctx.note(guideList, 12, table.concat(lines, "  ·  "), SOFT)
+	local order = rewardRows(20, "crop", "different crops", Config.FieldGuide.cropRewards, cropCount, claimed)
+
+	-- pets
+	order += 10
+	ctx.note(guideList, order, string.format("Pets found: %d / %d", petCount, countKeys(Config.Pets)), WHITE, true)
+	progressBar(guideList, order + 1, petCount / math.max(1, countKeys(Config.Pets)), Color3.fromRGB(200, 150, 255))
+	order += 1
+	for _, id in ipairs(eggIds()) do
+		local egg = Config.Eggs[id]
+		local names = {}
+		for _, o in ipairs(egg.odds) do
+			local def = Config.GetPet(o.pet)
+			table.insert(names, pets[o.pet] and (def and def.name or o.pet) or "???")
+		end
+		local found = eggFound(egg, pets)
+		local key = "egg:" .. id
+		local text = string.format("%s: %d / %d\n%s", egg.name, found, #egg.odds, table.concat(names, ", "))
+		order += 1
+		if claimed[key] then
+			actionRow(guideList, order, "✔ " .. text, nil, nil, nil)
+		elseif found >= #egg.odds then
+			actionRow(guideList, order, text .. "\nAll found: " .. describeReward(Config.FieldGuide.eggSetReward), "Claim", GREEN, function()
+				fire("Claim", "guide", key)
+			end)
+		else
+			actionRow(guideList, order, text .. "\nFind them all: " .. describeReward(Config.FieldGuide.eggSetReward), nil, nil, nil)
+		end
+	end
+	order = rewardRows(order, "pet", "different pets", Config.FieldGuide.petRewards, petCount, claimed)
+	local claimedCount = countKeys(claimed)
+	if claimedCount > 0 then
+		ctx.note(guideList, order + 1, string.format("Rewards already claimed: %d", claimedCount), SOFT)
+	end
+end
+
+------------------------------------------------------------------------------------------
+-- Leaderboards (sent by the server in the Leaders remote)
+------------------------------------------------------------------------------------------
+local topsPanel: Frame
+local topsList: ScrollingFrame
+local topsButton: TextButton
+local tops: any = nil
+local topsVersion = 0
+local topsWeek = true
+local topsSignature = ""
+
+local function escape(text: string): string
+	return (string.gsub(string.gsub(string.gsub(text, "&", "&amp;"), "<", "&lt;"), ">", "&gt;"))
+end
+
+local function renderTops()
+	local stats = type(state.social) == "table" and state.social.stats or nil
+	local parts = { tostring(topsVersion), tostring(topsWeek) }
+	local boards = Config.Leaderboards and Config.Leaderboards.boards or {}
+	for _, b in ipairs(boards) do
+		table.insert(parts, tostring(type(stats) == "table" and stats[b.id] or 0))
+	end
+	local signature = table.concat(parts, "|")
+	if signature == topsSignature then
+		return
+	end
+	topsSignature = signature
+	ctx.clearList(topsList)
+	ctx.note(topsList, 1, "See the best farmers!", GOLD, true)
+	local pick = make("Frame", { LayoutOrder = 2, Size = UDim2.new(1, 0, 0, BUTTON_H), BackgroundTransparency = 1 }, topsList)
+	local function tab(text: string, left: boolean, week: boolean)
+		local b = make("TextButton", {
+			AnchorPoint = Vector2.new(left and 0 or 1, 0),
+			Position = UDim2.new(left and 0 or 1, 0, 0, 0),
+			Size = UDim2.new(0.5, -3, 1, 0),
+			BackgroundColor3 = topsWeek == week and BLUE or GREY,
+			TextColor3 = WHITE,
+			Font = Enum.Font.GothamBold,
+			TextSize = 14,
+			Text = (topsWeek == week and "✔ " or "Show ") .. text,
+		}, pick)
+		ctx.corner(b, 8)
+		b.Activated:Connect(function()
+			if topsWeek ~= week then
+				topsWeek = week
+				renderTops()
+			end
+		end)
+	end
+	tab("this week", true, true)
+	tab("all time", false, false)
+	local available = type(tops) == "table" and tops.available ~= false
+	local lists = type(tops) == "table" and type(tops.lists) == "table" and tops.lists or {}
+	if not available then
+		ctx.note(topsList, 3, "The leaderboards are not available right now. Your own scores are still counted.", SOFT)
+	end
+	for i, b in ipairs(boards) do
+		local order = 10 + i * 3
+		ctx.note(topsList, order, tostring(b.name), WHITE, true)
+		local list = lists[b.id .. (topsWeek and "_week" or "_all")]
+		local lines = {}
+		if type(list) == "table" then
+			for rank, entry in ipairs(list) do
+				local name = tostring(entry.name)
+				local line = string.format("%d. %s  %s", rank, escape(name), ctx.commas(tonumber(entry.value) or 0))
+				if name == player.Name then
+					line = "<b><font color='#ffd75a'>► " .. line .. " (you)</font></b>"
+				end
+				table.insert(lines, line)
+			end
+		end
+		if #lines == 0 then
+			table.insert(lines, available and "Nobody yet. Be the first!" or "No list right now.")
+		end
+		make("TextLabel", {
+			LayoutOrder = order + 1,
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			TextColor3 = SOFT,
+			Font = Enum.Font.Gotham,
+			TextSize = 14,
+			TextWrapped = true,
+			RichText = true,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Text = table.concat(lines, "\n"),
+		}, topsList)
+		if type(stats) == "table" and stats[b.id] ~= nil then
+			ctx.note(topsList, order + 2, "Your score (all time): " .. ctx.commas(tonumber(stats[b.id]) or 0), Color3.fromRGB(140, 255, 160))
+		end
+	end
+end
+
+------------------------------------------------------------------------------------------
+-- Farm panel: helpers on my farm (SUCCESS_PLAN A8, Stage 11)
+------------------------------------------------------------------------------------------
+local farmPanel: Frame
+local farmList: ScrollingFrame
+local farmButton: TextButton
+local farmSignature = ""
+
+local ROLE_ORDER = { "Visitor", "Helper", "Manager" }
+local ROLE_CAN = {
+	Visitor = "may stay on the farm while its Ward is up",
+	Helper = "may plant and pull crops there. The crops go to the owner",
+	Manager = "may plant, pull crops and raise the Ward there",
+}
+
+-- Farms where the server gave this player a role: "3:Helper,5:Visitor" -> { [3] = "Helper" }.
+function M.RolesByPlot(): { [number]: string }
+	local out: { [number]: string } = {}
+	local text = player:GetAttribute("FarmRoles")
+	if type(text) == "string" then
+		for plot, role in string.gmatch(text, "(%d+):(%a+)") do
+			local id = tonumber(plot)
+			if id then
+				out[id] = role
+			end
+		end
+	end
+	return out
+end
+
+local function lotById(plotId: number): Instance?
+	local map = workspace:FindFirstChild("NightgardenMap")
+	local district = map and map:FindFirstChild("CropFarmDistrict")
+	if district then
+		for _, lot in ipairs(district:GetChildren()) do
+			if lot:GetAttribute("PlotId") == plotId then
+				return lot
+			end
+		end
+	end
+	return nil
+end
+
+local function lotOwnerName(plotId: number): string
+	local lot = lotById(plotId)
+	local ownerId = lot and lot:GetAttribute("OwnerUserId")
+	local owner = type(ownerId) == "number" and Players:GetPlayerByUserId(ownerId) or nil
+	return owner and owner.DisplayName or ("Farm " .. plotId)
+end
+
+local function inviteRow(order: number, other: Player, currentRole: string?)
+	local row = make("Frame", { LayoutOrder = order, Size = UDim2.new(1, 0, 0, BUTTON_H + 34), BackgroundColor3 = ROW, BackgroundTransparency = 0.3 }, farmList)
+	ctx.corner(row, 8)
+	make("TextLabel", {
+		Position = UDim2.new(0, 8, 0, 2),
+		Size = UDim2.new(1, -16, 0, 24),
+		BackgroundTransparency = 1,
+		TextColor3 = WHITE,
+		Font = Enum.Font.GothamMedium,
+		TextSize = 14,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		Text = currentRole and string.format("%s is your %s. Change to:", other.DisplayName, currentRole) or string.format("Invite %s as:", other.DisplayName),
+	}, row)
+	local userId = other.UserId
+	for i, role in ipairs(ROLE_ORDER) do
+		local b = make("TextButton", {
+			Position = UDim2.new((i - 1) / 3, 4, 0, 28),
+			Size = UDim2.new(1 / 3, -8, 0, BUTTON_H),
+			BackgroundColor3 = currentRole == role and AMBER or BLUE,
+			TextColor3 = WHITE,
+			Font = Enum.Font.GothamBold,
+			TextSize = 14,
+			Text = (currentRole == role and "✔ " or "") .. role,
+		}, row)
+		ctx.corner(b, 8)
+		b.Activated:Connect(function()
+			fire("RoleAction", "invite", userId, role)
+		end)
+	end
+end
+
+local function renderFarm()
+	local snapshot = type(state.roles) == "table" and state.roles or {}
+	local roles: { any } = {}
+	for _, r in ipairs(type(snapshot.roles) == "table" and snapshot.roles or {}) do
+		if type(r) == "table" and type(r.userId) == "number" then
+			table.insert(roles, r)
+		end
+	end
+	table.sort(roles, function(a, b)
+		return a.userId < b.userId
+	end)
+	local others: { Player } = {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= player then
+			table.insert(others, p)
+		end
+	end
+	table.sort(others, function(a, b)
+		return a.UserId < b.UserId
+	end)
+	local parts = { tostring(state.plotId), tostring(player:GetAttribute("FarmRoles")) }
+	local roleOf: { [number]: string } = {}
+	for _, r in ipairs(roles) do
+		roleOf[r.userId] = tostring(r.role)
+		table.insert(parts, string.format("%d:%s:%s", r.userId, tostring(r.role), tostring(r.online)))
+	end
+	for _, p in ipairs(others) do
+		table.insert(parts, tostring(p.UserId))
+	end
+	local signature = table.concat(parts, "|")
+	if signature == farmSignature then
+		return
+	end
+	farmSignature = signature
+	ctx.clearList(farmList)
+	ctx.note(farmList, 1, "They can help on your farm!", GOLD, true)
+	ctx.note(farmList, 2, "Visitor: may stay when your Ward is up.\nHelper: also plants with your seeds and pulls crops into your bag.\nManager: also raises your Ward.\nOnly you can spend your Coins, sell, buy or change pets.", SOFT)
+	if state.plotId == nil then
+		ctx.note(farmList, 3, "You need a farm on this server to invite helpers.", WHITE)
+	else
+		ctx.note(farmList, 10, string.format("On your farm (%d)", #roles), WHITE, true)
+		if #roles == 0 then
+			ctx.note(farmList, 11, "Nobody yet. Invite a player below. They must say yes.", SOFT)
+		end
+		for i, r in ipairs(roles) do
+			local userId = r.userId
+			actionRow(farmList, 11 + i, string.format("%s · %s%s", tostring(r.name), tostring(r.role), r.online and "" or " (not here now)"), "Remove", RED, function()
+				fire("RoleAction", "revoke", userId)
+			end)
+		end
+		ctx.note(farmList, 100, "Players here", WHITE, true)
+		if #others == 0 then
+			ctx.note(farmList, 101, "Nobody else is here right now.", SOFT)
+		end
+		for i, p in ipairs(others) do
+			inviteRow(101 + i, p, roleOf[p.UserId])
+		end
+	end
+	local mine = M.RolesByPlot()
+	local plotIds = {}
+	for plotId in pairs(mine) do
+		table.insert(plotIds, plotId)
+	end
+	table.sort(plotIds)
+	if #plotIds > 0 then
+		ctx.note(farmList, 300, "Farms you help on", WHITE, true)
+		for i, plotId in ipairs(plotIds) do
+			local role = mine[plotId]
+			ctx.note(farmList, 300 + i, string.format("%s's farm: you are a %s. You %s.", lotOwnerName(plotId), role, ROLE_CAN[role] or "have a role there"), SOFT)
+		end
+	end
+end
+
+------------------------------------------------------------------------------------------
+-- Opening the four side panels by name
+------------------------------------------------------------------------------------------
+local function panelByName(name: string): (Frame?, (() -> ())?)
+	if name == "Daily" then
+		return dailyPanel, renderDaily
+	elseif name == "Guide" then
+		return guidePanel, renderGuide
+	elseif name == "Farm" then
+		return farmPanel, renderFarm
+	elseif name == "Top" then
+		return topsPanel, renderTops
+	end
+	return nil, nil
+end
+
+-- Opens or closes one of "Daily", "Guide", "Farm", "Top" (closing the other side panels).
+function M.Toggle(name: string, open: boolean?)
+	local frame, render = panelByName(name)
+	if not frame or not render then
+		return
+	end
+	if ctx.tutorialActive() and not frame.Visible then
+		return -- one thing at a time: these open after the first-five-minutes guide
+	end
+	ctx.togglePanel(frame, open)
+	if frame.Visible then
+		render()
+	end
+end
+
+------------------------------------------------------------------------------------------
+-- Invite dialog: accept or decline a role on another player's farm. One at a time; it
+-- closes by itself when the invite runs out.
+------------------------------------------------------------------------------------------
+local inviteFrame: Frame
+local inviteText: TextLabel
+local inviteYes: TextButton
+local inviteNo: TextButton
+local invites: { any } = {}
+local currentInvite: any = nil
+
+local function showNextInvite()
+	currentInvite = nil
+	while #invites > 0 do
+		local nextOne = table.remove(invites, 1)
+		if nextOne and nextOne.expires > os.clock() then
+			currentInvite = nextOne
+			break
+		end
+	end
+	local inv = currentInvite
+	if not inv then
+		closeModal(inviteFrame)
+		return
+	end
+	inviteText.Text = string.format("%s invites you to be a %s on their farm.\n\nAs a %s you %s.", inv.from, inv.role, inv.role, ROLE_CAN[inv.role] or "can help there")
+	inviteNo.Text = "No thanks"
+	openModal(inviteFrame, inviteYes)
+end
+
+local function answerInvite(accept: boolean)
+	local inv = currentInvite
+	if inv then
+		fire("RoleAnswer", inv.id, accept)
+	end
+	showNextInvite()
+end
+
+local function refreshInvite()
+	local inv = currentInvite
+	if not inv then
+		return
+	end
+	local left = inv.expires - os.clock()
+	if left <= 0 then
+		showNextInvite() -- ran out: the server has dropped it too
+	else
+		inviteNo.Text = "No thanks (" .. mmss(left) .. ")"
+	end
+end
+
+local function buildInvite()
+	inviteFrame, inviteText, inviteYes, inviteNo = modal("RoleInvite", 220, 30)
+	inviteYes.Text = "Accept"
+	inviteNo.Text = "No thanks"
+	inviteYes.Activated:Connect(function()
+		answerInvite(true)
+	end)
+	inviteNo.Activated:Connect(function()
+		answerInvite(false)
+	end)
+	listen("RoleInvite", function(inv: any)
+		if type(inv) ~= "table" or type(inv.id) ~= "string" then
+			return
+		end
+		table.insert(invites, {
+			id = inv.id,
+			from = tostring(inv.from or "A player"),
+			role = tostring(inv.role or "Helper"),
+			expires = os.clock() + (tonumber(inv.seconds) or INVITE_SECONDS),
+		})
+		if not currentInvite then
+			showNextInvite()
+		end
+	end)
+end
+
+------------------------------------------------------------------------------------------
+-- "While you were away" card (Comeback remote), shown once after joining
+------------------------------------------------------------------------------------------
+local comebackShown = false
+
+local function buildComeback()
+	local frame, text, giftButton, closeButton = modal("Comeback", 260, 26)
+	frame.Position = UDim2.fromScale(0.5, 0.42)
+	giftButton.Text = "Open my gift"
+	closeButton.Text = "Go farm!"
+	closeButton.BackgroundColor3 = BLUE
+	closeButton.Activated:Connect(function()
+		closeModal(frame)
+	end)
+	giftButton.Activated:Connect(function()
+		closeModal(frame)
+		M.Toggle("Daily", true)
+	end)
+	listen("Comeback", function(card: any)
+		if comebackShown or type(card) ~= "table" then
+			return
+		end
+		comebackShown = true
+		local lines = { "Welcome back!" }
+		local minutes = math.max(0, math.floor(tonumber(card.awayMinutes) or 0))
+		if minutes >= 60 then
+			table.insert(lines, string.format("You were away for %d h %d min.", minutes // 60, minutes % 60))
+		elseif minutes > 0 then
+			table.insert(lines, string.format("You were away for %d min.", minutes))
+		end
+		local ready = tonumber(card.ready) or 0
+		if ready > 0 then
+			table.insert(lines, string.format("%d crop%s ripe on your farm. Go pull %s!", ready, ready == 1 and " is" or "s are", ready == 1 and "it" or "them"))
+		else
+			table.insert(lines, "No crops are ripe yet. Plant some seeds!")
+		end
+		if type(card.best) == "string" and ready > 0 then
+			table.insert(lines, string.format("Best one: %s (%s Coins each).", card.best, ctx.commas(tonumber(card.bestValue) or 0)))
+		end
+		if card.capped then
+			table.insert(lines, string.format("Crops grow for up to %d hours while you are away.", (tonumber(Config.OfflineGrowthCapSeconds) or 28800) // 3600))
+		end
+		if card.dailyReady then
+			table.insert(lines, "Your daily gift is waiting!")
+		end
+		text.Text = table.concat(lines, "\n")
+		giftButton.Visible = card.dailyReady == true
+		closeButton.Size = card.dailyReady and UDim2.new(0.5, -21, 0, BUTTON_H) or UDim2.new(1, -28, 0, BUTTON_H)
+		openModal(frame, card.dailyReady and giftButton or closeButton)
+	end)
+end
+
+------------------------------------------------------------------------------------------
+-- Level 15 pet choice: pick one of three, then confirm. It is permanent (SUCCESS_PLAN B2).
+------------------------------------------------------------------------------------------
+local choiceFrame: Frame
+local choiceTitle: TextLabel
+local choiceOptions: { TextButton } = {}
+local choiceBack: TextButton
+local choiceConfirm: TextButton
+local choicePet: any = nil
+local choiceIndex = 0
+
+-- What the server gets as the choice: the option number (1-3), which is what Pets.Choose
+-- checks. (The PetAction handler also accepts the same number as text.)
+local function choicePayload(index: number): any
+	return index
+end
+
+local function showChoiceStep()
+	local pet = choicePet
+	if not pet then
+		closeModal(choiceFrame)
+		return
+	end
+	local options = type(pet.choices) == "table" and pet.choices or {}
+	local confirming = choiceIndex >= 1 and options[choiceIndex] ~= nil
+	for i, b in ipairs(choiceOptions) do
+		b.Visible = not confirming and options[i] ~= nil
+		b.Text = tostring(options[i] or "")
+	end
+	choiceConfirm.Visible = confirming
+	if confirming then
+		choiceTitle.Text = string.format("%s will get:\n“%s”\n\nThis is permanent. You can never change it.", tostring(pet.name), tostring(options[choiceIndex]))
+		choiceTitle.Size = UDim2.new(1, -28, 1, -(BUTTON_H + 36))
+		choiceBack.Text = "Go back"
+	else
+		choiceTitle.Text = string.format("%s is Level 15!\nPick one. It stays forever!", tostring(pet.name))
+		choiceTitle.Size = UDim2.new(1, -28, 0, 56)
+		choiceBack.Text = "Not now"
+	end
+end
+
+-- Opens the choice for one pet from the pet list ({ id, name, choices }).
+function M.OpenChoice(pet: any)
+	if not choiceFrame or type(pet) ~= "table" or type(pet.choices) ~= "table" then
+		return
+	end
+	choicePet = pet
+	choiceIndex = 0
+	showChoiceStep()
+	openModal(choiceFrame, choiceOptions[1])
+end
+
+local function buildChoice()
+	local z = 40
+	choiceFrame = make("Frame", {
+		Name = "PetChoice",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(0, 420, 0, 340),
+		BackgroundColor3 = Color3.fromRGB(30, 22, 40),
+		Visible = false,
+		ZIndex = z,
+	}, ctx.gui)
+	ctx.corner(choiceFrame, 10)
+	make("UIStroke", { Color = GOLD, Thickness = 2 }, choiceFrame)
+	choiceTitle = make("TextLabel", {
+		Position = UDim2.new(0, 14, 0, 10),
+		Size = UDim2.new(1, -28, 0, 56),
+		BackgroundTransparency = 1,
+		TextColor3 = WHITE,
+		Font = Enum.Font.GothamBold,
+		TextSize = 17,
+		TextWrapped = true,
+		Text = "",
+		ZIndex = z + 1,
+	}, choiceFrame)
+	for i = 1, 3 do
+		local b = make("TextButton", {
+			Position = UDim2.new(0, 14, 0, 72 + (i - 1) * 66),
+			Size = UDim2.new(1, -28, 0, 60),
+			BackgroundColor3 = Color3.fromRGB(90, 60, 130),
+			TextColor3 = WHITE,
+			Font = Enum.Font.GothamBold,
+			TextSize = 15,
+			TextWrapped = true,
+			Text = "",
+			ZIndex = z + 1,
+		}, choiceFrame)
+		ctx.corner(b, 8)
+		b.Activated:Connect(function()
+			choiceIndex = i
+			showChoiceStep()
+			if input() == "Gamepad" then
+				GuiService.SelectedObject = choiceBack -- never land on "forever" by accident
+			end
+		end)
+		choiceOptions[i] = b
+	end
+	local function bottom(label: string, left: boolean, color: Color3): TextButton
+		local b = make("TextButton", {
+			AnchorPoint = Vector2.new(left and 0 or 1, 0),
+			Position = UDim2.new(left and 0 or 1, left and 14 or -14, 1, -(BUTTON_H + 12)),
+			Size = UDim2.new(0.5, -21, 0, BUTTON_H),
+			BackgroundColor3 = color,
+			TextColor3 = WHITE,
+			Font = Enum.Font.GothamBold,
+			TextSize = 15,
+			TextWrapped = true,
+			Text = label,
+			ZIndex = z + 1,
+		}, choiceFrame)
+		ctx.corner(b, 8)
+		return b
+	end
+	choiceConfirm = bottom("Yes, keep it forever", true, GREEN)
+	choiceBack = bottom("Not now", false, RED)
+	choiceConfirm.Visible = false
+	choiceConfirm.Activated:Connect(function()
+		local pet = choicePet
+		local index = choiceIndex
+		choicePet = nil
+		choiceIndex = 0
+		closeModal(choiceFrame)
+		if pet and index >= 1 then
+			fire("PetAction", "choose", pet.id, choicePayload(index))
+		end
+	end)
+	choiceBack.Activated:Connect(function()
+		if choiceIndex >= 1 then
+			choiceIndex = 0
+			showChoiceStep()
+			if input() == "Gamepad" then
+				GuiService.SelectedObject = choiceOptions[1]
+			end
+		else
+			choicePet = nil
+			closeModal(choiceFrame)
+		end
+	end)
+end
+
+------------------------------------------------------------------------------------------
+-- Ward button (SUCCESS_PLAN A6): the owner's shield. Times come from the snapshot `ward`.
+------------------------------------------------------------------------------------------
+local wardButton: TextButton
+
+-- Same rule as the server (Steal.RaiseWard): a managed farm I stand on comes first; with no
+-- farm of my own, any managed farm.
+local function managedPlot(own: boolean): number?
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local fallback: number? = nil
+	for plotId, role in pairs(M.RolesByPlot()) do
+		if role == "Manager" then
+			local lot = lotById(plotId)
+			local soil = lot and lot:FindFirstChild("Starter_60x60", true)
+			if hrp and soil and soil:IsA("BasePart") then
+				local d = (hrp.Position - soil.Position) * Vector3.new(1, 0, 1)
+				if d.Magnitude <= (Config.Steal and Config.Steal.homeRadius or 40) + 15 then
+					return plotId
+				end
+			end
+			fallback = fallback or plotId
+		end
+	end
+	return (not own) and fallback or nil
+end
+
+local function refreshWard()
+	if not wardButton then
+		return
+	end
+	local S = Config.Steal
+	local level = tonumber(state.level) or 0
+	local own = state.plotId ~= nil
+	local managed = managedPlot(own)
+	-- nothing can be stolen before Config.Steal.minLevel, so the Ward appears from then on
+	local show = S ~= nil and not ctx.tutorialActive() and ((own and level >= S.minLevel) or managed ~= nil)
+	wardButton.Visible = show
+	if not show then
+		return
+	end
+	local gone = os.clock() - stateAt
+	local w = type(state.ward) == "table" and state.ward or {}
+	local up = math.max(0, (tonumber(w.wardLeft) or 0) - gone)
+	local readyIn = math.max(0, (tonumber(w.wardReadyIn) or 0) - gone)
+	local protected = math.max(0, (tonumber(w.protectedLeft) or 0) - gone)
+	if managed then
+		-- a Manager without a farm of their own: only the "up" time is known (lot attribute)
+		local lot = lotById(managed)
+		local untilTime = lot and lot:GetAttribute("WardUntil")
+		up = type(untilTime) == "number" and math.max(0, untilTime - workspace:GetServerTimeNow()) or 0
+		readyIn, protected = 0, 0
+	end
+	local key = input() == "KeyboardAndMouse" and " [V]" or ""
+	local text: string
+	if up > 0 then
+		text = "Ward is UP: nobody gets in · " .. mmss(up)
+		wardButton.BackgroundColor3 = Color3.fromRGB(40, 150, 200)
+	elseif readyIn > 0 then
+		text = "Ward is recharging · " .. mmss(readyIn)
+		wardButton.BackgroundColor3 = GREY
+	else
+		text = string.format("Raise Ward: shield %s for %d s%s", managed and (lotOwnerName(managed) .. "'s farm") or "your farm", S.wardSeconds, key)
+		wardButton.BackgroundColor3 = BLUE
+	end
+	if protected > 0 then
+		text ..= "\nFarm protected from thieves · " .. mmss(protected)
+	end
+	wardButton.Text = text
+end
+
+function M.Ward()
+	if wardButton and wardButton.Visible then
+		fire("Ward")
+	end
+end
+
+local function buildWard()
+	wardButton = make("TextButton", {
+		Name = "Ward",
+		LayoutOrder = 2,
+		Size = UDim2.new(1, 0, 0, BUTTON_H + 4),
+		BackgroundColor3 = BLUE,
+		TextColor3 = WHITE,
+		Font = Enum.Font.GothamBold,
+		TextSize = 14,
+		TextWrapped = true,
+		Text = "Raise Ward",
+		Visible = false,
+	}, ctx.menu)
+	ctx.corner(wardButton, 8)
+	wardButton.Activated:Connect(function()
+		M.Ward()
+	end)
+end
+
+------------------------------------------------------------------------------------------
+-- Strike (SUCCESS_PLAN A6): one hit makes a carrier drop the stolen crop. Shown and active
+-- only while a player who carries a stolen crop is within Config.Steal.strikeRange.
+------------------------------------------------------------------------------------------
+local strikeButton: TextButton
+local strikeCorner: UICorner
+local strikeNear = false
+local lastStrike = 0
+local strikeHandedOff = false -- Stage 13: the combat module (Combat/CombatInput) owns the strike input
+
+-- On a phone the combat HUD shows its own big HIT button, so this one stays hidden there
+-- once the strike input is handed off. On keyboard and controller it stays as the hint line.
+local function showStrike()
+	if strikeButton then
+		strikeButton.Visible = strikeNear and not (strikeHandedOff and input() == "Touch")
+	end
+end
+
+local function layoutStrike()
+	if not strikeButton then
+		return
+	end
+	showStrike()
+	local kind = input()
+	if kind == "Touch" then
+		strikeButton.AnchorPoint = Vector2.new(1, 1)
+		strikeButton.Position = UDim2.new(1, -24, 1, -240) -- above the jump button
+		strikeButton.Size = UDim2.new(0, 112, 0, 112)
+		strikeButton.TextSize = 20
+		strikeButton.Text = "HIT\nthe thief!"
+		strikeCorner.CornerRadius = UDim.new(0.5, 0)
+	else
+		strikeButton.AnchorPoint = Vector2.new(0.5, 1)
+		strikeButton.Position = UDim2.new(0.5, 0, 1, -84) -- above the seed bar
+		strikeButton.Size = UDim2.new(0, 280, 0, 48)
+		strikeButton.TextSize = 18
+		strikeButton.Text = kind == "Gamepad" and "RT: hit the thief!" or "Click: hit the thief!"
+		strikeCorner.CornerRadius = UDim.new(0, 10)
+	end
+end
+
+-- STRIKE INPUT. Since Stage 13 the combat module owns it (Combat/CombatInput: click, RT,
+-- the phone HIT button, hold to keep hitting). It calls M.HandOffStrike() when it starts,
+-- and from then on the listeners below do nothing: there is ONE strike input, not two.
+-- They only remain as the fallback for a server without the Combat remote, where the old
+-- Strike remote is used. The server decides whether the hit lands; nothing is sent with it.
+local function bindStrikeInput()
+	local function strike()
+		if strikeHandedOff then
+			return
+		end
+		local limit = Config.RateLimits and Config.RateLimits.strike or 0.35
+		if not strikeNear or os.clock() - lastStrike < limit then
+			return
+		end
+		lastStrike = os.clock()
+		fire("Strike")
+	end
+	strikeButton.Activated:Connect(function()
+		strike()
+	end)
+	UserInputService.InputBegan:Connect(function(inputObject: InputObject, processed: boolean)
+		if processed then
+			return
+		end
+		if inputObject.UserInputType == Enum.UserInputType.MouseButton1 or inputObject.KeyCode == Enum.KeyCode.ButtonR2 then
+			strike()
+		end
+	end)
+end
+
+-- Called once by the combat module. It gets this button (to bind it to its own Strike
+-- action) and the "is a thief close?" check, and this file stops sending strikes itself.
+function M.HandOffStrike(): { button: TextButton?, isNear: () -> boolean }
+	strikeHandedOff = true
+	showStrike()
+	return {
+		button = strikeButton,
+		isNear = function(): boolean
+			return strikeNear
+		end,
+	}
+end
+
+local function buildStrike()
+	strikeButton = make("TextButton", {
+		Name = "Strike",
+		BackgroundColor3 = Color3.fromRGB(210, 60, 60),
+		TextColor3 = WHITE,
+		Font = Enum.Font.GothamBold,
+		TextSize = 18,
+		TextWrapped = true,
+		Text = "",
+		Visible = false,
+		ZIndex = 5,
+	}, ctx.gui)
+	strikeCorner = make("UICorner", { CornerRadius = UDim.new(0, 10) }, strikeButton)
+	make("UIStroke", { Color = WHITE, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, strikeButton)
+	layoutStrike()
+	bindStrikeInput()
+end
+
+------------------------------------------------------------------------------------------
+-- Thief beam, revenge marker and the alert line. Checked 5 times a second (no per-frame work).
+------------------------------------------------------------------------------------------
+local alertLabel: TextLabel
+local lastAlert = ""
+
+type Chase = { beam: Beam, from: Attachment, to: Attachment }
+local chases: { [Player]: Chase } = {}
+
+local function rootOf(p: Player): BasePart?
+	local character = p.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		return root
+	end
+	return nil
+end
+
+local function dropChase(thief: Player)
+	local c = chases[thief]
+	if c then
+		c.beam:Destroy()
+		c.from:Destroy()
+		c.to:Destroy()
+		chases[thief] = nil
+	end
+end
+
+-- A red beam from me to the player who carries a crop from my farm. Rebuilt if either of us
+-- respawned (the old attachments went with the old character).
+local function updateChase(thief: Player, myRoot: BasePart, thiefRoot: BasePart)
+	local c = chases[thief]
+	if c and (c.from.Parent ~= myRoot or c.to.Parent ~= thiefRoot or c.beam.Parent ~= myRoot) then
+		dropChase(thief)
+		c = nil
+	end
+	if not c then
+		local from = make("Attachment", { Name = "ThiefBeamFrom" }, myRoot)
+		local to = make("Attachment", { Name = "ThiefBeamTo" }, thiefRoot)
+		local beam = make("Beam", {
+			Name = "ThiefBeam",
+			Color = ColorSequence.new(Color3.fromRGB(255, 70, 70)),
+			Transparency = NumberSequence.new(0.15, 0.4),
+			Width0 = 1.4,
+			Width1 = 1.4,
+			FaceCamera = true,
+			LightEmission = 1,
+			Segments = 1,
+			Attachment0 = from,
+			Attachment1 = to,
+		}, myRoot)
+		chases[thief] = { beam = beam, from = from, to = to }
+	end
+end
+
+local revengeGui: BillboardGui? = nil
+local revengeLabel: TextLabel? = nil
+
+-- The thief's farm is marked for me while RevengeUntil runs. Returns the alert text, if any.
+local function updateRevenge(): string?
+	local plot = player:GetAttribute("RevengePlot")
+	local untilTime = player:GetAttribute("RevengeUntil")
+	local left = type(untilTime) == "number" and untilTime - workspace:GetServerTimeNow() or 0
+	local soil: BasePart? = nil
+	local ownerName = "The thief"
+	if left > 0 and type(plot) == "number" then
+		local lot = lotById(plot)
+		local ownerId = lot and lot:GetAttribute("OwnerUserId")
+		local found = lot and lot:FindFirstChild("Starter_60x60", true)
+		if type(ownerId) == "number" and ownerId ~= player.UserId and found and found:IsA("BasePart") then
+			soil = found
+			local owner = Players:GetPlayerByUserId(ownerId)
+			if owner then
+				ownerName = owner.DisplayName
+			end
+		end
+	end
+	if not soil then
+		if revengeGui then
+			revengeGui.Enabled = false
+		end
+		return nil
+	end
+	local gui = revengeGui
+	if not gui or gui.Parent == nil then
+		local made = make("BillboardGui", {
+			Name = "RevengeMarker",
+			Size = UDim2.fromOffset(220, 60),
+			StudsOffset = Vector3.new(0, 18, 0),
+			AlwaysOnTop = true,
+			LightInfluence = 0,
+			ResetOnSpawn = false,
+		}, ctx.gui.Parent)
+		local label = make("TextLabel", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = Color3.fromRGB(150, 40, 40),
+			BackgroundTransparency = 0.2,
+			TextColor3 = WHITE,
+			Font = Enum.Font.GothamBold,
+			TextSize = 18,
+			TextWrapped = true,
+			Text = "",
+		}, made)
+		ctx.corner(label, 10)
+		revengeGui, revengeLabel = made, label
+		gui = made
+	end
+	local shown = gui :: BillboardGui
+	shown.Adornee = soil
+	shown.Enabled = true
+	local label = revengeLabel
+	if label then
+		label.Text = "Steal it back!\n" .. mmss(left)
+	end
+	return string.format("Steal it back! %s's farm is marked · %s", ownerName, mmss(left))
+end
+
+local function watchWorld()
+	local myRoot = rootOf(player)
+	local range = Config.Steal and Config.Steal.strikeRange or 9
+	local near = false
+	local thiefName: string? = nil
+	local seen: { [Player]: boolean } = {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= player then
+			local from = p:GetAttribute("CarryingFrom")
+			if from ~= nil then
+				local r = rootOf(p)
+				if r and myRoot then
+					if (r.Position - myRoot.Position).Magnitude <= range then
+						near = true
+					end
+					if from == player.UserId then
+						updateChase(p, myRoot, r)
+						seen[p] = true
+					end
+				end
+				if from == player.UserId then
+					thiefName = p.DisplayName
+				end
+			end
+		end
+	end
+	for thief in pairs(chases) do
+		if not seen[thief] then
+			dropChase(thief)
+		end
+	end
+	if near ~= strikeNear then
+		strikeNear = near
+		showStrike()
+	end
+	local revenge = updateRevenge()
+	local alert = ""
+	if player:GetAttribute("CarryingFrom") ~= nil then
+		alert = "You carry a stolen crop! Run to your own farm.\nOne hit and you drop it. No shops while you carry it."
+	elseif thiefName then
+		alert = string.format("Thief! %s has your crop!\nFollow the red light and hit them once.", thiefName)
+	elseif revenge then
+		alert = revenge
+	end
+	if alert ~= lastAlert then
+		lastAlert = alert
+		alertLabel.Text = alert
+		alertLabel.Visible = alert ~= ""
+	end
+end
+
+local function buildAlert()
+	alertLabel = make("TextLabel", {
+		Name = "StealAlert",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 48),
+		Size = UDim2.new(0, 0, 0, 44),
+		AutomaticSize = Enum.AutomaticSize.XY,
+		BackgroundColor3 = Color3.fromRGB(150, 40, 40),
+		BackgroundTransparency = 0.15,
+		TextColor3 = WHITE,
+		Font = Enum.Font.GothamBold,
+		TextSize = 16,
+		Text = "",
+		Visible = false,
+		ZIndex = 5,
+	}, ctx.gui)
+	ctx.corner(alertLabel, 10)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14), PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }, alertLabel)
+end
+
+------------------------------------------------------------------------------------------
+-- Menu buttons and the API used by the main client script
+------------------------------------------------------------------------------------------
+local function refreshMenu()
+	if not dailyButton then
+		return
+	end
+	local keys = input() == "KeyboardAndMouse"
+	-- one thing at a time: these four wait until the first-five-minutes guide is over
+	local show = not ctx.tutorialActive()
+	for _, b in ipairs({ dailyButton, guideButton, farmButton, topsButton }) do
+		b.Visible = show
+	end
+	local dailyHot, guideHot = dailyClaimable(), guideClaimable()
+	dailyButton.Text = (dailyHot and "Daily: claim!" or "Daily") .. (keys and " [T]" or "")
+	dailyButton.BackgroundColor3 = dailyHot and AMBER or Color3.fromRGB(60, 80, 110)
+	guideButton.Text = (guideHot and "Guide: claim!" or "Guide") .. (keys and " [B]" or "")
+	guideButton.BackgroundColor3 = guideHot and AMBER or Color3.fromRGB(60, 100, 90)
+	farmButton.Text = "Helpers" .. (keys and " [H]" or "")
+	topsButton.Text = "Top" .. (keys and " [L]" or "")
+end
+
+local function renderVisible()
+	for _, name in ipairs({ "Daily", "Guide", "Farm", "Top" }) do
+		local frame, render = panelByName(name)
+		if frame and render and frame.Visible then
+			render()
+		end
+	end
+end
+
+-- The device changed (for example a controller was picked up): new labels and layout.
+function M.OnInput()
+	if not ctx then
+		return
+	end
+	refreshMenu()
+	refreshWard()
+	layoutStrike()
+end
+
+function M.OnState(s: any)
+	state = s
+	stateAt = os.clock()
+	if not ctx then
+		return
+	end
+	refreshMenu()
+	refreshWard()
+	renderVisible()
+end
+
+function M.Init(c: any)
+	ctx = c
+	dailyPanel, dailyList = ctx.sidePanel("Daily", "Daily gift and jobs", Color3.fromRGB(34, 30, 20), 360)
+	guidePanel, guideList = ctx.sidePanel("FieldGuide", "Field Guide", Color3.fromRGB(20, 34, 28), 360)
+	farmPanel, farmList = ctx.sidePanel("FarmHelpers", "Helpers on your farm", Color3.fromRGB(20, 28, 38), 360)
+	topsPanel, topsList = ctx.sidePanel("Leaderboards", "Leaderboards", Color3.fromRGB(30, 24, 38), 360)
+	dailyButton = ctx.hudButton("Daily", Color3.fromRGB(60, 80, 110))
+	guideButton = ctx.hudButton("Guide", Color3.fromRGB(60, 100, 90))
+	farmButton = ctx.hudButton("Helpers", Color3.fromRGB(70, 80, 120))
+	topsButton = ctx.hudButton("Top", Color3.fromRGB(100, 70, 110))
+	dailyButton.Activated:Connect(function()
+		M.Toggle("Daily")
+	end)
+	guideButton.Activated:Connect(function()
+		M.Toggle("Guide")
+	end)
+	farmButton.Activated:Connect(function()
+		M.Toggle("Farm")
+	end)
+	topsButton.Activated:Connect(function()
+		M.Toggle("Top")
+	end)
+	buildWard()
+	buildStrike()
+	buildAlert()
+	buildInvite()
+	buildComeback()
+	buildChoice()
+	listen("Leaders", function(payload: any)
+		if type(payload) == "table" then
+			tops = payload
+			topsVersion += 1
+			if topsPanel.Visible then
+				renderTops()
+			end
+		end
+	end)
+	refreshMenu()
+	-- One light loop: the world check 5 times a second, the countdown texts once a second.
+	task.spawn(function()
+		local n = 0
+		local warned = false -- report a fault once, not five times a second
+		while true do
+			local ok, err = pcall(watchWorld)
+			if not ok and not warned then
+				warned = true
+				warn("[Panels] world check failed: " .. tostring(err))
+			end
+			n += 1
+			if n % 5 == 0 then
+				local okSlow, errSlow = pcall(function()
+					refreshWard()
+					refreshInvite()
+					if dailyPanel.Visible then
+						refreshDailyTimers()
+					end
+					if farmPanel.Visible then
+						renderFarm() -- players join and leave between state updates
+					end
+				end)
+				if not okSlow and not warned then
+					warned = true
+					warn("[Panels] refresh failed: " .. tostring(errSlow))
+				end
+			end
+			task.wait(TICK)
+		end
+	end)
+end
+
+return M
