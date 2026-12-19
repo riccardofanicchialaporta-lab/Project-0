@@ -64,6 +64,7 @@ Net.Claim = remote("Claim") -- (kind: "daily" | "task" | "guide", id: string?)
 Net.RoleAction = remote("RoleAction") -- (action: "invite" | "revoke", targetUserId: number, role: string?)
 Net.RoleAnswer = remote("RoleAnswer") -- (id: string, accept: boolean)
 Net.Ward = remote("Ward") -- () raise the Ward of my farm (or the farm I manage)
+Net.Travel = remote("Travel") -- (where: "farm" | "spawn" | "market") the teleport buttons
 Net.Strike = remote("Strike") -- () the same as Combat("strike"): kept from Stage 9D
 -- (action: "strike" | "blockStart" | "blockEnd" | "petMove" | "moonbond" | "breakout", aim: Vector3?)
 -- Only a button press and the direction the player faces. The server decides everything else.

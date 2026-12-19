@@ -318,11 +318,15 @@ local function wantedSpeed(f: Fighter, now: number): number
 		return 0
 	end
 	local speed = f.baseSpeed
+	if f.player then -- players: fast in safe zones, normal elsewhere (D-097)
+		local root = rootOf(f)
+		speed = if root and Zones.IsSafe(root.Position) then Config.Movement.safeWalkSpeed else Config.Movement.walkSpeed
+	end
 	if now - f.lastFightAt < C.pace.holdSeconds then
 		speed = math.min(speed, C.pace.fightSpeed)
 	end
 	if carrying(f) then
-		speed = math.min(speed, f.baseSpeed * Config.Steal.carrySpeedRatio)
+		speed = math.min(speed, Config.Steal.carryWalkSpeed)
 	end
 	if f.blocking then
 		speed *= C.pace.blockSpeedRatio
@@ -1236,6 +1240,23 @@ Combat.AddBond = addBond
 Combat.Knock = knock
 Combat.RarityBonus = rarityBonus
 Combat.Ready = ready
+
+-- Why a player may not teleport right now (Travel), or nil.
+function Combat.TravelBlock(player: Player): string?
+	local f = fighters[player]
+	if not f then
+		return nil
+	end
+	local now = os.clock()
+	if f.down or f.lostUntil > 0 then
+		return "You can't teleport while knocked down."
+	elseif now < f.stunUntil then
+		return "You can't teleport while stunned."
+	elseif now - f.lastFightAt < Config.Travel.fightSeconds then
+		return "You can't teleport during a fight. Wait a few seconds."
+	end
+	return nil
+end
 
 function Combat.Fighters(): { [any]: Fighter }
 	return fighters

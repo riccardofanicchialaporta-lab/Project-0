@@ -572,7 +572,7 @@ Config.Steal = {
 	minLevel = 5, -- nobody below this can steal or be stolen from
 	holdSeconds = 2.5,
 	holdTolerance = 0.25, -- lag allowance on the server's hold check
-	carrySpeedRatio = 0.6, -- carrying is 30 when normal speed is 50 (COMBAT_DESIGN)
+	carryWalkSpeed = 10, -- a thief carrying a crop walks at this speed everywhere (user, 2026-12-19)
 	homeRadius = 40, -- studs from the centre of your farm that count as home
 	strikeRange = 9,
 	wardSeconds = 60,
@@ -585,10 +585,13 @@ Config.Steal = {
 	repeatKnockdownSeconds = 600, -- A7: same attacker, same target: credit once per 10 min
 }
 
--- Stage 12 movement (COMBAT_DESIGN 4 and 7). Normal speed stays 50 and the normal jump stays
--- as it is (StarterPlayer). Speeds are studs per second. All placeholders (D-066).
+-- Stage 12 movement (COMBAT_DESIGN 4 and 7). Speeds are studs per second. All placeholders (D-066).
+-- Walking speed depends on where you are (user, 2026-12-19, D-097): fast in safe zones, normal
+-- elsewhere. Combat sets it on the server every step (Combat.wantedSpeed).
 -- Rules: shared/Gameplay/Abilities/MoveRules. Server checks: server/Gameplay/Movement.
 Config.Movement = {
+	walkSpeed = 16, -- outside safe zones (Roblox's normal speed)
+	safeWalkSpeed = 32, -- inside safe zones (the hub, the market)
 	-- Character Controller Library abilities the game does not use (kept off on every spawn)
 	disabledAbilities = { "Sprinting", "Crouching" },
 	doubleJump = { height = 8, perAir = 1, minGap = 0.3 }, -- once per time in the air
@@ -625,6 +628,13 @@ Config.Movement = {
 		spawnGrace = 3, -- seconds without checks after spawning
 		teleportGrace = 1, -- and after the server itself moved the player
 	},
+}
+
+-- Teleport buttons (user, 2026-12-19, D-097): to your farm, the spawn plaza or the market.
+-- The server refuses while carrying a stolen crop, knocked down or stunned, or soon after a fight.
+Config.Travel = {
+	cooldownSeconds = 10, -- between two teleports
+	fightSeconds = 5, -- no teleport this long after hitting or being hit
 }
 
 -- Stage 13 combat (COMBAT_DESIGN.md sections 3 to 7; pets: PET_CATALOGUE.md section 3).

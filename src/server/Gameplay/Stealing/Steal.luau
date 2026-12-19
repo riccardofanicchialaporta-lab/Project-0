@@ -203,7 +203,7 @@ local function setCarryLook(thief: Player, c: Carry?)
 			Steal.RefreshSpeed(thief) -- Stage 13: one place sets walk speed
 		elseif hum then
 			c.speed = hum.WalkSpeed
-			hum.WalkSpeed = c.speed * S.carrySpeedRatio
+			hum.WalkSpeed = S.carryWalkSpeed
 		end
 		if head then
 			local crop = Config.Crops[c.crop]

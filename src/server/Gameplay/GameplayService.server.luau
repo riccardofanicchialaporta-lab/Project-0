@@ -30,6 +30,7 @@ local Social = require(Gameplay.Social.Social)
 local FarmRoles = require(Gameplay.Social.FarmRoles)
 local Steal = require(Gameplay.Stealing.Steal)
 local Combat = require(Gameplay.Combat.Combat)
+local Travel = require(Gameplay.Travel)
 local Analytics = require(Gameplay.Analytics)
 local Log = require(Gameplay.Log)
 
@@ -495,6 +496,7 @@ Players.PlayerRemoving:Connect(function(player)
 	-- home now, while both players' data is still open (before FarmPlots and Bridge release).
 	Steal.Forget(player)
 	Combat.Forget(player)
+	Travel.Forget(player)
 	Harvesters.Forget(player)
 	harvesterHold[player] = nil
 	if wasJoined then
@@ -839,6 +841,13 @@ Net.Combat.OnServerEvent:Connect(function(player, action, aim)
 	end
 end)
 
+-- Teleport buttons. Only the place name comes from the client; Travel checks everything else.
+Net.Travel.OnServerEvent:Connect(function(player, where)
+	if joined[player] and Net.IsText(where, 8) then
+		report(player, Travel.Go(player, where))
+	end
+end)
+
 -- The Stage 9D Strike button: the same as Combat("strike").
 Net.Strike.OnServerEvent:Connect(function(player)
 	if joined[player] then
@@ -1037,6 +1046,7 @@ if RunService:IsStudio() then
 			joined[player] = nil
 			Steal.Forget(player) -- carried crops go home before the data is released
 			Combat.Forget(player)
+			Travel.Forget(player)
 			Harvesters.Forget(player)
 			FarmPlots.Release(player)
 			Expansion.Forget(player)
@@ -1231,6 +1241,7 @@ if RunService:IsStudio() then
 			joined[player] = nil
 			Steal.Forget(player)
 			Combat.Forget(player)
+			Travel.Forget(player)
 			Harvesters.Forget(player)
 			FarmPlots.Release(player)
 			Expansion.Forget(player)

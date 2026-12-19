@@ -21,7 +21,7 @@
 --     Sink). The Downed context has priority 600 and Sink, so while knocked down the same
 --     press is a Breakout and never also a Dodge. At all other times this file ignores Q and B.
 --   * If a ProximityPrompt that uses R (or controller Y) is on screen, the prompt wins.
---   * Space, Ctrl, the right stick and the menu keys (C P T B H L V) are never bound here.
+--   * Space, Ctrl, C, Shift, the right stick and the menu keys (I P T B H L V) are never bound here.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")

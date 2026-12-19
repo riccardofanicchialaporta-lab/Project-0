@@ -6,9 +6,9 @@
 --
 -- Controls (COMBAT_DESIGN 7), through Roblox's Input Action System:
 --   Jump / double jump: Space, controller A, the standard phone jump button (Roblox's JumpAction)
---   Dodge:  Q, controller B, a phone button          Slide: Left Ctrl, press right stick, a phone
+--   Dodge:  Q, controller B, a phone button          Slide: Left Ctrl or C, press right stick, a phone
 --   Dash-jump: Jump during a ground dodge or slide          button that appears while running
--- R (shop prompts, later Pet move), F (Block), G, C and P are left alone.
+-- R (shop prompts, later Pet move), F (Block), G, I and P are left alone. Shift is shift lock (ShiftLock).
 -- The keys are only taken while they can do something: not while a menu or panel has the
 -- focus, not while knocked down (Q / B is then the Breakout) or stunned, and the right-stick press only
 -- while a slide is possible (otherwise it stays Roblox's camera zoom).
@@ -26,9 +26,9 @@ local Rules = require(Gameplay:WaitForChild("Abilities"):WaitForChild("MoveRules
 local M = Config.Movement
 local player = Players.LocalPlayer
 
-local KEYS: { [string]: { keyboard: Enum.KeyCode, gamepad: Enum.KeyCode? } } = {
+local KEYS: { [string]: { keyboard: Enum.KeyCode, keyboard2: Enum.KeyCode?, gamepad: Enum.KeyCode? } } = {
 	Dodge = { keyboard = Enum.KeyCode.Q, gamepad = Enum.KeyCode.ButtonB },
-	Slide = { keyboard = Enum.KeyCode.LeftControl },
+	Slide = { keyboard = Enum.KeyCode.LeftControl, keyboard2 = Enum.KeyCode.C },
 }
 local SLIDE_STICK = Enum.KeyCode.ButtonR3 -- in its own context, see buildInput
 local JUMP_REPEAT = 0.1 -- fallback only: jump requests closer together than this are one held press
@@ -589,10 +589,13 @@ local function buildInput()
 	local moves = Instance.new("InputContext")
 	moves.Name = "NightgardenMoves"
 	moves.Priority = INPUT_PRIORITY
-	moves.Sink = true -- Ctrl, Q and B belong to these moves while this context is on
+	moves.Sink = true -- Ctrl, C, Q and B belong to these moves while this context is on
 	for name, keys in pairs(KEYS) do
 		local made = action(name, moves)
 		binding("KeyboardBinding", made).KeyCode = keys.keyboard
+		if keys.keyboard2 then
+			binding("KeyboardBinding2", made).KeyCode = keys.keyboard2
+		end
 		if keys.gamepad then
 			binding("GamepadBinding", made).KeyCode = keys.gamepad
 		end

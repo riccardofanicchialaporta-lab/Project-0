@@ -447,6 +447,51 @@ end
 local invButton = hudButton("Crops", Color3.fromRGB(60, 90, 60))
 local petButton = hudButton("Pets", Color3.fromRGB(110, 70, 120))
 
+-- Teleport buttons (D-097): the server decides if the trip is allowed and says why not.
+local TravelRemote = Remotes:WaitForChild("Travel") :: RemoteEvent
+local travelRow = make("Frame", { Name = "Travel", LayoutOrder = 5, Size = UDim2.new(1, 0, 0, BUTTON_H), BackgroundTransparency = 1 }, menu)
+make("UIGridLayout", {
+	CellSize = UDim2.new(1 / 3, -5, 0, BUTTON_H),
+	CellPadding = UDim2.new(0, 6, 0, 6),
+	FillDirectionMaxCells = 3,
+	SortOrder = Enum.SortOrder.LayoutOrder,
+}, travelRow)
+local travelReadyAt = 0
+for i, place in ipairs({
+	{ id = "farm", text = "🏡 My Farm", color = Color3.fromRGB(70, 110, 60) },
+	{ id = "spawn", text = "⛲ Spawn", color = Color3.fromRGB(70, 90, 130) },
+	{ id = "market", text = "💰 Market", color = Color3.fromRGB(140, 110, 40) },
+}) do
+	local b = make("TextButton", {
+		Name = "Travel_" .. place.id,
+		LayoutOrder = i,
+		BackgroundColor3 = place.color,
+		TextColor3 = Color3.new(1, 1, 1),
+		Font = Enum.Font.GothamBold,
+		TextSize = 14,
+		TextWrapped = true,
+		Text = place.text,
+	}, travelRow)
+	corner(b, 8)
+	b.MouseButton1Click:Connect(function()
+		TravelRemote:FireServer(place.id)
+		if os.clock() >= travelReadyAt then
+			travelReadyAt = os.clock() + Config.Travel.cooldownSeconds -- looks only; the server keeps the real wait
+		end
+	end)
+end
+task.spawn(function()
+	while travelRow.Parent do
+		local waiting = os.clock() < travelReadyAt
+		for _, b in ipairs(travelRow:GetChildren()) do
+			if b:IsA("TextButton") then
+				b.BackgroundTransparency = if waiting then 0.5 else 0
+			end
+		end
+		task.wait(0.25)
+	end
+end)
+
 -- Side panels open to the right of the column, each with a close button. Only one is open.
 local sidePanels: { Frame } = {}
 local function sidePanel(name: string, title: string, color: Color3, height: number?): (Frame, ScrollingFrame)
@@ -542,14 +587,14 @@ end)
 petButton.MouseButton1Click:Connect(function()
 	togglePanel(petPanel)
 end)
--- Keyboard shortcuts. None of these keys is used by movement or by the planned combat
--- (COMBAT_DESIGN: F, Q, R, G, Ctrl, Space).
+-- Keyboard shortcuts. None of these keys is used by movement or by combat
+-- (F, Q, R, G, Space; slide is Ctrl or C; Shift is shift lock).
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed then
 		return
 	end
 	local key = input.KeyCode
-	if key == Enum.KeyCode.C then
+	if key == Enum.KeyCode.I then
 		togglePanel(invPanel)
 	elseif key == Enum.KeyCode.P then
 		togglePanel(petPanel)
@@ -1068,6 +1113,19 @@ task.spawn(function()
 end)
 task.spawn(function()
 	local ok, err = pcall(function()
+		local module = script.Parent:WaitForChild("ShiftLock", 10)
+		if not module then
+			error("ShiftLock not found")
+		end
+		local ShiftLock = require(module) :: any
+		ShiftLock.Start()
+	end)
+	if not ok then
+		warn("[GameplayClient] Shift lock did not start: " .. tostring(err))
+	end
+end)
+task.spawn(function()
+	local ok, err = pcall(function()
 		local folder = script.Parent:WaitForChild("Combat", 10)
 		local module = folder and folder:WaitForChild("CombatClient", 10)
 		if not module then
@@ -1163,7 +1221,7 @@ local function refreshMenuText(s: { [string]: any })
 	local keys = preferredInput() == "KeyboardAndMouse"
 	-- with a Harvester out the bag has a limit for it (Stage 16), so show how full it is
 	local limit = type(s.harvester) == "table" and Config.Harvester and tonumber(Config.Harvester.bagLimit) or nil
-	invButton.Text = string.format("Crops (%d%s)%s", sum(s.inventory, "count"), limit and ("/" .. limit) or "", keys and " [C]" or "")
+	invButton.Text = string.format("Crops (%d%s)%s", sum(s.inventory, "count"), limit and ("/" .. limit) or "", keys and " [I]" or "")
 	petButton.Text = string.format("Pets (%d)%s", #(s.pets or {}), keys and " [P]" or "")
 end
 local function feedback(prev: { [string]: any }, s: { [string]: any })
