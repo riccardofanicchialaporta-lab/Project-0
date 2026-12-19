@@ -322,14 +322,13 @@ local function hint(text: string)
 	end)
 end
 
-local function explain(kind: string, reason: string?, wait: number?)
+-- Cooldowns are not explained here: the fight bar at the bottom shows them (D-098).
+local function explain(kind: string, reason: string?, _wait: number?)
 	if kind ~= "Dodge" and kind ~= "Slide" then
 		return -- jump presses stay quiet
 	end
 	if reason == "carrying" then
 		hint("You can't " .. string.lower(kind) .. " while carrying a crop")
-	elseif reason == "cooldown" and wait then
-		hint(string.format("%s ready in %.1f s", kind, math.max(wait, 0.1)))
 	elseif reason == "slow" then
 		hint("Run first, then slide")
 	end
@@ -487,7 +486,7 @@ local function buildGui()
 	hintLabel = Instance.new("TextLabel")
 	hintLabel.Name = "Hint"
 	hintLabel.AnchorPoint = Vector2.new(0.5, 1)
-	hintLabel.Position = UDim2.new(0.5, 0, 1, -120)
+	hintLabel.Position = UDim2.new(0.5, 0, 1, -190) -- above the fight bar
 	hintLabel.Size = UDim2.fromOffset(300, 30)
 	hintLabel.BackgroundColor3 = Color3.fromRGB(16, 18, 30)
 	hintLabel.BackgroundTransparency = 0.3
@@ -692,6 +691,12 @@ function MovementInput.Start(options: { jumpFallback: boolean? }?)
 			task.wait(0.1)
 		end
 	end)
+end
+
+-- Seconds until `kind` ("Dodge" | "Slide") may start again; 0 when ready. For the fight bar.
+function MovementInput.Wait(kind: string): number
+	local c = char
+	return math.max(0, Rules.Wait(rules, kind, os.clock(), if c then context(c) else nil))
 end
 
 -- Same as pressing the key ("Dodge" | "Slide" | "Jump"); for the tutorial.

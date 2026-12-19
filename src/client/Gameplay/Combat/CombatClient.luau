@@ -77,12 +77,32 @@ local view: Hud.View = {
 	moonLeft = 0,
 	ultimateReady = false,
 	dodgeWait = 0,
+	slideWait = 0,
 	petWait = 0,
 	hasPet = false,
 	blocking = false,
 	downed = false,
 	breakoutReady = true,
 }
+
+-- The movement system's own cooldowns (dodge, slide) for the fight bar; 0 if it is missing.
+local movement: any = nil
+local function moveWait(kind: string): number
+	if not movement then
+		local module = script.Parent.Parent:FindFirstChild("MovementInput")
+		local ok, m = pcall(function()
+			return if module then require(module) :: any else nil
+		end)
+		movement = if ok and m then m else false
+	end
+	if movement and movement.Wait then
+		local ok, w = pcall(movement.Wait, kind)
+		if ok and type(w) == "number" and w == w then
+			return w
+		end
+	end
+	return 0
+end
 
 local function num(v: any, fallback: number): number
 	if type(v) == "number" and v == v and math.abs(v) ~= math.huge then
@@ -340,7 +360,8 @@ local function refresh()
 	view.moonLeft = math.max(0, state.moonbondUntil - now)
 	view.moonReady = not moonActive and state.bond >= 0.999
 	view.ultimateReady = state.ultimateReady
-	view.dodgeWait = math.max(0, dodgeReadyAt - now)
+	view.dodgeWait = math.max(0, dodgeReadyAt - now, moveWait("Dodge"))
+	view.slideWait = moveWait("Slide")
 	view.petWait = math.max(0, state.petMoveReadyAt - now)
 	view.hasPet = hasPet()
 	view.blocking = state.blocking or player:GetAttribute("Blocking") == true or Input.IsBlocking()

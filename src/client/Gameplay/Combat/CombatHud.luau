@@ -5,7 +5,9 @@
 -- Display only: this file never talks to the server. CombatInput binds the buttons made here.
 --
 -- Layout follows UserInputService.PreferredInput (given by the caller), never TouchEnabled:
---   Keyboard / controller: bars and four key chips at the bottom centre.
+--   Keyboard / controller: bars and a row of five move slots at the bottom centre (D-098):
+--   Dodge, Slide, Block, Pet, Moon. A used move's slot darkens from the top and counts down;
+--   the dark part shrinks as the move gets ready. No "ready in" text line any more.
 --   Phone: small bars at the bottom centre and round buttons on the right, placed around
 --   Roblox's jump button (J) and the movement buttons (Dodge left of J, Slide above Dodge):
 --       Block  64 px  right above J
@@ -41,6 +43,7 @@ export type View = {
 	moonLeft: number, -- seconds of spirit left
 	ultimateReady: boolean,
 	dodgeWait: number, -- seconds until the dodge is ready
+	slideWait: number?, -- seconds until the slide is ready
 	petWait: number,
 	hasPet: boolean,
 	blocking: boolean,
@@ -66,11 +69,13 @@ local LESSONS: { [string]: { text: string, action: string } } = {
 }
 -- What to press, shown as a small key picture next to the words (phones light up the button).
 local KEYS: { [string]: { [string]: string } } = {
-	KeyboardAndMouse = { Strike = "Click", Block = "F", Jump = "Space", Breakout = "Q", Moonbond = "G", PetMove = "R", Dodge = "Q" },
-	Gamepad = { Strike = "RT", Block = "LB", Jump = "A", Breakout = "B", Moonbond = "Pad up", PetMove = "Y", Dodge = "B" },
+	KeyboardAndMouse = { Strike = "Click", Block = "F", Jump = "Space", Breakout = "Q", Moonbond = "G", PetMove = "R", Dodge = "Q", Slide = "C" },
+	Gamepad = { Strike = "RT", Block = "LB", Jump = "A", Breakout = "B", Moonbond = "Pad up", PetMove = "Y", Dodge = "B", Slide = "R3" },
 }
 
-type Chip = { frame: Frame, key: TextLabel, cover: Frame, secs: TextLabel }
+type Chip = { frame: Frame, key: TextLabel, cover: Frame, secs: TextLabel, total: number, last: number }
+local SLOT = 64 -- keyboard/controller move slot, pixels
+local SLOT_GAP = 6
 type WarnSlot = { frame: Frame, stamp: number }
 
 local options: Options
@@ -168,36 +173,61 @@ local function makeChip(name: string, caption: string, order: number): Chip
 	local frame = make("Frame", {
 		Name = name,
 		LayoutOrder = order,
-		Size = UDim2.fromOffset(56, 44),
+		Size = UDim2.fromOffset(SLOT, SLOT),
 		BackgroundColor3 = DARK,
-		BackgroundTransparency = 0.2,
+		BackgroundTransparency = 0.15,
+		ClipsDescendants = true,
 		ZIndex = 2,
 	}, chipRow)
-	make("UICorner", { CornerRadius = UDim.new(0, 8) }, frame)
+	make("UICorner", { CornerRadius = UDim.new(0, 10) }, frame)
+	make("UIStroke", { Color = WHITE, Transparency = 0.6, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, frame)
+	-- the dark part: hangs from the top and shrinks as the move gets ready
+	local c = make("Frame", {
+		Name = "Cover",
+		Size = UDim2.fromScale(1, 0),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.35,
+		BorderSizePixel = 0,
+		Visible = false,
+		ZIndex = 3,
+	}, frame)
 	local key = make("TextLabel", {
 		Name = "Key",
-		Position = UDim2.fromOffset(0, 3),
-		Size = UDim2.new(1, 0, 0, 22),
+		Position = UDim2.fromOffset(6, 3),
+		Size = UDim2.new(1, -12, 0, 16),
 		BackgroundTransparency = 1,
-		TextColor3 = WHITE,
+		TextColor3 = GOLD,
+		TextXAlignment = Enum.TextXAlignment.Left,
 		Font = Enum.Font.GothamBlack,
-		TextSize = 15,
+		TextSize = 13,
 		Text = "",
-		ZIndex = 2,
+		ZIndex = 4,
 	}, frame)
 	make("TextLabel", {
 		Name = "Caption",
-		Position = UDim2.new(0, 0, 1, -18),
-		Size = UDim2.new(1, 0, 0, 14),
+		Position = UDim2.new(0, 0, 1, -22),
+		Size = UDim2.new(1, 0, 0, 18),
 		BackgroundTransparency = 1,
-		TextColor3 = Color3.fromRGB(200, 210, 225),
-		Font = Enum.Font.GothamMedium,
-		TextSize = 11,
+		TextColor3 = WHITE,
+		Font = Enum.Font.GothamBold,
+		TextSize = 14,
 		Text = caption,
-		ZIndex = 2,
+		ZIndex = 4,
 	}, frame)
-	local c, secs = cover(frame, false)
-	return { frame = frame, key = key, cover = c, secs = secs }
+	local secs = make("TextLabel", {
+		Name = "Seconds",
+		Position = UDim2.fromOffset(0, 14),
+		Size = UDim2.new(1, 0, 0, 26),
+		BackgroundTransparency = 1,
+		TextColor3 = WHITE,
+		TextStrokeTransparency = 0.4,
+		Font = Enum.Font.GothamBlack,
+		TextSize = 22,
+		Text = "",
+		Visible = false,
+		ZIndex = 5,
+	}, frame)
+	return { frame = frame, key = key, cover = c, secs = secs, total = 0, last = 0 }
 end
 
 local function build()
@@ -241,16 +271,18 @@ local function build()
 	bondFill = make("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = GOLD, ZIndex = 2 }, bondBack)
 	make("UICorner", { CornerRadius = UDim.new(0, 4) }, bondFill)
 
-	chipRow = make("Frame", { Name = "Chips", Position = UDim2.fromOffset(0, 48), Size = UDim2.new(1, -52, 0, 44), BackgroundTransparency = 1, ZIndex = 2 }, container)
+	chipRow = make("Frame", { Name = "Chips", Position = UDim2.fromOffset(0, 46), Size = UDim2.new(1, -52, 0, SLOT), BackgroundTransparency = 1, ZIndex = 2 }, container)
 	make("UIListLayout", {
 		FillDirection = Enum.FillDirection.Horizontal,
 		SortOrder = Enum.SortOrder.LayoutOrder,
-		Padding = UDim.new(0, 6),
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		Padding = UDim.new(0, SLOT_GAP),
 	}, chipRow)
 	chips.Dodge = makeChip("Dodge", "Dodge", 1)
-	chips.Block = makeChip("Block", "Block", 2)
-	chips.PetMove = makeChip("PetMove", "Pet", 3)
-	chips.Moonbond = makeChip("Moonbond", "Moon", 4)
+	chips.Slide = makeChip("Slide", "Slide", 2)
+	chips.Block = makeChip("Block", "Block", 3)
+	chips.PetMove = makeChip("PetMove", "Pet", 4)
+	chips.Moonbond = makeChip("Moonbond", "Moon", 5)
 
 	shakeButton = make("TextButton", {
 		Name = "Shake",
@@ -425,15 +457,16 @@ function Hud.Layout()
 		setText(buttons.breakout, "ROLL UP!")
 		layoutTouch()
 	else
-		container.Position = UDim2.new(0.5, 0, 1, -146) -- above the "hit the thief" line
-		container.Size = UDim2.fromOffset(300, 92)
+		container.Position = UDim2.new(0.5, 0, 1, -72) -- at the bottom, just above the seed bar
+		container.Size = UDim2.fromOffset(5 * SLOT + 4 * SLOT_GAP + 52, 46 + SLOT)
 		barBox.Position = UDim2.fromOffset(0, 0)
-		barBox.Size = UDim2.new(1, 0, 0, 40)
+		barBox.Size = UDim2.new(1, -52, 0, 40)
 		chipRow.Visible = true
 		buttons.breakout.Position = UDim2.fromScale(0.5, 0.6)
 		local keys = KEYS[kind] or KEYS.KeyboardAndMouse
 		setText(buttons.breakout, "[ " .. keys.Breakout .. " ]  ROLL UP!")
 		setText(chips.Dodge.key, keys.Dodge)
+		setText(chips.Slide.key, keys.Slide)
 		setText(chips.Block.key, keys.Block)
 		setText(chips.PetMove.key, keys.PetMove)
 		setText(chips.Moonbond.key, keys.Moonbond)
@@ -572,6 +605,24 @@ local function setWait(c: Frame, secs: TextLabel, wait: number)
 	end
 end
 
+-- A move slot: the dark part's height is the share of the wait still left.
+local function setChip(chip: Chip, wait: number)
+	if wait > 0.05 then
+		if wait > chip.last + 0.1 or chip.total <= 0 then
+			chip.total = wait -- a new wait has begun: that is the full length
+		end
+		chip.last = wait
+		chip.cover.Visible = true
+		chip.cover.Size = UDim2.fromScale(1, math.clamp(wait / math.max(chip.total, 0.05), 0, 1))
+		chip.secs.Visible = true
+		setText(chip.secs, if wait >= 10 then string.format("%d", math.ceil(wait)) else string.format("%.1f", wait))
+	else
+		chip.total, chip.last = 0, 0
+		chip.cover.Visible = false
+		chip.secs.Visible = false
+	end
+end
+
 function Hud.Render(v: View)
 	if not gui then
 		return
@@ -634,9 +685,10 @@ function Hud.Render(v: View)
 		end
 		buttons.block.BackgroundTransparency = if v.blocking then 0 else 0.25
 	else
-		setWait(chips.Dodge.cover, chips.Dodge.secs, v.dodgeWait)
+		setChip(chips.Dodge, v.dodgeWait)
+		setChip(chips.Slide, v.slideWait or 0)
 		chips.PetMove.frame.Visible = v.hasPet
-		setWait(chips.PetMove.cover, chips.PetMove.secs, v.petWait)
+		setChip(chips.PetMove, v.petWait)
 		chips.Block.frame.BackgroundColor3 = if v.blocking then Color3.fromRGB(50, 110, 170) else DARK
 		chips.Moonbond.frame.Visible = v.moonReady or v.moonActive
 		chips.Moonbond.frame.BackgroundColor3 = if v.moonActive then Color3.fromRGB(120, 110, 190) else Color3.fromRGB(150, 120, 30)
