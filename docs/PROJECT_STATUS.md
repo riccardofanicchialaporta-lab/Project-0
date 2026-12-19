@@ -1,18 +1,23 @@
 # Nightgarden — Project Status
 
-## START HERE — where we are and what is next (2026-12-18)
+## START HERE — where we are and what is next (2026-12-19)
 
 **The game in one line:** grow crops, sell them, upgrade your farm and pets, and steal from or defend against other players.
 
 | | |
 |---|---|
-| **Built** | Stages 1–9, map v2.1, **9A** (first five minutes, Perfect Pull, reveals) and **9B** (four crops, Seed Shop panel with stock that changes every 5 minutes, seed bar, day/night, four weather types, Worker favourite crops, all 8 Meadow Egg Workers) |
+| **Built** | Stages 1–13 and 16 (S18, one-player tested), map v2.1, **9A** (first five minutes, Perfect Pull, reveals) and **9B** (four crops, Seed Shop panel with stock that changes every 5 minutes, seed bar, day/night, four weather types, Worker favourite crops, all 8 Meadow Egg Workers) |
 | **Approved** | Stages 1, 3, 4, 5, 6, 7 |
-| **Waiting for the user's approval** | Stages 2, 8, 9, map v2.1, **9A** and **9B** |
+| **Waiting for the user's approval** | Stages 2, 8, 9, map v2.1, **9A**, **9B**, and (S18) **9C, 9D, 10, 11, 12, 13, 16** |
 | **Designed and approved, not built** | Everything else in `SUCCESS_PLAN.md`, `COMBAT_DESIGN.md`, `PET_CATALOGUE.md` (120 pets) and `TUTORIAL.md` |
 | **ForgeGUI credits spent** | 0 |
 
-**S18 (2026-12-19, PAUSED at usage limit):** Stages 9C, 9D, 9E tracking, 10, 11, 12 and 13 are WRITTEN in the repo and reviewed, but NOT in Studio and NOT tested, except Stage 12 movement (30/30 live). Next: sync to Studio, fix errors, test. Details: last CLAUDE_WORK_LOG entry. `ServerStorage.UseTestStore = true` is set in Studio (tests use memory, not real saves).
+**MORNING SUMMARY (session S18, 2026-12-19, built overnight). Stages 9C, 9D, 9E tracking, 10, 11, 12, 13 and 16 are BUILT, IN STUDIO and TESTED with one player.** Place version 72, not published. `ServerStorage.UseTestStore = true` in Studio (tests use memory, never real saves; set it false to play on your real save).
+- **Tests (saved in tools/tests, all passing):** 9C-11 66, stealing 26, combat 74, Harvesters 60, movement 35, carry 8, regression 9A 15 and 9B 25.
+- **Not tested:** anything needing 2+ players (real steal and chase, helpers, player vs player), phone, controller. People tests: 9E closed test (10-20 people) and the Stage 13 fun test. Only you can run these.
+- **For you to decide:** Claude's choices in D-093, D-095 (movement, stealing, combat rules) and D-096 (Harvesters; Robux route not built). Approve Stages 2, 8, 9, 9A, 9B, map v2.1 and now 9C-13 and 16.
+- **Next:** play the Stage 13 fight in the test yard beside the Arena (fun test, COMBAT_DESIGN section 10). Stage 14 is planned in docs/STAGE14_PLAN.md and waits for that test. Max Players still needs to be set to 16.
+- **Old handoff list below is DONE** (kept as history).
 
 **MOVEMENT (2026-12-18, session S17, D-094): the new Roblox movement is ON** (Avatar Settings > Movement > Classic Movement, the Character Controller Library). Sprint (Shift) and Crouch (Ctrl) are switched off by `server/Gameplay/Movement.luau` until Stage 12 designs them. The steal knockback now goes through `Net.Knockback`, because a push set on the server does nothing with this library. Both collaborators need File > Beta Features > "AvatarAbilities Character Controller Library" ticked in their own Studio. `StarterPlayer.LuaCharacterController` still reads Default; check the character for a `ControllerManager` instead.
 

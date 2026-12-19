@@ -608,3 +608,7 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 - **Tests (one player, test store):** stage16_harvester 60/60, stage9d_steal 26/26, stage13_combat 74/74 (+healing rerun 6/6), stage9a 15/15, stage9b 25/25, stage9c_11 66/66 (the last three before a final small patch). Real buy from 586 studs refused; double buy bought once. Independent read-only review: no high or medium findings.
 - **Best-possible check:** 1 ✓ 2 (lessons are cards, not guided practice) 3 ✓ 4 (7 of 15 powers stepped) 5 ✓ 6 (one player only) 7 (no phone/controller test) 8 ✓ 9 ✓.
 - **Not tested:** 2-player cases, devices, 8 Harvester powers one by one. Studio place version 72, not published.
+
+### 2026-12-19T05:43:59+0100 [Europe/Rome] — COMPLETE — session S18-stages9-13-opus
+- **Done overnight:** Stages 9C, 9D, 9E tracking, 10, 11, 12, 13 and 16 built, synced to Studio (place version 72, not published) and tested with one player; known gaps fixed; Stage 14 written plan (docs/STAGE14_PLAN.md, 9 open questions for the user). Decisions D-093, D-095, D-096.
+- **Stopped here on purpose:** Stages 14, 15 and 17 build on combat and wait for the user's Stage 13 fun test (COMBAT_DESIGN section 10). ForgeGUI credits: 0.
