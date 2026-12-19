@@ -457,6 +457,7 @@ local function sidePanel(name: string, title: string, color: Color3, height: num
 		BackgroundColor3 = color,
 		BackgroundTransparency = 0.12,
 		Visible = false,
+		Active = true, -- a click on the panel is not a punch (Stage 13: the mouse strikes)
 	}, gui)
 	table.insert(sidePanels, frame)
 	corner(frame, 8)

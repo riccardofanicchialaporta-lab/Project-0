@@ -69,6 +69,7 @@ local function buildShop()
 		BackgroundColor3 = Color3.fromRGB(30, 34, 46),
 		BackgroundTransparency = 0.05,
 		Visible = false,
+		Active = true, -- a click on the shop is not a punch
 		ZIndex = 10,
 	}, ctx.gui)
 	ctx.corner(panel, 14)

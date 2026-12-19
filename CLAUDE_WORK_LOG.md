@@ -594,3 +594,10 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 - **Possibly unfinished:** the movement agent was doing a last pass (carry budget 0.4 s, Movement.Allow walk fix, Stunned refusal, DodgeCooldown) when the limit hit. Check git diff of Movement files before trusting them.
 - **Next:** sync all to Studio (whole files; base is mixed), fix compile errors, run tests (steal hold via real prompt: PromptButtonHoldBegan on server is unproven), write D-095 (combat choices list in this log's S18 notes), best-possible checklist. Combat design choices to confirm with the user: hit-back for 10 s, owner can't be hit, hub fully safe, yard loss = respawn at door full health, Grip through block.
 - **Known gap:** existing .wav sounds (click, ping, swoosh, victory) do not exist in this Studio build, so they are silent. ForgeGUI credits: 0.
+
+### 2026-12-19T04:43:46+0100 [Europe/Rome] — Stages 9C–13 in Studio and tested (session S18-stages9-13-opus)
+- **Synced:** all 40 Gameplay scripts, checksums equal to the repo. Server and client start with no errors. Place saved as version 66 (not published).
+- **Tests run (one player, test store):** stage9c_11_server 66/0, stage9d_steal_server 21/0, stage13_combat_server 74/0 (3 runs in a row), regression stage9a 15/0, stage9b 26/0, movement 35/0 (7 skipped: need a hand-made helper). Real keys: combo 105/100/94/79 on a dummy, F block, R pet move, V Ward, gift claim button. Steal hold: PromptButtonHoldBegan reaches the server; trigger exactly 2.50 s later.
+- **Bug fixed:** clicks on open panels also punched (panels now Active).
+- **Not tested:** anything needing 2 players (real steal/carry/deliver/drop, roles, PvP), phone, controller, Breakout, Dash Strike, Level 15 choice, leaderboards. People tests (9E closed test, Stage 13 fun test) not possible for Claude.
+- **Open:** Ward resets on rejoin; healing measured 4.2/s (design 4.4); clicks on HUD text and tutorial frames still punch. Decisions in D-093 and D-095.

@@ -184,6 +184,7 @@ local function modal(name: string, height: number, z: number): (Frame, TextLabel
 		Size = UDim2.new(0, 380, 0, height),
 		BackgroundColor3 = Color3.fromRGB(24, 30, 40),
 		Visible = false,
+		Active = true, -- a click on the card is not a punch
 		ZIndex = z,
 	}, ctx.gui)
 	ctx.corner(frame, 10)
@@ -972,6 +973,7 @@ local function buildChoice()
 		Size = UDim2.new(0, 420, 0, 340),
 		BackgroundColor3 = Color3.fromRGB(30, 22, 40),
 		Visible = false,
+		Active = true, -- a click on the card is not a punch
 		ZIndex = z,
 	}, ctx.gui)
 	ctx.corner(choiceFrame, 10)

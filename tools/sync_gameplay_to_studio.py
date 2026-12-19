@@ -14,7 +14,8 @@ Mapping (docs/STAGE2_STAGE3_CONTRACT.md):
   *.server.luau = Script, *.client.luau = LocalScript, other .luau = ModuleScript
 
 `--checksums` prints name, byte length and rolling hash per file instead, to compare with
-the same hash computed inside Studio.
+the same hash computed inside Studio. `--digest` prints one line for all files (file count and
+one hash), to compare with tools/tests/checksum_digest.luau: the cheap "is Studio in sync?" check.
 """
 import pathlib, sys
 
@@ -49,14 +50,20 @@ def rolling(b: bytes) -> int:
     return h
 
 
-if "--checksums" in sys.argv:
+if "--checksums" in sys.argv or "--digest" in sys.argv:
+    lines = []
     for rel, _, _ in TARGETS:
         for path in sorted((ROOT / rel).rglob("*.luau")):
             b = path.read_bytes()
             _, inst = classify(path.name)
             sub = path.relative_to(ROOT / rel).parent
             key = "/".join([rel.split("/")[1]] + ([str(sub)] if str(sub) != "." else []) + [inst])
-            print(key, len(b), rolling(b))
+            lines.append(f"{key} {len(b)} {rolling(b)}")
+    if "--digest" in sys.argv:
+        # one short line for all files: compare with tools/tests/checksum_digest.luau (cheap check)
+        print(len(lines), rolling("\n".join(sorted(lines)).encode()))
+    else:
+        print("\n".join(lines))
     sys.exit(0)
 
 if "--only" in sys.argv:
