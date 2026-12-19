@@ -31,6 +31,7 @@ local FarmRoles = require(Gameplay.Social.FarmRoles)
 local Steal = require(Gameplay.Stealing.Steal)
 local Combat = require(Gameplay.Combat.Combat)
 local Travel = require(Gameplay.Travel)
+local CharacterAnimations = require(Gameplay.CharacterAnimations)
 local Analytics = require(Gameplay.Analytics)
 local Log = require(Gameplay.Log)
 
@@ -50,6 +51,7 @@ Steal.CombatStrike = function(attacker: Player)
 end
 Steal.RefreshSpeed = Combat.RefreshSpeed
 Combat.Start()
+CharacterAnimations.Start() -- our own walk/run/fight animations (D-098)
 
 ------------------------------------------------------------------------------------------
 -- Service prompts at the Seed Shop, the two Selling Market counters and the Farm

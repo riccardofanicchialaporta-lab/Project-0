@@ -146,6 +146,7 @@ Expected about once per player in an even fight. The bar empties after 30 s with
 **Each fighting pet:** idle, run, light hit, pet move, growing into the spirit, ultimate, getting hit, resting. Plus one matching player animation for the ultimate, because you perform it together. Legendary pets also get their own entrance and fourth hit.
 **Farm pets:** idle, run and a small farming animation only.
 
+- D-098: the first shared set (22 animations, one for all classes) was made with Roblox Studio's AI animation tool. See `src/shared/Gameplay/AnimationIds.luau`.
 - During the functional stages, use simple original animations made with Roblox's own tools. They must already have the right timing, because timing is gameplay. Final animation and effects come in art stage P5 and P6 and must keep that timing.
 - Animals with similar bodies share one skeleton (12 body types, listed in `PET_CATALOGUE.md` section 6). Moves still differ.
 - All animations are our own. Never copy or trace ones from another game.

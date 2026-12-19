@@ -302,6 +302,13 @@ local function begin(kind: string, c: Char, ctx: Rules.Context, now: number)
 	active = a
 	drive(c, a, a.from)
 	showMove(c.model, kind, dir, a.air or kind == "DashJump")
+	local anims = script.Parent:FindFirstChild("CharacterAnims")
+	if anims then
+		pcall(function()
+			local A = require(anims) :: any
+			A.Move(kind, a.air == true or kind == "DashJump")
+		end)
+	end
 end
 
 ----------------------------------------------------------------------------------------------

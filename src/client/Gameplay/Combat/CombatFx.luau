@@ -6,8 +6,9 @@
 --   * finishers get more of each; the camera shake is small and can be switched off;
 --   * every attack by someone else shows its wind-up, with a screen-edge warning when the
 --     attacker is off-screen.
--- PLACEHOLDER ART: no animation assets. Glows, arcs and rings carry the right TIMING
--- (0.2 s hit, 0.45 s Slam, 0.7 s ultimate); real animations come in the art stage.
+-- PLACEHOLDER ART: glows, arcs and rings carry the right TIMING (0.2 s hit, 0.45 s Slam,
+-- 0.7 s ultimate). Our own first animations (D-098) play through CharacterAnims; final
+-- animations come in the art stage and must keep this timing.
 -- Nothing here grows without limit: every effect comes from a small fixed pool, and the
 -- per-frame step only runs while an arc or a shake is on screen.
 local Players = game:GetService("Players")
@@ -17,6 +18,19 @@ local TweenService = game:GetService("TweenService")
 local player = Players.LocalPlayer
 
 local Fx = {}
+
+-- The player's own fighting animations (D-098); loaded lazily and optional.
+local animsModule: any = nil
+local function anims(): any
+	if animsModule == nil then
+		local module = script.Parent.Parent:FindFirstChild("CharacterAnims")
+		local ok, loaded = pcall(function()
+			return if module then require(module) :: any else nil
+		end)
+		animsModule = if ok and loaded then loaded else false
+	end
+	return if animsModule then animsModule else nil
+end
 
 export type Options = {
 	onWarn: ((position: Vector3, seconds: number) -> ())?, -- an attack is coming from off-screen
@@ -830,10 +844,18 @@ function Fx.LocalWindup(move: string, comboStep: number)
 	end
 	lastLocalWindup = os.clock()
 	showWindup(character, move, comboStep, colorFor(player))
+	local A = anims()
+	if A then
+		A.Attack(classify(move, "", comboStep >= 4), comboStep)
+	end
 end
 
 -- Your own block, the moment you press.
 function Fx.LocalBlock(on: boolean)
+	local A = anims()
+	if A then
+		A.Block(on)
+	end
 	local character = player.Character
 	if not character or not on then
 		return
@@ -904,6 +926,10 @@ function Fx.OnServer(fx: any)
 		if mine and move ~= "ultimate" and os.clock() - lastLocalWindup < 0.4 then
 			return -- already shown the moment the button was pressed
 		end
+		local A = if mine then anims() else nil
+		if A then
+			A.Attack(move, 1) -- the ultimate starts on the server's word
+		end
 		local s = 1
 		if not mine then
 			s = (otherSteps[attacker] or 0) % 4 + 1
@@ -944,6 +970,10 @@ function Fx.OnServer(fx: any)
 			if screenFlash then
 				screenFlash(HURT, if finisher then 0.3 else 0.18)
 			end
+			local A = anims()
+			if A then
+				A.GotHit()
+			end
 			event("gotHit")
 		elseif mine then
 			event("hitLanded")
@@ -968,6 +998,10 @@ function Fx.OnServer(fx: any)
 		if onMe and screenFlash then
 			screenFlash(Color3.fromRGB(190, 240, 255), 0.2)
 		end
+		local A = if onMe then anims() else nil
+		if A then
+			A.Play("PerfectGuard", 0.05)
+		end
 	elseif kind == "guardBreak" then
 		flash(target, Color3.fromRGB(255, 190, 90), 0.2)
 		burst(at, Color3.fromRGB(255, 190, 90), 26, 18)
@@ -981,11 +1015,19 @@ function Fx.OnServer(fx: any)
 		ring(groundUnder(target, at), Color3.fromRGB(220, 210, 190), 2, 8, 0.4, true)
 		sound("knockdown", at)
 		if onMe then
+			local A = anims()
+			if A then
+				A.Down()
+			end
 			event("downed")
 		end
 	elseif kind == "getup" then
 		burst(at, Color3.fromRGB(220, 230, 255), 8, 6)
 		sound("getup", at)
+		local A = if onMe then anims() else nil
+		if A then
+			A.Up()
+		end
 	elseif kind == "petMove" then
 		ring(groundUnder(attacker, at), color, 2, 10, 0.4, true)
 		burst(at, color, 18, 14)
@@ -994,6 +1036,10 @@ function Fx.OnServer(fx: any)
 	elseif kind == "moonbond" then
 		if attacker then
 			aura(attacker, color, 8)
+		end
+		local A = if mine then anims() else nil
+		if A then
+			A.Play("Ultimate", 0.08) -- calling the pet's spirit
 		end
 		ring(groundUnder(attacker, at), MOON, 3, 18, 0.6, true)
 		burst(at, MOON, 30, 16)
