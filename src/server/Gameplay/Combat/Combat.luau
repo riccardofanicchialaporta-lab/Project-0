@@ -1614,6 +1614,8 @@ function Combat.SetForTests(player: Player, key: string, value: any): boolean
 		BattlePet.Set(f, pet, rootOf(f))
 	elseif key == "cooldowns" then
 		f.petMoveReadyAt, f.breakoutReadyAt, f.busyUntil = 0, 0, 0
+	elseif key == "foughtAgo" and type(value) == "number" then -- seconds since the last hit
+		f.lastFightAt = os.clock() - value
 	else
 		return false
 	end

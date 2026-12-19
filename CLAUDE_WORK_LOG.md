@@ -612,3 +612,7 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 ### 2026-12-19T05:43:59+0100 [Europe/Rome] — COMPLETE — session S18-stages9-13-opus
 - **Done overnight:** Stages 9C, 9D, 9E tracking, 10, 11, 12, 13 and 16 built, synced to Studio (place version 72, not published) and tested with one player; known gaps fixed; Stage 14 written plan (docs/STAGE14_PLAN.md, 9 open questions for the user). Decisions D-093, D-095, D-096.
 - **Stopped here on purpose:** Stages 14, 15 and 17 build on combat and wait for the user's Stage 13 fun test (COMBAT_DESIGN section 10). ForgeGUI credits: 0.
+
+### 2026-12-19T12:15:36+0100 [Europe/Rome] — COMPLETE — session S18-stages9-13-opus (follow-up)
+- **D-097 (user's request):** speed by zone (32 safe / 16 outside / 10 carrying), teleport buttons (server-checked: carrying, down, stunned, 5 s after a fight, 10 s wait), shift lock on Shift (own module, Roblox's off, uses RotationType CameraRelative because the Character Controller Library overrides FacingDirection), slide on Ctrl or C, Crops bag on I. StarterPlayer: EnableMouseLockOption false, CharacterWalkSpeed 16.
+- **Tested in Studio (one player, test store):** new tools/tests/travel_speed_server.luau 15/15; stage13_combat 74/74; client walk out of the hub 32 then 16, 0 put-backs; Shift on/off, I opens Crops, C slides (16 to 71). Checksums match (43 scripts). Not tested: 2 players, phone, controller.

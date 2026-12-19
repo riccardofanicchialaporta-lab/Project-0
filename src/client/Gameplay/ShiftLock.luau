@@ -1,7 +1,7 @@
 --!strict
 -- Shift lock (user, 2026-12-19, D-097): Shift turns it on and off.
 -- While on: (i) the mouse stays in the middle of the screen, (ii) the camera sits a little to the
--- right, (iii) the character always faces where the camera looks.
+-- right, (iii) the character always faces where the camera looks (RotationType CameraRelative).
 -- Roblox's own shift lock is switched off (StarterPlayer.EnableMouseLockOption = false), so it
 -- works for every player, whatever their Roblox settings say, and never toggles twice.
 -- Start it once from GameplayClient:  require(script.Parent:WaitForChild("ShiftLock")).Start()
@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
+local settings = UserSettings():GetService("UserGameSettings")
 local OFFSET = Vector3.new(1.75, 0, 0) -- studs the camera moves right, like Roblox's own
 local STEP_NAME = "NightgardenShiftLock"
 
@@ -25,25 +26,17 @@ local function parts(): (Model?, Humanoid?, BasePart?)
 end
 
 local function step()
-	local character, hum, root = parts()
-	if not character or not hum or not root then
+	local character, hum = parts()
+	if not character or not hum then
 		return
 	end
 	UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 	hum.CameraOffset = OFFSET
-	local camera = workspace.CurrentCamera
-	local look = camera and camera.CFrame.LookVector * Vector3.new(1, 0, 1)
-	if not look or look.Magnitude < 0.01 or root.Anchored or character:GetAttribute("Downed") == true then
-		return
-	end
-	look = look.Unit
-	local manager = character:FindFirstChildOfClass("ControllerManager")
-	if manager then
-		manager.FacingDirection = look -- the Character Controller Library turns the body
-	else
-		hum.AutoRotate = false
-		root.CFrame = CFrame.lookAt(root.Position, root.Position + look)
-	end
+	-- The Character Controller Library (and a normal Humanoid) turn the body to face the camera
+	-- while this is CameraRelative. Not while knocked down.
+	settings.RotationType = if character:GetAttribute("Downed") == true
+		then Enum.RotationType.MovementRelative
+		else Enum.RotationType.CameraRelative
 end
 
 function ShiftLock.Set(value: boolean)
@@ -58,9 +51,9 @@ function ShiftLock.Set(value: boolean)
 	else
 		RunService:UnbindFromRenderStep(STEP_NAME)
 		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+		settings.RotationType = Enum.RotationType.MovementRelative
 		if hum then
 			hum.CameraOffset = Vector3.zero
-			hum.AutoRotate = true
 		end
 	end
 	player:SetAttribute("ShiftLock", on) -- for tests and other client scripts

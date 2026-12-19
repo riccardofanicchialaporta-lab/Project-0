@@ -70,7 +70,7 @@ In the guessing game of section 3, "Strike" means any hit of the combo.
 
 **Health:** players **110**. A full four-hit combo does 25–30, so an even fight should last roughly 20–40 s.
 
-**Pace:** normal speed is 50, too fast for close fights. After a hit is given or taken, both players ease to **34** and return to 50 three seconds after the last hit. Carrying a stolen or giant crop is 30, so a chaser can always catch up.
+**Pace (changed by D-097, 2026-12-19: walk 32 in safe zones, 16 elsewhere, carrying 10; the text below is the old 50-speed plan):** normal speed is 50, too fast for close fights. After a hit is given or taken, both players ease to **34** and return to 50 three seconds after the last hit. Carrying a stolen or giant crop is 30, so a chaser can always catch up.
 
 ## 5. Fighting pets, classes and ultimates
 
@@ -221,7 +221,7 @@ Short words, large buttons, pictures before text, and the same layout on phone, 
 | Block | F | Button | LB |
 | Dodge / Breakout | Q | Button | B |
 | Jump | Space | Standard jump button | A |
-| Slide | Ctrl | Appears while running | Press right stick |
+| Slide | Ctrl or C (D-097) | Appears while running | Press right stick |
 | Pet move | R | Button | Y |
 | Moonbond, then ultimate | G | Appears when full | D-pad up |
 

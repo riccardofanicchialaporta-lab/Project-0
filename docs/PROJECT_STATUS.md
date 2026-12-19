@@ -12,6 +12,8 @@
 | **Designed and approved, not built** | Everything else in `SUCCESS_PLAN.md`, `COMBAT_DESIGN.md`, `PET_CATALOGUE.md` (120 pets) and `TUTORIAL.md` |
 | **ForgeGUI credits spent** | 0 |
 
+**2026-12-19 midday (D-097, user's request):** walk 32 in safe zones and 16 elsewhere, thief 10; teleport buttons My Farm / Spawn / Market (safe rules); Shift = shift lock; Ctrl or C = slide; Crops bag on I. In Studio and tested (travel_speed 15/15, combat 74/74, walking out of the hub: no pull-back, keys checked live). Not tested: 2 players (real thief at 10), phone, controller.
+
 **MORNING SUMMARY (session S18, 2026-12-19, built overnight). Stages 9C, 9D, 9E tracking, 10, 11, 12, 13 and 16 are BUILT, IN STUDIO and TESTED with one player.** Place version 72, not published. `ServerStorage.UseTestStore = true` in Studio (tests use memory, never real saves; set it false to play on your real save).
 - **Tests (saved in tools/tests, all passing):** 9C-11 66, stealing 26, combat 74, Harvesters 60, movement 35, carry 8, regression 9A 15 and 9B 25.
 - **Not tested:** anything needing 2+ players (real steal and chase, helpers, player vs player), phone, controller. People tests: 9E closed test (10-20 people) and the Stage 13 fun test. Only you can run these.

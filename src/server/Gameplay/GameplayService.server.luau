@@ -1200,6 +1200,11 @@ if RunService:IsStudio() then
 		elseif action == "CombatPick" then -- (pick): the fighter stand, without the distance check
 			Combat.Pick(player, a, nil)
 			return Combat.Debug(player)
+		elseif action == "Travel" then -- (where): the same path as the teleport buttons
+			return Travel.Go(player, a)
+		elseif action == "TravelReset" then -- forget the wait between teleports
+			Travel.Forget(player)
+			return true
 		elseif action == "CombatYard" then
 			return Combat.YardInfo()
 		elseif action == "Ward" then
