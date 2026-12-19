@@ -477,12 +477,18 @@ do
 	end
 	check("no healing in the first 7.6 s after a hit", atSeven == 60, atSeven)
 	check("healing starts 8 s after the last hit", riseAt ~= nil and near(riseAt, C.regen.delaySeconds + 0.3, 0.45), riseAt and f2(riseAt))
-	-- 4% of 110 a second, given in steps of 2.2 every half second
-	local stepOk = #steps >= 5
-	for _, x in ipairs(steps) do stepOk = stepOk and near(x.d, C.maxHealth * C.regen.fractionPerSecond * C.regen.stepSeconds, 0.01) end
+	-- 4% of 110 a second, given about every half second. Each step is worth the real time
+	-- that passed since the step before, so the rate is exact even when a tick runs late.
+	local rate = C.maxHealth * C.regen.fractionPerSecond
+	local stepOk, worst = #steps >= 5, 0
+	for i = 2, #steps do
+		local off = math.abs(steps[i].d - rate * (steps[i].t - steps[i - 1].t))
+		worst = math.max(worst, off)
+		stepOk = stepOk and off <= 0.35 and steps[i].d >= rate * C.regen.stepSeconds - 0.01
+	end
 	local perSecond = #steps >= 5 and (last - 60 - steps[1].d) / (steps[#steps].t - steps[1].t)
-	check("healing comes in steps of 2.2 health", stepOk, #steps)
-	check("healing is about 4% a second (4.4 health)", perSecond and near(perSecond, C.maxHealth * C.regen.fractionPerSecond, 0.5), perSecond and f2(perSecond))
+	check("each healing step matches the real time that passed", stepOk, string.format("%d steps, worst %.2f off", #steps, worst))
+	check("healing is 4% a second (4.4 health, within 0.15)", perSecond and near(perSecond, rate, 0.15), perSecond and f2(perSecond))
 end
 
 ------------------------------------------------------------------------------------------

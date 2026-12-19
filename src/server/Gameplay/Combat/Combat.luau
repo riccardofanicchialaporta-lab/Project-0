@@ -65,6 +65,7 @@ export type Fighter = {
 	baseSpeed: number,
 	lastFightAt: number, -- last hit given or taken (pace, InCombat, Bond bar)
 	regenAt: number,
+	healFrom: number, -- when healing last ran (os.clock time); 0 = not healing
 	-- attacking
 	comboStep: number, -- hits already thrown in this combo (0 to 3)
 	fourthShownUntil: number, -- the fourth hit just landed: CombatState shows 4 until the combo is over
@@ -1308,6 +1309,7 @@ local function newFighter(inst: Instance, player: Player?, dummy: any?, maxHealt
 		baseSpeed = StarterPlayer.CharacterWalkSpeed,
 		lastFightAt = -math.huge,
 		regenAt = 0,
+		healFrom = 0,
 		comboStep = 0,
 		fourthShownUntil = 0,
 		comboAt = -math.huge,
@@ -1417,14 +1419,28 @@ local lastSweep = 0
 local function slowStep(now: number, dt: number)
 	for _, f in pairs(fighters) do
 		-- healing: 4% a second, starting 8 s after the last hit; a dummy is simply whole again
+		if f.health >= f.maxHealth or f.lostUntil > 0 then
+			f.healFrom = now -- whole, or out of the fight: nothing to catch up on later
+		end
 		if f.lostUntil <= 0 and f.health < f.maxHealth and now >= f.regenAt then
 			if f.dummy then
 				f.health = f.maxHealth
+				f.dirty = true
 			else
-				f.health = math.min(f.maxHealth, f.health + f.maxHealth * C.regen.fractionPerSecond * C.regen.stepSeconds)
-				f.regenAt = now + C.regen.stepSeconds
+				-- heal for the real time since healing last ran (or since it was allowed to
+				-- start): a late tick loses nothing, so the rate stays 4% a second.
+				-- The first, small step comes as soon as the 8 s are over, then one about every
+				-- half second.
+				local from = math.max(f.healFrom, f.regenAt)
+				if f.healFrom < f.regenAt or now - from >= C.regen.stepSeconds then
+					local elapsed = math.min(now - from, C.regen.stepSeconds * 4)
+					if elapsed > 0 then
+						f.health = math.min(f.maxHealth, f.health + f.maxHealth * C.regen.fractionPerSecond * elapsed)
+						f.dirty = true
+					end
+					f.healFrom = now
+				end
 			end
-			f.dirty = true
 		end
 		if f.moonbondUntil > 0 and now >= f.moonbondUntil then
 			f.moonbondUntil = 0

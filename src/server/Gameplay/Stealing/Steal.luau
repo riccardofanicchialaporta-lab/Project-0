@@ -57,16 +57,32 @@ type Carry = {
 }
 local carrying: { [Player]: Carry } = {}
 local holdStart: { [Player]: { plotId: number, tile: number, t: number } } = {}
-local plots: { [number]: { wardUntil: number, wardReadyAt: number, protectedUntil: number, steals: number } } = {}
+local plots: { [number]: { ownerId: number, wardUntil: number, wardReadyAt: number, protectedUntil: number, steals: number } } = {}
+-- Ward timing belongs to the OWNER, not the lot: it is kept by UserId while this server
+-- lives, so leaving and coming back does not reset the Ward or its recharge. Not saved.
+local wardByUser: { [number]: { wardUntil: number, wardReadyAt: number } } = {}
 local pairCooldown: { [string]: number } = {} -- "thief:owner" -> time the thief may steal there again
 local knockdowns: { [string]: number } = {} -- "attacker:target" -> time credit is given again
 local lastAlert: { [Player]: number } = {}
 
 local function plotState(plotId: number)
+	local owner = FarmPlots.OwnerOf(plotId)
+	local ownerId = owner and owner.UserId or 0
 	local p = plots[plotId]
-	if not p then
-		p = { wardUntil = 0, wardReadyAt = 0, protectedUntil = 0, steals = 0 }
+	if not p or p.ownerId ~= ownerId then
+		-- a new owner for this lot (or the same one, back again): their own Ward timing
+		local kept = wardByUser[ownerId]
+		local now = os.clock()
+		if kept and kept.wardReadyAt <= now then
+			wardByUser[ownerId] = nil
+			kept = nil
+		end
+		p = { ownerId = ownerId, wardUntil = kept and kept.wardUntil or 0, wardReadyAt = kept and kept.wardReadyAt or 0, protectedUntil = 0, steals = 0 }
 		plots[plotId] = p
+		local lot = FarmPlots.GetLot(plotId)
+		if lot then
+			lot:SetAttribute("WardUntil", if p.wardUntil > now then workspace:GetServerTimeNow() + (p.wardUntil - now) else nil)
+		end
 	end
 	return p
 end
@@ -105,6 +121,18 @@ end
 
 function Steal.IsCarrying(player: Player): boolean
 	return carrying[player] ~= nil
+end
+
+-- Is a thief holding on this crop right now? (Stage 16: a Harvester leaves it alone, so a
+-- Harvester is never an automatic anti-theft tool. The owner can still pull it by hand.)
+function Steal.IsHeld(plotId: number, tileIndex: number): boolean
+	local now = os.clock()
+	for _, h in pairs(holdStart) do
+		if h.plotId == plotId and h.tile == tileIndex and now - h.t <= S.holdSeconds + 1 + HOLD_STALE_SECONDS then
+			return true
+		end
+	end
+	return false
 end
 
 function Steal.IsWarded(plotId: number): boolean
@@ -677,6 +705,10 @@ function Steal.Forget(player: Player)
 				p:SetAttribute("RevengeUntil", nil)
 			end
 		end
+		local st = plots[plotId]
+		if st and st.ownerId == player.UserId and st.wardReadyAt > os.clock() then
+			wardByUser[player.UserId] = { wardUntil = st.wardUntil, wardReadyAt = st.wardReadyAt }
+		end
 		plots[plotId] = nil
 		local lot = FarmPlots.GetLot(plotId)
 		if lot then
@@ -686,6 +718,20 @@ function Steal.Forget(player: Player)
 				dome:Destroy()
 			end
 		end
+	end
+end
+
+-- A player has a farm (again): their kept Ward timing goes onto the new lot.
+function Steal.Joined(player: Player)
+	local now = os.clock()
+	for userId, kept in pairs(wardByUser) do
+		if kept.wardReadyAt <= now then
+			wardByUser[userId] = nil -- recharge over: nothing left to remember (also for players who never came back)
+		end
+	end
+	local plotId = FarmPlots.PlotOf(player)
+	if plotId then
+		plotState(plotId)
 	end
 end
 
@@ -700,7 +746,7 @@ end
 -- Studio tests only.
 function Steal.ResetForTests()
 	if RunService:IsStudio() then
-		plots, pairCooldown, knockdowns = {}, {}, {}
+		plots, pairCooldown, knockdowns, wardByUser = {}, {}, {}, {}
 	end
 end
 

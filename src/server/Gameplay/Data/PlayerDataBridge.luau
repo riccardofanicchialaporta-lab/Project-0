@@ -68,7 +68,8 @@ export type TutorialData = {
 	fastPlants: number,
 	harvests: number,
 }
-export type SettingsData = { version: number, easyPull: boolean, lowEffects: boolean, seenReveal: boolean }
+-- lessons: Glim's later lessons this player has seen (Config.Lessons ids), so each shows once.
+export type SettingsData = { version: number, easyPull: boolean, lowEffects: boolean, seenReveal: boolean, lessons: { [string]: boolean } }
 -- Stage 9C. Days are UTC day numbers (Clock.Now() // 86400). Every claim is a flag set in the
 -- same step as the reward, and a profile is only open on one server at a time (session lock),
 -- so nothing can be claimed twice, not even on two servers.
@@ -270,10 +271,16 @@ local function normalizePets(raw: any): PetsData
 	local slots = Config.PetSlots + d.extraSlots
 	if type(raw.equipped) == "table" then
 		local seen = {}
+		local harvesterOut = false -- Stage 16: only one Harvester works at a time
 		for _, id in ipairs(raw.equipped) do
 			if type(id) == "string" and d.owned[id] and not seen[id] and #d.equipped < slots then
-				seen[id] = true
-				table.insert(d.equipped, id)
+				local def = Config.GetPet(d.owned[id].species)
+				local isHarvester = def ~= nil and def.role == "Harvester"
+				if not (isHarvester and harvesterOut) then
+					harvesterOut = harvesterOut or isHarvester
+					seen[id] = true
+					table.insert(d.equipped, id)
+				end
 			end
 		end
 	end
@@ -296,13 +303,20 @@ local function normalizeTutorial(raw: any): TutorialData
 end
 
 local function normalizeSettings(raw: any): SettingsData
-	local d: SettingsData = { version = 1, easyPull = false, lowEffects = false, seenReveal = false }
+	local d: SettingsData = { version = 1, easyPull = false, lowEffects = false, seenReveal = false, lessons = {} }
 	if type(raw) ~= "table" then
 		return d
 	end
 	d.easyPull = raw.easyPull == true
 	d.lowEffects = raw.lowEffects == true
 	d.seenReveal = raw.seenReveal == true
+	if type(raw.lessons) == "table" then
+		for id in pairs(Config.Lessons) do -- known lessons only
+			if raw.lessons[id] == true then
+				d.lessons[id] = true
+			end
+		end
+	end
 	return d
 end
 

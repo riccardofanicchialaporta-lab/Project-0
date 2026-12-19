@@ -50,6 +50,25 @@ local function isEquipped(pets: Bridge.PetsData, id: string): boolean
 	return table.find(pets.equipped, id) ~= nil
 end
 
+-- 1234567 -> "1,234,567" (Harvester prices are long numbers)
+local function commas(n: number): string
+	local s = tostring(math.floor(n))
+	local out = string.reverse((string.gsub(string.reverse(s), "(%d%d%d)", "%1,")))
+	return (string.gsub(out, "^,", ""))
+end
+
+-- The Harvester that is out (Stage 16: at most one), as (pet id, its definition).
+function Pets.HarvesterOut(pets: Bridge.PetsData): (string?, Config.PetDef?)
+	for _, id in ipairs(pets.equipped) do
+		local pet = pets.owned[id]
+		local def = pet and Config.GetPet(pet.species)
+		if def and def.role == "Harvester" then
+			return id, def
+		end
+	end
+	return nil, nil
+end
+
 ------------------------------------------------------------------------------------------
 -- Followers: a small placeholder ball per equipped pet, welded beside the character.
 ------------------------------------------------------------------------------------------
@@ -193,6 +212,69 @@ function Pets.GrantGift(player: Player, species: string): string?
 end
 
 ------------------------------------------------------------------------------------------
+-- Stage 16: buying a Harvester (PET_CATALOGUE.md section 4, D-089)
+------------------------------------------------------------------------------------------
+-- The exact pet, never random, for Coins, at its Player Level. One of each per player. Every
+-- check comes first; the Coins and the new pet change in one step with no yields, so a
+-- purchase happens once or not at all. The caller checks that the player is at the shop.
+-- Robux buying is not built (Config.Harvester.robuxOnSale).
+function Pets.BuyHarvester(player: Player, species: any): Result
+	local def = Config.GetPet(species)
+	local price = def and Config.HarvesterPrices[def.rarity]
+	if not def or def.role ~= "Harvester" or not def.harvest or not price then
+		return fail("bad_pet", "That Harvester doesn't exist.")
+	end
+	if not Net.Allow(player, "harvesterBuy") then
+		return fail("rate_limited", "Slow down a little.")
+	end
+	local profile = Bridge.GetWritable(player)
+	if not profile then
+		return fail("not_ready", "Your data isn't loaded, so the shop is paused.")
+	end
+	if profile.progression.level < price.level then
+		return fail("level", string.format("%s needs Player Level %d. You are Level %d.", def.name, price.level, profile.progression.level))
+	end
+	for _, pet in pairs(profile.pets.owned) do
+		if pet.species == def.id then
+			return fail("owned", string.format("You already have %s. There is one of each.", def.name))
+		end
+	end
+	if count(profile.pets.owned) >= Config.MaxPets then
+		return fail("full", string.format("Your pet collection is full (%d).", Config.MaxPets))
+	end
+	if profile.economy.coins < price.coins then
+		return fail("coins", string.format("%s costs %s Coins. You have %s.", def.name, commas(price.coins), commas(profile.economy.coins)))
+	end
+
+	-- apply: charge and grant together (no yields)
+	local id = tostring(profile.pets.nextId)
+	profile.economy.coins -= price.coins
+	profile.pets.nextId += 1
+	profile.pets.owned[id] = { species = def.id, level = 1, locked = true, obtainedAt = Clock.Now(), choice = 0 }
+	local out = false
+	if #profile.pets.equipped < Bridge.PetSlots(profile) and not Pets.HarvesterOut(profile.pets) then
+		table.insert(profile.pets.equipped, id) -- straight to work if a slot is free
+		out = true
+	end
+	Bridge.MarkDirty(player)
+	Net.MarkStateDirty(player)
+	Net.PetHatched:FireClient(player, { name = def.name, rarity = def.rarity, color = def.color, bought = true })
+	Social.OnPet(player, def.id)
+	Pets.RefreshFollowers(player)
+	if Config.Reveal.announcePetRarities[def.rarity] then
+		Net.Announce(string.format("%s got the %s %s!", player.DisplayName, def.rarity, def.name))
+	end
+	Log.Info("Pets", "u%d bought harvester %s (%s) for %d coins", player.UserId, def.id, id, price.coins)
+	Analytics.Event(player, "HarvesterBought", 1, "Rarity - " .. def.rarity, "Pet - " .. def.id)
+	return {
+		ok = true,
+		code = "bought",
+		message = string.format("You got %s! %s", def.name, out and "It is out and working." or "Put it out in your pet list (Pets)."),
+		pet = id,
+	}
+end
+
+------------------------------------------------------------------------------------------
 -- Equip / unequip / lock
 ------------------------------------------------------------------------------------------
 local function ownedPet(player: Player, petId: any): (Bridge.Profile?, Bridge.Pet?, Result?)
@@ -226,11 +308,20 @@ function Pets.Equip(player: Player, petId: any): Result
 	if #pets.equipped >= slots then
 		return fail("slots", string.format("All %d pet slots are full. Unequip a pet first.", slots))
 	end
+	local def = Config.GetPet((pet :: Bridge.Pet).species) :: Config.PetDef
+	if def.role == "Harvester" then
+		local _, other = Pets.HarvesterOut(pets)
+		if other then
+			return fail("one_harvester", string.format("Only one Harvester works at a time. Put %s away first.", other.name))
+		end
+	end
 	table.insert(pets.equipped, petId)
 	Bridge.MarkDirty(player)
 	Net.MarkStateDirty(player)
 	Pets.RefreshFollowers(player)
-	local def = Config.GetPet((pet :: Bridge.Pet).species) :: Config.PetDef
+	if def.role == "Harvester" then
+		return { ok = true, code = "equipped", message = def.name .. " is out. It pulls ripe crops on your farm while you are in the game." }
+	end
 	local timing = EFFECT_TIMING[def.effect]
 	return { ok = true, code = "equipped", message = def.name .. " is helping on your farm." .. (timing and (" " .. timing) or "") }
 end
@@ -294,6 +385,10 @@ function Pets.MergeInfo(profile: Bridge.Profile, petId: string): { [string]: any
 	if not pet then
 		return nil
 	end
+	local petDef = Config.GetPet(pet.species)
+	if petDef and petDef.role == "Harvester" then
+		return nil -- no copies exist, so a Harvester cannot be merged (Essence, later)
+	end
 	local newLevel = pet.level + 1
 	return {
 		maxed = pet.level >= Config.PetMerge.maxLevel,
@@ -316,6 +411,9 @@ function Pets.Merge(player: Player, petId: any): Result
 	end
 	local prof, p = profile :: Bridge.Profile, pet :: Bridge.Pet
 	local def = Config.GetPet(p.species) :: Config.PetDef
+	if def.role == "Harvester" then
+		return fail("no_merge", "Harvesters can't be merged: there is only one of each. They will level up with Essence later.")
+	end
 	if p.level >= Config.PetMerge.maxLevel then
 		return fail("max", def.name .. " is already Level 15.")
 	end
@@ -390,6 +488,7 @@ function Pets.Snapshot(player: Player): { any }
 		local def = Config.GetPet(pet.species) :: Config.PetDef
 		table.insert(list, {
 			id = id,
+			species = def.id,
 			name = def.name,
 			rarity = def.rarity,
 			role = def.role,

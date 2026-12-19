@@ -28,6 +28,7 @@ local M = {}
 local ctx: any = nil
 local settings = { easyPull = false, lowEffects = false, seenReveal = false }
 local tutorial: any = { done = true }
+local tutorialChangedAt = 0 -- later lessons wait a little after the first session ends
 local startedAt = os.clock()
 
 local function make(className: string, props: { [string]: any }, parent: Instance?): any
@@ -155,13 +156,13 @@ PullResult.OnClientEvent:Connect(function(r)
 	end
 	if r.tug then
 		ctx.floatText(string.format("Pull %d of %d!", r.tug, r.tugPulls or P.tugPulls), Color3.fromRGB(255, 230, 150))
-		sound("rbxasset://sounds/swoosh.wav", 1 + 0.1 * r.tug)
+		sound("rbxasset://sounds/action_jump.mp3", 1 + 0.1 * r.tug)
 		return
 	end
 	if r.perfect then
 		local streak = tonumber(r.streak) or 1
 		ctx.floatText(streak > 1 and string.format("PERFECT! x%d", streak) or "PERFECT!", Color3.fromRGB(255, 220, 60))
-		sound("rbxasset://sounds/electronicpingshort.wav", 1.2 + 0.08 * math.min(streak, 6), 0.7)
+		sound("rbxasset://sounds/volume_slider.ogg", 1.2 + 0.08 * math.min(streak, 6), 0.7)
 	end
 end)
 
@@ -190,6 +191,7 @@ local function buildGuide()
 		Font = Enum.Font.GothamBlack,
 		TextSize = 34,
 		Text = "",
+		Active = true, -- a click on the lesson text is not a punch
 	}, guide)
 	ctx.corner(guideText, 12)
 	hintText = make("TextLabel", {
@@ -203,6 +205,7 @@ local function buildGuide()
 		TextWrapped = true,
 		Visible = false,
 		Text = "",
+		Active = true, -- a click on the hint is not a punch
 	}, guide)
 	skipButton = make("TextButton", {
 		AnchorPoint = Vector2.new(1, 0),
@@ -230,6 +233,7 @@ local function buildGuide()
 			Size = UDim2.new(0, 110, 0, 110),
 			BackgroundColor3 = Color3.fromRGB(30, 40, 30),
 			BackgroundTransparency = 0.1,
+			Active = true,
 		}, loopPicture)
 		circle(f)
 		make("UIStroke", { Thickness = 3, Color = Color3.fromRGB(140, 230, 140) }, f)
@@ -331,6 +335,7 @@ end
 
 local function showTutorial(state: any)
 	tutorial = state
+	tutorialChangedAt = os.clock()
 	if not guideText then
 		buildGuide()
 	end
@@ -348,7 +353,7 @@ local function showTutorial(state: any)
 		hintText.Text = state.hint or ""
 		guideText.TextSize = 40
 		TweenService:Create(guideText, TweenInfo.new(0.3, Enum.EasingStyle.Back), { TextSize = 34 }):Play()
-		sound("rbxasset://sounds/electronicpingshort.wav", 1.6, 0.25)
+		sound("rbxasset://sounds/volume_slider.ogg", 1.6, 0.25)
 	end
 	loopPicture.Visible = state.id == "loop"
 end
@@ -446,7 +451,7 @@ local function reveal(info: any)
 	local rarity = tostring(info.rarity)
 	local color = rarityColor(rarity)
 	local duration = (Config.Reveal.eggSeconds[rarity] or 3) * (settings.lowEffects and 0.6 or 1)
-	local overlay = make("Frame", { Name = "EggReveal", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, ZIndex = 20 }, ctx.gui)
+	local overlay = make("Frame", { Name = "EggReveal", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, ZIndex = 20, Active = true }, ctx.gui)
 	local egg = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.new(0, 150, 0, 190), BackgroundColor3 = Color3.fromRGB(240, 230, 200), ZIndex = 21 }, overlay)
 	circle(egg)
 	make("UIStroke", { Thickness = 4, Color = color }, egg)
@@ -469,16 +474,19 @@ local function reveal(info: any)
 		skip.MouseButton1Click:Connect(close)
 	end
 	revealing = true
+	-- a pet that was bought (a Harvester) never came from an egg: it appears at once
+	local bought = info.bought == true
+	egg.Visible = not bought
 	task.spawn(function()
 		local shakeTime = math.max(1, duration - 1.6)
-		local shakes = math.max(3, math.floor(shakeTime / 0.3))
+		local shakes = if bought then 0 else math.max(3, math.floor(shakeTime / 0.3))
 		for i = 1, shakes do
 			if done then
 				return
 			end
 			local angle = (i % 2 == 0 and 1 or -1) * (6 + 10 * i / shakes)
 			TweenService:Create(egg, TweenInfo.new(shakeTime / shakes / 2), { Rotation = angle }):Play()
-			sound("rbxasset://sounds/clickfast.wav", 0.8 + 0.4 * i / shakes, 0.3)
+			sound("rbxasset://sounds/action_footsteps_plastic.mp3", 0.8 + 0.4 * i / shakes, 0.3)
 			task.wait(shakeTime / shakes)
 		end
 		if done then
@@ -487,7 +495,7 @@ local function reveal(info: any)
 		local flash = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = color, BackgroundTransparency = settings.lowEffects and 0.6 or 0.1, ZIndex = 23 }, overlay)
 		TweenService:Create(flash, TweenInfo.new(0.6), { BackgroundTransparency = 1 }):Play()
 		egg.Visible = false
-		sound("rbxasset://sounds/victory.wav", 1, 0.6)
+		sound("rbxasset://sounds/action_get_up.mp3", 1.35, 0.6)
 		local pet = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.new(0, 10, 0, 10), BackgroundColor3 = typeof(info.color) == "Color3" and info.color or color, ZIndex = 24 }, overlay)
 		circle(pet)
 		make("UIStroke", { Thickness = 6, Color = color }, pet)
@@ -546,7 +554,7 @@ local function burst(tile: BasePart, mutationId: string)
 		Rate = 0,
 	}, a)
 	e:Emit(settings.lowEffects and 8 or 40)
-	sound("rbxasset://sounds/electronicpingshort.wav", 0.8, 0.6)
+	sound("rbxasset://sounds/volume_slider.ogg", 0.8, 0.6)
 	task.delay(2, function()
 		a:Destroy()
 	end)
@@ -667,6 +675,138 @@ function M.Init(context: any)
 	task.spawn(watchTiles)
 end
 
+------------------------------------------------------------------------------------------
+-- Glim's later lessons (TUTORIAL.md sections 3 and 5, D-088): one picture and at most 7
+-- words, shown once, the first time it matters. Which ones were seen is saved by the server
+-- (settings.lessons), so a lesson never comes back after a rejoin.
+------------------------------------------------------------------------------------------
+local LESSON_SECONDS = 6 -- how long a card stays
+local LESSON_GAP = 10 -- quiet time between two cards, and after the tutorial ends
+local lessonsSeen: { [string]: boolean } = {}
+local lessonsKnown = false -- true once the server has said which lessons were seen
+local lessonQueue: { string } = {}
+local lessonBusy = false
+local lessonQuietUntil = 0
+
+local function showLesson(id: string)
+	local def = Config.Lessons[id]
+	local card = make("Frame", {
+		Name = "Lesson",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 56),
+		Size = UDim2.new(0, 430, 0, 96),
+		BackgroundColor3 = Color3.fromRGB(20, 26, 34),
+		BackgroundTransparency = 0.12,
+		Active = true, -- a click on the card is not a punch
+		ZIndex = 15,
+	}, ctx.gui)
+	ctx.corner(card, 14)
+	make("UIStroke", { Thickness = 3, Color = Color3.fromRGB(220, 255, 120) }, card)
+	local scale = make("UIScale", { Scale = 0.6 }, card)
+	-- the picture comes first and is the biggest thing on the card
+	make("TextLabel", { Name = "Picture", Position = UDim2.new(0, 10, 0, 8), Size = UDim2.new(0, 80, 0, 80), BackgroundTransparency = 1, TextScaled = true, Text = def.picture, ZIndex = 16 }, card)
+	make("TextLabel", {
+		Name = "Words",
+		Position = UDim2.new(0, 100, 0, 8),
+		Size = UDim2.new(1, -112, 0, 80),
+		BackgroundTransparency = 1,
+		TextColor3 = Color3.new(1, 1, 1),
+		TextStrokeTransparency = 0.4,
+		Font = Enum.Font.GothamBlack,
+		TextSize = 26,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = def.words,
+		ZIndex = 16,
+	}, card)
+	TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	sound("rbxasset://sounds/volume_slider.ogg", 1.7, 0.6)
+	SetSetting:FireServer("lesson", id) -- seen: the server remembers it
+	task.wait(LESSON_SECONDS)
+	TweenService:Create(scale, TweenInfo.new(0.2), { Scale = 0 }):Play()
+	task.wait(0.25)
+	card:Destroy()
+end
+
+local function pumpLessons()
+	if lessonBusy then
+		return
+	end
+	lessonBusy = true
+	task.spawn(function()
+		while #lessonQueue > 0 do
+			-- wait for a quiet moment: no first-session guide, no egg on screen
+			while tutorial.done ~= true or revealing or os.clock() < math.max(lessonQuietUntil, tutorialChangedAt + LESSON_GAP) do
+				task.wait(0.5)
+			end
+			local id = table.remove(lessonQueue, 1) :: string
+			local ok, err = pcall(showLesson, id)
+			if not ok then
+				warn("[Lessons] " .. tostring(err))
+			end
+			lessonQuietUntil = os.clock() + LESSON_GAP
+		end
+		lessonBusy = false
+	end)
+end
+
+-- Shows a lesson if this player has never seen it. Safe to call again and again.
+function M.Lesson(id: string)
+	if not ctx or not lessonsKnown or not Config.Lessons or not Config.Lessons[id] or lessonsSeen[id] then
+		return
+	end
+	lessonsSeen[id] = true
+	table.insert(lessonQueue, id)
+	pumpLessons()
+end
+
+-- The moments that can be read from the state the server sends.
+local function checkLessons(s: any)
+	if tutorial.done ~= true then
+		return
+	end
+	local social = s.social
+	if type(social) == "table" then
+		if social.dailyReady == true then
+			M.Lesson("daily")
+		end
+		local g = social.guide
+		if type(g) == "table" and ((type(g.crops) == "table" and next(g.crops) ~= nil) or (type(g.pets) == "table" and next(g.pets) ~= nil)) then
+			M.Lesson("guide")
+		end
+	end
+	if (tonumber(s.level) or 0) >= Config.Steal.minLevel then
+		M.Lesson("ward")
+	end
+	if type(s.pets) == "table" then
+		for _, pet in ipairs(s.pets) do
+			local m = pet.merge
+			if type(m) == "table" and m.maxed ~= true and (tonumber(m.need) or 0) > 0 and (tonumber(m.have) or 0) >= (tonumber(m.need) or 0) then
+				M.Lesson("merge")
+			end
+			if pet.role == "Harvester" then
+				M.Lesson("harvester")
+			end
+		end
+	end
+end
+
+-- "You were robbed": the moment someone picks up a crop of mine (their CarryingFrom is me).
+local function watchThief(p: Player)
+	if p == player then
+		return
+	end
+	p:GetAttributeChangedSignal("CarryingFrom"):Connect(function()
+		if p:GetAttribute("CarryingFrom") == player.UserId then
+			M.Lesson("robbed")
+		end
+	end)
+end
+Players.PlayerAdded:Connect(watchThief)
+for _, p in ipairs(Players:GetPlayers()) do
+	watchThief(p)
+end
+
 -- Called with every state push from the server.
 function M.OnState(s: any)
 	if type(s.tutorial) == "table" and (s.tutorial.done ~= tutorial.done or s.tutorial.text ~= tutorial.text or s.tutorial.target ~= tutorial.target) then
@@ -679,6 +819,18 @@ function M.OnState(s: any)
 	settings.easyPull = s.settings.easyPull == true
 	settings.lowEffects = s.settings.lowEffects == true
 	settings.seenReveal = settings.seenReveal or s.settings.seenReveal == true
+	if type(s.settings.lessons) == "table" then
+		for id, seen in pairs(s.settings.lessons) do
+			if seen == true then
+				lessonsSeen[id] = true
+			end
+		end
+		if not lessonsKnown then
+			lessonsKnown = true
+			lessonQuietUntil = math.max(lessonQuietUntil, os.clock() + 4) -- let the HUD settle first
+		end
+	end
+	checkLessons(s)
 	for _, f in ipairs(refreshers) do
 		f()
 	end

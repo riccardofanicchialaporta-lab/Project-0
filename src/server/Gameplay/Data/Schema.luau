@@ -13,7 +13,7 @@
 -- normalizers in PlayerDataBridge, which rebuild them from known fields only.
 local Schema = {}
 
-Schema.Version = 4
+Schema.Version = 5
 
 function Schema.NewData(now: number): { [string]: any }
 	return { meta = { createdAt = now } }
@@ -57,6 +57,19 @@ Schema.Migrations = {
 				end
 			end
 			data.social = { version = 1, guide = { crops = crops, pets = pets, claimed = {} } }
+		end
+		return data
+	end,
+	-- v4 -> v5 (Stage 16): Harvester pets and Glim's later lessons. Old players have no
+	-- Harvester, so nothing is added to their pets; the list of lessons they have seen starts
+	-- empty. Anything odd in an old record (a second Harvester out at once, unknown lesson
+	-- names) is cleaned by the normalizers in PlayerDataBridge when the record loads.
+	[4] = function(data: { [string]: any }): { [string]: any }
+		if type(data.settings) ~= "table" then
+			data.settings = { version = 1 }
+		end
+		if type(data.settings.lessons) ~= "table" then
+			data.settings.lessons = {}
 		end
 		return data
 	end,

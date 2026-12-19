@@ -601,3 +601,10 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 - **Bug fixed:** clicks on open panels also punched (panels now Active).
 - **Not tested:** anything needing 2 players (real steal/carry/deliver/drop, roles, PvP), phone, controller, Breakout, Dash Strike, Level 15 choice, leaderboards. People tests (9E closed test, Stage 13 fun test) not possible for Claude.
 - **Open:** Ward resets on rejoin; healing measured 4.2/s (design 4.4); clicks on HUD text and tutorial frames still punch. Decisions in D-093 and D-095.
+
+### 2026-12-19T05:41:53+0100 [Europe/Rome] — Gap fixes + Stage 16 Harvesters built and tested (session S18-stages9-13-opus)
+- **Gap fixes:** sounds now use files that exist (checked TimeLength > 0); Glim lesson cards for daily gift, Field Guide, Ward, robbed, merge, helper, Harvester (saved, Schema v5); HUD and tutorial clicks no longer punch; healing 4.40/s measured; Ward timer survives rejoin (tested).
+- **Stage 16:** Pets/Harvesters.luau, all 15 Harvesters as data, shop counter at the Egg/Pet stall, Coins only (Robux later), status in the pet list. Choices in D-096.
+- **Tests (one player, test store):** stage16_harvester 60/60, stage9d_steal 26/26, stage13_combat 74/74 (+healing rerun 6/6), stage9a 15/15, stage9b 25/25, stage9c_11 66/66 (the last three before a final small patch). Real buy from 586 studs refused; double buy bought once. Independent read-only review: no high or medium findings.
+- **Best-possible check:** 1 ✓ 2 (lessons are cards, not guided practice) 3 ✓ 4 (7 of 15 powers stepped) 5 ✓ 6 (one player only) 7 (no phone/controller test) 8 ✓ 9 ✓.
+- **Not tested:** 2-player cases, devices, 8 Harvester powers one by one. Studio place version 72, not published.

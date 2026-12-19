@@ -28,7 +28,22 @@ local MAX_DISTANCE = 14 -- studs from tile centre to character root (prompt rang
 local rng = Random.new()
 local plantedThisSession: { [Player]: boolean } = {}
 
-export type Result = { ok: boolean, code: string, message: string, bonusCoins: number? }
+export type Result = {
+	ok: boolean,
+	code: string,
+	message: string,
+	bonusCoins: number?,
+	-- what a harvest put in the bag (Stage 16: the Harvester needs it)
+	crop: string?,
+	size: string?,
+	mutation: string?,
+	quantity: number?,
+}
+-- Stage 16: a Harvester pet is doing this for the farm's owner. It goes through the same
+-- checks and the same one-step change as a hand pull or planting; only the rate limit and
+-- the "stand close" check are skipped (the caller, Pets/Harvesters, keeps its own pace), and
+-- it gives no XP or task progress unless Config.Harvester.givesXp is on.
+export type Auto = { seedBack: number?, golden: number?, growth: number? }
 local function fail(code: string, message: string): Result
 	return { ok = false, code = code, message = message }
 end
@@ -246,7 +261,7 @@ local function tierOfTile(index: number): number
 	return Config.TileLayout[index].tier
 end
 
-function Crops.TryPlant(player: Player, plotId: any, tileIndex: any, cropId: any): Result
+function Crops.TryPlant(player: Player, plotId: any, tileIndex: any, cropId: any, auto: Auto?): Result
 	if type(plotId) ~= "number" or not tileIndexOk(tileIndex) or type(cropId) ~= "string" then
 		return fail("bad_request", "That can't be planted.")
 	end
@@ -254,13 +269,13 @@ function Crops.TryPlant(player: Player, plotId: any, tileIndex: any, cropId: any
 	if not crop then
 		return fail("bad_crop", "Unknown crop.")
 	end
-	if not Net.Allow(player, "plant") then
+	if not auto and not Net.Allow(player, "plant") then
 		return fail("rate_limited", "Slow down a little.")
 	end
 	-- Stage 11: a Helper or Manager may plant on the owner's farm, with the owner's seeds.
 	local actor = player
 	local owner = FarmPlots.OwnerOf(plotId)
-	if not owner or (owner ~= actor and not FarmRoles.Can(owner, actor, "plant")) then
+	if not owner or (owner ~= actor and (auto ~= nil or not FarmRoles.Can(owner, actor, "plant"))) then
 		return fail("not_owner", "This isn't your farm.")
 	end
 	player = owner -- from here on, the farm's owner (their seeds, pets and boosts)
@@ -275,7 +290,7 @@ function Crops.TryPlant(player: Player, plotId: any, tileIndex: any, cropId: any
 	if not part then
 		return fail("no_tile", "That soil doesn't exist.")
 	end
-	if not Net.IsNear(actor, part.Position, MAX_DISTANCE) then
+	if not auto and not Net.IsNear(actor, part.Position, MAX_DISTANCE) then
 		return fail("too_far", "Move closer to the soil.")
 	end
 	local key = tostring(tileIndex)
@@ -295,19 +310,25 @@ function Crops.TryPlant(player: Player, plotId: any, tileIndex: any, cropId: any
 	if override then
 		growSeconds = math.min(growSeconds, override)
 	end
-	-- Level 15 powers (Stage 10)
+	if auto and auto.growth and auto.growth > 0 then
+		growSeconds = math.max(1, math.floor(growSeconds / (1 + auto.growth))) -- the Harvester's own power
+	end
+	-- Level 15 powers (Stage 10). The once-a-day growth powers are kept for plantings made
+	-- by hand: a Harvester's replanting never uses them up.
 	local perks = WorkerEffects.Perks(player)
 	local perkNote = ""
-	if perks.growth2 and Social.UsePerk(player, "growth2") then
-		growSeconds = 0
-		perkNote = " Your pet made it ripen at once!"
-	elseif perks.growth3 and not plantedThisSession[player] and Social.UsePerk(player, "growth3") then
-		growSeconds = math.max(1, growSeconds // 2)
-		perkNote = " Your pet doubled its growth speed!"
+	if not auto then
+		if perks.growth2 and Social.UsePerk(player, "growth2") then
+			growSeconds = 0
+			perkNote = " Your pet made it ripen at once!"
+		elseif perks.growth3 and not plantedThisSession[player] and Social.UsePerk(player, "growth3") then
+			growSeconds = math.max(1, growSeconds // 2)
+			perkNote = " Your pet doubled its growth speed!"
+		end
+		plantedThisSession[player] = true
 	end
-	plantedThisSession[player] = true
 	local mutation = rollMutation(effects.mutation)
-	if perks.mutation3 and mutation == "None" and Social.UsePerk(player, "mutation3") then
+	if not auto and perks.mutation3 and mutation == "None" and Social.UsePerk(player, "mutation3") then
 		mutation = pickMutation()
 	end
 	profile.farming.seeds[crop.id] = have - 1
@@ -322,8 +343,10 @@ function Crops.TryPlant(player: Player, plotId: any, tileIndex: any, cropId: any
 	Bridge.MarkDirty(player)
 	Net.MarkStateDirty(player)
 	render(plotId, tileIndex, profile.farming.tiles[key], now)
-	Progression.AddXp(actor, Config.Xp.plant, "plant")
-	Social.Task(actor, "plant", 1)
+	if not auto or Config.Harvester.givesXp then
+		Progression.AddXp(actor, Config.Xp.plant, "plant")
+		Social.Task(actor, "plant", 1)
+	end
 	FarmRoles.Note(owner, actor, "planted")
 	return {
 		ok = true,
@@ -409,11 +432,13 @@ end
 
 -- opts.bonus: extra share of the harvest's value paid in Coins at once (Perfect Pull).
 -- opts.skipNear: the last pull of a group tug may come from a helper, so the owner may be away.
-function Crops.TryHarvest(player: Player, plotId: any, tileIndex: any, opts: { bonus: number?, skipNear: boolean? }?): Result
+-- opts.auto: the owner's Harvester pet is pulling (Stage 16): never a bonus, see Auto above.
+function Crops.TryHarvest(player: Player, plotId: any, tileIndex: any, opts: { bonus: number?, skipNear: boolean?, auto: Auto? }?): Result
 	if type(plotId) ~= "number" or not tileIndexOk(tileIndex) then
 		return fail("bad_request", "That can't be harvested.")
 	end
-	if not Net.Allow(player, "harvest") then
+	local auto = opts and opts.auto
+	if not auto and not Net.Allow(player, "harvest") then
 		return fail("rate_limited", "Slow down a little.")
 	end
 	if FarmPlots.OwnerOf(plotId) ~= player then
@@ -427,7 +452,7 @@ function Crops.TryHarvest(player: Player, plotId: any, tileIndex: any, opts: { b
 	if not part then
 		return fail("no_tile", "That soil doesn't exist.")
 	end
-	if not (opts and opts.skipNear) and not Net.IsNear(player, part.Position, MAX_DISTANCE) then
+	if not (opts and opts.skipNear) and not auto and not Net.IsNear(player, part.Position, MAX_DISTANCE) then
 		return fail("too_far", "Move closer to the crop.")
 	end
 	local key = tostring(tileIndex)
@@ -449,10 +474,14 @@ function Crops.TryHarvest(player: Player, plotId: any, tileIndex: any, opts: { b
 	if bonusCrop then
 		quantity += 1
 	end
-	if perks.yield3 and (opts and opts.bonus or 0) > 0 and rng:NextNumber() < 0.10 then
+	local pullBonus = if auto then 0 else (opts and opts.bonus or 0) -- a Harvester never gets a Perfect Pull
+	if perks.yield3 and pullBonus > 0 and rng:NextNumber() < 0.10 then
 		quantity += 1 -- a Perfect Pull found one more
 	end
-	local seedBack = perks.yield2 and rng:NextNumber() < 0.10
+	local seedBack = (perks.yield2 and rng:NextNumber() < 0.10) or (auto ~= nil and auto.seedBack ~= nil and rng:NextNumber() < auto.seedBack)
+	if auto and auto.golden and tile.mutation == "None" and rng:NextNumber() < auto.golden then
+		tile.mutation = "Golden" -- the Harvester's own power; the tile is removed in the next step
+	end
 
 	-- apply: remove the crop first, then add it to the inventory (no yields in between)
 	profile.farming.tiles[key] = nil
@@ -460,15 +489,17 @@ function Crops.TryHarvest(player: Player, plotId: any, tileIndex: any, opts: { b
 	if seedBack then
 		profile.farming.seeds[tile.crop] = math.min((profile.farming.seeds[tile.crop] or 0) + 1, Config.MaxSeeds)
 	end
-	local bonus = math.clamp(opts and opts.bonus or 0, 0, Config.Pull.maxBonus)
+	local bonus = math.clamp(pullBonus, 0, Config.Pull.maxBonus)
 	local bonusCoins = math.floor(Config.UnitValue(tile.crop, tile.size, tile.mutation) * quantity * bonus)
 	if bonusCoins > 0 then
 		profile.economy.coins = math.min(profile.economy.coins + bonusCoins, Config.MaxCoins)
 	end
 	Bridge.MarkDirty(player)
 	render(plotId, tileIndex, nil, now)
-	Progression.AddXp(player, Config.HarvestXp(tile.crop) + (tile.mutation ~= "None" and Config.Xp.mutationBonus or 0), "harvest")
-	Social.Task(player, "harvest", 1)
+	if not auto or Config.Harvester.givesXp then
+		Progression.AddXp(player, Config.HarvestXp(tile.crop) + (tile.mutation ~= "None" and Config.Xp.mutationBonus or 0), "harvest")
+		Social.Task(player, "harvest", 1)
+	end
 
 	local desc = crop.displayName
 	if tile.size ~= "Normal" or tile.mutation ~= "None" then
@@ -486,6 +517,10 @@ function Crops.TryHarvest(player: Player, plotId: any, tileIndex: any, opts: { b
 		code = "harvested",
 		message = string.format("Harvested %d %s.%s%s", quantity, desc, bonusCrop and " (+1 from your Worker pet)" or "", seedBack and " Your pet found the seed!" or ""),
 		bonusCoins = bonusCoins,
+		crop = tile.crop,
+		size = tile.size,
+		mutation = tile.mutation,
+		quantity = quantity,
 	}
 end
 

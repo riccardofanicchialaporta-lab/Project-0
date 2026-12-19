@@ -675,6 +675,9 @@ local function inviteRow(order: number, other: Player, currentRole: string?)
 		ctx.corner(b, 8)
 		b.Activated:Connect(function()
 			fire("RoleAction", "invite", userId, role)
+			if ctx.lesson then
+				ctx.lesson("helper") -- Glim, the first time: "They can help on your farm!"
+			end
 		end)
 	end
 end

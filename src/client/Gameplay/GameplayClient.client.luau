@@ -118,19 +118,19 @@ end
 ------------------------------------------------------------------------------------------
 -- Sounds and floating feedback
 ------------------------------------------------------------------------------------------
--- Built-in Studio sounds (placeholders until the final audio pass).
-local SOUND_IDS = {
-	plant = "rbxasset://sounds/clickfast.wav",
-	harvest = "rbxasset://sounds/electronicpingshort.wav",
-	coins = "rbxasset://sounds/electronicpingshort.wav",
-	levelUp = "rbxasset://sounds/victory.wav",
-	hatch = "rbxasset://sounds/victory.wav",
+-- Built-in Studio sounds (placeholders until the final audio pass). Only files that ship
+-- with Studio are used (content/sounds); the pitch makes each cue sound different.
+local SOUND_IDS: { [string]: { id: string, speed: number, volume: number } } = {
+	plant = { id = "rbxasset://sounds/volume_slider.ogg", speed = 0.8, volume = 0.6 },
+	harvest = { id = "rbxasset://sounds/volume_slider.ogg", speed = 1.4, volume = 0.6 },
+	coins = { id = "rbxasset://sounds/volume_slider.ogg", speed = 2, volume = 0.6 },
+	levelUp = { id = "rbxasset://sounds/action_get_up.mp3", speed = 1.35, volume = 0.6 },
+	hatch = { id = "rbxasset://sounds/action_get_up.mp3", speed = 1, volume = 0.6 },
 }
 local sounds: { [string]: Sound } = {}
-for name, id in pairs(SOUND_IDS) do
-	sounds[name] = make("Sound", { Name = "Fx_" .. name, SoundId = id, Volume = 0.5 }, SoundService)
+for name, def in pairs(SOUND_IDS) do
+	sounds[name] = make("Sound", { Name = "Fx_" .. name, SoundId = def.id, Volume = def.volume, PlaybackSpeed = def.speed }, SoundService)
 end
-sounds.harvest.PlaybackSpeed = 1.3
 local function play(name: string)
 	local s = sounds[name]
 	if s then
@@ -379,6 +379,7 @@ local panel = make("Frame", {
 	AutomaticSize = Enum.AutomaticSize.Y,
 	BackgroundColor3 = Color3.fromRGB(20, 26, 34),
 	BackgroundTransparency = 0.2,
+	Active = true, -- a click on the HUD text is not a punch
 }, column)
 corner(panel, 8)
 make("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) }, panel)
@@ -505,6 +506,8 @@ local function sidePanel(name: string, title: string, color: Color3, height: num
 end
 local invPanel, invList = sidePanel("Inventory", "Your crops", Color3.fromRGB(20, 26, 34))
 local petPanel, petList = sidePanel("PetCollection", "Your pets", Color3.fromRGB(26, 20, 34))
+-- Stage 16: opened by the Harvester Shop prompt at the Egg / Pet Shop
+local harvPanel, harvList = sidePanel("HarvesterShop", "Harvester pets", Color3.fromRGB(34, 28, 16), 420)
 
 -- Shows or hides one side panel and closes the others. `open` nil = switch.
 local function togglePanel(which: Frame?, open: boolean?)
@@ -568,6 +571,8 @@ OpenPanelRemote.OnClientEvent:Connect(function(which)
 		togglePanel(nil)
 	elseif which == "Pets" then
 		togglePanel(petPanel, true)
+	elseif which == "Harvesters" then
+		togglePanel(harvPanel, true)
 	end
 end)
 
@@ -627,10 +632,20 @@ local function plural(n: number, one: string, many: string): string
 	return n == 1 and one or many
 end
 
+-- Stage 16: what the Harvester that is out is doing (state comes from the server)
+local HARVESTER_STATUS: { [string]: { text: string, color: Color3 } } = {
+	working = { text = "Working: pulling your ripe crops.", color = Color3.fromRGB(150, 255, 170) },
+	idle = { text = "Out: waiting for ripe crops.", color = Color3.fromRGB(225, 220, 240) },
+	left = { text = "Out: the ripe crops are yours to pull (favourite or Giant).", color = Color3.fromRGB(225, 220, 240) },
+	bagFull = { text = "Paused: your bag is full. Sell at the Market!", color = Color3.fromRGB(255, 200, 110) },
+	off = { text = "Paused: your farm is not ready.", color = Color3.fromRGB(255, 200, 110) },
+}
+
 local lastPetSignature = ""
 local function renderPets(s: { [string]: any })
 	local coins = s.coins or 0
-	local parts = { tostring(s.equippedCount), tostring(s.petSlots), tostring(s.maxPets) }
+	local harvesterState = type(s.harvester) == "table" and tostring(s.harvester.state) or "-"
+	local parts = { tostring(s.equippedCount), tostring(s.petSlots), tostring(s.maxPets), harvesterState }
 	for _, p in ipairs(s.pets or {}) do
 		local m = type(p.merge) == "table" and p.merge or nil
 		table.insert(
@@ -675,6 +690,9 @@ local function renderPets(s: { [string]: any })
 		local effectName = Config.WorkerEffectNames[pet.effect] or pet.effect
 		-- each level above 1 adds levelBonus of the starting value (same sum as the server)
 		local shownValue = pet.value * (1 + levelBonus * (level - 1))
+		-- Stage 16: a Harvester shows how it picks and what it is doing now
+		local petDef = type(pet.species) == "string" and Config.Pets[pet.species] or nil
+		local harvest = pet.role == "Harvester" and petDef and petDef.harvest or nil
 		make("TextLabel", {
 			Size = UDim2.new(1, -140, 1, 0),
 			BackgroundTransparency = 1,
@@ -683,7 +701,7 @@ local function renderPets(s: { [string]: any })
 			TextSize = 13,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextWrapped = true,
-			Text = string.format(
+			Text = harvest and string.format("%s%s · %s · Harvester\nPulls %s", pet.equipped and "✔ " or "", pet.name, pet.rarity, harvest.pace) or string.format(
 				"%s%s · %s · Lv %d\n+%d%% %s%s",
 				pet.equipped and "✔ " or "",
 				pet.name,
@@ -691,7 +709,7 @@ local function renderPets(s: { [string]: any })
 				level,
 				math.floor(shownValue * 100 + 0.5),
 				effectName,
-				pet.crop and string.format(" · ♥ %s ×%.1f", pet.crop, Config.WorkerFavoriteMult) or ""
+				(pet.crop and pet.crop ~= "") and string.format(" · ♥ %s ×%.1f", pet.crop, Config.WorkerFavoriteMult) or ""
 			),
 		}, top)
 		local id = pet.id
@@ -703,6 +721,33 @@ local function renderPets(s: { [string]: any })
 		lock.MouseButton1Click:Connect(function()
 			PetActionRemote:FireServer("lock", id)
 		end)
+		if harvest then
+			local statusText, statusColor = "Resting. Put it out: it pulls ripe crops while you are in the game.", Color3.fromRGB(225, 220, 240)
+			if pet.equipped then
+				local status = HARVESTER_STATUS[harvesterState] or HARVESTER_STATUS.idle
+				statusText, statusColor = status.text, status.color
+			end
+			local box = make("Frame", {
+				LayoutOrder = 2,
+				Size = UDim2.new(1, 0, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				BackgroundColor3 = Color3.fromRGB(58, 48, 26),
+				BackgroundTransparency = 0.3,
+			}, row)
+			corner(box, 8)
+			make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) }, box)
+			make("TextLabel", {
+				Size = UDim2.new(1, -4, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				BackgroundTransparency = 1,
+				TextColor3 = statusColor,
+				Font = Enum.Font.Gotham,
+				TextSize = 13,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextWrapped = true,
+				Text = harvest.special .. ".\n" .. statusText,
+			}, box)
+		end
 		if merge then
 			-- Stage 10: what the next level costs and what is missing, or the Level 15 choice
 			local text: string
@@ -781,6 +826,133 @@ local function renderPets(s: { [string]: any })
 					if click then
 						click()
 					end
+				end)
+			end
+		end
+	end
+end
+
+------------------------------------------------------------------------------------------
+-- Stage 16: the Harvester Shop (PET_CATALOGUE.md section 4). Every row says what the pet
+-- does, its price and the Level it needs. Buying is asked twice (Buy, then Sure?), because
+-- the prices are large. Display only: the server checks the Level, the Coins, the shop
+-- distance and "one of each". Robux buying is not built: the row only says "coming later".
+------------------------------------------------------------------------------------------
+local lastHarvSignature = ""
+local function renderHarvesterShop(s: { [string]: any })
+	local order = Config.HarvesterOrder
+	local prices = Config.HarvesterPrices
+	local rules = Config.Harvester
+	if type(order) ~= "table" or type(prices) ~= "table" or type(rules) ~= "table" then
+		return -- an older Config: no shop
+	end
+	local level, coins = tonumber(s.level) or 0, tonumber(s.coins) or 0
+	local owned: { [string]: boolean } = {}
+	for _, pet in ipairs(s.pets or {}) do
+		if type(pet.species) == "string" then
+			owned[pet.species] = true
+		end
+	end
+	local parts = {}
+	for _, id in ipairs(order) do
+		local def = Config.Pets[id]
+		local price = def and prices[def.rarity]
+		if def and price then
+			table.insert(parts, string.format("%s:%s:%s:%s", id, tostring(owned[id] == true), tostring(level >= price.level), tostring(coins >= price.coins)))
+		end
+	end
+	local signature = table.concat(parts, "|")
+	if signature == lastHarvSignature then
+		return
+	end
+	lastHarvSignature = signature
+	clearList(harvList)
+	note(harvList, 0, "It pulls crops for you!", Color3.fromRGB(255, 225, 150), true)
+	note(
+		harvList,
+		1,
+		string.format(
+			"You get the exact pet you pick. One Harvester works at a time, in a pet slot, while you are in the game. It stops when your bag holds %d crops. It leaves Giant crops and your favourite crops for you, and your own Perfect Pulls still pay more.",
+			tonumber(rules.bagLimit) or 0
+		),
+		Color3.fromRGB(215, 210, 195)
+	)
+	for i, id in ipairs(order) do
+		local def = Config.Pets[id]
+		local price = def and prices[def.rarity]
+		local harvest = def and def.harvest
+		if def and price and harvest then
+			local row = make("Frame", {
+				LayoutOrder = i + 1,
+				Size = UDim2.new(1, 0, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				BackgroundColor3 = Color3.fromRGB(52, 44, 26),
+				BackgroundTransparency = 0.3,
+			}, harvList)
+			corner(row, 8)
+			make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) }, row)
+			local levelOk, coinsOk = level >= price.level, coins >= price.coins
+			make("TextLabel", {
+				Size = UDim2.new(1, -96, 0, BUTTON_H),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				BackgroundTransparency = 1,
+				TextColor3 = Color3.fromRGB(235, 230, 215),
+				Font = Enum.Font.Gotham,
+				TextSize = 13,
+				RichText = true,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextWrapped = true,
+				Text = string.format(
+					'<b><font color="#%s">%s · %s</font></b>\nPulls %s. %s.\n%s Coins · Level %d%s\n%s',
+					rarityColor(def.rarity):ToHex(),
+					def.name,
+					def.rarity,
+					harvest.pace,
+					harvest.special,
+					commas(price.coins),
+					price.level,
+					levelOk and "" or string.format(" (you are Level %d)", level),
+					rules.robuxOnSale and string.format("or %d Robux", price.robux) or "Robux: coming later"
+				),
+			}, row)
+			local text, color = "Buy", Color3.fromRGB(50, 120, 70)
+			if owned[id] then
+				text, color = "Owned", Color3.fromRGB(70, 70, 80)
+			elseif not levelOk then
+				text, color = "Level " .. price.level, Color3.fromRGB(80, 84, 96)
+			elseif not coinsOk then
+				color = Color3.fromRGB(80, 84, 96) -- can still be pressed: the server says what is missing
+			end
+			local b = make("TextButton", {
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.new(1, 0, 0, 0),
+				Size = UDim2.new(0, 88, 0, BUTTON_H),
+				BackgroundColor3 = color,
+				TextColor3 = Color3.new(1, 1, 1),
+				Font = Enum.Font.GothamBold,
+				TextSize = 14,
+				TextWrapped = true,
+				Text = text,
+			}, row)
+			corner(b, 8)
+			if not owned[id] then
+				local armedAt = 0
+				b.Activated:Connect(function()
+					if levelOk and coinsOk and os.clock() - armedAt > 4 then
+						-- first press: ask once more, the price is large
+						armedAt = os.clock()
+						b.Text = "Sure?"
+						b.BackgroundColor3 = Color3.fromRGB(170, 125, 30)
+						task.delay(4, function()
+							if b.Parent and b.Text == "Sure?" then
+								b.Text, b.BackgroundColor3 = text, color
+							end
+						end)
+						return
+					end
+					armedAt = 0
+					b.Text, b.BackgroundColor3 = text, color
+					PetActionRemote:FireServer("buyHarvester", id)
 				end)
 			end
 		end
@@ -871,6 +1043,7 @@ do
 		hudButton = hudButton,
 		preferredInput = preferredInput,
 		tutorialActive = FirstFiveMinutes.TutorialActive,
+		lesson = FirstFiveMinutes.Lesson,
 	})
 	if not ok then
 		warn("[GameplayClient] Panels.Init failed: " .. tostring(err))
@@ -988,7 +1161,9 @@ local cachedExpansionPrompts: { ProximityPrompt } = {}
 local lastState: { [string]: any }? = nil
 local function refreshMenuText(s: { [string]: any })
 	local keys = preferredInput() == "KeyboardAndMouse"
-	invButton.Text = string.format("Crops (%d)%s", sum(s.inventory, "count"), keys and " [C]" or "")
+	-- with a Harvester out the bag has a limit for it (Stage 16), so show how full it is
+	local limit = type(s.harvester) == "table" and Config.Harvester and tonumber(Config.Harvester.bagLimit) or nil
+	invButton.Text = string.format("Crops (%d%s)%s", sum(s.inventory, "count"), limit and ("/" .. limit) or "", keys and " [C]" or "")
 	petButton.Text = string.format("Pets (%d)%s", #(s.pets or {}), keys and " [P]" or "")
 end
 local function feedback(prev: { [string]: any }, s: { [string]: any })
@@ -1084,6 +1259,7 @@ StateRemote.OnClientEvent:Connect(function(s)
 	end
 	renderInventory(s.inventory or {})
 	renderPets(s)
+	renderHarvesterShop(s)
 	-- last, and guarded: the new snapshot keys (social, roles, ward, carrying) are optional
 	local ok, err = pcall(Panels.OnState, s)
 	if not ok then

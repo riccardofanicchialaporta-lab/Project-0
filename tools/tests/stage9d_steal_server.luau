@@ -126,10 +126,21 @@ r = hook:Invoke("TryHarvest", p, plot, 1)
 local n, text = places()
 check("the owner can still pull the crop: now in the bag, once", r and r.ok and data().farming.tiles["1"] == nil and n >= 1, code(r) .. " " .. text)
 
--- known gap, shown as a note (not a pass or a fail): a rejoin forgets the Ward and its recharge
+-- a rejoin keeps the Ward and its recharge (kept per owner for the server's lifetime)
+local beforeRejoin = info()
 hook:Invoke("Rejoin", p, 2)
 data()
 local after = info()
-table.insert(out, string.format("NOTE after a rejoin: wardLeft %.0f, wardReadyIn %.0f, dome %s (the Ward and its recharge are forgotten on rejoin)", after.wardLeft or -1, after.wardReadyIn or -1, tostring(lot:FindFirstChild("WardDome") ~= nil)))
+check("rejoin: the Ward is still up", after.wardLeft > 40 and after.wardLeft <= beforeRejoin.wardLeft, after.wardLeft)
+check("rejoin: the recharge is not reset", after.wardReadyIn > 160 and after.wardReadyIn <= beforeRejoin.wardReadyIn, after.wardReadyIn)
+task.wait(1.1) -- past the Ward button's rate limit
+r = hook:Invoke("Ward", p)
+check("rejoin: raising the Ward again is still refused", refused(r, "up"), code(r))
+local plot2 = p:GetAttribute("CropPlotId")
+hook:Invoke("StealTick", p)
+task.wait(0.3)
+check("rejoin: same farm, WardUntil and the dome are back", plot2 == plot and type(lot:GetAttribute("WardUntil")) == "number" and lot:FindFirstChild("WardDome") ~= nil, tostring(plot2) .. " " .. tostring(lot:GetAttribute("WardUntil")))
+hook:Invoke("StealReset", p)
+check("StealReset clears the kept Ward (tests only)", info().wardLeft == 0 and info().wardReadyIn == 0, info().wardReadyIn)
 
 return pass .. " passed, " .. fail .. " failed\n" .. table.concat(out, "\n")

@@ -21,6 +21,7 @@ local Crops = require(Gameplay.Farming.Crops)
 local Expansion = require(Gameplay.Farming.Expansion)
 local Pets = require(Gameplay.Pets.Pets)
 local WorkerEffects = require(Gameplay.Pets.WorkerEffects)
+local Harvesters = require(Gameplay.Pets.Harvesters)
 local ProfileStore = require(Gameplay.Data.ProfileStore)
 local Pull = require(Gameplay.Farming.Pull)
 local World = require(Gameplay.Farming.World)
@@ -137,6 +138,40 @@ do
 		t.Parent = bb
 		bb.Parent = eggPad
 	end
+	-- Stage 16: the Harvester shop is a second counter of the Egg / Pet Shop. Its point is
+	-- made here (not in the map file), beside the egg prompt, with its own sign.
+	if eggPad then
+		local old = eggPad.Parent and eggPad.Parent:FindFirstChild("HarvesterShopPoint")
+		if old then
+			old:Destroy()
+		end
+		local point = Instance.new("Part")
+		point.Name = "HarvesterShopPoint"
+		point.Size = Vector3.new(4, 0.6, 4)
+		point.Anchored, point.CanCollide, point.CanQuery, point.CanTouch = true, false, false, false
+		point.Material = Enum.Material.Neon
+		point.Color = Color3.fromRGB(255, 200, 90)
+		point.Transparency = 0.4
+		point.CFrame = eggPad.CFrame * CFrame.new(Config.Harvester.shopOffset)
+		local bb = Instance.new("BillboardGui")
+		bb.Name = "Sign"
+		bb.Size = UDim2.fromScale(11, 2.4)
+		bb.StudsOffset = Vector3.new(0, 6, 0)
+		bb.MaxDistance = 70
+		bb.LightInfluence = 0
+		local t = Instance.new("TextLabel")
+		t.Size = UDim2.fromScale(1, 1)
+		t.BackgroundColor3 = Color3.fromRGB(40, 32, 16)
+		t.BackgroundTransparency = 0.15
+		t.TextColor3 = Color3.fromRGB(255, 225, 150)
+		t.TextScaled = true
+		t.Font = Enum.Font.GothamBold
+		t.Text = "🧺 HARVESTER PETS\nThey pull crops for you"
+		t.Parent = bb
+		bb.Parent = point
+		point.Parent = eggPad.Parent
+		servicePrompt(point, "OpenHarvesters", "See Harvester pets", "Harvester Shop", "OpenHarvesters")
+	end
 	local collectionPad = servicePad("PetCollection")
 	if collectionPad then
 		servicePrompt(collectionPad, "OpenPets", "Open pet collection", "Pets", "OpenPets")
@@ -245,6 +280,9 @@ local function snapshot(player: Player): { [string]: any }?
 		roles = FarmRoles.Snapshot(player),
 		ward = Steal.PlotInfo(FarmPlots.PlotOf(player)),
 		carrying = Steal.IsCarrying(player),
+		-- Stage 16
+		harvester = Harvesters.Status(player),
+		bagCount = Harvesters.BagCount(profile),
 	}
 end
 
@@ -259,6 +297,9 @@ end
 -- Join / leave
 ------------------------------------------------------------------------------------------
 local joined: { [Player]: boolean } = {}
+-- Studio tests only (set through the test hook): players whose Harvester the tick skips, so
+-- a test can step it by hand.
+local harvesterHold: { [Player]: boolean } = {}
 
 -- The lists of who is here (Farm panel) and the friend boost depend on everyone present.
 local function markEveryoneDirty()
@@ -372,6 +413,7 @@ local function onPlayerAdded(player: Player)
 		player:SetAttribute("CropPlotId", plotId)
 		FarmPlots.ApplyExpansion(plotId, profile.farming.expansionTier)
 		Crops.RenderFarm(player)
+		Steal.Joined(player) -- a Ward (or its recharge) from before a rejoin still counts
 	end
 	joined[player] = true
 	Combat.Watch(player) -- Stage 13: health 110 for the session, Balanced class, no pet; sends CombatState
@@ -453,6 +495,8 @@ Players.PlayerRemoving:Connect(function(player)
 	-- home now, while both players' data is still open (before FarmPlots and Bridge release).
 	Steal.Forget(player)
 	Combat.Forget(player)
+	Harvesters.Forget(player)
+	harvesterHold[player] = nil
 	if wasJoined then
 		-- Final leaderboard scores. Publish reads the data before its first wait, so it is
 		-- started here, before the release; its own thread means it never delays the save.
@@ -572,6 +616,8 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt,
 		report(player, Pets.Hatch(player, prompt:GetAttribute("Egg")))
 	elseif kind == "OpenPets" then
 		Net.OpenPanel:FireClient(player, "Pets")
+	elseif kind == "OpenHarvesters" then
+		Net.OpenPanel:FireClient(player, "Harvesters")
 	end
 end)
 
@@ -587,6 +633,19 @@ Net.ToggleFavorite.OnServerEvent:Connect(function(player, key)
 	end
 end)
 
+-- Stage 16: a Harvester is bought standing at its shop point (the same rule as seeds).
+local harvesterShopPoint: BasePart? = nil -- found once, so request spam cannot make the server search the map
+local function nearHarvesterShop(player: Player): boolean
+	local point = harvesterShopPoint
+	if not point or not point.Parent then
+		local map = workspace:FindFirstChild("NightgardenMap")
+		local found = map and map:FindFirstChild("HarvesterShopPoint", true)
+		point = if found and found:IsA("BasePart") then found else nil
+		harvesterShopPoint = point
+	end
+	return point ~= nil and Net.IsNear(player, point.Position, SERVICE_PROMPT_RANGE + 12)
+end
+
 Net.PetAction.OnServerEvent:Connect(function(player, action, petId, choice)
 	if not joined[player] or type(action) ~= "string" then
 		return
@@ -600,6 +659,15 @@ Net.PetAction.OnServerEvent:Connect(function(player, action, petId, choice)
 		r = Pets.ToggleLock(player, petId)
 	elseif action == "merge" then -- Stage 10; Pets.Merge checks the pet, the copies and the Coins
 		report(player, Pets.Merge(player, petId))
+		return
+	elseif action == "buyHarvester" then -- Stage 16; `petId` is the species. Only at the shop.
+		if Steal.IsCarrying(player) then
+			report(player, { ok = false, code = "carrying", message = CARRYING_REASON })
+		elseif not nearHarvesterShop(player) then
+			report(player, { ok = false, code = "too_far", message = "Walk to the Harvester Shop (Egg / Pet Shop) to buy." })
+		else
+			report(player, Pets.BuyHarvester(player, petId))
+		end
 		return
 	elseif action == "choose" then
 		-- the Level 15 choice is 1, 2 or 3; a client may send the number or its text
@@ -657,7 +725,9 @@ Net.SetSetting.OnServerEvent:Connect(function(player, name, value)
 		return
 	end
 	local seed = name == "plantSeed" and Config.GetCrop(value)
-	if not seed and not (SETTINGS[name] and type(value) == "boolean") then
+	-- ("lesson", id): the player has seen one of Glim's later lessons (it can only be set)
+	local lesson = name == "lesson" and type(value) == "string" and #value <= 24 and Config.Lessons[value] ~= nil
+	if not seed and not lesson and not (SETTINGS[name] and type(value) == "boolean") then
 		return
 	end
 	if not Net.Allow(player, "setting") then
@@ -667,6 +737,8 @@ Net.SetSetting.OnServerEvent:Connect(function(player, name, value)
 	if profile then
 		if seed then
 			profile.farming.plantSeed = seed.id
+		elseif lesson then
+			profile.settings.lessons[value] = true
 		else
 			(profile.settings :: any)[name] = value
 		end
@@ -806,6 +878,9 @@ task.spawn(function()
 		for player in pairs(joined) do
 			Progression.TickBoost(player, dt)
 			Crops.ApplyWorld(player, world, dt) -- online owners only (A5.4)
+			if not harvesterHold[player] then
+				safely("harvester", Harvesters.Step, player, world.night) -- Stage 16: online owners only
+			end
 			Crops.RenderFarm(player)
 			if restocked then
 				Net.MarkStateDirty(player) -- new Seed Shop stock
@@ -962,6 +1037,7 @@ if RunService:IsStudio() then
 			joined[player] = nil
 			Steal.Forget(player) -- carried crops go home before the data is released
 			Combat.Forget(player)
+			Harvesters.Forget(player)
 			FarmPlots.Release(player)
 			Expansion.Forget(player)
 			Bridge.Release(player)
@@ -1128,13 +1204,45 @@ if RunService:IsStudio() then
 		elseif action == "StealReset" then
 			Steal.ResetForTests()
 			return true
+		elseif action == "BuyHarvester" then -- (species): the shop's buy, without the distance check
+			return Pets.BuyHarvester(player, a)
+		elseif action == "HarvesterStep" then -- (night, skipWait): one tick of the Harvester, now
+			if b == true then
+				Harvesters.SkipWaitForTests(player)
+			end
+			Harvesters.Step(player, a == true)
+			return Harvesters.Status(player)
+		elseif action == "HarvesterStatus" then
+			return Harvesters.Status(player)
+		elseif action == "HarvesterHold" then -- (on): the server's own tick leaves this player's Harvester alone
+			harvesterHold[player] = a == true or nil
+			return true
+		elseif action == "HarvesterBagLimit" then -- (crops?): sets the bag limit; returns the one before
+			local before = Config.Harvester.bagLimit
+			if type(a) == "number" and a == a and a >= 1 then
+				Config.Harvester.bagLimit = math.floor(a)
+			end
+			return before
+		elseif action == "AutoHarvest" then -- (plotId, tileIndex): the Harvester's pull path, as this player
+			return Crops.TryHarvest(player, a, b, { auto = {} })
+		elseif action == "AutoPlant" then -- (plotId, tileIndex, cropId): the Harvester's replant path
+			return Crops.TryPlant(player, a, b, c, {})
 		elseif action == "ResetProfile" then
 			joined[player] = nil
 			Steal.Forget(player)
 			Combat.Forget(player)
+			Harvesters.Forget(player)
 			FarmPlots.Release(player)
 			Expansion.Forget(player)
 			local ok = Bridge.ResetTestProfile(player)
+			if ok and type(a) == "string" then
+				-- (record JSON): start from this saved record instead of a new player, so a
+				-- test can load a save written by an older version
+				local mock = ProfileStore.MockForTests()
+				if mock then
+					mock.Poke(ProfileStore.KeyFor(player.UserId), HttpService:JSONDecode(a))
+				end
+			end
 			onPlayerAdded(player)
 			return ok
 		end

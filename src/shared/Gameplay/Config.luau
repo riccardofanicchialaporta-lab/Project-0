@@ -248,6 +248,23 @@ Config.PetRarities = {
 --   yield    chance of +1 crop per harvest
 --   mutation mutation chances * (1 + value)
 --   sell     sale income * (1 + value)
+-- Stage 16: how a Harvester works (PET_CATALOGUE.md section 4). Data only; the server
+-- module Pets/Harvesters reads it. `pace` and `special` are the words shown to players.
+export type HarvesterDef = {
+	interval: number, -- seconds between two actions
+	tiles: number, -- ripe crops pulled per action (99 = the whole farm)
+	order: string, -- which ripe crop first: "oldest" | "nearest" | "valuable" | "special" | "big"
+	line: boolean?, -- one action takes the first crop and the ripe ones in the same row
+	giants: boolean?, -- also pulls Giant and Colossal crops (the others leave them for you)
+	replant: boolean?, -- plants the same crop again if the owner has the seed
+	replantGrowth: number?, -- crops it replants grow this much faster (0.10 = 10%)
+	seedBack: number?, -- chance to bring the seed back
+	golden: number?, -- chance that a crop with no mutation turns Golden when pulled
+	nightSpeed: number?, -- works this many times as fast at night
+	sellShare: number?, -- sells normal crops at once for this share of the Market price
+	pace: string,
+	special: string,
+}
 export type PetDef = {
 	id: string,
 	name: string,
@@ -257,6 +274,7 @@ export type PetDef = {
 	value: number,
 	crop: string, -- favourite crop: the power is favoriteMult times as strong on it (D-089)
 	color: Color3,
+	harvest: HarvesterDef?, -- Harvesters only (Stage 16)
 }
 Config.Pets = {
 	-- The 8 Meadow Egg Workers (PET_CATALOGUE.md section 5). Fighters join in Stage 13.
@@ -269,6 +287,57 @@ Config.Pets = {
 	MoonwoolSheep = { id = "MoonwoolSheep", name = "Moonwool Sheep", role = "Worker", rarity = "Rare", effect = "size", value = 0.24, crop = "Duskgrain", color = Color3.fromRGB(215, 215, 240) },
 	LanternFox = { id = "LanternFox", name = "Lantern Fox", role = "Worker", rarity = "Epic", effect = "sell", value = 0.10, crop = "Emberroot", color = Color3.fromRGB(240, 110, 40) },
 } :: { [string]: PetDef }
+
+-- Stage 16: the 15 Harvesters (PET_CATALOGUE.md section 4, D-089). Never in an egg: each is
+-- bought exactly, at the Pet Shop. They pull ripe crops on the owner's own Crop Farm while the
+-- owner is online. No sale bonus, never a Perfect Pull. ALL NUMBERS ARE PLACEHOLDERS.
+local function harvester(id: string, name: string, rarity: string, color: Color3, h: HarvesterDef): PetDef
+	return { id = id, name = name, role = "Harvester", rarity = rarity, effect = "harvest", value = 0, crop = "", color = color, harvest = h }
+end
+local WHOLE_FARM_SECONDS = 8 -- "the whole farm at once": how often a Mythic sweeps (placeholder)
+for _, def in ipairs({
+	harvester("SilverStag", "Silver Stag", "Rare", Color3.fromRGB(200, 205, 215), { interval = 4, tiles = 1, order = "nearest", pace = "1 crop every 4 s", special = "Nearest ripe crop first" }),
+	harvester("OrbitBeaver", "Orbit Beaver", "Rare", Color3.fromRGB(150, 105, 70), { interval = 4, tiles = 1, order = "valuable", pace = "1 crop every 4 s", special = "Most valuable ripe crop first" }),
+	harvester("GildedIbex", "Gilded Ibex", "Rare", Color3.fromRGB(225, 190, 90), { interval = 8, tiles = 2, order = "oldest", line = true, pace = "2 crops every 8 s", special = "Picks two crops side by side" }),
+	harvester("HarvestMoose", "Harvest Moose", "Rare", Color3.fromRGB(120, 85, 60), { interval = 12, tiles = 3, order = "oldest", line = true, pace = "3 crops every 12 s", special = "Ploughs a straight line" }),
+	harvester("LanternRaccoon", "Lantern Raccoon", "Epic", Color3.fromRGB(110, 110, 130), { interval = 2, tiles = 1, order = "oldest", replant = true, pace = "1 crop every 2 s", special = "Replants if you have the seed" }),
+	harvester("SickleCrane", "Sickle Crane", "Epic", Color3.fromRGB(235, 235, 245), { interval = 10, tiles = 3, order = "oldest", line = true, pace = "a whole row every 10 s", special = "Cuts the row in one sweep" }),
+	harvester("HoarderHamster", "Hoarder Hamster", "Epic", Color3.fromRGB(235, 185, 120), { interval = 2, tiles = 1, order = "oldest", seedBack = 0.10, pace = "1 crop every 2 s", special = "10% chance to bring the seed back" }),
+	harvester("TwilightLemur", "Twilight Lemur", "Epic", Color3.fromRGB(120, 90, 170), { interval = 2, tiles = 1, order = "oldest", nightSpeed = 2, pace = "1 crop every 2 s", special = "Twice as fast at night" }),
+	harvester("GoldenfieldRetriever", "Goldenfield Retriever", "Legendary", Color3.fromRGB(240, 195, 90), { interval = 1, tiles = 1, order = "special", giants = true, replant = true, pace = "1 crop every second", special = "Mutated and Giant crops first, and replants" }),
+	harvester("SunsackPelican", "Sunsack Pelican", "Legendary", Color3.fromRGB(250, 235, 200), { interval = 1, tiles = 1, order = "oldest", sellShare = 0.9, pace = "1 crop every second", special = "Sells your normal crops for 90% of their price" }),
+	harvester("ScythewingEagle", "Scythewing Eagle", "Legendary", Color3.fromRGB(130, 100, 70), { interval = 4, tiles = 4, order = "big", giants = true, pace = "4 crops every 4 s", special = "Dives on Giant and Colossal crops first" }),
+	harvester("ThousandhandOctopus", "Thousandhand Octopus", "Legendary", Color3.fromRGB(200, 100, 160), { interval = 8, tiles = 8, order = "oldest", replant = true, pace = "8 crops every 8 s", special = "Eight arms pick and replant together" }),
+	harvester("MidasOx", "Midas Ox", "Mythic", Color3.fromRGB(255, 210, 60), { interval = WHOLE_FARM_SECONDS, tiles = 99, order = "oldest", golden = 0.03, pace = "the whole farm at once", special = "3% chance to turn each crop Golden" }),
+	harvester("WorldrootElk", "Worldroot Elk", "Mythic", Color3.fromRGB(90, 150, 90), { interval = WHOLE_FARM_SECONDS, tiles = 99, order = "oldest", replant = true, seedBack = 0.15, pace = "the whole farm at once", special = "Replants, 15% chance to bring each seed back" }),
+	harvester("CometmaneHorse", "Cometmane Horse", "Mythic", Color3.fromRGB(150, 190, 255), { interval = WHOLE_FARM_SECONDS, tiles = 99, order = "oldest", replant = true, replantGrowth = 0.10, pace = "the whole farm at once", special = "Replants, and those crops grow 10% faster" }),
+}) do
+	Config.Pets[def.id] = def
+end
+-- Shop order (catalogue numbers 106 to 120).
+Config.HarvesterOrder = {
+	"SilverStag", "OrbitBeaver", "GildedIbex", "HarvestMoose",
+	"LanternRaccoon", "SickleCrane", "HoarderHamster", "TwilightLemur",
+	"GoldenfieldRetriever", "SunsackPelican", "ScythewingEagle", "ThousandhandOctopus",
+	"MidasOx", "WorldrootElk", "CometmaneHorse",
+}
+-- Price and Player Level per rarity. The Level is needed for Robux too. Robux buying is NOT
+-- built (robuxOnSale = false): the shop only says "coming later" (purchases come in Stage 24).
+Config.HarvesterPrices = {
+	Rare = { level = 30, coins = 250000, robux = 399 },
+	Epic = { level = 35, coins = 1000000, robux = 699 },
+	Legendary = { level = 42, coins = 4000000, robux = 1199 },
+	Mythic = { level = 50, coins = 15000000, robux = 1999 },
+} :: { [string]: { level: number, coins: number, robux: number } }
+Config.Harvester = {
+	robuxOnSale = false,
+	-- "It stops when the bag is full": no bag size is decided anywhere yet, so this limit
+	-- only pauses the Harvester (hand pulling is never stopped by it). PROVISIONAL.
+	bagLimit = 300, -- crops in the bag (all stacks together)
+	givesXp = false, -- its pulls give no XP and no daily-task progress: hand pulling stays worth it
+	noticeSeconds = 5, -- "pulled N crops" is said at most this often
+	shopOffset = Vector3.new(11, 0, 0), -- the shop point, beside the egg counter (pad space)
+}
 
 -- How each Worker effect is described to the player.
 Config.WorkerEffectNames = {
@@ -354,6 +423,7 @@ Config.RateLimits = {
 	pullStart = 0.15,
 	tutorial = 0.5,
 	setting = 0.3,
+	harvesterBuy = 1,
 }
 
 -- Stage 9A: Perfect Pull (SUCCESS_PLAN A2). Hold to pull; let go inside the glow.
@@ -406,6 +476,19 @@ Config.Tutorial = {
 }
 
 Config.ExpansionOfferSeconds = 30
+
+-- Glim's short lessons for later features (TUTORIAL.md sections 3 and 5, D-088): one picture
+-- and at most 7 words, shown once, the first time it matters. Seen ones are saved in the
+-- player's settings (settings.lessons).
+Config.Lessons = {
+	daily = { picture = "🎁", words = "A gift every day!" },
+	guide = { picture = "📖", words = "Collect them all!" },
+	ward = { picture = "🛡️", words = "Shield up! Nobody gets in!" },
+	robbed = { picture = "🏃", words = "You can win it back!" },
+	merge = { picture = "✨", words = "Two the same? Make one stronger!" },
+	helper = { picture = "🤝", words = "They can help on your farm!" },
+	harvester = { picture = "🧺", words = "It pulls crops for you!" },
+} :: { [string]: { picture: string, words: string } }
 
 -- Stage 9C (SUCCESS_PLAN A4, A5, A8, A9). ALL PLACEHOLDERS (D-093).
 -- Daily gift: seven gifts in a row; a missed day pauses the row and never resets it.

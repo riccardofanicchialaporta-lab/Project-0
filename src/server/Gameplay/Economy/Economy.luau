@@ -37,6 +37,42 @@ function Economy.AddCrop(player: Player, crop: string, size: string, mutation: s
 	return true
 end
 
+-- The Welcome Boost and the friend boost (A8: +10% per friend in the server, up to +30%).
+local function saleBoost(player: Player): number
+	return (Progression.IsBoostActive(player) and Config.WelcomeBoost.sellIncome or 1) * (1 + Social.FriendBoost(player))
+end
+
+-- Coins for `count` units of one stack at the Market (not rounded): the unit value with the
+-- Worker sell power for that crop and the Level 15 sale powers, times the boosts.
+local function priceOf(player: Player, stack: Bridge.Stack, count: number, perks: { [string]: boolean }, boost: number, sellBonus: number): number
+	local perkBonus = ((perks.sell1 and stack.mutation ~= "None") and 0.05 or 0)
+		+ ((perks.sell2 and (stack.size == "Giant" or stack.size == "Colossal")) and 0.05 or 0)
+	return Config.UnitValue(stack.crop, stack.size, stack.mutation) * count * (1 + sellBonus + perkBonus) * boost
+end
+
+-- Stage 16 (Sunsack Pelican): sells `count` units of one stack at once for `share` of the
+-- Market price. Favourites are never sold. One step, no yields. Returns the Coins paid.
+function Economy.SellUnits(player: Player, key: string, count: number, share: number): number
+	local profile = Bridge.GetWritable(player)
+	if not profile or count < 1 or count ~= math.floor(count) or not (share > 0 and share <= 1) then
+		return 0
+	end
+	local stack = profile.economy.inventory[key]
+	if not stack or stack.favorite or stack.count < count then
+		return 0
+	end
+	local total = math.floor(priceOf(player, stack, count, WorkerEffects.Perks(player), saleBoost(player), WorkerEffects.For(player, stack.crop).sell) * share)
+	stack.count -= count
+	if stack.count <= 0 then
+		profile.economy.inventory[key] = nil
+	end
+	profile.economy.coins = math.min(profile.economy.coins + total, Config.MaxCoins)
+	Social.AddStat(player, "coinsEarned", total) -- counts for the leaderboard, not for daily tasks
+	Bridge.MarkDirty(player)
+	Net.MarkStateDirty(player)
+	return total
+end
+
 -- Sells every non-favourite stack. Favourites are always kept.
 function Economy.SellAll(player: Player): Result
 	if not Net.Allow(player, "sell") then
@@ -50,8 +86,7 @@ function Economy.SellAll(player: Player): Result
 	local sold = {}
 	local perks = WorkerEffects.Perks(player) -- Level 15 sale powers (Stage 10)
 	local sellBonus: { [string]: number } = {} -- per crop: Worker sell power, favourites stronger
-	-- Welcome Boost and friend boost (A8: +10% per friend in the server, up to +30%)
-	local boost = (Progression.IsBoostActive(player) and Config.WelcomeBoost.sellIncome or 1) * (1 + Social.FriendBoost(player))
+	local boost = saleBoost(player)
 	for key, stack in pairs(profile.economy.inventory) do
 		if stack.favorite then
 			kept += stack.count
@@ -59,9 +94,7 @@ function Economy.SellAll(player: Player): Result
 			if not sellBonus[stack.crop] then
 				sellBonus[stack.crop] = WorkerEffects.For(player, stack.crop).sell
 			end
-			local perkBonus = ((perks.sell1 and stack.mutation ~= "None") and 0.05 or 0)
-				+ ((perks.sell2 and (stack.size == "Giant" or stack.size == "Colossal")) and 0.05 or 0)
-			total += Config.UnitValue(stack.crop, stack.size, stack.mutation) * stack.count * (1 + sellBonus[stack.crop] + perkBonus) * boost
+			total += priceOf(player, stack, stack.count, perks, boost, sellBonus[stack.crop])
 			units += stack.count
 			table.insert(sold, key)
 		end
