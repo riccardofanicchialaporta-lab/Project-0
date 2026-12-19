@@ -6,11 +6,18 @@
 
 | | |
 |---|---|
-| **Built** | Stages 1–13 and 16 (S18, one-player tested), map v2.1, **9A** (first five minutes, Perfect Pull, reveals) and **9B** (four crops, Seed Shop panel with stock that changes every 5 minutes, seed bar, day/night, four weather types, Worker favourite crops, all 8 Meadow Egg Workers) |
+| **Built** | Stages 1–14 and 16 (one-player tested), map v2.1, **9A** (first five minutes, Perfect Pull, reveals) and **9B** (four crops, Seed Shop panel with stock that changes every 5 minutes, seed bar, day/night, four weather types, Worker favourite crops, all 8 Meadow Egg Workers) |
 | **Approved** | Stages 1, 3, 4, 5, 6, 7 |
-| **Waiting for the user's approval** | Stages 2, 8, 9, map v2.1, **9A**, **9B**, and (S18) **9C, 9D, 10, 11, 12, 13, 16** |
+| **Waiting for the user's approval** | Stages 2, 8, 9, map v2.1, **9A**, **9B**, and (S18) **9C, 9D, 10, 11, 12, 13, 16**, and (S19) **14** |
 | **Designed and approved, not built** | Everything else in `SUCCESS_PLAN.md`, `COMBAT_DESIGN.md`, `PET_CATALOGUE.md` (120 pets) and `TUTORIAL.md` |
 | **ForgeGUI credits spent** | 0 |
+
+**STAGE 14 IS BUILT (S19, 2026-12-19 night, D-099).** 27 new pets (16 fight), three new eggs, 10 new pet moves, 16 new ultimates, one free fighter at Level 5, and Guardians that fight thieves. A raided owner gets a red card with Defend, Roar and Haste. In Studio (checksums equal, saved, **not published**).
+- **Tests (one player, test store):** pets 60 (4 checks fixed in the test and rechecked by hand), moves 14, ultimates 54, Guardian 23 plus win chance; older tests rerun: stealing 26, combat 74, Harvesters 60, 9C-11 66. Not rerun: movement 35, 9A, 9B, travel.
+- **Not tested:** a real raid with **2 players** (steps in `tools/tests/stage14_defence_2p.md`), phone, controller, jumping over Pack of Stone, Tidal Pincers and Rootquake.
+- **Known gaps:** no 5-second demo before the free-fighter pick; Moonpepper is not in the game, so Lagoon Koi has no favourite crop; pets are still placeholder blocks.
+- **Saving in Studio is real** (`ServerStorage.UseTestStore` is off). Set it to true before running any saved test.
+- **Next:** the 2-player raid test, then Stage 15 (raid duel) once the user approves Stage 14.
 
 **2026-12-19 evening (D-098, user's request):** a five-slot move bar at the bottom during fights (Dodge, Slide, Block, Pet, Moon) and 22 new AI-made animations (walking about and all fighting moves). In Studio (place version 82, not published) and checked live with one player: the combo plays punch 1, 2, 3 then the kick; block, dodge, slide, getting hit, knocked down and getting up all play. **Blocker:** the animations only play in Studio for now (a preview), because Roblox lets an animation play only in a game with the same owner. **Next step for the user:** Riccardo moves the game into Flo's group (Creator Dashboard > game > Publish Settings > Initiate ownership transfer; his role needs the publish permission). Then publish the 22 clips in ServerStorage.NightgardenAnimations to the group and put the ids in `src/shared/Gameplay/AnimationIds.luau`. Not tested: 2 players (others seeing your animations), phone, controller.
 

@@ -1,6 +1,6 @@
 # Stage 14 build plan: Guardians, Raiders and defending your farm
 
-**Status: NOT started.** It waits for the user to play the Stage 13 fun test (`COMBAT_DESIGN.md` section 10) and approve the feel. Written 2026-12-19 while the user slept, so building can begin the moment the user says yes. Source: `DEVELOPMENT_ROADMAP.md` Stage 14, `SUCCESS_PLAN.md` B3, `PET_CATALOGUE.md` sections 3 and 5.
+**Status: BUILT 2026-12-19 (S19), see D-099.** The user chose to build before the fun test. Question 1 was answered differently: the Guardian **fights** the thief instead of slowing them. The other proposals below were followed, except that the Guardian acts when a grab **begins**. Original text: Written 2026-12-19 while the user slept, so building can begin the moment the user says yes. Source: `DEVELOPMENT_ROADMAP.md` Stage 14, `SUCCESS_PLAN.md` B3, `PET_CATALOGUE.md` sections 3 and 5.
 
 ## 1. What the player gets
 

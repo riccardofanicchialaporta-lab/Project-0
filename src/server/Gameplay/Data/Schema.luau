@@ -13,7 +13,7 @@
 -- normalizers in PlayerDataBridge, which rebuild them from known fields only.
 local Schema = {}
 
-Schema.Version = 5
+Schema.Version = 6
 
 function Schema.NewData(now: number): { [string]: any }
 	return { meta = { createdAt = now } }
@@ -70,6 +70,16 @@ Schema.Migrations = {
 		end
 		if type(data.settings.lessons) ~= "table" then
 			data.settings.lessons = {}
+		end
+		return data
+	end,
+	-- v5 -> v6 (Stage 14): Guardian and Raider pets. `battle` is the pet id marked to fight
+	-- beside the player ("" = the first fighter that is out); `freeFighter` is true once the
+	-- free Level 5 fighter was given. Nobody has it yet, so old players are offered it too.
+	[5] = function(data: { [string]: any }): { [string]: any }
+		if type(data.pets) == "table" then
+			data.pets.battle = ""
+			data.pets.freeFighter = false
 		end
 		return data
 	end,

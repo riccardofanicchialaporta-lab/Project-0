@@ -231,6 +231,12 @@ local function readDummies(nowClock: number)
 	for _, tagged in ipairs(CollectionService:GetTagged("CombatDummy")) do
 		consider(tagged, false)
 	end
+	for _, tagged in ipairs(CollectionService:GetTagged("CombatGuardian")) do -- Stage 14
+		if tagged:IsA("Model") and not seen[tagged] and tagged:GetAttribute("GuardOf") ~= player.UserId then
+			seen[tagged] = true
+			table.insert(list, tagged)
+		end
+	end
 	local yard = yardModel
 	if yard then
 		for _, d in ipairs(yard:GetDescendants()) do
@@ -330,7 +336,18 @@ local function refresh()
 	end
 	local yard = position ~= nil and inYard(position)
 	local wilds = position ~= nil and inWilds(position)
-	if yard and nowClock - dummiesAt > 5 then
+	-- a Guardian close by that is not mine: I may have to fight it, so the controls are live
+	local guardianNear = false
+	if position then
+		for _, tagged in ipairs(CollectionService:GetTagged("CombatGuardian")) do
+			local body = tagged:IsA("Model") and tagged.PrimaryPart
+			if body and tagged:GetAttribute("GuardOf") ~= player.UserId and (body.Position - position).Magnitude <= 45 then
+				guardianNear = true
+				break
+			end
+		end
+	end
+	if (yard and nowClock - dummiesAt > 5) or (guardianNear and nowClock - dummiesAt > 1) then
 		readDummies(nowClock)
 	end
 
@@ -342,8 +359,10 @@ local function refresh()
 	if nearCheck then
 		near = nearCheck() == true
 	end
-	local hudOn = fighting or yard
-	local fightControls = fighting or yard or wilds
+	-- the owner whose farm is raided can fight too (Panels sets this while the raid is on)
+	local raided = player:GetAttribute("FarmRaided") == true
+	local hudOn = fighting or yard or guardianNear
+	local fightControls = fighting or yard or wilds or guardianNear or raided
 	local strikeOn = fightControls or near
 
 	Input.SetMode(strikeOn and not downed, fightControls and not downed, downed)
@@ -475,6 +494,7 @@ local function begin(ctx: any, combat: RemoteEvent, fxRemote: Instance?, stateRe
 			return if ultimate and type(ultimate.windup) == "number" then ultimate.windup else nil
 		end,
 		moveName = function(id: string): string?
+			id = string.gsub(id, "^ult:", "")
 			local def = petMoves[id] or ultimates[id]
 			return if def and type(def.name) == "string" then def.name else nil
 		end,

@@ -49,11 +49,17 @@ Net.CombatFx = remote("CombatFx")
 --   blocking, downUntil, immuneUntil, petMoveReadyAt, breakoutReadyAt, bond (0 to 1), moonbondUntil,
 --   ultimateReady, class, pet, comboStep, stunUntil, lost }
 Net.CombatState = remote("CombatState")
+-- Stage 14, both ways. Server -> owner of a raided farm: { on, thieves (names), carrying, guardian (name),
+--   status = "fighting" | "resting" | "none", health, maxHealth, restUntil, roarReadyAt, hasteReadyAt, defended }.
+-- Client -> server: ("defend" | "roar" | "haste"), only a button name (Guardians.Act checks everything).
+Net.Raid = remote("Raid")
 -- client -> server
 Net.ToggleFavorite = remote("ToggleFavorite")
 Net.ExpansionAnswer = remote("ExpansionAnswer")
 -- (action: "equip" | "unequip" | "lock" | "merge", petId: string) or ("choose", petId, choice: 1-3)
 -- or ("buyHarvester", species: string), only at the Pet Shop (Stage 16)
+-- or, Stage 14: ("hatch", eggId: string) only at the Pet Shop, ("battle", petId: string) and
+-- ("freeFighter", species: string)
 Net.PetAction = remote("PetAction")
 Net.PullStart = remote("PullStart") -- (plotId, tileIndex)
 Net.PullRelease = remote("PullRelease") -- (plotId, tileIndex)

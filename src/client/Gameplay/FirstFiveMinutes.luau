@@ -787,6 +787,9 @@ local function checkLessons(s: any)
 			if pet.role == "Harvester" then
 				M.Lesson("harvester")
 			end
+			if pet.role == "Guardian" and pet.equipped then
+				M.Lesson("guardian")
+			end
 		end
 	end
 end

@@ -133,6 +133,12 @@ function Rules.Landed(s: State)
 	s.airDodges = 0
 end
 
+-- Stage 14 (Twin Leap): the dodge is ready again at once.
+function Rules.RefillDodge(s: State)
+	s.last.Dodge = nil
+	s.airDodges = 0
+end
+
 -- How far a move carries the player (studs) and for how long (seconds).
 function Rules.Reach(kind: string): (number, number)
 	local M = Config.Movement

@@ -426,6 +426,16 @@ function Movement.IsInvulnerable(player: Player): boolean
 	return type(untilTime) == "number" and untilTime > workspace:GetServerTimeNow()
 end
 
+-- The dodge may be used again at once (Stage 14: Twin Leap). The device is told too, because it
+-- runs the same rules.
+function Movement.RefillDodge(player: Player)
+	local s = states[player]
+	if s then
+		Rules.RefillDodge(s.rules)
+		remote:FireClient(player, "Refill")
+	end
+end
+
 -- Let the server push a player further than walking allows (a knockback, a launch). Call it
 -- when the push is sent. The studs are kept apart from the walking budget: they do not drain,
 -- a knockdown (walk speed 0) does not cut them, and what is unused is gone after allowSeconds.

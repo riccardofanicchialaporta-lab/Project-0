@@ -471,8 +471,14 @@ function Crops.TryHarvest(player: Player, plotId: any, tileIndex: any, opts: { b
 	end
 	local perks = WorkerEffects.Perks(player)
 	local bonusCrop = rng:NextNumber() < WorkerEffects.For(player, crop.id).yield + (perks.yield1 and 0.05 or 0)
+	-- Lagoon Koi: the extra crop is Large when the harvested one is smaller than that
+	local extraSize: string? = nil
 	if bonusCrop then
-		quantity += 1
+		if (tile.size == "Small" or tile.size == "Normal") and Config.GetSize("Large") and WorkerEffects.BigExtra(player) then
+			extraSize = "Large"
+		else
+			quantity += 1
+		end
 	end
 	local pullBonus = if auto then 0 else (opts and opts.bonus or 0) -- a Harvester never gets a Perfect Pull
 	if perks.yield3 and pullBonus > 0 and rng:NextNumber() < 0.10 then
@@ -486,6 +492,9 @@ function Crops.TryHarvest(player: Player, plotId: any, tileIndex: any, opts: { b
 	-- apply: remove the crop first, then add it to the inventory (no yields in between)
 	profile.farming.tiles[key] = nil
 	Economy.AddCrop(player, tile.crop, tile.size, tile.mutation, quantity)
+	if extraSize then
+		Economy.AddCrop(player, tile.crop, extraSize, tile.mutation, 1)
+	end
 	if seedBack then
 		profile.farming.seeds[tile.crop] = math.min((profile.farming.seeds[tile.crop] or 0) + 1, Config.MaxSeeds)
 	end
@@ -515,7 +524,7 @@ function Crops.TryHarvest(player: Player, plotId: any, tileIndex: any, opts: { b
 	return {
 		ok = true,
 		code = "harvested",
-		message = string.format("Harvested %d %s.%s%s", quantity, desc, bonusCrop and " (+1 from your Worker pet)" or "", seedBack and " Your pet found the seed!" or ""),
+		message = string.format("Harvested %d %s.%s%s", quantity, desc, extraSize and " (+1 Large from your Worker pet)" or bonusCrop and " (+1 from your Worker pet)" or "", seedBack and " Your pet found the seed!" or ""),
 		bonusCoins = bonusCoins,
 		crop = tile.crop,
 		size = tile.size,

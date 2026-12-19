@@ -15,7 +15,7 @@
 --   no hit during a dodge              Combat.DealHit() (Movement.IsInvulnerable)
 --   Breakout                           tryBreakout()
 --
--- A fighter is a player or a training dummy; both use the same code. Health is kept here for
+-- A fighter is a player, a training dummy or a Guardian at home (Guardians.luau); all use the same code. Health is kept here for
 -- the session (it is not saved: a player who rejoins starts at full health).
 -- Timers: one Heartbeat runs everything (a short list of due times, and a step 10 times a second).
 local Players = game:GetService("Players")
@@ -35,6 +35,10 @@ local TestYard = require(script.Parent.TestYard)
 local Dummies = require(script.Parent.Dummies)
 local BattlePet = require(script.Parent.BattlePet)
 local PetMoves = require(script.Parent.PetMoves)
+local Guardians = require(script.Parent.Guardians)
+local Bridge = require(Gameplay.Data.PlayerDataBridge)
+local Pets = require(Gameplay.Pets.Pets)
+local WorkerEffects = require(Gameplay.Pets.WorkerEffects)
 
 local Combat = {}
 
@@ -52,14 +56,30 @@ type Attack = {
 	dir: Vector3,
 	windup: number,
 	reach: number?, -- dummies; players use their class
+	flare: boolean?, -- Flare: a block does not stop this one
 }
+
+-- Brace or Shelter is up (PetMoves "guard")
+type Guard = { untilTime: number, hits: number, throwBack: number?, knockback: number?, move: string }
 
 export type Fighter = {
 	inst: Instance, -- the Player, or the dummy's Model (what CombatFx names)
 	player: Player?,
 	dummy: any?, -- Dummies.Dummy
+	guardian: any?, -- Guardians.Guard (Stage 14)
 	class: string,
-	pet: string?,
+	pet: string?, -- the species that fights beside them
+	petId: string?, -- the owned pet behind it; nil for a yard pick
+	petLevel: number,
+	petAway: boolean, -- it is at home fighting a thief, so its body is put away here
+	picked: string?, -- "yard" or "test": a pick replaces the player's own pet and class
+	color: Color3?, -- of the pet, for its effects
+	guard: Guard?,
+	flareUntil: number,
+	slowUntil: number,
+	slowRatio: number,
+	hasteUntil: number,
+	hasteRatio: number,
 	health: number,
 	maxHealth: number,
 	baseSpeed: number,
@@ -171,6 +191,10 @@ local function rootOf(f: Fighter): BasePart?
 	if d and d.root.Parent then
 		return d.root
 	end
+	if f.guardian then
+		local body = (f.inst :: Model).PrimaryPart
+		return if body and body.Parent then body else nil
+	end
 	return nil
 end
 
@@ -202,7 +226,11 @@ end
 
 local function rarityBonus(f: Fighter): number
 	local pet = f.pet and C.pets[f.pet]
-	return pet and (C.rarityBonus :: any)[pet.rarity] or 0
+	if not pet then
+		return 0
+	end
+	-- rarity and pet level together never add more than maxBonus (COMBAT_DESIGN 5)
+	return math.min(C.maxBonus, (C.rarityBonus :: any)[pet.rarity] + C.levelBonus * (f.petLevel - 1))
 end
 
 local rayParams = RaycastParams.new()
@@ -274,6 +302,8 @@ local function syncAttributes(f: Fighter, now: number)
 		setAttribute(inst, "DodgeCooldown", cls.dodgeCooldown or Config.Movement.dodge.cooldown)
 	elseif f.dummy then
 		Dummies.Show(f.dummy, f, now)
+	elseif f.guardian then
+		Guardians.Show(f)
 	end
 end
 
@@ -326,7 +356,12 @@ local function wantedSpeed(f: Fighter, now: number): number
 		speed = math.min(speed, C.pace.fightSpeed)
 	end
 	if carrying(f) then
-		speed = math.min(speed, Config.Steal.carryWalkSpeed)
+		speed = math.min(speed, Steal.CarrySpeed(f.player :: Player))
+	elseif now < f.hasteUntil then
+		speed *= f.hasteRatio
+	end
+	if now < f.slowUntil then
+		speed *= f.slowRatio
 	end
 	if f.blocking then
 		speed *= C.pace.blockSpeedRatio
@@ -379,6 +414,9 @@ local function canHit(a: Fighter, t: Fighter, now: number): boolean
 			return false
 		end
 	end
+	if a.guardian or t.guardian then
+		return Guardians.CanFight(a, t) -- a Guardian and a thief on its own farm, nobody else
+	end
 	if not aPlayer or not tPlayer then
 		return aYard and tYard -- dummies stand in the yard: hits to and from them stay inside it
 	end
@@ -395,6 +433,10 @@ local function canHit(a: Fighter, t: Fighter, now: number): boolean
 	-- owner may only hit the people carrying a crop while it lasts.
 	if Steal.IsRobbed(tPlayer) or Steal.IsRobbed(aPlayer) then
 		return false
+	end
+	-- Stage 14: a raider and the owner who came home fight each other on the owner's farm
+	if Guardians.Raiding(aPlayer, tPlayer) or Guardians.Raiding(tPlayer, aPlayer) then
+		return true
 	end
 	if Zones.InWilds(aPos) and Zones.InWilds(tPos) then
 		return true
@@ -544,7 +586,21 @@ local function knock(f: Fighter, dir: Vector3, studs: number)
 		end
 	elseif f.dummy then
 		Dummies.Push(f.dummy, dir, studs)
+	elseif f.guardian then
+		Guardians.Push(f, dir, studs)
 	end
+end
+
+-- Walks slower / faster for a while (Stomp, Roar; Twin Leap).
+local function slow(f: Fighter, seconds: number, ratio: number)
+	f.slowUntil = os.clock() + seconds
+	f.slowRatio = ratio
+	refresh(f)
+end
+local function haste(f: Fighter, seconds: number, ratio: number)
+	f.hasteUntil = os.clock() + seconds
+	f.hasteRatio = ratio
+	refresh(f)
 end
 
 local function push(f: Fighter, velocity: Vector3)
@@ -627,6 +683,44 @@ function Combat.DealHit(attacker: Fighter?, target: Fighter, spec: HitSpec): str
 		return "immune"
 	end
 	local away = unitFlat(pos - spec.from, unitFlat(-root.CFrame.LookVector, Vector3.zAxis))
+	if not spec.unblockable and PetMoves.Walled(spec.from, pos) then
+		sendFx({ kind = "block", attacker = aInst, target = target.inst, position = pos, damage = 0, move = "Wall" })
+		return "block"
+	end
+	-- Brace and Shelter take the hit, from any side. A Slam or a Flare breaks them; a hold or
+	-- a Ram goes past them.
+	local guard = target.guard
+	if guard and now < guard.untilTime and not spec.ignoreBlock then
+		if spec.unblockable then
+			target.guard = nil
+		else
+			guard.hits -= 1
+			if guard.hits <= 0 then
+				target.guard = nil
+			end
+			engage(attacker, target, now)
+			refresh(target)
+			if guard.throwBack and attacker and not spec.noStagger then
+				sendFx({ kind = "perfect", attacker = aInst, target = target.inst, position = pos, damage = 0, move = guard.move })
+				local back, freed = takeDamage(attacker, spec.damage * guard.throwBack, now)
+				if back > 0 then
+					sendFx({ kind = "hit", attacker = target.inst, target = aInst, position = spec.from, damage = back, finisher = true, move = guard.move })
+				end
+				if attacker.health <= 0 then
+					lose(attacker, target, now)
+				elseif freed then
+					release(attacker, now)
+				else
+					stun(attacker, B.perfectStagger, now)
+					knock(attacker, -away, guard.knockback or 10)
+				end
+				refresh(attacker)
+				return "perfect"
+			end
+			sendFx({ kind = "block", attacker = aInst, target = target.inst, position = pos, damage = 0, move = guard.move })
+			return "block"
+		end
+	end
 	local reduce = if now < target.moonbondUntil then C.moonbond.damageTakenRatio else 1
 	local guardBroken = false
 	local total = 0
@@ -695,10 +789,21 @@ function Combat.DealHit(attacker: Fighter?, target: Fighter, spec: HitSpec): str
 			end
 		elseif spec.stun then
 			stun(target, spec.stun, now)
-			if spec.push then
+			if spec.knockback then
+				knock(target, away, spec.knockback) -- Ram: far, but still on their feet
+			elseif spec.push then
 				push(target, away * spec.push)
 			end
 		end
+	end
+
+	if attacker and tPlayer and attacker.guardian then
+		Guardians.Touch(attacker.guardian, tPlayer)
+	elseif attacker and attacker.player and target.guardian then
+		Guardians.Touch(target.guardian, attacker.player)
+	end
+	if tPlayer and not blocked then
+		Steal.BreakHold(tPlayer) -- hit while grabbing a crop: the grab starts again
 	end
 
 	-- the chase: a thief who is hit may drop the crop (Steal decides and moves it)
@@ -712,6 +817,9 @@ function Combat.DealHit(attacker: Fighter?, target: Fighter, spec: HitSpec): str
 			slam = spec.slam == true,
 			guardBreak = guardBroken,
 			defeated = target.health <= 0,
+			-- a Guardian's bite wins the crop back at once now and then (D-099)
+			snatch = attacker ~= nil and attacker.guardian ~= nil and not blocked and math.random() < attacker.guardian.snatchChance,
+			by = if attacker and attacker.guardian then attacker.guardian.name else nil,
 		})
 		if dropped and attacker then
 			addBond(attacker, C.bond.stopThief)
@@ -788,6 +896,14 @@ lose = function(f: Fighter, attacker: Fighter?, now: number)
 	if f.lostUntil > 0 then
 		return
 	end
+	if f.guardian then
+		interrupt(f)
+		f.lostUntil = now + 1 -- out of the fight; Guardians takes it away and lets it rest
+		Guardians.Beaten(Combat, f, attacker and attacker.player or nil)
+		return
+	end
+	f.guard = nil
+	f.flareUntil = 0
 	interrupt(f)
 	dropBlock(f, now)
 	f.wantBlock = false
@@ -868,6 +984,13 @@ local function startAttack(f: Fighter, aim: Vector3?, now: number)
 	else
 		attack = { kind = "strike", step = step, damage = cls.hits[step], dir = dir, windup = if step == 1 then C.firstHitWindup else cls.interval }
 	end
+	if now < f.flareUntil then
+		-- Flare: this hit cannot be blocked, so everybody sees it coming a little longer
+		attack.flare = true
+		attack.windup += 0.2
+		f.flareUntil = 0
+		sendFx({ kind = "petMove", attacker = f.inst, position = root.Position, move = "Flare" })
+	end
 	f.pending = attack
 	f.busyUntil = now + attack.windup
 	f.comboAt = now + attack.windup
@@ -920,6 +1043,9 @@ resolveAttack = function(f: Fighter, attack: Attack)
 		spec.unblockable = true
 		spec.knockdown = true
 		spec.big = true
+	end
+	if attack.flare then
+		spec.unblockable = true
 	end
 	if fourth and not f.dummy then
 		local extras = {}
@@ -1047,11 +1173,11 @@ local function tryMoonbond(f: Fighter, aim: Vector3?, now: number): boolean
 			return false
 		end
 		local ult = C.ultimates[pet.ultimate]
-		local show = ult.windup + ult.distance / ult.speed
+		local show = ult.windup + ult.show
 		f.ultimateReady = false
 		dropBlock(f, now)
 		f.comboStep = 0
-		f.busyUntil = now + ult.windup
+		f.busyUntil = now + ult.windup + (if ult.kind == "Flurry" then ult.show else 0)
 		f.moonbondUntil = now + show -- the spirit fades when the ultimate is over
 		f.petMoveReadyAt = math.max(f.petMoveReadyAt, now + show + C.moonbond.petRestSeconds)
 		f.dirty = true
@@ -1175,6 +1301,68 @@ function Combat.Act(player: Player, action: any, aim: any): boolean
 	return did
 end
 
+-- The pet that fights beside `f` (nil: none). The class comes with the pet (COMBAT_DESIGN 5.1).
+local function setPet(f: Fighter, species: string?, petId: string?, level: number)
+	local pet = species and C.pets[species]
+	f.pet = if pet then pet.id else nil
+	f.petId = if pet then petId else nil
+	f.petLevel = level
+	f.petAway = false
+	f.color = pet and pet.color or nil
+	f.class = if pet then pet.class else "Balanced"
+	f.comboStep = 0
+	f.bond = 0
+	f.moonbondUntil = 0
+	f.ultimateReady = false
+	f.guard = nil
+	f.flareUntil = 0
+	BattlePet.Set(f, pet, rootOf(f))
+end
+
+-- Stage 14: the player's own Battle Pet, read from their saved pets (Pets.BattlePet). It only
+-- changes outside a fight. A pick at the yard's stand counts while they stay in the yard.
+local function syncPet(f: Fighter, player: Player, now: number)
+	local root = rootOf(f)
+	if f.picked == "test" or not root then
+		return
+	end
+	if f.picked == "yard" then
+		if Zones.InYard(root.Position) then
+			return
+		end
+		f.picked = nil
+		setPet(f, nil, nil, 1)
+		f.petId = "" -- not a real id: the player's own pet is set just below
+	end
+	local profile = Bridge.Get(player)
+	if not profile then
+		return
+	end
+	local id, pet = Pets.BattlePet(profile.pets)
+	if id == f.petId and (not pet or pet.species == f.pet) then
+		if pet then
+			f.petLevel = pet.level
+		end
+		local away = id ~= nil and Guardians.IsFighting(player, id)
+		if away ~= f.petAway then
+			f.petAway = away
+			BattlePet.Set(f, if away then nil else f.pet and C.pets[f.pet], root)
+		end
+		return
+	end
+	if now - f.lastFightAt < C.hudSeconds or f.lostUntil > 0 or f.down or f.pending or now < f.moonbondUntil then
+		return -- not in the middle of a fight
+	end
+	setPet(f, pet and pet.species or nil, id, pet and pet.level or 1)
+	refresh(f)
+end
+
+-- Is the player in a fight? (Then they can't change their Battle Pet.)
+function Combat.Busy(player: Player): boolean
+	local f = fighters[player]
+	return f ~= nil and (os.clock() - f.lastFightAt < C.hudSeconds or f.lostUntil > 0 or f.down or f.pending ~= nil)
+end
+
 -- The fighter stand in the test yard. Test picks are never saved and give no pet.
 function Combat.Pick(player: Player, pick: string, pedestal: BasePart?)
 	local f = fighters[player]
@@ -1202,23 +1390,25 @@ function Combat.Pick(player: Player, pick: string, pedestal: BasePart?)
 		if not cls then
 			return
 		end
+		f.picked = "yard"
 		f.class = cls.id
 		f.comboStep = 0
 		Net.Tell(player, string.format("You fight as %s now: %d, %d, %d and a %s.", cls.id, cls.hits[1], cls.hits[2], cls.hits[3], cls.fourthName), "success")
 	elseif string.sub(pick, 1, 4) == "pet:" then
 		local id = string.sub(pick, 5)
+		if id == "next" then
+			local at = f.pet and table.find(C.allPets, f.pet) or 0
+			id = C.allPets[at % #C.allPets + 1]
+		end
 		local pet = C.pets[id]
 		if id ~= "" and not pet then
 			return
 		end
-		f.pet = if pet then pet.id else nil
-		f.bond = 0
-		f.moonbondUntil = 0
-		f.ultimateReady = false
+		setPet(f, id, nil, 1)
+		f.picked = "yard"
 		f.petMoveReadyAt = 0
-		BattlePet.Set(f, pet, rootOf(f))
 		if pet then
-			Net.Tell(player, string.format("%s fights beside you. Pet move: %s.", pet.name, C.petMoves[pet.move].name), "success")
+			Net.Tell(player, string.format("%s (%s). Pet move: %s. Ultimate: %s.", pet.name, pet.class, C.petMoves[pet.move].name, C.ultimates[pet.ultimate].name), "success")
 		else
 			Net.Tell(player, "You fight without a pet now: no pet move and no Moonbond.", "success")
 		end
@@ -1240,6 +1430,37 @@ Combat.AddBond = addBond
 Combat.Knock = knock
 Combat.RarityBonus = rarityBonus
 Combat.Ready = ready
+Combat.Push = push
+Combat.Slow = slow
+Combat.Haste = haste
+
+-- Twin Leap: the dodge can be used again at once, on the server and on the player's device.
+function Combat.RefillDodge(f: Fighter)
+	if f.player then
+		Movement.RefillDodge(f.player)
+	end
+end
+
+-- Puts a player on their own farm (the Defend button). They cannot be hit for a moment.
+function Combat.SendHome(player: Player): boolean
+	local f = fighters[player]
+	local character = player.Character
+	local to = homeOf(player)
+	if not f or not character or not to then
+		return false
+	end
+	character:PivotTo(to)
+	f.immuneUntil = math.max(f.immuneUntil, os.clock() + 1)
+	refresh(f)
+	return true
+end
+
+-- A Guardian uses its own pet move on a thief (Guardians decides when).
+function Combat.RunMove(f: Fighter, move: Config.CombatMove, dir: Vector3)
+	if ready(f, os.clock()) then
+		PetMoves.Run(Combat, f, move, dir)
+	end
+end
 
 -- Why a player may not teleport right now (Travel), or nil.
 function Combat.TravelBlock(player: Player): string?
@@ -1323,8 +1544,20 @@ local function newFighter(inst: Instance, player: Player?, dummy: any?, maxHealt
 		inst = inst,
 		player = player,
 		dummy = dummy,
+		guardian = nil,
 		class = "Balanced",
 		pet = nil,
+		petId = nil,
+		petLevel = 1,
+		petAway = false,
+		picked = nil,
+		color = nil,
+		guard = nil,
+		flareUntil = 0,
+		slowUntil = 0,
+		slowRatio = 1,
+		hasteUntil = 0,
+		hasteRatio = 1,
 		health = maxHealth,
 		maxHealth = maxHealth,
 		baseSpeed = StarterPlayer.CharacterWalkSpeed,
@@ -1374,6 +1607,30 @@ local function newFighter(inst: Instance, player: Player?, dummy: any?, maxHealt
 	}
 end
 
+-- Stage 14: a Guardian joins a fight on its farm, and leaves it.
+function Combat.AddGuardian(model: Model, guard: any, def: Config.CombatPet, health: number): Fighter
+	local f = newFighter(model, nil, nil, health)
+	f.guardian = guard
+	f.class = def.class
+	f.pet = def.id
+	f.color = def.color
+	fighters[model] = f
+	syncAttributes(f, os.clock())
+	return f
+end
+
+function Combat.Remove(f: Fighter)
+	if fighters[f.inst] == f then
+		fighters[f.inst] = nil
+	end
+	for _, other in pairs(fighters) do
+		other.struck[f] = nil
+		if other.target == f then
+			other.target = nil
+		end
+	end
+end
+
 -- A new body (spawn or respawn): health stays, whatever was going on in the old body ends.
 local function bindCharacter(f: Fighter, character: Model)
 	local now = os.clock()
@@ -1385,6 +1642,9 @@ local function bindCharacter(f: Fighter, character: Model)
 	f.downUntil = 0
 	f.stunUntil = 0
 	f.busyUntil = 0
+	f.guard = nil
+	f.flareUntil = 0
+	f.petAway = false
 	local pet = f.pet and C.pets[f.pet]
 	task.spawn(function()
 		local root = character:WaitForChild("HumanoidRootPart", 10)
@@ -1424,12 +1684,8 @@ function Combat.Forget(player: Player)
 		f.conn:Disconnect()
 	end
 	BattlePet.Set(f, nil, nil)
-	for _, other in pairs(fighters) do
-		other.struck[f] = nil
-		if other.target == f then
-			other.target = nil
-		end
-	end
+	Combat.Remove(f)
+	Guardians.Forget(Combat, player)
 end
 
 ------------------------------------------------------------------------------------------
@@ -1480,6 +1736,7 @@ local function slowStep(now: number, dt: number)
 		syncAttributes(f, now)
 		local player = f.player
 		if player then
+			syncPet(f, player, now)
 			applySpeed(f, now, dt)
 			local root = rootOf(f)
 			if f.pet and root then
@@ -1493,6 +1750,7 @@ local function slowStep(now: number, dt: number)
 		end
 	end
 	Dummies.Think(Combat, now)
+	Guardians.Step(Combat, now)
 	-- forget old "who hit whom" notes, so the lists stay short
 	if now - lastSweep >= 15 then
 		lastSweep = now
@@ -1534,6 +1792,14 @@ function Combat.Start()
 		return
 	end
 	started = true
+	Steal.OnTheft = function(stage: string, thief: Player, owner: Player, plotId: number)
+		Guardians.OnTheft(stage, thief, owner, plotId)
+		local f = fighters[thief]
+		if stage == "taken" and f and WorkerEffects.Perks(thief).raider3 then
+			f.petMoveReadyAt = 0 -- Level 15 Raider choice 3
+			f.dirty = true
+		end
+	end
 	task.spawn(function()
 		local ok, err = pcall(setUpYard)
 		if not ok then
@@ -1585,6 +1851,11 @@ function Combat.Debug(player: Player): { [string]: any }?
 	s.chainDamage = f.chainDamage
 	s.blockHits = f.blockHits
 	s.helpless = f.down or now < f.stunUntil
+	s.guard = f.guard ~= nil
+	s.flare = now < f.flareUntil
+	s.slowed = now < f.slowUntil
+	s.petId = f.petId
+	s.petLevel = f.petLevel
 	s.busy = f.pending ~= nil or now < f.busyUntil
 	return s
 end
@@ -1607,11 +1878,19 @@ function Combat.SetForTests(player: Player, key: string, value: any): boolean
 	elseif key == "bond" and type(value) == "number" then
 		f.bond = math.clamp(value, 0, 1)
 	elseif key == "class" and C.classes[value] then
+		f.picked = "test"
 		f.class = value
 	elseif key == "pet" then
-		local pet = C.pets[value]
-		f.pet = if pet then pet.id else nil
-		BattlePet.Set(f, pet, rootOf(f))
+		local class = f.class
+		setPet(f, if C.pets[value] then value else nil, nil, 1)
+		f.class = class -- a test sets the class by itself
+		f.picked = "test"
+	elseif key == "petLevel" and type(value) == "number" then
+		f.petLevel = value
+	elseif key == "own" then -- back to the player's own saved pet
+		f.picked = nil
+		f.petId = ""
+		f.lastFightAt = -math.huge
 	elseif key == "cooldowns" then
 		f.petMoveReadyAt, f.breakoutReadyAt, f.busyUntil = 0, 0, 0
 	elseif key == "foughtAgo" and type(value) == "number" then -- seconds since the last hit

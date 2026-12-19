@@ -123,7 +123,7 @@ Nothing here happens before Level 5. **The first thief is never a real player.**
 | Lost a fight | First loss | "You keep all your things!" | Sees that only the one crop is gone, and gets its seed back |
 | Safe places | First time leaving the hub | "Inside is safe." | The safe edge glows green |
 | The Wilds | First time at its edge | "Players can fight in here!" | A clear gate with a picture. They choose to enter |
-| Guardian at home | First Guardian out | "It slows thieves down!" | Watches it stop the straw thief |
+| Guardian at home | First Guardian out | "It fights thieves at your farm!" | Watches it stop the straw thief |
 
 ### Moving, friends and goals
 

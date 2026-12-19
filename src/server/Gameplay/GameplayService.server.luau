@@ -30,6 +30,7 @@ local Social = require(Gameplay.Social.Social)
 local FarmRoles = require(Gameplay.Social.FarmRoles)
 local Steal = require(Gameplay.Stealing.Steal)
 local Combat = require(Gameplay.Combat.Combat)
+local Guardians = require(Gameplay.Combat.Guardians)
 local Travel = require(Gameplay.Travel)
 local CharacterAnimations = require(Gameplay.CharacterAnimations)
 local Analytics = require(Gameplay.Analytics)
@@ -109,24 +110,29 @@ do
 	if upgradePad then
 		servicePrompt(upgradePad, "ExpandFarm", "Expand Crop Farm", "Farm Expansion", "ExpandFarm")
 	end
-	-- Stage 8: the egg is bought and hatched at the Egg / Pet Shop; its odds are shown on a
-	-- board above the counter before anyone buys (GDD 9.7: show reward odds clearly).
+	-- Stages 8 and 14: the Egg / Pet Shop sells four eggs. The prompt opens a panel that shows
+	-- every egg with its price, its Level and the chance of every pet BEFORE anyone buys
+	-- (GDD 9.7). The panel sends PetAction("hatch", egg), checked in Pets.Hatch.
 	local eggPad = servicePad("EggPetShop")
-	local egg = Config.Eggs[Config.FirstEgg]
-	if eggPad and egg then
-		servicePrompt(eggPad, "HatchEgg", string.format("Buy & hatch (%d Coins)", egg.price), egg.name, "HatchEgg", { Egg = egg.id })
+	if eggPad then
+		local oldPrompt = eggPad:FindFirstChild("HatchEgg")
+		if oldPrompt then
+			oldPrompt:Destroy()
+		end
+		servicePrompt(eggPad, "OpenEggs", "See the eggs", "Pet eggs", "OpenEggs")
 		local old = eggPad:FindFirstChild("EggOdds")
 		if old then
 			old:Destroy()
 		end
-		local lines = { egg.name .. " — odds" }
-		for _, o in ipairs(Config.EggPercents(egg)) do
-			local def = Config.GetPet(o.pet) :: Config.PetDef
-			table.insert(lines, string.format("%s (%s): %.0f%%", def.name, def.rarity, o.percent))
+		local lines = { "PET EGGS" }
+		for _, id in ipairs(Config.EggOrder) do
+			local egg = Config.Eggs[id]
+			table.insert(lines, string.format("%s: %d Coins%s", egg.name, egg.price, egg.level > 1 and " (Level " .. egg.level .. ")" or ""))
 		end
+		table.insert(lines, "See every pet and its chance inside")
 		local bb = Instance.new("BillboardGui")
 		bb.Name = "EggOdds"
-		bb.Size = UDim2.fromScale(16, 9)
+		bb.Size = UDim2.fromScale(16, 8)
 		bb.StudsOffset = Vector3.new(0, 9, 0)
 		bb.MaxDistance = 80
 		bb.LightInfluence = 0
@@ -283,6 +289,8 @@ local function snapshot(player: Player): { [string]: any }?
 		roles = FarmRoles.Snapshot(player),
 		ward = Steal.PlotInfo(FarmPlots.PlotOf(player)),
 		carrying = Steal.IsCarrying(player),
+		-- Stage 14: may still pick the free fighter (the tutorial comes first)
+		fighterOffer = not Bridge.IsReadOnly(player) and not Tutorial.IsActive(player) and Pets.FreeFighterOpen(profile),
 		-- Stage 16
 		harvester = Harvesters.Status(player),
 		bagCount = Harvesters.BagCount(profile),
@@ -616,8 +624,8 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt,
 		report(player, Economy.SellAll(player))
 	elseif kind == "ExpandFarm" then
 		report(player, Expansion.RequestOffer(player))
-	elseif kind == "HatchEgg" then
-		report(player, Pets.Hatch(player, prompt:GetAttribute("Egg")))
+	elseif kind == "OpenEggs" then
+		Net.OpenPanel:FireClient(player, "Eggs")
 	elseif kind == "OpenPets" then
 		Net.OpenPanel:FireClient(player, "Pets")
 	elseif kind == "OpenHarvesters" then
@@ -650,6 +658,17 @@ local function nearHarvesterShop(player: Player): boolean
 	return point ~= nil and Net.IsNear(player, point.Position, SERVICE_PROMPT_RANGE + 12)
 end
 
+-- Stage 14: an egg is hatched standing at the egg counter (the same rule).
+local eggPadPart: BasePart? = nil
+local function nearEggShop(player: Player): boolean
+	local pad = eggPadPart
+	if not pad or not pad.Parent then
+		pad = servicePad("EggPetShop")
+		eggPadPart = pad
+	end
+	return pad ~= nil and Net.IsNear(player, pad.Position, SERVICE_PROMPT_RANGE + 12)
+end
+
 Net.PetAction.OnServerEvent:Connect(function(player, action, petId, choice)
 	if not joined[player] or type(action) ~= "string" then
 		return
@@ -672,6 +691,25 @@ Net.PetAction.OnServerEvent:Connect(function(player, action, petId, choice)
 		else
 			report(player, Pets.BuyHarvester(player, petId))
 		end
+		return
+	elseif action == "hatch" then -- Stage 14; `petId` is the egg
+		if Steal.IsCarrying(player) then
+			report(player, { ok = false, code = "carrying", message = CARRYING_REASON })
+		elseif not nearEggShop(player) then
+			report(player, { ok = false, code = "too_far", message = "Walk to the Egg / Pet Shop to hatch an egg." })
+		else
+			report(player, Pets.Hatch(player, petId))
+		end
+		return
+	elseif action == "battle" then
+		if Combat.Busy(player) then
+			report(player, { ok = false, code = "fighting", message = "You can't change your fighter during a fight." })
+		else
+			report(player, Pets.SetBattle(player, petId))
+		end
+		return
+	elseif action == "freeFighter" then -- `petId` is the species
+		report(player, Pets.ChooseFreeFighter(player, petId))
 		return
 	elseif action == "choose" then
 		-- the Level 15 choice is 1, 2 or 3; a client may send the number or its text
@@ -847,6 +885,13 @@ end)
 Net.Travel.OnServerEvent:Connect(function(player, where)
 	if joined[player] and Net.IsText(where, 8) then
 		report(player, Travel.Go(player, where))
+	end
+end)
+
+-- Stage 14: Defend, Roar and Haste while the own farm is raided. Only the button name is sent.
+Net.Raid.OnServerEvent:Connect(function(player, what)
+	if joined[player] and Net.IsText(what, 8) then
+		report(player, Guardians.Act(Combat, player, what))
 	end
 end)
 
@@ -1070,6 +1115,37 @@ if RunService:IsStudio() then
 			return Pets.Equip(player, a)
 		elseif action == "Unequip" then
 			return Pets.Unequip(player, a)
+		elseif action == "Battle" then
+			return Pets.SetBattle(player, a)
+		elseif action == "FreeFighter" then -- (species)
+			return Pets.ChooseFreeFighter(player, a)
+		elseif action == "SetPetLevel" then -- (petId, level, choice): test pets only
+			local profile = Bridge.GetWritable(player)
+			local pet = profile and profile.pets.owned[a]
+			if pet then
+				pet.level, pet.choice = b, c or 0
+				Net.MarkStateDirty(player)
+			end
+			return pet ~= nil
+		elseif action == "Theft" then -- (stage): this player raids their own farm (one-player tests)
+			local plotId = FarmPlots.PlotOf(player)
+			if plotId then
+				Guardians.OnTheft(a, player, player, plotId)
+			end
+			return plotId
+		elseif action == "TheftCarry" then -- (tileIndex): ... and carries their own ripe crop
+			return Steal.CarryForTests(player, a)
+		elseif action == "RaidState" then
+			return Guardians.Debug(player)
+		elseif action == "RaidAct" then
+			return Guardians.Act(Combat, player, a)
+		elseif action == "RaidReset" then
+			Guardians.ResetForTests(Combat, player)
+			return true
+		elseif action == "HoldLeft" then -- is a grab of this player still counting?
+			return Steal.IsHoldingForTests(player)
+		elseif action == "HoldSeconds" then -- (size): for this player as owner and as thief
+			return { owner = Steal.HoldSeconds(player, a), both = Steal.HoldSeconds(player, a, player) }
 		elseif action == "Lock" then
 			return Pets.ToggleLock(player, a)
 		elseif action == "Effects" then

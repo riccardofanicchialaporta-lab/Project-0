@@ -17,6 +17,7 @@ type Pet = {
 	spirit: BasePart?,
 	lungeTo: Vector3?,
 	lungeUntil: number,
+	label: TextLabel,
 }
 
 local pets: { [any]: Pet } = {}
@@ -50,31 +51,34 @@ local function piece(model: Model, body: BasePart, name: string, size: Vector3, 
 end
 
 -- Gives `key` (a fighter) the pet `def`, or takes the pet away (def = nil).
-function BattlePet.Set(key: any, def: Config.CombatPet?, ownerRoot: BasePart?)
+-- Stage 14: `at` places a pet that has no player beside it (a Guardian at home), `scale` its size.
+function BattlePet.Set(key: any, def: Config.CombatPet?, ownerRoot: BasePart?, at: CFrame?, scale: number?)
 	local old = pets[key]
 	if old then
 		pets[key] = nil
 		old.model:Destroy()
 	end
-	if not def or not ownerRoot then
+	local start = at or (ownerRoot and ownerRoot.CFrame * CFrame.new(3.5, -1.2, 2.5))
+	if not def or not start then
 		return
 	end
+	local k = scale or 1
 	local model = Instance.new("Model")
 	model.Name = "BattlePet_" .. def.id
 	local body = Instance.new("Part")
 	body.Name = "Body"
-	body.Size = Vector3.new(1.8, 1.6, 3.2)
+	body.Size = Vector3.new(1.8, 1.6, 3.2) * k
 	body.Color = def.color
 	body.Material = Enum.Material.SmoothPlastic
 	body.CanCollide, body.CanQuery, body.CanTouch = false, false, false
-	body.CFrame = ownerRoot.CFrame * CFrame.new(3.5, -1.2, 2.5)
+	body.CFrame = start
 	body.Parent = model
 	model.PrimaryPart = body
-	piece(model, body, "Head", Vector3.new(1.3, 1.3, 1.3), CFrame.new(0, 0.7, -1.9), def.color)
+	piece(model, body, "Head", Vector3.new(1.3, 1.3, 1.3) * k, CFrame.new(0, 0.7 * k, -1.9 * k), def.color)
 	if def.role == "Raider" then
-		piece(model, body, "Wings", Vector3.new(4.2, 0.2, 1.5), CFrame.new(0, 0.7, 0.2), def.color)
+		piece(model, body, "Wings", Vector3.new(4.2, 0.2, 1.5) * k, CFrame.new(0, 0.7 * k, 0.2 * k), def.color)
 	else
-		piece(model, body, "Tail", Vector3.new(0.4, 0.4, 1.5), CFrame.new(0, 0.5, 2.2), def.color)
+		piece(model, body, "Tail", Vector3.new(0.4, 0.4, 1.5) * k, CFrame.new(0, 0.5 * k, 2.2 * k), def.color)
 	end
 	local attachment = Instance.new("Attachment")
 	attachment.Parent = body
@@ -89,14 +93,14 @@ function BattlePet.Set(key: any, def: Config.CombatPet?, ownerRoot: BasePart?)
 	local turn = Instance.new("AlignOrientation")
 	turn.Mode = Enum.OrientationAlignmentMode.OneAttachment
 	turn.Attachment0 = attachment
-	turn.CFrame = ownerRoot.CFrame.Rotation
+	turn.CFrame = start.Rotation
 	turn.MaxTorque = 1e6
 	turn.Responsiveness = 30
 	turn.Parent = body
 
 	local bb = Instance.new("BillboardGui")
 	bb.Size = UDim2.fromOffset(130, 22)
-	bb.StudsOffset = Vector3.new(0, 2, 0)
+	bb.StudsOffset = Vector3.new(0, 2 * k, 0)
 	bb.MaxDistance = 60
 	local t = Instance.new("TextLabel")
 	t.Size = UDim2.fromScale(1, 1)
@@ -113,7 +117,29 @@ function BattlePet.Set(key: any, def: Config.CombatPet?, ownerRoot: BasePart?)
 	pcall(function()
 		body:SetNetworkOwner(nil) -- the server moves it
 	end)
-	pets[key] = { model = model, body = body, move = move, turn = turn, spirit = nil, lungeTo = nil, lungeUntil = 0 }
+	pets[key] = { model = model, body = body, move = move, turn = turn, spirit = nil, lungeTo = nil, lungeUntil = 0, label = t }
+end
+
+-- Stage 14, for a pet the server walks itself (Combat/Guardians).
+function BattlePet.Body(key: any): (Model?, BasePart?, TextLabel?)
+	local pet = pets[key]
+	if pet and pet.body.Parent then
+		return pet.model, pet.body, pet.label
+	end
+	return nil, nil, nil
+end
+
+function BattlePet.Walk(key: any, goal: Vector3, look: Vector3?, speed: number)
+	local pet = pets[key]
+	if not pet or not pet.body.Parent then
+		return
+	end
+	pet.move.MaxVelocity = speed
+	pet.move.Position = goal
+	local flatLook = if look then Vector3.new(look.X, 0, look.Z) else Vector3.zero
+	if flatLook.Magnitude > 0.1 then
+		pet.turn.CFrame = CFrame.lookAt(Vector3.zero, flatLook)
+	end
 end
 
 -- The pet jumps to `position` and stays there for `seconds` (Grip holds the enemy).

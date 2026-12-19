@@ -424,6 +424,8 @@ local function onServer(what: any, kind: any, reason: any, wait: any)
 		if type(reason) == "string" then
 			explain(kind, reason, if type(wait) == "number" then wait else nil)
 		end
+	elseif what == "Refill" then
+		Rules.RefillDodge(rules)
 	elseif what == "PutBack" then
 		finish(true)
 		local c = char

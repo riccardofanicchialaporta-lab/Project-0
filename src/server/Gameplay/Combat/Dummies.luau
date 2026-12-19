@@ -207,6 +207,19 @@ function Dummies.Show(d: Dummy, f: any, now: number)
 		d.pose = "stand"
 		d.pushTo = nil
 		slide(d, d.home, 0.5, Enum.EasingStyle.Quad) -- gets up and walks back to its spot
+	elseif not down and d.pushTo then
+		-- pushed or pulled while on its feet (Ram, Lash): slides there, then walks back
+		local to = d.pushTo
+		d.pushTo = nil
+		d.hop += 1
+		local id = d.hop
+		slide(d, CFrame.new(to.X, d.home.Y, to.Z) * d.root.CFrame.Rotation, 0.3, Enum.EasingStyle.Quad)
+		d.movingUntil = now + 1.6
+		task.delay(1.2, function()
+			if d.hop == id and d.pose == "stand" then
+				slide(d, d.home, 0.4, Enum.EasingStyle.Quad)
+			end
+		end)
 	end
 end
 

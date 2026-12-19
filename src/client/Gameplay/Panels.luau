@@ -360,10 +360,9 @@ local guideSignature = ""
 
 local function eggIds(): { string }
 	local ids = {}
-	for id in pairs(Config.Eggs) do
+	for _, id in ipairs(Config.EggOrder) do
 		table.insert(ids, id)
 	end
-	table.sort(ids)
 	return ids
 end
 
@@ -1058,6 +1057,242 @@ local function buildChoice()
 end
 
 ------------------------------------------------------------------------------------------
+-- Stage 14: the free fighter at Level 5. Two pictures, one tap. "Not now" asks again at the
+-- next join (and the pet list keeps a button). The server gives the pet, once.
+------------------------------------------------------------------------------------------
+local fighterFrame: Frame
+local fighterFirst: TextButton
+local fighterAsked = false
+
+function M.OpenFighterChoice()
+	if fighterFrame and state.fighterOffer == true then
+		openModal(fighterFrame, fighterFirst)
+	end
+end
+
+local function buildFighterChoice()
+	local z = 34
+	fighterFrame = make("Frame", {
+		Name = "FighterChoice",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(0, 430, 0, 290),
+		BackgroundColor3 = Color3.fromRGB(36, 24, 24),
+		Visible = false,
+		Active = true, -- a click on the card is not a punch
+		ZIndex = z,
+	}, ctx.gui)
+	ctx.corner(fighterFrame, 10)
+	make("UIStroke", { Color = GOLD, Thickness = 2 }, fighterFrame)
+	make("TextLabel", {
+		Position = UDim2.new(0, 14, 0, 10),
+		Size = UDim2.new(1, -28, 0, 50),
+		BackgroundTransparency = 1,
+		TextColor3 = WHITE,
+		Font = Enum.Font.GothamBold,
+		TextSize = 18,
+		TextWrapped = true,
+		Text = "Pick your fighter! It is free.\nIt fights beside you.",
+		ZIndex = z + 1,
+	}, fighterFrame)
+	local pictures = { Guardian = "🐕", Raider = "🐦" }
+	for i, species in ipairs(Config.FreeFighter.choices) do
+		local def = Config.GetPet(species)
+		local move = def and Config.Combat.petMoves[def.move]
+		if def and move then
+			local b = make("TextButton", {
+				AnchorPoint = Vector2.new(i == 1 and 0 or 1, 0),
+				Position = UDim2.new(i == 1 and 0 or 1, i == 1 and 14 or -14, 0, 68),
+				Size = UDim2.new(0.5, -21, 0, 154),
+				BackgroundColor3 = def.role == "Guardian" and Color3.fromRGB(70, 100, 70) or Color3.fromRGB(80, 70, 115),
+				TextColor3 = WHITE,
+				Font = Enum.Font.GothamBold,
+				TextSize = 15,
+				TextWrapped = true,
+				RichText = true,
+				Text = string.format(
+					'<font size="34">%s</font>\n%s\n<font size="13">%s\n%s</font>',
+					pictures[def.role] or "⚔",
+					def.name,
+					move.says,
+					def.role == "Guardian" and "Also guards your farm" or "Good for stealing"
+				),
+				ZIndex = z + 1,
+			}, fighterFrame)
+			ctx.corner(b, 10)
+			b.Activated:Connect(function()
+				closeModal(fighterFrame)
+				fire("PetAction", "freeFighter", species)
+			end)
+			fighterFirst = fighterFirst or b
+		end
+	end
+	local later = make("TextButton", {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -10),
+		Size = UDim2.new(0, 160, 0, BUTTON_H),
+		BackgroundColor3 = GREY,
+		TextColor3 = WHITE,
+		Font = Enum.Font.GothamBold,
+		TextSize = 15,
+		Text = "Not now",
+		ZIndex = z + 1,
+	}, fighterFrame)
+	ctx.corner(later, 8)
+	later.Activated:Connect(function()
+		closeModal(fighterFrame)
+	end)
+end
+
+-- Offered once by itself per visit, when nothing else is going on.
+local function offerFighter()
+	if state.fighterOffer ~= true then
+		if fighterFrame.Visible then
+			closeModal(fighterFrame)
+		end
+		return
+	end
+	if fighterAsked or ctx.tutorialActive() or player:GetAttribute("InCombat") == true then
+		return
+	end
+	fighterAsked = true
+	M.OpenFighterChoice()
+end
+
+------------------------------------------------------------------------------------------
+-- Stage 14: "You are being raided!" The card shows what the Guardian does and three big
+-- buttons: Defend (go home and fight), Roar (slow the thief), Haste (faster Guardian).
+-- Everything on it comes from the server (Raid remote); a button only sends its name.
+------------------------------------------------------------------------------------------
+local raidCard: Frame
+local raidText: TextLabel
+local raidBar: Frame
+local raidButtons: { [string]: TextButton } = {}
+local raid: any = { on = false }
+local RAID_KEYS = {
+	defend = { key = Enum.KeyCode.N, pad = Enum.KeyCode.DPadLeft, name = "DEFEND", hint = "go home and fight", color = Color3.fromRGB(200, 55, 45) },
+	roar = { key = Enum.KeyCode.Z, pad = Enum.KeyCode.DPadRight, name = "Roar", hint = "slows the thief", color = Color3.fromRGB(150, 95, 35) },
+	haste = { key = Enum.KeyCode.X, pad = Enum.KeyCode.DPadDown, name = "Haste", hint = "faster Guardian", color = Color3.fromRGB(45, 110, 150) },
+}
+local PAD_NAMES = { defend = "D-pad left", roar = "D-pad right", haste = "D-pad down" }
+
+local function secondsLeft(t: any): number
+	return type(t) == "number" and t > 0 and math.max(0, t - workspace:GetServerTimeNow()) or 0
+end
+
+local function refreshRaid()
+	local on = raid.on == true
+	raidCard.Visible = on
+	if player:GetAttribute("FarmRaided") ~= on then
+		player:SetAttribute("FarmRaided", on) -- on this device only: switches the fight controls on
+	end
+	if not on then
+		return
+	end
+	local names = type(raid.thieves) == "table" and table.concat(raid.thieves, ", ") or ""
+	local first = if names == "" then "The thief ran away!" elseif raid.carrying then names .. " has your crop!" else names .. " is raiding your farm!"
+	local second: string
+	local fighting = raid.status == "fighting"
+	if fighting then
+		second = string.format("%s is fighting: %d / %d health", tostring(raid.guardian), tonumber(raid.health) or 0, tonumber(raid.maxHealth) or 0)
+	elseif raid.status == "resting" then
+		local left = math.ceil(secondsLeft(raid.restUntil))
+		second = left > 0 and string.format("Your Guardian rests for %d s", left) or "Your Guardian is coming!"
+	else
+		second = "No Guardian at home"
+	end
+	raidText.Text = first .. "\n" .. second
+	raidBar.Visible = fighting
+	raidBar.Size = UDim2.new(math.clamp((tonumber(raid.health) or 0) / math.max(1, tonumber(raid.maxHealth) or 1), 0, 1), -28, 0, 6)
+	local kind = input()
+	for id, b in pairs(raidButtons) do
+		local def = RAID_KEYS[id]
+		local wait = if id == "roar" then secondsLeft(raid.roarReadyAt) elseif id == "haste" then secondsLeft(raid.hasteReadyAt) else 0
+		local usable = names ~= "" and wait <= 0 and (id == "defend" or fighting)
+		local hint = def.hint
+		if wait > 0 then
+			hint = string.format("ready in %d s", math.ceil(wait))
+		elseif id ~= "defend" and raid.status == "none" then
+			hint = "needs a Guardian"
+		elseif id == "defend" and raid.defended == true then
+			hint = "you are home: hit!"
+		end
+		local key = if kind == "KeyboardAndMouse" then " [" .. def.key.Name .. "]" elseif kind == "Gamepad" then "\n" .. PAD_NAMES[id] else ""
+		b.Text = def.name .. key .. "\n" .. hint
+		b.BackgroundColor3 = usable and def.color or GREY
+	end
+end
+
+local function buildRaid()
+	raidCard = make("Frame", {
+		Name = "RaidCard",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 104),
+		Size = UDim2.new(0, 400, 0, 126),
+		BackgroundColor3 = Color3.fromRGB(60, 20, 20),
+		BackgroundTransparency = 0.1,
+		Visible = false,
+		Active = true, -- a click on the card is not a punch
+		ZIndex = 6,
+	}, ctx.gui)
+	ctx.corner(raidCard, 10)
+	make("UIStroke", { Color = Color3.fromRGB(255, 90, 80), Thickness = 2 }, raidCard)
+	raidText = make("TextLabel", {
+		Position = UDim2.new(0, 10, 0, 6),
+		Size = UDim2.new(1, -20, 0, 42),
+		BackgroundTransparency = 1,
+		TextColor3 = WHITE,
+		Font = Enum.Font.GothamBold,
+		TextSize = 16,
+		TextWrapped = true,
+		Text = "",
+		ZIndex = 7,
+	}, raidCard)
+	raidBar = make("Frame", { Position = UDim2.new(0, 14, 0, 50), Size = UDim2.new(1, -28, 0, 6), BackgroundColor3 = Color3.fromRGB(110, 220, 120), BorderSizePixel = 0, ZIndex = 7 }, raidCard)
+	local places = { defend = { 0, 10, 0.4 }, roar = { 0.4, 12, 0.3 }, haste = { 0.7, 8, 0.3 } }
+	for id, at in pairs(places) do
+		local b = make("TextButton", {
+			Name = id,
+			Position = UDim2.new(at[1], at[2], 0, 62),
+			Size = UDim2.new(at[3], id == "defend" and -6 or -14, 0, 56),
+			BackgroundColor3 = RAID_KEYS[id].color,
+			TextColor3 = WHITE,
+			Font = Enum.Font.GothamBold,
+			TextSize = id == "defend" and 16 or 13,
+			TextWrapped = true,
+			Text = "",
+			ZIndex = 7,
+		}, raidCard)
+		ctx.corner(b, 8)
+		b.Activated:Connect(function()
+			fire("Raid", id)
+		end)
+		raidButtons[id] = b
+	end
+	UserInputService.InputBegan:Connect(function(inputObject: InputObject, processed: boolean)
+		if processed or raid.on ~= true then
+			return
+		end
+		for id, def in pairs(RAID_KEYS) do
+			if inputObject.KeyCode == def.key or inputObject.KeyCode == def.pad then
+				fire("Raid", id)
+			end
+		end
+	end)
+	listen("Raid", function(r: any)
+		if type(r) ~= "table" then
+			return
+		end
+		local began = r.on == true and raid.on ~= true
+		raid = r
+		refreshRaid()
+		if began and type(ctx.lesson) == "function" then
+			ctx.lesson("defend")
+		end
+	end)
+end
+
+------------------------------------------------------------------------------------------
 -- Ward button (SUCCESS_PLAN A6): the owner's shield. Times come from the snapshot `ward`.
 ------------------------------------------------------------------------------------------
 local wardButton: TextButton
@@ -1410,9 +1645,9 @@ local function watchWorld()
 	local revenge = updateRevenge()
 	local alert = ""
 	if player:GetAttribute("CarryingFrom") ~= nil then
-		alert = "You carry a stolen crop! Run to your own farm.\nOne hit and you drop it. No shops while you carry it."
+		alert = "You carry a stolen crop! Run to your own farm.\nIf you get knocked down, you drop it."
 	elseif thiefName then
-		alert = string.format("Thief! %s has your crop!\nFollow the red light and hit them once.", thiefName)
+		alert = string.format("Thief! %s has your crop!\nFollow the red light and knock them down.", thiefName)
 	elseif revenge then
 		alert = revenge
 	end
@@ -1482,6 +1717,7 @@ function M.OnInput()
 	refreshMenu()
 	refreshWard()
 	layoutStrike()
+	refreshRaid()
 end
 
 function M.OnState(s: any)
@@ -1493,6 +1729,7 @@ function M.OnState(s: any)
 	refreshMenu()
 	refreshWard()
 	renderVisible()
+	offerFighter()
 end
 
 function M.Init(c: any)
@@ -1523,6 +1760,8 @@ function M.Init(c: any)
 	buildInvite()
 	buildComeback()
 	buildChoice()
+	buildFighterChoice()
+	buildRaid()
 	listen("Leaders", function(payload: any)
 		if type(payload) == "table" then
 			tops = payload
@@ -1548,6 +1787,9 @@ function M.Init(c: any)
 				local okSlow, errSlow = pcall(function()
 					refreshWard()
 					refreshInvite()
+					if raid.on == true then
+						refreshRaid() -- the waiting times count down
+					end
 					if dailyPanel.Visible then
 						refreshDailyTimers()
 					end

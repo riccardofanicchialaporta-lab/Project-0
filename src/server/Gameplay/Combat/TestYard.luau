@@ -390,6 +390,7 @@ local function build(spot: Spot, groundY: number): Info
 		local move = C.petMoves[pet.move]
 		table.insert(picks, { pick = "pet:" .. id, label = string.format("%s\n%s · %s", pet.name, pet.role, move.name), color = pet.color, action = "Take " .. pet.name })
 	end
+	table.insert(picks, { pick = "pet:next", label = string.format("Try another pet\n(all %d fighters)", #C.allPets), color = Color3.fromRGB(190, 120, 220), action = "Next pet" })
 	table.insert(picks, { pick = "pet:", label = "No pet", color = Color3.fromRGB(110, 110, 110), action = "Fight without a pet" })
 	table.insert(picks, { pick = "rest", label = "Rest\n(full health, test only)", color = Color3.fromRGB(90, 160, 110), action = "Rest" })
 	local pedestals: { Pedestal } = {}

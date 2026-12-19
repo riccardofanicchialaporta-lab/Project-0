@@ -209,7 +209,7 @@ Each kind of pet has its own set of three. With 120 pets this keeps the choice c
 | Worker: yield | Extra-crop chance +5% | 10% chance to get the seed back | Perfect Pulls have a 10% chance of +1 crop |
 | Worker: mutation | Weather mutation chances are 1.25 times higher | Night chance 2% → 3% | One crop a day is sure to mutate |
 | Worker: sell | +5% sale of mutated crops | +5% sale of Giant and larger | +10% on the first sale each day |
-| Guardian | Holds thieves 0.5 s longer | Rests 8 s instead of 10 s | Warns you 1 s before a thief can grab |
+| Guardian | Thieves must hold 0.5 s longer to grab | Back on guard twice as fast after losing | 25% more health on guard |
 | Raider | Carry speed 31.5 instead of 30 | Grab takes 0.3 s less | Pet move is ready the moment you grab |
 | Harvester | Works 10% faster | Finds 5 free seeds of your best crop each day | Takes mutated crops first |
 
@@ -222,8 +222,8 @@ Guardian and Raider choices never count inside a duel or the Arena.
 | Question | Answer |
 |---|---|
 | Protection, limits, beginner rule | As in A6 |
-| Guardian alone | Holds a thief for about 2 s, then rests 10 s. Target: stops about 1 in 4 thefts |
-| Owner helping remotely | Two buttons: Roar (hold 2 s) and Haste (Guardian faster for 6 s), 30 s cooldown each. Target: about half of thefts stopped |
+| Guardian alone (D-099) | Fights the thief like a bot. Wins alone about 1 in 10 (Level 15: about 1 in 5). Beaten: rests 20 s |
+| Owner helping (D-099) | **Defend**: go home at once and fight. From far away: Roar (thief slow for 2 s) and Haste (Guardian faster for 6 s), 30 s cooldown each |
 | Owner fighting in person | The **raid duel**: a closed 1v1, winner takes the crop. Rules: `COMBAT_DESIGN.md` section 6 |
 | Outside helpers | **Dropped (D-084).** Nobody can help in a raid duel |
 | Phantom Fox | Hides the name in the alert. 10-minute cooldown |

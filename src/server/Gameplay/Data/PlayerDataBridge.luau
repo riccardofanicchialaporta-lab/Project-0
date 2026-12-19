@@ -52,6 +52,8 @@ export type PetsData = {
 	-- extra pet slots the player owns beyond Config.PetSlots (0 or 1: the Robux slot, D-073).
 	-- Only the server grants it (Stage 24 purchase); never set from a client request.
 	extraSlots: number,
+	battle: string, -- pet id marked as the Battle Pet, "" = the first fighter that is out (Stage 14)
+	freeFighter: boolean, -- the free Level 5 fighter was given (once, ever)
 	-- pets of a species this server version doesn't know (added by a newer update): kept
 	-- untouched and saved back, so hopping to an older server never deletes them
 	unknown: { [string]: any },
@@ -223,7 +225,7 @@ local function normalizeProgression(raw: any): ProgressionData
 end
 
 local function normalizePets(raw: any): PetsData
-	local d: PetsData = { version = 1, nextId = 1, owned = {}, equipped = {}, unknown = {}, extraSlots = 0 }
+	local d: PetsData = { version = 1, nextId = 1, owned = {}, equipped = {}, unknown = {}, extraSlots = 0, battle = "", freeFighter = false }
 	if type(raw) ~= "table" then
 		return d
 	end
@@ -282,6 +284,13 @@ local function normalizePets(raw: any): PetsData
 					table.insert(d.equipped, id)
 				end
 			end
+		end
+	end
+	d.freeFighter = raw.freeFighter == true
+	if type(raw.battle) == "string" and d.owned[raw.battle] then
+		local def = Config.GetPet(d.owned[raw.battle].species)
+		if def and def.class then
+			d.battle = raw.battle
 		end
 	end
 	return d

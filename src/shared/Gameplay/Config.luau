@@ -268,16 +268,20 @@ export type HarvesterDef = {
 export type PetDef = {
 	id: string,
 	name: string,
-	role: string, -- Worker / Guardian / Raider / Harvester (only Worker exists so far)
+	role: string, -- Worker / Guardian / Raider / Harvester
 	rarity: string,
 	effect: string,
 	value: number,
 	crop: string, -- favourite crop: the power is favoriteMult times as strong on it (D-089)
 	color: Color3,
 	harvest: HarvesterDef?, -- Harvesters only (Stage 16)
+	-- Guardians and Raiders only (Stage 14): how they fight (Config.Combat)
+	class: string?,
+	move: string?, -- Config.Combat.petMoves
+	ultimate: string?, -- Config.Combat.ultimates
 }
 Config.Pets = {
-	-- The 8 Meadow Egg Workers (PET_CATALOGUE.md section 5). Fighters join in Stage 13.
+	-- The 8 Meadow Egg Workers (PET_CATALOGUE.md section 5). The fighters are listed below.
 	DuskRabbit = { id = "DuskRabbit", name = "Dusk Rabbit", role = "Worker", rarity = "Common", effect = "growth", value = 0.10, crop = "Emberroot", color = Color3.fromRGB(150, 140, 170) },
 	CloverHen = { id = "CloverHen", name = "Clover Hen", role = "Worker", rarity = "Common", effect = "yield", value = 0.20, crop = "Emberroot", color = Color3.fromRGB(235, 225, 200) },
 	StoneshellTurtle = { id = "StoneshellTurtle", name = "Stoneshell Turtle", role = "Worker", rarity = "Uncommon", effect = "size", value = 0.20, crop = "Emberroot", color = Color3.fromRGB(110, 130, 100) },
@@ -314,6 +318,57 @@ for _, def in ipairs({
 }) do
 	Config.Pets[def.id] = def
 end
+-- Stage 14: Guardians and Raiders (PET_CATALOGUE.md section 5), the only pets that fight.
+-- They have no farm power: effect "guardian" / "raider" only names their Level 15 choices.
+local function fighter(id: string, name: string, role: string, rarity: string, class: string, move: string, ultimate: string, color: Color3): PetDef
+	return { id = id, name = name, role = role, rarity = rarity, effect = string.lower(role), value = 0, crop = "", color = color, class = class, move = move, ultimate = ultimate }
+end
+local function worker(id: string, name: string, rarity: string, effect: string, value: number, crop: string, color: Color3): PetDef
+	return { id = id, name = name, role = "Worker", rarity = rarity, effect = effect, value = value, crop = crop, color = color }
+end
+for _, def in ipairs({
+	-- Meadow Egg
+	fighter("GravelHound", "Gravel Hound", "Guardian", "Common", "Balanced", "Grip", "PackOfStone", Color3.fromRGB(140, 135, 125)),
+	fighter("AshCrow", "Ash Crow", "Raider", "Common", "Balanced", "AshStep", "MurderOfCrows", Color3.fromRGB(60, 60, 75)),
+	-- Dusk Egg
+	worker("TwilightToad", "Twilight Toad", "Common", "growth", 0.10, "Duskgrain", Color3.fromRGB(110, 100, 150)),
+	fighter("BurrHedgehog", "Burr Hedgehog", "Guardian", "Common", "Heavy", "Brace", "ThousandQuills", Color3.fromRGB(130, 100, 75)),
+	fighter("SootWeasel", "Soot Weasel", "Raider", "Common", "Fast", "TwinLeap", "CinderDash", Color3.fromRGB(75, 65, 65)),
+	worker("CandleCat", "Candle Cat", "Uncommon", "sell", 0.07, "Thornberry", Color3.fromRGB(250, 220, 160)),
+	fighter("ShadeFerret", "Shade Ferret", "Raider", "Uncommon", "Fast", "Slip", "NineShadows", Color3.fromRGB(85, 75, 115)),
+	fighter("CopperGoat", "Copper Goat", "Guardian", "Uncommon", "Reach", "Ram", "CopperAvalanche", Color3.fromRGB(200, 120, 70)),
+	fighter("ThornbackBoar", "Thornback Boar", "Guardian", "Rare", "Heavy", "Brace", "BriarCharge", Color3.fromRGB(95, 85, 60)),
+	fighter("NightHeron", "Night Heron", "Raider", "Rare", "Reach", "Lash", "Moonspear", Color3.fromRGB(70, 85, 130)),
+	worker("EmbercrestRooster", "Embercrest Rooster", "Epic", "growth", 0.17, "Thornberry", Color3.fromRGB(230, 80, 50)),
+	-- Thicket Egg
+	worker("TwigSquirrel", "Twig Squirrel", "Common", "yield", 0.20, "Thornberry", Color3.fromRGB(165, 115, 75)),
+	fighter("BarkBadger", "Bark Badger", "Guardian", "Common", "Balanced", "Grip", "Timberfall", Color3.fromRGB(105, 85, 65)),
+	worker("FernFawn", "Fern Fawn", "Uncommon", "mutation", 0.42, "Duskgrain", Color3.fromRGB(150, 180, 110)),
+	fighter("BriarViper", "Briar Viper", "Raider", "Uncommon", "Reach", "Lash", "VinewhipCoil", Color3.fromRGB(90, 140, 70)),
+	worker("MushroomHog", "Mushroom Hog", "Uncommon", "size", 0.20, "Thornberry", Color3.fromRGB(200, 130, 120)),
+	fighter("RootbackTortoise", "Rootback Tortoise", "Guardian", "Rare", "Heavy", "Shelter", "Rootquake", Color3.fromRGB(100, 120, 80)),
+	worker("HollowWoodpecker", "Hollow Woodpecker", "Rare", "mutation", 0.50, "Thornberry", Color3.fromRGB(190, 70, 60)),
+	fighter("NightwatchOwl", "Nightwatch Owl", "Guardian", "Rare", "Fast", "Screech", "SilentDive", Color3.fromRGB(120, 110, 140)),
+	fighter("WildcrownLynx", "Wildcrown Lynx", "Raider", "Epic", "Fast", "Flare", "ThicketFlurry", Color3.fromRGB(215, 170, 95)),
+	-- Tide Egg
+	worker("DewFrog", "Dew Frog", "Uncommon", "growth", 0.12, "Stormgourd", Color3.fromRGB(100, 200, 170)),
+	fighter("BrookOtter", "Brook Otter", "Raider", "Uncommon", "Balanced", "TwinLeap", "RapidsRush", Color3.fromRGB(125, 95, 75)),
+	worker("PearlSwan", "Pearl Swan", "Uncommon", "size", 0.20, "Stormgourd", Color3.fromRGB(240, 240, 250)),
+	fighter("ShellguardCrab", "Shellguard Crab", "Guardian", "Rare", "Heavy", "Wall", "TidalPincers", Color3.fromRGB(220, 95, 75)),
+	worker("MistNewt", "Mist Newt", "Rare", "mutation", 0.50, "Stormgourd", Color3.fromRGB(160, 200, 215)),
+	fighter("RiptideEel", "Riptide Eel", "Raider", "Rare", "Reach", "Lash", "Undertow", Color3.fromRGB(50, 110, 150)),
+	fighter("HarborSeal", "Harbor Seal", "Guardian", "Epic", "Balanced", "Stomp", "BreakerRoll", Color3.fromRGB(130, 145, 165)),
+	fighter("StormtideGull", "Stormtide Gull", "Raider", "Epic", "Fast", "Flare", "SkybreakerDive", Color3.fromRGB(205, 220, 240)),
+	-- Lagoon Koi: its extra crop is always Large or bigger (bigExtra in Config.BigExtraPets).
+	-- Its favourite crop (Moonpepper) comes with the Storm Egg update; until then it has none.
+	worker("LagoonKoi", "Lagoon Koi", "Legendary", "yield", 0.40, "", Color3.fromRGB(255, 130, 70)),
+}) do
+	Config.Pets[def.id] = def
+end
+Config.BigExtraPets = { LagoonKoi = true } :: { [string]: boolean }
+-- The free fighter at Level 5 (COMBAT_DESIGN 5.1): every player picks one, once.
+Config.FreeFighter = { level = 5, choices = { "GravelHound", "AshCrow" } }
+
 -- Shop order (catalogue numbers 106 to 120).
 Config.HarvesterOrder = {
 	"SilverStag", "OrbitBeaver", "GildedIbex", "HarvestMoose",
@@ -364,9 +419,10 @@ Config.Eggs = {
 		name = "Meadow Egg",
 		price = 300,
 		level = 1,
-		-- catalogue odds of the 8 Workers (20/12/11/9/7/5/4/2), scaled to 100% until fighters exist
 		odds = {
 			{ pet = "DuskRabbit", weight = 20 },
+			{ pet = "GravelHound", weight = 16 },
+			{ pet = "AshCrow", weight = 14 },
 			{ pet = "CloverHen", weight = 12 },
 			{ pet = "StoneshellTurtle", weight = 11 },
 			{ pet = "RootMole", weight = 9 },
@@ -377,6 +433,19 @@ Config.Eggs = {
 		},
 	},
 } :: { [string]: EggDef }
+-- Stage 14: three more eggs. Nine pets each, always with these chances, in this order.
+local NINE = { 22, 18, 15, 13, 11, 9, 6, 4, 2 }
+local function egg(id: string, name: string, price: number, level: number, pets: { string })
+	local odds = {}
+	for i, pet in ipairs(pets) do
+		odds[i] = { pet = pet, weight = NINE[i] }
+	end
+	Config.Eggs[id] = { id = id, name = name, price = price, level = level, odds = odds }
+end
+egg("DuskEgg", "Dusk Egg", 2500, 8, { "TwilightToad", "BurrHedgehog", "SootWeasel", "CandleCat", "ShadeFerret", "CopperGoat", "ThornbackBoar", "NightHeron", "EmbercrestRooster" })
+egg("ThicketEgg", "Thicket Egg", 5000, 12, { "TwigSquirrel", "BarkBadger", "FernFawn", "BriarViper", "MushroomHog", "RootbackTortoise", "HollowWoodpecker", "NightwatchOwl", "WildcrownLynx" })
+egg("TideEgg", "Tide Egg", 9000, 15, { "DewFrog", "BrookOtter", "PearlSwan", "ShellguardCrab", "MistNewt", "RiptideEel", "HarborSeal", "StormtideGull", "LagoonKoi" })
+Config.EggOrder = { "MeadowEgg", "DuskEgg", "ThicketEgg", "TideEgg" }
 Config.FirstEgg = "MeadowEgg"
 
 -- Pet slots (D-073): every player can have 4 pets out at once, shared by all roles
@@ -424,6 +493,7 @@ Config.RateLimits = {
 	tutorial = 0.5,
 	setting = 0.3,
 	harvesterBuy = 1,
+	raid = 0.3,
 }
 
 -- Stage 9A: Perfect Pull (SUCCESS_PLAN A2). Hold to pull; let go inside the glow.
@@ -488,6 +558,8 @@ Config.Lessons = {
 	merge = { picture = "✨", words = "Two the same? Make one stronger!" },
 	helper = { picture = "🤝", words = "They can help on your farm!" },
 	harvester = { picture = "🧺", words = "It pulls crops for you!" },
+	guardian = { picture = "🐕", words = "It fights thieves at your farm!" },
+	defend = { picture = "🚨", words = "Press Defend! Go fight the thief!" },
 } :: { [string]: { picture: string, words: string } }
 
 -- Stage 9C (SUCCESS_PLAN A4, A5, A8, A9). ALL PLACEHOLDERS (D-093).
@@ -564,6 +636,9 @@ Config.PetChoices = {
 	size = { "Colossal chance is 1.25 times higher", "Giant crops take 1 s longer to steal", "Small size never appears" },
 	yield = { "Extra-crop chance +5%", "10% chance to get the seed back", "Perfect Pulls have a 10% chance of +1 crop" },
 	mutation = { "Weather mutation chances are 1.25 times higher", "Night chance 2% becomes 3%", "One crop a day is sure to mutate" },
+	-- Stage 14 (farm raids only; never in a duel or the Arena)
+	guardian = { "Thieves must hold 0.5 s longer to grab your crops", "Back on guard twice as fast after losing", "25% more health when it guards your farm" },
+	raider = { "You carry stolen crops 5% faster", "You grab crops 0.3 s faster", "Your pet move is ready when you grab a crop" },
 	sell = { "+5% sale of mutated crops", "+5% sale of Giant and larger", "+10% on the first sale each day" },
 }
 
@@ -583,6 +658,36 @@ Config.Steal = {
 	maxCarrySeconds = 120, -- a carried crop goes home after this long (no endless limbo)
 	revengeSeconds = 300, -- the thief's farm is marked for the owner
 	repeatKnockdownSeconds = 600, -- A7: same attacker, same target: credit once per 10 min
+	raiderCarry = 1.05, -- Level 15 Raider choice 1
+	raiderGrabFaster = 0.3, -- Level 15 Raider choice 2 (seconds)
+	guardianHoldLonger = 0.5, -- Level 15 Guardian choice 1 (seconds)
+
+	-- Stage 14 (D-099): the Guardian at home really fights the thief, as a bot. Alone it should
+	-- win only about 1 time in 10: it buys time until the owner comes home and fights.
+	-- A hit breaks a grab that is going on; on a thief who already carries, hits add up to the
+	-- drop limit (Config.Combat.chase.dropDamage) and each has `snatchChance` to win it at once.
+	guardian = {
+		leash = 70, -- studs from the middle of the farm: it never fights further away
+		speed = 22, -- studs per second while it hunts (a carrying thief walks at 10)
+		windupSpeed = 6,
+		stopAt = 4.5, -- studs from the thief where it stops and bites
+		bite = { damage = 5, windup = 0.55, reach = 9, everySeconds = 2.2 },
+		damagePerLevel = 0.02, -- each pet level above 1
+		healthPerLevel = 0.04,
+		biggerHealth = 1.25, -- Level 15 choice 3
+		moveEverySeconds = 12, -- its own pet move (Grip, Brace, Ram, ...)
+		firstMoveSeconds = 4,
+		snatchChance = 0.03, -- per bite; with about 3 bites in a chase: 1 in 10
+		snatchPerLevel = 0.001, -- each pet level above 1 (Level 15: about 1 in 5)
+		dropShare = 0.5, -- its bites count half toward the drop limit: strong levels must not win alone
+		restSeconds = 20, -- after it was beaten (Level 15 choice 2: half)
+		forgetSeconds = 15, -- a thief who does nothing this long is left alone
+		graceSeconds = 2, -- the fight ends this long after the last thief is gone
+		sizeScale = 1.5,
+		-- the owner's two buttons from far away
+		roar = { cooldown = 30, slowSeconds = 2, slowRatio = 0.3, radius = 40 },
+		haste = { cooldown = 30, seconds = 6, speedRatio = 1.5, biteRatio = 0.45 },
+	},
 }
 
 -- Stage 12 movement (COMBAT_DESIGN 4 and 7). Speeds are studs per second. All placeholders (D-066).
@@ -656,7 +761,7 @@ export type CombatPet = { id: string, name: string, role: string, rarity: string
 export type CombatMove = {
 	id: string,
 	name: string,
-	kind: string, -- effect block: "hold" | "retreat"
+	kind: string, -- effect block in PetMoves.luau
 	windup: number,
 	range: number?,
 	coneDegrees: number?,
@@ -664,11 +769,21 @@ export type CombatMove = {
 	distance: number?,
 	cloudSeconds: number?,
 	cloudRadius: number?,
+	-- Stage 14
+	seconds: number?, -- how long the effect lasts
+	hits: number?, -- hits a guard takes
+	throwBack: number?, -- Brace: share of the damage that goes back to the attacker
+	radius: number?,
+	damage: number?,
+	knockback: number?,
+	slowRatio: number?, -- walking speed of who is hit
+	speedRatio: number?,
+	says: string, -- what it does, for the player (at most 9 words)
 }
 export type CombatUltimate = {
 	id: string,
 	name: string,
-	kind: string, -- PET_CATALOGUE kind: "Pack" | "Wave"
+	kind: string, -- PET_CATALOGUE kind
 	damage: number,
 	windup: number, -- at least 0.7 s (COMBAT_DESIGN 5.3)
 	speed: number, -- studs per second of the sweep
@@ -678,6 +793,15 @@ export type CombatUltimate = {
 	jumpAvoids: boolean,
 	blockRatio: number, -- share of the damage that gets through a block (0: a block stops it)
 	knockdown: boolean,
+	-- Stage 14: kinds that are not one sweep. `show` = seconds from the end of the wind-up to
+	-- the end of the last hit; wind-up + show is never above 2.5 s.
+	show: number,
+	beats: number?, -- how many hits or spots, `gap` seconds apart
+	gap: number?,
+	beatDamage: { number }?, -- damage of each beat (together `damage`)
+	radius: number?,
+	range: number?, -- how far away the aimed spot may be
+	avoid: string, -- how to avoid it, for the player
 }
 Config.Combat = {
 	maxHealth = 110,
@@ -751,20 +875,60 @@ Config.Combat = {
 		Reach = { id = "Reach", hits = { 5, 5, 5 }, interval = 0.27, reach = 10, petHealth = 80, thirdHitPull = true, fourthName = "wide sweeping kick" },
 	} :: { [string]: CombatClass },
 	-- The two test fighters of Stage 13 (picked at the yard's fighter stand, never saved or owned).
+	-- Fighters the test yard's stand offers one by one; the "Try another pet" stand shows all.
 	petOrder = { "GravelHound", "AshCrow" },
-	pets = {
-		GravelHound = { id = "GravelHound", name = "Gravel Hound", role = "Guardian", rarity = "Common", class = "Balanced", move = "Grip", ultimate = "PackOfStone", color = Color3.fromRGB(140, 135, 125) },
-		AshCrow = { id = "AshCrow", name = "Ash Crow", role = "Raider", rarity = "Common", class = "Balanced", move = "AshStep", ultimate = "MurderOfCrows", color = Color3.fromRGB(60, 60, 75) },
-	} :: { [string]: CombatPet },
+	allPets = {} :: { string }, -- every Guardian and Raider in catalogue (egg) order, filled below
+	pets = {} :: { [string]: CombatPet }, -- filled below from Config.Pets
+	levelBonus = 0.01, -- per pet level above 1, in raids, chases and the Wilds (COMBAT_DESIGN 5)
+	maxBonus = 0.20, -- rarity and level together
 	petMoves = {
-		Grip = { id = "Grip", name = "Grip", kind = "hold", windup = 0.3, range = 12, coneDegrees = 70, holdSeconds = 1 },
-		AshStep = { id = "AshStep", name = "Ash Step", kind = "retreat", windup = 0, distance = 16, cloudSeconds = 2.5, cloudRadius = 7 },
+		Grip = { id = "Grip", name = "Grip", kind = "hold", windup = 0.3, range = 12, coneDegrees = 70, holdSeconds = 1, says = "Bites and holds the enemy for 1 s" },
+		AshStep = { id = "AshStep", name = "Ash Step", kind = "retreat", windup = 0, distance = 16, cloudSeconds = 2.5, cloudRadius = 7, says = "You jump back and leave a cloud" },
+		-- Stage 14
+		Brace = { id = "Brace", name = "Brace", kind = "guard", windup = 0, seconds = 1.5, hits = 1, throwBack = 0.5, knockback = 12, says = "The next hit is thrown back" },
+		Shelter = { id = "Shelter", name = "Shelter", kind = "guard", windup = 0, seconds = 3, hits = 2, says = "Blocks the next 2 hits" },
+		Wall = { id = "Wall", name = "Wall", kind = "barrier", windup = 0.15, distance = 5, seconds = 3, says = "A wall in front of you for 3 s" },
+		Stomp = { id = "Stomp", name = "Stomp", kind = "shockwave", windup = 0.4, radius = 13, damage = 4, seconds = 2, slowRatio = 0.5, says = "A shockwave slows enemies for 2 s. Jump over it" },
+		Ram = { id = "Ram", name = "Ram", kind = "ram", windup = 0.45, range = 13, coneDegrees = 55, damage = 5, knockback = 24, says = "A far push that cannot be blocked" },
+		Screech = { id = "Screech", name = "Screech", kind = "interrupt", windup = 0, radius = 16, seconds = 0.7, says = "Stops an attack that is starting" },
+		Lash = { id = "Lash", name = "Lash", kind = "pull", windup = 0.35, range = 20, coneDegrees = 35, damage = 3, says = "Pulls the enemy to you" },
+		Slip = { id = "Slip", name = "Slip", kind = "slip", windup = 0, range = 18, coneDegrees = 80, distance = 5, says = "You dash behind the enemy" },
+		TwinLeap = { id = "TwinLeap", name = "Twin Leap", kind = "leap", windup = 0, seconds = 2, speedRatio = 1.3, says = "Refills your dodge and speeds you up" },
+		Flare = { id = "Flare", name = "Flare", kind = "buff", windup = 0, seconds = 4, says = "Your next hit cannot be blocked" },
 	} :: { [string]: CombatMove },
 	ultimates = {
 		-- Pack: three run in side by side. Avoid: jump, or stand between two.
-		PackOfStone = { id = "PackOfStone", name = "Pack of Stone", kind = "Pack", damage = 25, windup = 0.8, speed = 50, distance = 40, lanes = { -7, 0, 7 }, laneHalfWidth = 2, jumpAvoids = true, blockRatio = 0.3, knockdown = true },
+		PackOfStone = { id = "PackOfStone", name = "Pack of Stone", kind = "Pack", damage = 25, windup = 0.8, speed = 50, distance = 40, lanes = { -7, 0, 7 }, laneHalfWidth = 2, jumpAvoids = true, blockRatio = 0.3, knockdown = true, show = 0.8, avoid = "Jump over them" },
 		-- Wave: a wide wall sweeps forward. Avoid: block it.
-		MurderOfCrows = { id = "MurderOfCrows", name = "Murder of Crows", kind = "Wave", damage = 25, windup = 0.9, speed = 45, distance = 36, lanes = { 0 }, laneHalfWidth = 15, jumpAvoids = false, blockRatio = 0, knockdown = true },
+		MurderOfCrows = { id = "MurderOfCrows", name = "Murder of Crows", kind = "Wave", damage = 25, windup = 0.9, speed = 45, distance = 36, lanes = { 0 }, laneHalfWidth = 15, jumpAvoids = false, blockRatio = 0, knockdown = true, show = 0.8, avoid = "Block it" },
+		RapidsRush = { id = "RapidsRush", name = "Rapids Rush", kind = "Wave", damage = 25, windup = 0.9, speed = 45, distance = 36, lanes = { 0 }, laneHalfWidth = 15, jumpAvoids = false, blockRatio = 0, knockdown = true, show = 0.8, avoid = "Block it" },
+		-- Charge: one big thing runs straight through and cannot turn.
+		CopperAvalanche = { id = "CopperAvalanche", name = "Copper Avalanche", kind = "Charge", damage = 25, windup = 0.8, speed = 60, distance = 48, lanes = { 0 }, laneHalfWidth = 4, jumpAvoids = false, blockRatio = 0.3, knockdown = true, show = 0.8, avoid = "Dodge sideways" },
+		BriarCharge = { id = "BriarCharge", name = "Briar Charge", kind = "Charge", damage = 25, windup = 0.8, speed = 60, distance = 48, lanes = { 0 }, laneHalfWidth = 4, jumpAvoids = false, blockRatio = 0.3, knockdown = true, show = 0.8, avoid = "Dodge sideways" },
+		-- Line: the ground bursts in a long, thin line.
+		Moonspear = { id = "Moonspear", name = "Moonspear", kind = "Line", damage = 25, windup = 0.9, speed = 120, distance = 54, lanes = { 0 }, laneHalfWidth = 2.5, jumpAvoids = false, blockRatio = 0.3, knockdown = true, show = 0.45, avoid = "Step sideways" },
+		-- Passes: it runs through you three times, back and forth. Guard each one.
+		CinderDash = { id = "CinderDash", name = "Cinder Dash", kind = "Passes", damage = 25, windup = 0.7, speed = 70, distance = 34, lanes = { 0 }, laneHalfWidth = 5, jumpAvoids = false, blockRatio = 0, knockdown = false, show = 1.7, beats = 3, gap = 0.6, beatDamage = { 8, 8, 9 }, avoid = "Block all three" },
+		-- Rebound: a ball bounces off three times, each time at another angle.
+		BreakerRoll = { id = "BreakerRoll", name = "Breaker Roll", kind = "Rebound", damage = 25, windup = 0.7, speed = 65, distance = 34, lanes = { 0 }, laneHalfWidth = 4, jumpAvoids = false, blockRatio = 0.3, knockdown = false, show = 1.7, beats = 3, gap = 0.6, beatDamage = { 8, 8, 9 }, avoid = "Step aside each time it comes back" },
+		-- Copies: four run at you from four sides. Only the one with footprints is real.
+		NineShadows = { id = "NineShadows", name = "Nine Shadows", kind = "Copies", damage = 25, windup = 1, speed = 50, distance = 30, lanes = { 0 }, laneHalfWidth = 2.5, jumpAvoids = false, blockRatio = 0.3, knockdown = true, show = 0.6, beats = 4, range = 34, avoid = "Dodge the one with footprints" },
+		-- Crash: leaps and lands in a marked circle.
+		Timberfall = { id = "Timberfall", name = "Timberfall", kind = "Crash", damage = 25, windup = 1.1, speed = 0, distance = 0, lanes = {}, laneHalfWidth = 0, jumpAvoids = false, blockRatio = 0.3, knockdown = true, show = 0.1, radius = 10, range = 34, avoid = "Leave the circle" },
+		-- Dive: a shadow follows you, stops, then it strikes from above.
+		SilentDive = { id = "SilentDive", name = "Silent Dive", kind = "Dive", damage = 25, windup = 1.3, speed = 0, distance = 0, lanes = {}, laneHalfWidth = 0, jumpAvoids = false, blockRatio = 0.3, knockdown = true, show = 0.1, gap = 0.45, radius = 7, range = 40, avoid = "Dodge when the shadow stops" },
+		SkybreakerDive = { id = "SkybreakerDive", name = "Skybreaker Dive", kind = "Dive", damage = 25, windup = 1.3, speed = 0, distance = 0, lanes = {}, laneHalfWidth = 0, jumpAvoids = false, blockRatio = 0.3, knockdown = true, show = 0.1, gap = 0.45, radius = 7, range = 40, avoid = "Dodge when the shadow stops" },
+		-- Rain: spots fall where you stand, one after the other.
+		ThousandQuills = { id = "ThousandQuills", name = "Thousand Quills", kind = "Rain", damage = 25, windup = 0.7, speed = 0, distance = 0, lanes = {}, laneHalfWidth = 0, jumpAvoids = false, blockRatio = 0.3, knockdown = false, show = 1.6, beats = 5, gap = 0.4, beatDamage = { 5, 5, 5, 5, 5 }, radius = 5, range = 40, avoid = "Keep moving" },
+		-- Ring: a ring spreads along the ground.
+		TidalPincers = { id = "TidalPincers", name = "Tidal Pincers", kind = "Ring", damage = 25, windup = 0.8, speed = 32, distance = 26, lanes = {}, laneHalfWidth = 0, jumpAvoids = true, blockRatio = 0.3, knockdown = true, show = 0.85, avoid = "Jump over the ring" },
+		-- Quake: the ground shakes three times.
+		Rootquake = { id = "Rootquake", name = "Rootquake", kind = "Quake", damage = 25, windup = 0.8, speed = 0, distance = 0, lanes = {}, laneHalfWidth = 0, jumpAvoids = true, blockRatio = 0.3, knockdown = false, show = 1.5, beats = 3, gap = 0.7, beatDamage = { 8, 8, 9 }, radius = 24, avoid = "Jump on each shake" },
+		-- Pull: a whirl drags you in, then bursts.
+		VinewhipCoil = { id = "VinewhipCoil", name = "Vinewhip Coil", kind = "Pull", damage = 25, windup = 1.3, speed = 0, distance = 0, lanes = {}, laneHalfWidth = 0, jumpAvoids = false, blockRatio = 0.3, knockdown = true, show = 0.1, radius = 8, range = 30, avoid = "Dodge out before the burst" },
+		Undertow = { id = "Undertow", name = "Undertow", kind = "Pull", damage = 25, windup = 1.3, speed = 0, distance = 0, lanes = {}, laneHalfWidth = 0, jumpAvoids = false, blockRatio = 0.3, knockdown = true, show = 0.1, radius = 8, range = 30, avoid = "Dodge out before the burst" },
+		-- Flurry: five fast slashes, then a big one. Block the first and it ends.
+		ThicketFlurry = { id = "ThicketFlurry", name = "Thicket Flurry", kind = "Flurry", damage = 25, windup = 0.7, speed = 0, distance = 0, lanes = {}, laneHalfWidth = 0, jumpAvoids = false, blockRatio = 0, knockdown = true, show = 1.2, beats = 6, gap = 0.2, beatDamage = { 2, 2, 2, 2, 2, 15 }, range = 12, avoid = "Block the first slash" },
 	} :: { [string]: CombatUltimate },
 	jumpClearStuds = 3, -- feet this far above the ground count as "jumped over it"
 
@@ -816,6 +980,17 @@ Config.Combat = {
 		swing = { everySeconds = 3, windup = 0.9, strikeDamage = 6, slamDamage = 10, reach = 9, pattern = { "strike", "slam" } },
 	},
 }
+
+-- The fighting pets, taken from Config.Pets, so a pet's class, move and ultimate stand in one place.
+for _, eggId in ipairs(Config.EggOrder) do
+	for _, o in ipairs(Config.Eggs[eggId].odds) do
+		local def = Config.Pets[o.pet]
+		if def.class and def.move and def.ultimate then
+			Config.Combat.pets[def.id] = { id = def.id, name = def.name, role = def.role, rarity = def.rarity, class = def.class, move = def.move, ultimate = def.ultimate, color = def.color }
+			table.insert(Config.Combat.allPets, def.id)
+		end
+	end
+end
 
 function Config.GetCrop(id: any): CropDef?
 	if type(id) ~= "string" then

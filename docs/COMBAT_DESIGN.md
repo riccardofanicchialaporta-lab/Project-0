@@ -77,7 +77,7 @@ In the guessing game of section 3, "Strike" means any hit of the combo.
 **Only Guardian and Raider pets fight (D-085).** Worker and Harvester pets are farm pets. They never fight and have no ultimate. In a fight they stay at home.
 
 One equipped Guardian or Raider is marked as the **Battle Pet**. The first one equipped is marked automatically. Either type can be used in any fight. What makes them different:
-- **Guardian:** protects the farm by slowing thieves while out. Its moves are about stopping and holding.
+- **Guardian:** protects the farm by fighting thieves while out (D-099). Its moves are about stopping and holding.
 - **Raider:** its move works while carrying a stolen crop. Its moves are about getting in and getting away.
 
 **Nobody is left without a fighter:** at Level 5, when stealing opens, every player chooses one free pet: **Gravel Hound** (Guardian) or **Ash Crow** (Raider). Both are Balanced. With no fighting pet equipped, you fight in the Balanced class without a pet move or ultimate.
@@ -154,7 +154,7 @@ Expected about once per player in an even fight. The bar empties after 30 s with
 ## 6. How fights happen in the world
 
 1. **A theft is the main reason to fight.** The owner is warned as soon as the thief grabs a crop.
-2. **The owner chooses:** press **Fight** for the raid duel below, or chase the thief on foot. Guardians at home slow the thief either way.
+2. **The owner chooses:** press **Fight** for the raid duel below, or chase the thief on foot. Guardians at home fight the thief either way (D-099).
 3. **The chase.** A beam shows the thief, who must reach their own farm gate. The thief drops the crop when a fourth hit or Slam lands on them, their guard breaks, or they take 30 damage since picking it up. It goes straight home. In the first simple version (Stage 9D) a single hit is enough, and there is no duel yet.
 4. While carrying, the thief cannot hit or block. They can dodge (4 s cooldown), jump and use the pet move. Dropping the crop on purpose sends it home and frees their hands.
 5. **Who can be hit:** thieves, people chasing a thief, anyone carrying a stolen or giant crop, people in an Arena match, and people inside the marked Wilds. Nobody else. The hub is always safe.

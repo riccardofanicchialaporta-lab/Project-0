@@ -70,16 +70,27 @@ local function equippedSpecies(player: Player): { any }
 	return species
 end
 
--- Level 15 powers of equipped Workers, as a set like { growth1 = true, sell3 = true }.
+-- Level 15 powers of equipped pets, as a set like { growth1 = true, sell3 = true }. Guardians
+-- and Raiders count too ({ guardian1, raider2 ... }): those work in farm raids only (Stage 14).
 function WorkerEffects.Perks(player: Player): { [string]: boolean }
 	local out = {}
 	for _, e in ipairs(equippedSpecies(player)) do
 		local def = Config.GetPet(e.species)
-		if def and def.role == "Worker" and e.level >= Config.PetMerge.maxLevel and e.choice > 0 then
+		if def and def.role ~= "Harvester" and e.level >= Config.PetMerge.maxLevel and e.choice > 0 then
 			out[def.effect .. e.choice] = true
 		end
 	end
 	return out
+end
+
+-- Lagoon Koi (Stage 14): an extra crop is always Large or bigger while it is out.
+function WorkerEffects.BigExtra(player: Player): boolean
+	for _, e in ipairs(equippedSpecies(player)) do
+		if Config.BigExtraPets[e.species] then
+			return true
+		end
+	end
+	return false
 end
 
 -- The effects of this player's currently equipped pets (on cropId, if given).

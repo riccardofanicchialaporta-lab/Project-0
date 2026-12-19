@@ -69,6 +69,82 @@ function Pets.HarvesterOut(pets: Bridge.PetsData): (string?, Config.PetDef?)
 	return nil, nil
 end
 
+-- Stage 14: the pet that fights beside this player, as (pet id, pet, definition). The marked
+-- one if it is out, otherwise the first Guardian or Raider that is out. nil: no fighter out.
+function Pets.BattlePet(pets: Bridge.PetsData): (string?, Bridge.Pet?, Config.PetDef?)
+	local function fighter(id: string): (Bridge.Pet?, Config.PetDef?)
+		local pet = pets.owned[id]
+		local def = pet and Config.GetPet(pet.species)
+		if pet and def and def.class then
+			return pet, def
+		end
+		return nil, nil
+	end
+	if pets.battle ~= "" and isEquipped(pets, pets.battle) then
+		local pet, def = fighter(pets.battle)
+		if pet then
+			return pets.battle, pet, def
+		end
+	end
+	for _, id in ipairs(pets.equipped) do
+		local pet, def = fighter(id)
+		if pet then
+			return id, pet, def
+		end
+	end
+	return nil, nil, nil
+end
+
+-- Every Guardian that is out, in the order they guard the farm: the ones that stay at home
+-- first, the one that fights beside the player last.
+function Pets.Guardians(pets: Bridge.PetsData): { string }
+	local battle = Pets.BattlePet(pets)
+	local out, last = {}, nil
+	for _, id in ipairs(pets.equipped) do
+		local pet = pets.owned[id]
+		local def = pet and Config.GetPet(pet.species)
+		if def and def.role == "Guardian" then
+			if id == battle then
+				last = id
+			else
+				table.insert(out, id)
+			end
+		end
+	end
+	if last then
+		table.insert(out, last)
+	end
+	return out
+end
+
+-- Marks an owned, equipped Guardian or Raider as the Battle Pet. The caller refuses it during
+-- a fight (Combat.Busy).
+function Pets.SetBattle(player: Player, petId: any): Result
+	if not Net.Allow(player, "petAction") then
+		return fail("rate_limited", "Slow down a little.")
+	end
+	if type(petId) ~= "string" or #petId > 12 then
+		return fail("bad_request", "That pet doesn't exist.")
+	end
+	local profile = Bridge.GetWritable(player)
+	local pet = profile and profile.pets.owned[petId]
+	if not profile or not pet then
+		return fail("not_owned", "That pet doesn't exist.")
+	end
+	local def = Config.GetPet(pet.species) :: Config.PetDef
+	if not def.class then
+		return fail("no_fighter", def.name .. " is a farm pet. Only Guardians and Raiders fight.")
+	end
+	if not isEquipped(profile.pets, petId) then
+		return fail("not_equipped", "Equip " .. def.name .. " first.")
+	end
+	profile.pets.battle = petId
+	Bridge.MarkDirty(player)
+	Net.MarkStateDirty(player)
+	Pets.RefreshFollowers(player)
+	return { ok = true, code = "battle", message = def.name .. " fights beside you now." }
+end
+
 ------------------------------------------------------------------------------------------
 -- Followers: a small placeholder ball per equipped pet, welded beside the character.
 ------------------------------------------------------------------------------------------
@@ -105,10 +181,13 @@ function Pets.RefreshFollowers(player: Player)
 	end
 	local folder = Instance.new("Folder")
 	folder.Name = "NightgardenPets"
+	local battle = Pets.BattlePet(profile.pets)
 	for slot, id in ipairs(profile.pets.equipped) do
 		local pet = profile.pets.owned[id]
 		local def = pet and Config.GetPet(pet.species)
-		if def then
+		-- the Battle Pet has its own body (Combat/BattlePet), and the other Guardians stand on
+		-- the farm (Combat/Guardians), so neither is shown a second time here
+		if def and id ~= battle and def.role ~= "Guardian" then
 			local ball = Instance.new("Part")
 			ball.Name = "Pet_" .. id
 			ball.Shape = Enum.PartType.Ball
@@ -209,6 +288,47 @@ function Pets.GrantGift(player: Player, species: string): string?
 	Pets.RefreshFollowers(player)
 	Log.Info("Pets", "u%d got gift %s (%s)", player.UserId, species, id)
 	return id
+end
+
+-- Stage 14: may this player still pick the free Level 5 fighter?
+function Pets.FreeFighterOpen(profile: Bridge.Profile): boolean
+	return not profile.pets.freeFighter and profile.progression.level >= Config.FreeFighter.level
+end
+
+-- The free fighter (COMBAT_DESIGN 5.1): one exact pet of the two, once per player, ever. The
+-- flag and the pet change in the same step, with no yields, so it can't be taken twice.
+function Pets.ChooseFreeFighter(player: Player, species: any): Result
+	if not Net.Allow(player, "petAction") then
+		return fail("rate_limited", "Slow down a little.")
+	end
+	if type(species) ~= "string" or not table.find(Config.FreeFighter.choices, species) then
+		return fail("bad_request", "Pick one of the two fighters.")
+	end
+	local profile = Bridge.GetWritable(player)
+	if not profile then
+		return fail("not_ready", "Your data isn't loaded.")
+	end
+	if profile.pets.freeFighter then
+		return fail("already", "You already picked your free fighter.")
+	end
+	if profile.progression.level < Config.FreeFighter.level then
+		return fail("level", string.format("You pick a free fighter at Level %d.", Config.FreeFighter.level))
+	end
+	local id = Pets.GrantGift(player, species)
+	if not id then
+		return fail("full", string.format("Your pet collection is full (%d). Make room first.", Config.MaxPets))
+	end
+	profile.pets.freeFighter = true
+	Bridge.MarkDirty(player)
+	Analytics.Event(player, "FreeFighter", 1, "Pet - " .. species)
+	local def = Config.GetPet(species) :: Config.PetDef
+	local out = isEquipped(profile.pets, id)
+	return {
+		ok = true,
+		code = "fighter",
+		message = out and (def.name .. " is yours! It fights beside you.") or (def.name .. " is yours! Your pet slots are full: put it out in your pet list."),
+		pet = id,
+	}
 end
 
 ------------------------------------------------------------------------------------------
@@ -321,6 +441,11 @@ function Pets.Equip(player: Player, petId: any): Result
 	Pets.RefreshFollowers(player)
 	if def.role == "Harvester" then
 		return { ok = true, code = "equipped", message = def.name .. " is out. It pulls ripe crops on your farm while you are in the game." }
+	end
+	if def.role == "Guardian" then
+		return { ok = true, code = "equipped", message = def.name .. " guards your farm. It fights thieves while you are in the game." }
+	elseif def.role == "Raider" then
+		return { ok = true, code = "equipped", message = def.name .. " is out. It fights with its own move." }
 	end
 	local timing = EFFECT_TIMING[def.effect]
 	return { ok = true, code = "equipped", message = def.name .. " is helping on your farm." .. (timing and (" " .. timing) or "") }
@@ -484,9 +609,11 @@ function Pets.Snapshot(player: Player): { any }
 	for i, r in ipairs(Config.PetRarities) do
 		order[r.id] = i
 	end
+	local battle = Pets.BattlePet(profile.pets)
 	for id, pet in pairs(profile.pets.owned) do
 		local def = Config.GetPet(pet.species) :: Config.PetDef
 		table.insert(list, {
+			battle = id == battle,
 			id = id,
 			species = def.id,
 			name = def.name,
