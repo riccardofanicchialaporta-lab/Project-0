@@ -3,7 +3,8 @@
 -- physics), so it starts double jumps, dodges, slides and dash-jumps itself and tells the server
 -- (remote "Move"). The server decides whether each move counted:
 --   1. Same rules as the device (shared/Gameplay/Abilities/MoveRules): cooldowns, once per air
---      time, no dodge / slide / dash-jump while carrying a stolen crop. A refused move is sent back.
+--      time, no slide / dash-jump while carrying a stolen crop (dodge: 4 s cooldown), nothing while
+--      knocked down or stunned. A refused move is sent back.
 --   2. Distance check: a player may only cover walk speed x tolerance, plus the reach of moves the
 --      server approved. Going further (speed hack, a move the server refused) puts them back.
 --   3. Height check: no higher above the last ground than jump + approved double jump, also
@@ -12,8 +13,8 @@
 --      needs an exception here first, or climbers and swimmers are put back as "hover".
 -- For Stage 13: the player attribute "InvulnerableUntil" (workspace:GetServerTimeNow() seconds)
 -- is set by an approved dodge; use Movement.IsInvulnerable(player). The character attribute
--- "MoveFx" ("Dodge:12") tells every device to show the move. Knockbacks stronger than about
--- 12 studs should call Movement.Allow(player, studs) first.
+-- "MoveFx" ("Dodge:12") tells every device to show the move. Every knockback should call
+-- Movement.Allow(player, studs) first (once is enough, also right after a knockdown).
 -- Also here (D-094): the Character Controller Library's Sprint and Crouch stay switched off.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -50,6 +51,8 @@ type PState = {
 	airSince: number, -- 0 on the ground; else when this stretch in the air started
 	airY: number, -- height at that moment
 	cap: number, -- last budget limit seen (when it drops, e.g. picking up a crop, the budget is cut)
+	allow: number, -- studs the server itself granted for a push (Movement.Allow), kept apart
+	allowUntil: number, -- ... and only good until this time
 	awaitAirUntil: number, -- after a double jump: ignore "on the ground" until seen in the air
 	graceUntil: number,
 	graceFrom: Vector3, -- where the server put the player (spawn, teleport, put-back)
@@ -136,6 +139,7 @@ end
 local function putBack(player: Player, s: PState, why: string, now: number)
 	s.putBacks += 1
 	s.budget = 0
+	s.allow = 0
 	if now - s.lastWarn >= WARN_GAP then
 		s.lastWarn = now
 		Log.Warn("Movement", "%d moved too far (%s); put back %d time(s)", player.UserId, why, s.putBacks)
@@ -225,6 +229,12 @@ local function step(player: Player, s: PState, now: number, dt: number)
 		s.budget = math.max(cap, s.budget - S.extraDrain * dt) -- approved moves cannot be saved up
 	end
 	s.budget -= flat
+	if s.budget < 0 and s.allow > 0 and now <= s.allowUntil then
+		-- a push the server granted: it does not drain and survives the cut of a knockdown
+		local use = math.min(s.allow, -s.budget)
+		s.allow -= use
+		s.budget += use
+	end
 	if not (s.budget >= 0) then
 		putBack(player, s, "speed", now)
 	elseif not hit and not (rise <= riseCap) then
@@ -267,6 +277,8 @@ local function onRequest(player: Player, kind: any)
 		grounded = if kind == "Dodge" then s.onGround else now - s.groundedAt <= S.groundMemory,
 		carrying = player:GetAttribute("CarryingFrom") ~= nil,
 		downed = player:GetAttribute("Downed") == true,
+		stunned = player:GetAttribute("Stunned") == true,
+		dodgeCooldown = Rules.DodgeCooldown(player),
 		speed = s.flatSpeed,
 		walkSpeed = hum.WalkSpeed,
 		slack = S.cooldownSlack,
@@ -379,6 +391,8 @@ local function watch(player: Player)
 		airSince = 0,
 		airY = 0,
 		cap = 0,
+		allow = 0,
+		allowUntil = 0,
 		awaitAirUntil = 0,
 		graceUntil = 0,
 		graceFrom = Vector3.zero,
@@ -412,14 +426,18 @@ function Movement.IsInvulnerable(player: Player): boolean
 	return type(untilTime) == "number" and untilTime > workspace:GetServerTimeNow()
 end
 
--- Let the server push a player further than walking allows (a strong knockback, a launch).
--- Call it right before the push: what is not used drains away again within about a second.
+-- Let the server push a player further than walking allows (a knockback, a launch). Call it
+-- when the push is sent. The studs are kept apart from the walking budget: they do not drain,
+-- a knockdown (walk speed 0) does not cut them, and what is unused is gone after allowSeconds.
 function Movement.Allow(player: Player, studs: number)
 	local s = states[player]
-	local hum = s and s.hum
-	if s and hum and type(studs) == "number" and studs > 0 and studs < math.huge then
-		local cap = budgetCap(player, hum.WalkSpeed)
-		s.budget = math.min(math.max(s.budget, 0) + studs, cap + S.allowMax)
+	if s and type(studs) == "number" and studs > 0 and studs < math.huge then
+		local now = os.clock()
+		if now > s.allowUntil then
+			s.allow = 0
+		end
+		s.allow = math.min(s.allow + studs, S.allowMax)
+		s.allowUntil = now + S.allowSeconds
 	end
 end
 
@@ -429,14 +447,17 @@ function Movement.Start()
 		-- Studio only, for tools/tests/movement_client.luau: what the server thinks of one player
 		local hook = Instance.new("BindableFunction")
 		hook.Name = "MovementTestHook"
-		hook.OnInvoke = function(player: Player)
+		hook.OnInvoke = function(player: Player, what: string?, value: any)
 			local s = states[player]
 			local hum = s and s.hum
 			if not s or not hum then
 				return nil
 			end
+			if what == "allow" then
+				Movement.Allow(player, value)
+			end
 			local cap = budgetCap(player, hum.WalkSpeed)
-			return { budget = s.budget, cap = cap, airJumps = s.rules.airJumps, putBacks = s.putBacks }
+			return { budget = s.budget, cap = cap, allow = s.allow, airJumps = s.rules.airJumps, putBacks = s.putBacks }
 		end
 		hook.Parent = game:GetService("ServerStorage")
 	end

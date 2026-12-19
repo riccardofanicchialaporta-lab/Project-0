@@ -1,25 +1,25 @@
--- datamodel: Client (during a playtest). Stage 12 movement test. Takes about 75 seconds.
+-- datamodel: Client (during a playtest). Stage 12 movement test. Takes about 2 minutes.
 -- It presses the real inputs itself (the Input Action System's scriptable bindings), measures
 -- the character, and listens to what the server answers. Nothing is saved.
 -- Run it on flat open ground, not carrying anything. It returns one PASS / FAIL line per check.
 -- Carry test: first run on the SERVER
 --     local p = game.Players:GetPlayers()[1]  p:SetAttribute("CarryingFrom", 1)
 --     p.Character.Humanoid.WalkSpeed = 30
--- then run this file: it only checks that dodge and slide are refused and that forcing a dash
--- anyway puts the player back. Afterwards clear both on the server (nil, 50).
--- The last four checks need a helper on the SERVER first (it lives only in the playtest);
+-- then run this file: it checks that slide and dash-jump are refused, that the dodge has the
+-- carry cooldown, and that forcing a dash or a blink puts the player back. Afterwards clear
+-- both on the server (nil, 50).
+-- The checks from 14 on need a helper on the SERVER first (it lives only in the playtest);
 -- without it they are reported as SKIP:
 --     local f = Instance.new("RemoteFunction")  f.Name = "NG_TestHelper"  f.Parent = game.ReplicatedStorage
---     f.OnServerInvoke = function(p, what)
+--     f.OnServerInvoke = function(p, what, a, b)
 --         local hook = game.ServerStorage:FindFirstChild("MovementTestHook")
+--         local hum = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
 --         if what == "state" then return hook and hook:Invoke(p) end
+--         if what == "allow" then return hook and hook:Invoke(p, "allow", a) end
+--         if what == "knockdown" then hum.WalkSpeed = 0 return hook and hook:Invoke(p, "allow", a) end
+--         if what == "speed" then hum.WalkSpeed = a return true end
+--         if what == "attr" then p:SetAttribute(a, b) return true end
 --         if what == "respawn" then p:LoadCharacter() return true end
---         if what == "slow" then -- what picking up a crop does to the walk speed
---             local hum = p.Character.Humanoid  local was = hum.WalkSpeed
---             hum.WalkSpeed = was * 0.6  task.wait(0.2)
---             local state = hook and hook:Invoke(p)
---             hum.WalkSpeed = was  return state
---         end
 --         local r = Instance.new("Part")  r.Name = "NG_TestRoof"  r.Anchored = true
 --         r.Size = Vector3.new(30, 1, 30)
 --         r.Position = p.Character:GetPivot().Position + Vector3.new(0, 40, 0)  r.Parent = workspace
@@ -196,7 +196,7 @@ local function face()
 end
 
 -- Forcing a burst the server did not approve (what a changed device would do).
-local function cheatDash(speed, seconds)
+local function cheatDash(speed, seconds, stop)
 	local attachment = Instance.new("Attachment")
 	attachment.Parent = root
 	local push = Instance.new("LinearVelocity")
@@ -213,6 +213,9 @@ local function cheatDash(speed, seconds)
 	task.wait(seconds)
 	push:Destroy()
 	attachment:Destroy()
+	if stop then -- a push that ends, like a knockback
+		root.AssemblyLinearVelocity = Vector3.zero
+	end
 	task.wait(1.2)
 	return putBacks - before, flat(root.Position - start).Magnitude
 end
@@ -221,11 +224,25 @@ end
 if player:GetAttribute("CarryingFrom") ~= nil then
 	-- Carry test (see the top of this file)
 	task.wait(1)
-	check("carry: server refuses dodge", reasonOf(askServer("Dodge")) == "carrying", "server said " .. reasonOf(refused[#refused]))
+	local carryCooldown = math.max(Rules.DodgeCooldown(player) or M.dodge.cooldown, M.dodge.carryCooldown)
+	local burst = M.dodge.speed * M.dodge.seconds
 	check("carry: server refuses slide", reasonOf(askServer("Slide")) == "carrying", "server said " .. reasonOf(refused[#refused]))
+	check("carry: server refuses dash-jump", reasonOf(askServer("DashJump")) == "carrying", "server said " .. reasonOf(refused[#refused]))
+	face()
 	local before = shown("Dodge")
-	local _, _, moved = sample(0.4, { { 0, tapDodge } })
-	check("carry: the Dodge key does nothing", shown("Dodge") == before and moved < 3, string.format("moved %.1f studs", moved))
+	local dodgedAt = os.clock()
+	local _, _, moved = sample(M.dodge.seconds, { { 0, tapDodge } })
+	sample(0.6)
+	check("carry: dodge works", shown("Dodge") == before + 1 and math.abs(moved - burst) <= 4 and putBacks == 0, string.format("%.1f studs, put-backs %d", moved, putBacks))
+	task.wait(math.max(0, M.dodge.cooldown + 0.3 - (os.clock() - dodgedAt)))
+	local since = os.clock() - dodgedAt
+	local _, _, again = sample(0.3, { { 0, tapDodge } })
+	local cooling = askServer("Dodge")
+	check("carry: dodge has the carry cooldown", again < 2 and shown("Dodge") == before + 1 and reasonOf(cooling) == "cooldown", string.format("%.1f s after the dodge the key moved %.1f studs; server said %s, %.1f s left (carry cooldown %.1f s, normal %.1f s)", since, again, reasonOf(cooling), cooling and cooling.wait or -1, carryCooldown, M.dodge.cooldown))
+	task.wait(math.max(0, carryCooldown + 0.1 - (os.clock() - dodgedAt)))
+	local _, _, third = sample(M.dodge.seconds, { { 0, tapDodge } })
+	sample(0.6)
+	check("carry: dodge ready again after the carry cooldown", shown("Dodge") == before + 2 and math.abs(third - burst) <= 4, string.format("%.1f studs", third))
 	run(true)
 	local peak = sample(1.5)
 	run(false)
@@ -237,12 +254,12 @@ if player:GetAttribute("CarryingFrom") ~= nil then
 	-- about 0.4 s, so "over" means more than the saved-up distance plus 0.6 s of walking)
 	task.wait(2)
 	face()
-	local before, start = putBacks, root.Position
+	local from, start = putBacks, root.Position
 	local blink = walk * M.server.speedTolerance * (M.server.carryBudgetSeconds + 0.6) + M.server.budgetSlack + 10
 	root.CFrame += flat(root.CFrame.LookVector).Unit * blink
 	task.wait(2)
 	local away = flat(root.Position - start).Magnitude
-	check("carry: a blink is put back", putBacks > before and away < 10, string.format("blinked %.0f studs; put back %d time(s) (%s); ended %.1f studs away", blink, putBacks - before, (reasonsSince(before)), away))
+	check("carry: a blink is put back", putBacks > from and away < 10, string.format("blinked %.0f studs; put back %d time(s) (%s); ended %.1f studs away", blink, putBacks - from, (reasonsSince(from)), away))
 	return finish()
 end
 
@@ -258,7 +275,18 @@ do
 	local okLanded = Rules.Check(s, "Dodge", 100, air)
 	check("rules: one air dash per air time", not okAgain and why == "used" and okLanded == true, "second air dash: " .. tostring(why) .. "; after landing: " .. tostring(okLanded))
 	local c1, c2, c3 = Rules.Check(s, "Dodge", 200, carrying), Rules.Check(s, "Slide", 200, carrying), Rules.Check(s, "DoubleJump", 200, { grounded = false, carrying = true, speed = 0, walkSpeed = walk })
-	check("rules: carrying blocks dodge and slide, not the double jump", not c1 and not c2 and c3 == true, string.format("dodge %s, slide %s, double jump %s", tostring(c1), tostring(c2), tostring(c3)))
+	local c4, why4 = Rules.Check(s, "DashJump", 200, carrying)
+	check("rules: carrying blocks slide and dash-jump, not dodge or double jump", c1 == true and not c2 and c3 == true and not c4 and why4 == "carrying", string.format("dodge %s, slide %s, double jump %s, dash-jump %s", tostring(c1), tostring(c2), tostring(c3), tostring(c4)))
+	local _, whyStun = Rules.Check(s, "Dodge", 200, { grounded = true, carrying = false, stunned = true, speed = walk, walkSpeed = walk })
+	local _, whyDown = Rules.Check(s, "Slide", 200, { grounded = true, carrying = false, downed = true, speed = walk, walkSpeed = walk })
+	check("rules: no moves while stunned or knocked down", whyStun == "stunned" and whyDown == "downed", tostring(whyStun) .. ", " .. tostring(whyDown))
+	local r = Rules.New()
+	local fast = { grounded = true, carrying = false, speed = walk, walkSpeed = walk, dodgeCooldown = 2.2 }
+	local carrier = { grounded = true, carrying = true, speed = walk, walkSpeed = walk, dodgeCooldown = 2.2 }
+	Rules.Commit(r, "Dodge", 0, fast)
+	local own, normal = Rules.Check(r, "Dodge", 2.3, fast), Rules.Check(r, "Dodge", 2.3, ground)
+	local early, late = Rules.Check(r, "Dodge", M.dodge.carryCooldown - 0.2, carrier), Rules.Check(r, "Dodge", M.dodge.carryCooldown + 0.1, carrier)
+	check("rules: own dodge cooldown, and the carry cooldown on top", own == true and not normal and not early and late == true, string.format("2.3 s after a dodge: own 2.2 s cooldown %s, normal %s; carrier at %.1f s %s, at %.1f s %s", tostring(own), tostring(normal), M.dodge.carryCooldown - 0.2, tostring(early), M.dodge.carryCooldown + 0.1, tostring(late)))
 	local _, whyJump = Rules.Check(s, "DashJump", 300, ground)
 	check("rules: no dash-jump without a dodge or slide", whyJump == "window", tostring(whyJump))
 end
@@ -354,12 +382,16 @@ check("air dash", shown("Dodge") == dodgesBefore + 3 and math.abs(airDist - reac
 sample(1.5)
 
 -- 9. carrying (this device's own check; the server's check is the carry test above)
-task.wait(M.dodge.cooldown)
+task.wait(M.slide.cooldown)
+run(true)
+sample(0.8)
 player:SetAttribute("CarryingFrom", 1)
-local carryBefore = shown("Dodge")
-local _, _, carried = sample(0.3, { { 0, tapDodge } })
+local carrySlides = shown("Slide")
+local carryPeak = sample(0.4, { { 0, tapSlide } })
 player:SetAttribute("CarryingFrom", nil)
-check("carrying: Dodge key does nothing", shown("Dodge") == carryBefore and carried < 2, string.format("moved %.1f studs", carried))
+run(false)
+sample(0.6)
+check("carrying: Slide key does nothing", shown("Slide") == carrySlides and carryPeak <= walk + 1.5, string.format("top speed %.1f while running with a crop", carryPeak))
 
 -- 10. still 50, Sprint and Crouch still off, nobody was put back
 run(true)
@@ -429,11 +461,11 @@ do
 	check("hover is put back", hovers >= 1 and airJumps <= (putBacks - from) + 1, string.format("5 s at a mean height of %.1f studs: put back %d time(s) (%s); air jumps approved %d of %d asked", sum / math.max(n, 1), putBacks - from, reasons, airJumps, math.ceil(5 / 0.35)))
 end
 
--- 14 to 17 need the server helper (see the top of this file)
+-- 14 and later need the server helper (see the top of this file)
 local helper = game:GetService("ReplicatedStorage"):FindFirstChild("NG_TestHelper")
 if not helper then
-	skips += 4
-	for _, name in ipairs({ "unused dodges are not saved up", "slowing down cuts the saved-up distance", "teleport onto a roof", "respawn" }) do
+	skips += 7
+	for _, name in ipairs({ "unused dodges are not saved up", "slowing down cuts the saved-up distance", "knockback after a knockdown", "stunned", "own dodge cooldown", "teleport onto a roof", "respawn" }) do
 		table.insert(results, "SKIP " .. name .. ": no server helper")
 	end
 	return finish()
@@ -464,7 +496,10 @@ do
 		check("unused dodges are not saved up", shown("Dodge") == approved + 2 and fresh.budget > rest.cap and later.budget <= later.cap + 0.01, string.format("saved-up distance: %.1f standing (limit %.1f), %.1f right after an unused dodge, %.1f one second after the second one", rest.budget, rest.cap, fresh.budget, later.budget))
 	end
 	-- 15. picking up a crop slows the walk: nothing saved up at full speed may be kept
-	local slowed = helper:InvokeServer("slow")
+	helper:InvokeServer("speed", walk * 0.6)
+	task.wait(0.2)
+	local slowed = helper:InvokeServer("state")
+	helper:InvokeServer("speed", walk)
 	if not later or not slowed then
 		check("slowing down cuts the saved-up distance", false, "the server has no MovementTestHook")
 	else
@@ -472,7 +507,54 @@ do
 	end
 end
 
--- 16. a changed device puts itself on a roof 40 studs straight up
+-- 16. knocked down (walk speed 0) and pushed by the hit: Movement.Allow must cover the push,
+-- also when the push only arrives 0.3 s later. Without Allow the same kind of push is put back.
+task.wait(1.5)
+face()
+do
+	helper:InvokeServer("speed", 0)
+	task.wait(0.5)
+	local backs1 = cheatDash(40, 0.5, true) -- 20 studs that nobody allowed
+	helper:InvokeServer("speed", walk)
+	task.wait(2)
+	local start = root.Position
+	local granted = helper:InvokeServer("knockdown", 14) -- walk speed 0 and Allow(14) in the same step
+	task.wait(0.3)
+	local backs2 = cheatDash(40, 0.35, true) -- 14 studs
+	local moved = flat(root.Position - start).Magnitude
+	helper:InvokeServer("speed", walk)
+	check("knockback after a knockdown is not put back", backs1 >= 1 and backs2 == 0 and moved > 10, string.format("walk speed 0: a 20-stud push nobody allowed was put back %d time(s); a push after Movement.Allow(14) moved %.1f studs and was put back %d time(s) (server had %.1f + %.1f studs for it)", backs1, moved, backs2, granted and granted.budget or -1, granted and granted.allow or -1))
+end
+
+-- 17. stunned: no dodge, slide or dash-jump
+task.wait(M.dodge.cooldown)
+do
+	helper:InvokeServer("attr", "Stunned", true)
+	task.wait(0.3)
+	local a1, a2, a3 = reasonOf(askServer("Dodge")), reasonOf(askServer("Slide")), reasonOf(askServer("DashJump"))
+	local _, _, moved = sample(0.4, { { 0, tapDodge } })
+	helper:InvokeServer("attr", "Stunned", nil)
+	check("stunned: no dodge, slide or dash-jump", a1 == "stunned" and a2 == "stunned" and a3 == "stunned" and moved < 2, string.format("server said %s, %s, %s; the Dodge key moved %.1f studs", a1, a2, a3, moved))
+end
+
+-- 18. the player's own dodge cooldown (attribute "DodgeCooldown", set by Combat)
+task.wait(0.5)
+do
+	helper:InvokeServer("attr", "DodgeCooldown", 1.2)
+	task.wait(0.3)
+	local n = shown("Dodge")
+	remote:FireServer("Dodge")
+	task.wait(1.3)
+	local early = askServer("Dodge") -- no answer: approved (the normal cooldown would refuse)
+	local approved = shown("Dodge") - n
+	helper:InvokeServer("attr", "DodgeCooldown", 4)
+	task.wait(1.8)
+	local late = askServer("Dodge") -- about 2.8 s after: the normal cooldown would approve
+	helper:InvokeServer("attr", "DodgeCooldown", nil)
+	check("own dodge cooldown", early == nil and approved == 2 and reasonOf(late) == "cooldown", string.format("set to 1.2 s: a second dodge 1.3 s later was %s; set to 4 s: 2.8 s later the server said %s, %.1f s left", if early == nil then "approved" else "refused (" .. reasonOf(early) .. ")", reasonOf(late), late and late.wait or -1))
+end
+
+-- 19. a changed device puts itself on a roof 40 studs straight up
 task.wait(1.5)
 do
 	helper:InvokeServer("roof")
@@ -493,7 +575,7 @@ do
 	end
 end
 
--- 17. respawn: nobody is put back for spawning, and the moves work on the new character
+-- 20. respawn: nobody is put back for spawning, and the moves work on the new character
 task.wait(1.5)
 do
 	local from = putBacks

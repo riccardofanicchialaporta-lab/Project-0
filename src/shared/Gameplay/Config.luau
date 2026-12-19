@@ -510,7 +510,8 @@ Config.Movement = {
 	disabledAbilities = { "Sprinting", "Crouching" },
 	doubleJump = { height = 8, perAir = 1, minGap = 0.3 }, -- once per time in the air
 	-- Dodge: a burst in any direction. In the air it is the air dash / side jump (once per air time).
-	dodge = { speed = 80, seconds = 0.2, cooldown = 2.5, perAir = 1, invulnerableSeconds = 0.15 },
+	-- cooldown: Combat may set a player's own (attribute "DodgeCooldown"); carrying a crop: at least carryCooldown.
+	dodge = { speed = 80, seconds = 0.2, cooldown = 2.5, carryCooldown = 4, perAir = 1, invulnerableSeconds = 0.15 },
 	-- Slide: only while running on the ground; starts fast and eases off.
 	slide = { startSpeed = 72, endSpeed = 40, seconds = 0.7, cooldown = 2, minSpeedRatio = 0.8 },
 	-- Dash-jump: press Jump during a ground dodge or a slide for a long forward leap.
@@ -530,7 +531,8 @@ Config.Movement = {
 		carryBudgetSeconds = 0.4, -- the same while carrying a stolen crop: shorter, so no long jump ahead
 		extraBudget = 30, -- studs of approved moves on top of that, at most
 		extraDrain = 60, -- studs per second: unused extra drains away, so it cannot be saved up
-		allowMax = 60, -- studs the server itself may add for one knockback (Movement.Allow)
+		allowMax = 60, -- studs the server itself may grant for knockbacks at one time (Movement.Allow)
+		allowSeconds = 1.5, -- ... and how long an unused grant stays good
 		budgetSlack = 12, -- studs: room for one knockback and network jitter
 		anchorBudget = 0.9, -- a spot is only remembered as "fine" while this share of that distance is unused
 		movePad = 3, -- studs added to each approved move

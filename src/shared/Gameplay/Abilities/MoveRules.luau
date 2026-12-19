@@ -17,8 +17,10 @@ export type State = {
 
 export type Context = {
 	grounded: boolean,
-	carrying: boolean, -- carrying a stolen crop: no dodge, slide or dash-jump (D-034, Stage 9D)
+	carrying: boolean, -- carrying a stolen crop: no slide or dash-jump, dodge every 4 s (COMBAT_DESIGN 6.4)
 	downed: boolean?, -- knocked down (Stage 13): no dodge, slide or dash-jump; Q / B is Breakout
+	stunned: boolean?, -- stunned by a hit (Stage 13): the same
+	dodgeCooldown: number?, -- the player's own dodge cooldown (Rules.DodgeCooldown), nil: Config
 	speed: number, -- flat speed right now
 	walkSpeed: number,
 	slack: number?, -- server only: seconds forgiven for network delay
@@ -31,20 +33,36 @@ function Rules.New(): State
 	return { last = {}, airJumps = 0, airDodges = 0, chainUntil = -math.huge }
 end
 
+-- The player's own dodge cooldown in seconds, when Combat has set one (player attribute
+-- "DodgeCooldown", e.g. 2.2 for the Fast class). nil: use Config.Movement.dodge.cooldown.
+function Rules.DodgeCooldown(player: Player): number?
+	local value = player:GetAttribute("DodgeCooldown")
+	if type(value) == "number" and value >= 0.5 and value <= 60 then
+		return value
+	end
+	return nil
+end
+
 -- Seconds until `kind` may be used again (0 or less: ready).
-function Rules.Wait(s: State, kind: string, now: number): number
+function Rules.Wait(s: State, kind: string, now: number, ctx: Context?): number
 	local M = Config.Movement
-	local seconds = if kind == "Dodge"
-		then M.dodge.cooldown
-		elseif kind == "Slide" then M.slide.cooldown
-		elseif kind == "DoubleJump" then M.doubleJump.minGap
-		else 0
+	local seconds = 0
+	if kind == "Dodge" then
+		seconds = (ctx and ctx.dodgeCooldown) or M.dodge.cooldown
+		if ctx and ctx.carrying then
+			seconds = math.max(seconds, M.dodge.carryCooldown) -- COMBAT_DESIGN 6.4: 4 s while carrying
+		end
+	elseif kind == "Slide" then
+		seconds = M.slide.cooldown
+	elseif kind == "DoubleJump" then
+		seconds = M.doubleJump.minGap
+	end
 	return (s.last[kind] or -math.huge) + seconds - now
 end
 
 -- May `kind` start now? Returns ok, or false with a reason
--- ("cooldown" | "used" | "ground" | "air" | "slow" | "window" | "carrying" | "downed") and
--- seconds to wait.
+-- ("cooldown" | "used" | "ground" | "air" | "slow" | "window" | "carrying" | "downed" |
+-- "stunned") and seconds to wait. A carrier may dodge (longer cooldown) but not slide or dash-jump.
 function Rules.Check(s: State, kind: string, now: number, ctx: Context): (boolean, string?, number?)
 	local M = Config.Movement
 	local slack = ctx.slack or 0
@@ -57,7 +75,9 @@ function Rules.Check(s: State, kind: string, now: number, ctx: Context): (boolea
 		end
 	elseif ctx.downed then
 		return false, "downed"
-	elseif ctx.carrying then
+	elseif ctx.stunned then
+		return false, "stunned"
+	elseif ctx.carrying and kind ~= "Dodge" then
 		return false, "carrying"
 	elseif kind == "Dodge" then
 		if not ctx.grounded and s.airDodges >= M.dodge.perAir then
@@ -81,7 +101,7 @@ function Rules.Check(s: State, kind: string, now: number, ctx: Context): (boolea
 	else
 		return false, "unknown"
 	end
-	local wait = Rules.Wait(s, kind, now) - slack
+	local wait = Rules.Wait(s, kind, now, ctx) - slack
 	if wait > 0 then
 		return false, "cooldown", wait
 	end

@@ -10,7 +10,7 @@
 --   Dash-jump: Jump during a ground dodge or slide          button that appears while running
 -- R (shop prompts, later Pet move), F (Block), G, C and P are left alone.
 -- The keys are only taken while they can do something: not while a menu or panel has the
--- focus, not while knocked down (Q / B is then the Breakout), and the right-stick press only
+-- focus, not while knocked down (Q / B is then the Breakout) or stunned, and the right-stick press only
 -- while a slide is possible (otherwise it stays Roblox's camera zoom).
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -219,6 +219,8 @@ local function context(c: Char): Rules.Context
 		grounded = onGround(c),
 		carrying = player:GetAttribute("CarryingFrom") ~= nil,
 		downed = player:GetAttribute("Downed") == true,
+		stunned = player:GetAttribute("Stunned") == true,
+		dodgeCooldown = Rules.DodgeCooldown(player),
 		speed = flat(c.root.AssemblyLinearVelocity).Magnitude,
 		walkSpeed = c.hum.WalkSpeed,
 	}
@@ -396,10 +398,10 @@ local function update()
 		return
 	end
 	local t = now - a.startedAt
-	if player:GetAttribute("Downed") == true then
-		finish(true) -- knocked down: the move ends on the spot
-	elseif t >= a.seconds or not canMove(c) or player:GetAttribute("CarryingFrom") ~= nil then
-		finish()
+	if player:GetAttribute("Downed") == true or player:GetAttribute("Stunned") == true then
+		finish(true) -- knocked down or stunned: the move ends on the spot
+	elseif t >= a.seconds or not canMove(c) or (a.kind ~= "Dodge" and player:GetAttribute("CarryingFrom") ~= nil) then
+		finish() -- (a carrier may dodge, but not slide or dash-jump)
 	elseif a.kind == "Slide" and not grounded then
 		finish() -- slid off an edge
 	else
@@ -547,7 +549,7 @@ local function refresh()
 	local c = char
 	local now = os.clock()
 	local ctx = if c then context(c) else nil
-	local blocked = busyWithUi() or (ctx ~= nil and ctx.downed == true)
+	local blocked = busyWithUi() or (ctx ~= nil and (ctx.downed == true or ctx.stunned == true))
 	local a = active
 	-- a slide is possible while running, and the control stays for the slide itself
 	local slide = c ~= nil and ctx ~= nil and ((a ~= nil and a.kind == "Slide") or (canMove(c) and (Rules.Check(rules, "Slide", now, ctx))))
