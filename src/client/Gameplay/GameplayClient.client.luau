@@ -31,6 +31,8 @@ local PetActionRemote = Remotes:WaitForChild("PetAction") :: RemoteEvent
 local OpenPanelRemote = Remotes:WaitForChild("OpenPanel") :: RemoteEvent
 local FirstFiveMinutes = require(script.Parent:WaitForChild("FirstFiveMinutes"))
 local FarmWorld = require(script.Parent:WaitForChild("FarmWorld"))
+local FightScreen = require(script.Parent:WaitForChild("Combat"):WaitForChild("FightScreen"))
+local RagdollClient = require(script.Parent:WaitForChild("RagdollClient"))
 -- Panels is new (Stages 9C-11). If it is missing or fails to load, the rest of the HUD (the
 -- core loop) still runs: a stand-in with the same functions does nothing.
 local Panels: any = nil
@@ -185,12 +187,12 @@ local function notify(text: string)
 end
 -- A hit pushes you. Only the player's own device can push its character (it runs the physics),
 -- so the server sends the push here; what the hit costs you is decided on the server.
+-- RagdollClient does the push: a limp body is many loose parts and each one needs it.
+RagdollClient.Init()
 local KnockbackRemote = Remotes:WaitForChild("Knockback") :: RemoteEvent
 KnockbackRemote.OnClientEvent:Connect(function(velocity)
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if root and typeof(velocity) == "Vector3" then
-		root.AssemblyLinearVelocity = velocity
+	if typeof(velocity) == "Vector3" then
+		RagdollClient.Push(velocity)
 	end
 end)
 
@@ -362,7 +364,8 @@ task.spawn(function()
 			b.Attachment1 = beamTarget
 			local flat = Vector3.new(root.Position.X - soil.Position.X, 0, root.Position.Z - soil.Position.Z)
 			farmFar = flat.Magnitude > 70
-			b.Enabled = farmFar
+			-- not across a fight, unless you must run home with a crop
+			b.Enabled = farmFar and (not FightScreen.Fighting() or player:GetAttribute("CarryingFrom") ~= nil)
 		else
 			if beam then
 				beam.Enabled = false
@@ -603,7 +606,7 @@ petButton.MouseButton1Click:Connect(function()
 	togglePanel(petPanel)
 end)
 -- Keyboard shortcuts. None of these keys is used by movement or by combat
--- (F, Q, R, G, Space; slide is Ctrl or C; Shift is shift lock).
+-- (F, Q, R, G, Space; slide is C or Ctrl; W twice runs; Shift is shift lock).
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed then
 		return
@@ -1245,6 +1248,11 @@ do
 	end
 end
 
+-- D-100: during a fight the farm HUD slides away and popups wait (Combat/FightScreen).
+FightScreen.Slide(column, UDim2.new(0, -420, 0.48, 0), true)
+FightScreen.Slide(fxLayer, UDim2.new(0, 245, 0.6, 0)) -- server lines stay readable, at the left edge
+FightScreen.Init({ gui = gui, sidePanels = sidePanels })
+
 -- Stage 12 movement (double jump, dodge, slide, dash-jump) and Stage 13 combat (controls, HUD,
 -- effects). Both are optional: if one is missing or fails, the rest of the HUD keeps working.
 local CombatClient: any = nil
@@ -1272,6 +1280,14 @@ task.spawn(function()
 	end)
 	if not ok then
 		warn("[GameplayClient] Shift lock did not start: " .. tostring(err))
+	end
+end)
+task.spawn(function()
+	local ok, err = pcall(function()
+		(require(script.Parent:WaitForChild("KeyGuide")) :: any).Start()
+	end)
+	if not ok then
+		warn("[GameplayClient] The key guide did not start: " .. tostring(err))
 	end
 end)
 task.spawn(function()
@@ -1409,7 +1425,7 @@ StateRemote.OnClientEvent:Connect(function(s)
 		return
 	end
 	if lastState then
-		feedback(lastState, s)
+		FightScreen.Feedback(lastState, s, feedback)
 	end
 	lastState = s
 	myLevel = tonumber(s.level) or 0

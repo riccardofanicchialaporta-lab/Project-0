@@ -15,6 +15,7 @@ local player = Players.LocalPlayer
 local Shared = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gameplay")
 local Config = require(Shared:WaitForChild("Config")) :: any
 local Remotes = Shared:WaitForChild("Remotes")
+local FightScreen = require(script.Parent:WaitForChild("Combat"):WaitForChild("FightScreen"))
 
 local M = {}
 local ctx: any = nil
@@ -798,6 +799,15 @@ local currentInvite: any = nil
 
 local function showNextInvite()
 	currentInvite = nil
+	if FightScreen.Fighting() then
+		closeModal(inviteFrame)
+		FightScreen.After("invite", function()
+			if not currentInvite then
+				showNextInvite()
+			end
+		end)
+		return
+	end
 	while #invites > 0 do
 		local nextOne = table.remove(invites, 1)
 		if nextOne and nextOne.expires > os.clock() then
@@ -856,7 +866,16 @@ local function buildInvite()
 			role = tostring(inv.role or "Helper"),
 			expires = os.clock() + (tonumber(inv.seconds) or INVITE_SECONDS),
 		})
+		if FightScreen.Fighting() then
+			ctx.floatText(tostring(inv.from or "A player") .. " invites you. Answer after the fight.", SOFT)
+		end
 		if not currentInvite then
+			showNextInvite()
+		end
+	end)
+	FightScreen.OnChange(function(fighting)
+		if fighting and currentInvite then
+			table.insert(invites, 1, currentInvite) -- back in line: the card must not cover the fight
 			showNextInvite()
 		end
 	end)
@@ -879,6 +898,15 @@ local function buildComeback()
 	giftButton.Activated:Connect(function()
 		closeModal(frame)
 		M.Toggle("Daily", true)
+	end)
+	local function show()
+		openModal(frame, if giftButton.Visible then giftButton else closeButton)
+	end
+	FightScreen.OnChange(function(fighting)
+		if fighting and frame.Visible then
+			closeModal(frame)
+			FightScreen.WhenCalm("comeback", show)
+		end
 	end)
 	listen("Comeback", function(card: any)
 		if comebackShown or type(card) ~= "table" then
@@ -910,7 +938,7 @@ local function buildComeback()
 		text.Text = table.concat(lines, "\n")
 		giftButton.Visible = card.dailyReady == true
 		closeButton.Size = card.dailyReady and UDim2.new(0.5, -21, 0, BUTTON_H) or UDim2.new(1, -28, 0, BUTTON_H)
-		openModal(frame, card.dailyReady and giftButton or closeButton)
+		FightScreen.WhenCalm("comeback", show)
 	end)
 end
 
@@ -1142,9 +1170,16 @@ local function buildFighterChoice()
 	later.Activated:Connect(function()
 		closeModal(fighterFrame)
 	end)
+	FightScreen.OnChange(function(fighting)
+		if fighting and fighterFrame.Visible then
+			closeModal(fighterFrame)
+			FightScreen.WhenCalm("fighter", M.OpenFighterChoice)
+		end
+	end)
 end
 
--- Offered once by itself per visit, when nothing else is going on.
+-- Offered once by itself per visit, when nothing else is going on (never near a fight or in
+-- the test yard).
 local function offerFighter()
 	if state.fighterOffer ~= true then
 		if fighterFrame.Visible then
@@ -1152,7 +1187,11 @@ local function offerFighter()
 		end
 		return
 	end
-	if fighterAsked or ctx.tutorialActive() or player:GetAttribute("InCombat") == true then
+	if fighterAsked or ctx.tutorialActive() then
+		return
+	end
+	if not FightScreen.Calm() then
+		FightScreen.WhenCalm("fighter", offerFighter)
 		return
 	end
 	fighterAsked = true
@@ -1167,6 +1206,8 @@ end
 local raidCard: Frame
 local raidText: TextLabel
 local raidBar: Frame
+local raidScale: UIScale
+local raidSlim = false
 local raidButtons: { [string]: TextButton } = {}
 local raid: any = { on = false }
 local RAID_KEYS = {
@@ -1180,6 +1221,34 @@ local function secondsLeft(t: any): number
 	return type(t) == "number" and t > 0 and math.max(0, t - workspace:GetServerTimeNow()) or 0
 end
 
+-- During a fight the card is one slim line under the enemy's bar: text left, buttons right.
+local SLIM_TEXT = 190 -- width of the words (and of the Guardian's bar)
+local RAID_PLACES = { defend = { 0, 10, 0.4 }, roar = { 0.4, 12, 0.3 }, haste = { 0.7, 8, 0.3 } }
+local RAID_ORDER = { "defend", "roar", "haste" }
+local function layoutRaid(slim: boolean)
+	raidSlim = slim
+	raidCard.Size = if slim then UDim2.fromOffset(536, 50) else UDim2.fromOffset(400, 126)
+	raidCard.BackgroundTransparency = if slim then 0.3 else 0.1
+	raidScale.Scale = if slim then math.clamp(ctx.gui.AbsoluteSize.X / 560, 0.5, 1) else 1
+	raidText.Position = if slim then UDim2.fromOffset(10, 2) else UDim2.fromOffset(10, 6)
+	raidText.Size = if slim then UDim2.fromOffset(SLIM_TEXT, 36) else UDim2.new(1, -20, 0, 42)
+	raidText.TextSize = if slim then 14 else 16
+	raidText.TextXAlignment = if slim then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center
+	raidBar.Position = if slim then UDim2.fromOffset(10, 41) else UDim2.fromOffset(14, 50)
+	for i, id in ipairs(RAID_ORDER) do
+		local b, at = raidButtons[id], RAID_PLACES[id]
+		if slim then
+			b.Position = UDim2.fromOffset(SLIM_TEXT + 16 + (i - 1) * 110, 3)
+			b.Size = UDim2.fromOffset(104, BUTTON_H)
+			b.TextSize = 14
+		else
+			b.Position = UDim2.new(at[1], at[2], 0, 62)
+			b.Size = UDim2.new(at[3], id == "defend" and -6 or -14, 0, 56)
+			b.TextSize = id == "defend" and 16 or 13
+		end
+	end
+end
+
 local function refreshRaid()
 	local on = raid.on == true
 	raidCard.Visible = on
@@ -1188,6 +1257,10 @@ local function refreshRaid()
 	end
 	if not on then
 		return
+	end
+	local slim = FightScreen.Fighting()
+	if slim ~= raidSlim then
+		layoutRaid(slim)
 	end
 	local names = type(raid.thieves) == "table" and table.concat(raid.thieves, ", ") or ""
 	local first = if names == "" then "The thief ran away!" elseif raid.carrying then names .. " has your crop!" else names .. " is raiding your farm!"
@@ -1201,9 +1274,16 @@ local function refreshRaid()
 	else
 		second = "No Guardian at home"
 	end
+	if slim then
+		first = if names == "" then "The thief ran away!" elseif raid.carrying then names .. " has your crop!" else names .. " is raiding!"
+		if fighting then
+			second = string.format("%s %d / %d", tostring(raid.guardian), tonumber(raid.health) or 0, tonumber(raid.maxHealth) or 0)
+		end
+	end
 	raidText.Text = first .. "\n" .. second
 	raidBar.Visible = fighting
-	raidBar.Size = UDim2.new(math.clamp((tonumber(raid.health) or 0) / math.max(1, tonumber(raid.maxHealth) or 1), 0, 1), -28, 0, 6)
+	local share = math.clamp((tonumber(raid.health) or 0) / math.max(1, tonumber(raid.maxHealth) or 1), 0, 1)
+	raidBar.Size = if slim then UDim2.fromOffset(share * SLIM_TEXT, 5) else UDim2.new(share, -28, 0, 6)
 	local kind = input()
 	for id, b in pairs(raidButtons) do
 		local def = RAID_KEYS[id]
@@ -1218,7 +1298,11 @@ local function refreshRaid()
 			hint = "you are home: hit!"
 		end
 		local key = if kind == "KeyboardAndMouse" then " [" .. def.key.Name .. "]" elseif kind == "Gamepad" then "\n" .. PAD_NAMES[id] else ""
-		b.Text = def.name .. key .. "\n" .. hint
+		if slim then
+			b.Text = if wait > 0 then string.format("%s\n%d s", def.name, math.ceil(wait)) else def.name .. key
+		else
+			b.Text = def.name .. key .. "\n" .. hint
+		end
 		b.BackgroundColor3 = usable and def.color or GREY
 	end
 end
@@ -1237,6 +1321,7 @@ local function buildRaid()
 	}, ctx.gui)
 	ctx.corner(raidCard, 10)
 	make("UIStroke", { Color = Color3.fromRGB(255, 90, 80), Thickness = 2 }, raidCard)
+	raidScale = make("UIScale", { Scale = 1 }, raidCard)
 	raidText = make("TextLabel", {
 		Position = UDim2.new(0, 10, 0, 6),
 		Size = UDim2.new(1, -20, 0, 42),
@@ -1249,16 +1334,12 @@ local function buildRaid()
 		ZIndex = 7,
 	}, raidCard)
 	raidBar = make("Frame", { Position = UDim2.new(0, 14, 0, 50), Size = UDim2.new(1, -28, 0, 6), BackgroundColor3 = Color3.fromRGB(110, 220, 120), BorderSizePixel = 0, ZIndex = 7 }, raidCard)
-	local places = { defend = { 0, 10, 0.4 }, roar = { 0.4, 12, 0.3 }, haste = { 0.7, 8, 0.3 } }
-	for id, at in pairs(places) do
+	for _, id in ipairs(RAID_ORDER) do
 		local b = make("TextButton", {
 			Name = id,
-			Position = UDim2.new(at[1], at[2], 0, 62),
-			Size = UDim2.new(at[3], id == "defend" and -6 or -14, 0, 56),
 			BackgroundColor3 = RAID_KEYS[id].color,
 			TextColor3 = WHITE,
 			Font = Enum.Font.GothamBold,
-			TextSize = id == "defend" and 16 or 13,
 			TextWrapped = true,
 			Text = "",
 			ZIndex = 7,
@@ -1269,6 +1350,7 @@ local function buildRaid()
 		end)
 		raidButtons[id] = b
 	end
+	layoutRaid(false)
 	UserInputService.InputBegan:Connect(function(inputObject: InputObject, processed: boolean)
 		if processed or raid.on ~= true then
 			return
@@ -1399,10 +1481,11 @@ local lastStrike = 0
 local strikeHandedOff = false -- Stage 13: the combat module (Combat/CombatInput) owns the strike input
 
 -- On a phone the combat HUD shows its own big HIT button, so this one stays hidden there
--- once the strike input is handed off. On keyboard and controller it stays as the hint line.
+-- once the strike input is handed off. On keyboard and controller it stays as the hint line,
+-- except during a fight: the fight HUD has its own Hit slot in that place.
 local function showStrike()
 	if strikeButton then
-		strikeButton.Visible = strikeNear and not (strikeHandedOff and input() == "Touch")
+		strikeButton.Visible = strikeNear and not (strikeHandedOff and (input() == "Touch" or FightScreen.Fighting()))
 	end
 end
 
@@ -1495,6 +1578,15 @@ end
 ------------------------------------------------------------------------------------------
 local alertLabel: TextLabel
 local lastAlert = ""
+
+-- Top of the screen. In a fight the enemy's bar is there, so these two lines go under it.
+local function placeTop()
+	local fighting = FightScreen.Fighting()
+	alertLabel.Position = UDim2.new(0.5, 0, 0, fighting and 66 or 48)
+	alertLabel.Size = UDim2.fromOffset(0, fighting and 28 or 44)
+	alertLabel.TextSize = fighting and 14 or 16
+	raidCard.Position = UDim2.new(0.5, 0, 0, if not fighting then 104 elseif alertLabel.Visible then 100 else 66)
+end
 
 type Chase = { beam: Beam, from: Attachment, to: Attachment }
 local chases: { [Player]: Chase } = {}
@@ -1651,11 +1743,22 @@ local function watchWorld()
 	elseif revenge then
 		alert = revenge
 	end
+	if FightScreen.Fighting() then
+		-- one short line; the slim raid card already names the thief, and revenge can wait
+		if player:GetAttribute("CarryingFrom") ~= nil then
+			alert = "You carry a stolen crop! Run home!"
+		elseif thiefName and raid.on ~= true then
+			alert = string.format("Thief! %s has your crop!", thiefName)
+		else
+			alert = ""
+		end
+	end
 	if alert ~= lastAlert then
 		lastAlert = alert
 		alertLabel.Text = alert
 		alertLabel.Visible = alert ~= ""
 	end
+	placeTop()
 end
 
 local function buildAlert()
@@ -1762,6 +1865,11 @@ function M.Init(c: any)
 	buildChoice()
 	buildFighterChoice()
 	buildRaid()
+	FightScreen.OnChange(function()
+		showStrike()
+		refreshRaid()
+		watchWorld()
+	end)
 	listen("Leaders", function(payload: any)
 		if type(payload) == "table" then
 			tops = payload

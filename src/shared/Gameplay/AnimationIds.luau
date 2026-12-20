@@ -16,7 +16,7 @@ local Ids: { [string]: string } = {
 	Walk = "",
 	Run = "",
 	Jump = "",
-	Fall = "",
+	Fall = "rbxassetid://507767968", -- Roblox's own: our clip fell over backwards after every jump (D-101)
 	Climb = "",
 	Swim = "",
 	SwimIdle = "",
@@ -35,6 +35,13 @@ local Ids: { [string]: string } = {
 	Dodge = "",
 	Slide = "",
 	Ultimate = "",
+	-- fight feel (D-100): made 2026-12-19 and published to the game owner's account, so they play
+	-- in live servers too
+	Uppercut = "rbxassetid://129251520016214",
+	Downslam = "rbxassetid://84089532975245",
+	HitLeft = "rbxassetid://85723960056688",
+	HitBody = "rbxassetid://101084259358330",
+	FightIdle = "rbxassetid://108783135851340",
 }
 
 return Ids

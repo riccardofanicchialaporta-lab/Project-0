@@ -17,6 +17,8 @@
 --   Block, Pet move, Moon:  in a fight, in the test yard or in the Wilds
 --   Breakout:               only while knocked down
 --   The bars show in a fight and in the yard only.
+-- While they show, the player attribute "InFight" is true on this device: the farm HUD, cards and
+-- popups stay away (FightScreen).
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -34,6 +36,12 @@ local C: any = Config.Combat or {}
 local M: any = Config.Movement or {}
 
 local Combat = {}
+
+local TARGET_SECONDS = 6 -- the enemy's bar stays this long after the last hit between us
+local COMBO_SECONDS = 3
+local MET_SECONDS = 10 -- a hit between us in the last seconds: the server lets us fight
+local LEAVE_SECONDS = 1.5 -- the fight screen counts as over this long after the bars go
+local TIERS = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Mythic = 6 }
 
 type Rect = { x1: number, x2: number, z1: number, z2: number }
 
@@ -64,7 +72,14 @@ local state = {
 	comboStep = 0,
 }
 
-local view: Hud.View = {
+-- The last enemy, my combo, and who flies after my uppercut (from the CombatFx messages).
+local enemy: { who: Instance, model: Model?, at: number }? = nil
+local risen: { model: Model, untilTime: number }? = nil
+local met: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any -- forgetting one is harmless
+local barsGoneAt = 0 -- os.clock when the bars went; 0: they show, or it is all over
+
+-- (any: the HUD's View type has more optional fields than are set here)
+local view: any = {
 	show = false,
 	strike = false,
 	thiefNear = false,
@@ -83,6 +98,9 @@ local view: Hud.View = {
 	blocking = false,
 	downed = false,
 	breakoutReady = true,
+	target = nil, -- { name, health, maxHealth, pet?, model? }
+	combo = nil, -- { hits, damage, at }
+	bloomOpen = false,
 }
 
 -- The movement system's own cooldowns (dodge, slide) for the fight bar; 0 if it is missing.
@@ -102,6 +120,19 @@ local function moveWait(kind: string): number
 		end
 	end
 	return 0
+end
+
+-- The fighting stance and other clips; nil if the module is missing.
+local animsModule: any = nil
+local function anims(): any
+	if animsModule == nil then
+		local module = script.Parent.Parent:FindFirstChild("CharacterAnims")
+		local ok, m = pcall(function()
+			return if module then require(module) :: any else nil
+		end)
+		animsModule = if ok and m then m else false
+	end
+	return if animsModule then animsModule else nil
 end
 
 local function num(v: any, fallback: number): number
@@ -251,33 +282,90 @@ local function readDummies(nowClock: number)
 	dummies = list
 end
 
--- Who could be hit right now: other standing players and dummies close by (aim help only).
-local function targets(): { BasePart }
-	local out: { BasePart } = {}
+-- Everybody close by who can fight: other players, dummies and Guardians that are not mine.
+local function around(range: number): { Fx.Target }
+	local out: { Fx.Target } = {}
 	local mine = player.Character
 	local myRoot = mine and mine:FindFirstChild("HumanoidRootPart")
 	if not myRoot or not myRoot:IsA("BasePart") then
 		return out
 	end
 	local origin = myRoot.Position
+	local function consider(who: Instance, model: Model?)
+		local root: any = model and (model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart"))
+		if model and root and root:IsA("BasePart") and (root.Position - origin).Magnitude <= range then
+			table.insert(out, { who = who, model = model, root = root })
+		end
+	end
 	for _, other in ipairs(Players:GetPlayers()) do
-		if other ~= player and other:GetAttribute("Downed") ~= true then
-			local character = other.Character
-			local root = character and character:FindFirstChild("HumanoidRootPart")
-			if root and root:IsA("BasePart") and (root.Position - origin).Magnitude <= 14 then
-				table.insert(out, root)
-			end
+		if other ~= player then
+			consider(other, other.Character)
 		end
 	end
 	for _, dummy in ipairs(dummies) do
 		if dummy.Parent then
-			local root: any = dummy:FindFirstChild("HumanoidRootPart") or dummy.PrimaryPart or dummy:FindFirstChildWhichIsA("BasePart")
-			if root and root:IsA("BasePart") and (root.Position - origin).Magnitude <= 14 then
-				table.insert(out, root)
-			end
+			consider(dummy, dummy)
 		end
 	end
 	return out
+end
+
+-- Who could be hit right now, standing (aim help and lunge only).
+local function targets(): { BasePart }
+	local out: { BasePart } = {}
+	for _, t in ipairs(around(16)) do
+		if t.who:GetAttribute("Downed") ~= true then
+			table.insert(out, t.root)
+		end
+	end
+	return out
+end
+
+-- Will the server let me hit them? A careful guess, only for showing my own hit at once
+-- (the rules are in the server's canHit). When unsure: no, and the hit shows when the server says.
+local function mayHit(t: Fx.Target): boolean
+	if os.clock() - (met[t.model] or -math.huge) < MET_SECONDS then
+		return true
+	end
+	local myZone = player:GetAttribute("CombatZone")
+	if CollectionService:HasTag(t.model, "CombatGuardian") then
+		return false -- only a thief may fight it: wait for the first real hit
+	elseif not t.who:IsA("Player") then
+		return myZone == "yard" -- the dummies' place
+	end
+	local zone = t.who:GetAttribute("CombatZone")
+	if myZone == "yard" or zone == "yard" then
+		return myZone == zone
+	end
+	return myZone == "wilds" and zone == "wilds"
+end
+
+local function predictable(): { Fx.Target }
+	local out: { Fx.Target } = {}
+	for _, t in ipairs(around(22)) do
+		if mayHit(t) then
+			table.insert(out, t)
+		end
+	end
+	return out
+end
+
+-- Somebody my uppercut sent up, close enough to be hit once more in the air.
+local function risenTarget(): BasePart?
+	local r = risen
+	if not r then
+		return nil
+	end
+	if os.clock() > r.untilTime or not r.model.Parent then
+		risen = nil
+		return nil
+	end
+	for _, t in ipairs(around(22)) do
+		if t.model == r.model then
+			return t.root
+		end
+	end
+	return nil
 end
 
 ----------------------------------------------------------------------------------------------
@@ -316,6 +404,135 @@ local function strikeGap(): number
 	local classes: any = C.classes
 	local class = classes and classes[state.class]
 	return num(class and class.interval, 0.25)
+end
+
+-- "InFight" (this device only): on with the bars, off a moment after them.
+local function updateInFight(bars: boolean, nowClock: number)
+	local on = player:GetAttribute("InFight") == true
+	if bars then
+		barsGoneAt = 0
+		if not on then
+			player:SetAttribute("InFight", true)
+		end
+	elseif on then
+		if barsGoneAt == 0 then
+			barsGoneAt = nowClock
+		elseif nowClock - barsGoneAt >= LEAVE_SECONDS then
+			barsGoneAt = 0
+			player:SetAttribute("InFight", false)
+		end
+	end
+end
+
+local function nameOf(who: any): string
+	if typeof(who) ~= "Instance" then
+		return ""
+	end
+	if who:IsA("Player") then
+		return who.DisplayName
+	end
+	local kind = who:GetAttribute("DummyKind")
+	local list = C.dummies and C.dummies.list
+	if kind and type(list) == "table" then
+		for _, def in ipairs(list) do
+			if def.id == kind then
+				return def.name
+			end
+		end
+	end
+	local pet = who:GetAttribute("BattlePet")
+	local def = if type(pet) == "string" and C.pets then C.pets[pet] else nil
+	return if def then def.name else who.Name
+end
+
+-- Signs in the world that would cover the fight: the names over your own pets, and the board over
+-- the dummy whose bar is already at the top or that is right in front of the camera. Your farm pets
+-- stay out of fights (D-085), so they are not shown either. Switched off on this device only, and back after.
+local SIGN_NEAR = 13 -- studs
+local quiet: { [BillboardGui]: boolean } = {}
+local hidden: { [BasePart]: boolean } = {}
+local function quietSigns()
+	local want: { [BillboardGui]: boolean } = {}
+	if player:GetAttribute("InFight") == true then
+		local character = player.Character
+		for _, holder in ipairs({ character and character:FindFirstChild("NightgardenPets"), workspace:FindFirstChild("CombatPets") } :: { any }) do
+			if typeof(holder) == "Instance" then
+				for _, x in ipairs(holder:GetDescendants()) do
+					if x:IsA("BillboardGui") then
+						local text = x:FindFirstChildOfClass("TextLabel")
+						-- a guarding pet's sign tells its health or that it is on guard: that one stays
+						if text and not string.find(text.Text, "[%d%(\n]") then
+							want[x] = true
+						end
+					end
+				end
+			end
+		end
+		local farmPets = character and character:FindFirstChild("NightgardenPets")
+		if farmPets then
+			for _, x in ipairs(farmPets:GetDescendants()) do
+				if x:IsA("BasePart") then
+					hidden[x] = true
+					x.LocalTransparencyModifier = 1
+				end
+			end
+		end
+		local camera = workspace.CurrentCamera
+		for _, model in ipairs(CollectionService:GetTagged("CombatDummy")) do
+			local root = model:FindFirstChild("Root")
+			local board = root and root:FindFirstChild("Label")
+			if root and root:IsA("BasePart") and board and board:IsA("BillboardGui") then
+				local near = camera ~= nil and (camera.CFrame.Position - root.Position).Magnitude < SIGN_NEAR
+				if near or (enemy ~= nil and enemy.model == model) then
+					want[board] = true
+				end
+			end
+		end
+	end
+	if player:GetAttribute("InFight") ~= true and next(hidden) then
+		for part in pairs(hidden) do
+			part.LocalTransparencyModifier = 0
+		end
+		table.clear(hidden)
+	end
+	for sign in pairs(quiet) do
+		if not want[sign] then
+			sign.Enabled = true
+			quiet[sign] = nil
+		end
+	end
+	for sign in pairs(want) do
+		if not quiet[sign] then
+			quiet[sign] = true
+			sign.Enabled = false
+		end
+	end
+end
+
+-- The enemy's bar and the combo counter, kept in step with what is known now.
+local function updateEnemy(nowClock: number)
+	local e = enemy
+	if e and (nowClock - e.at > TARGET_SECONDS or not e.who.Parent) then
+		enemy = nil
+		e = nil
+	end
+	if not e then
+		view.target = nil
+	else
+		local shown: any = view.target
+		if not shown or shown.model ~= e.model then
+			shown = { name = nameOf(e.who), health = 1, maxHealth = 1, pet = nil, model = e.model }
+			view.target = shown
+		end
+		local pet = e.who:GetAttribute("BattlePet")
+		shown.pet = if type(pet) == "string" and pet ~= "" then pet else nil
+		shown.maxHealth = math.max(1, num(e.who:GetAttribute("MaxHealth"), shown.maxHealth))
+		shown.health = math.clamp(num(e.who:GetAttribute("Health"), shown.health), 0, shown.maxHealth)
+	end
+	local combo: any = view.combo
+	if combo and nowClock - combo.at > COMBO_SECONDS then
+		view.combo = nil
+	end
 end
 
 ----------------------------------------------------------------------------------------------
@@ -386,7 +603,14 @@ local function refresh()
 	view.blocking = state.blocking or player:GetAttribute("Blocking") == true or Input.IsBlocking()
 	view.downed = downed
 	view.breakoutReady = now >= state.breakoutReadyAt
+	updateEnemy(nowClock)
+	updateInFight(hudOn, nowClock)
+	quietSigns()
 	Hud.Render(view)
+	local A = anims()
+	if A and A.Stance then
+		A.Stance(fighting and not downed and not view.blocking)
+	end
 
 	-- First-time lessons (TUTORIAL.md "Stealing, defending and fighting"); once per session.
 	local guide = tutorialActive
@@ -456,8 +680,71 @@ local function onFxEvent(name: string)
 		Hud.Lesson("block")
 	elseif name == "blocked" then
 		Hud.Lesson("slam")
+	elseif name == "missed" then
+		Input.Missed()
+	elseif name == "broken" then
+		Input.Broken()
 	elseif name == "downed" then
 		Hud.Lesson("breakout", true)
+	end
+end
+
+local function onBloomWindow(on: boolean)
+	view.bloomOpen = on
+	if (Hud :: any).BloomCue then
+		(Hud :: any).BloomCue(on)
+	end
+end
+
+-- What the HUD needs from a CombatFx message: the enemy, my combo, a Full Bloom, a K.O.
+local function onFxForHud(fx: any)
+	if type(fx) ~= "table" then
+		return
+	end
+	local kind = fx.kind
+	if kind ~= "hit" and kind ~= "block" and kind ~= "perfect" and kind ~= "guardBreak" and kind ~= "wall" and kind ~= "knockdown" then
+		return
+	end
+	local mine = fx.attacker == player
+	local onMe = fx.target == player
+	if not mine and not onMe then
+		return
+	end
+	local H = Hud :: any
+	local now = os.clock()
+	local other: any = if mine then fx.target else fx.attacker
+	if typeof(other) == "Instance" and other ~= player then
+		local model: Model? = if other:IsA("Player") then other.Character elseif other:IsA("Model") then other else nil
+		enemy = { who = other, model = model, at = now }
+		if model then
+			met[model] = now
+		end
+		updateEnemy(now)
+		local shown: any = view.target
+		if shown and mine and type(fx.health) == "number" then
+			-- the message is newer than the attributes on their way
+			shown.maxHealth = math.max(1, num(fx.maxHealth, shown.maxHealth))
+			shown.health = math.clamp(num(fx.health, shown.health), 0, shown.maxHealth)
+		end
+		if mine and model and kind == "hit" and type(fx.launch) == "table" then
+			local launch = fx.launch
+			if launch.kind == "up" then
+				local meteor: any = C.meteor or {}
+				risen = { model = model, untilTime = now + num(launch.seconds, 0.8) + num(meteor.graceSeconds, 0.2) }
+			else
+				risen = nil -- once per rise
+			end
+		end
+	end
+	if mine and (kind == "hit" or kind == "wall") and type(fx.combo) == "number" then
+		view.combo = { hits = num(fx.combo, 1), damage = num(fx.total, 0), at = now }
+	end
+	Hud.Render(view) -- at once: the counter punches with the hit
+	if mine and kind == "hit" and fx.bloom == true and H.BloomHit then
+		H.BloomHit()
+	end
+	if kind == "knockdown" and fx.move == "defeat" and H.KO then
+		H.KO(mine, nameOf(other))
 	end
 end
 
@@ -498,15 +785,48 @@ local function begin(ctx: any, combat: RemoteEvent, fxRemote: Instance?, stateRe
 			local def = petMoves[id] or ultimates[id]
 			return if def and type(def.name) == "string" then def.name else nil
 		end,
+		petTier = function(id: string): number?
+			local pet = pets[id]
+			return if pet then (TIERS :: any)[pet.rarity] else nil
+		end,
+		targets = predictable,
+		class = function(): string
+			return state.class
+		end,
+		OnBloomWindow = onBloomWindow,
 	})
-	if type(C.slam) == "table" then
-		Fx.Timing.slam = num(C.slam.windup, Fx.Timing.slam)
+	-- How long each move takes, the same numbers as the server's startAttack.
+	local function part(name: string, key: string, fallback: number): number
+		local def: any = C[name]
+		return num(type(def) == "table" and def[key] or nil, fallback)
 	end
-	if type(C.dashStrike) == "table" then
-		Fx.Timing.dash = num(C.dashStrike.windup, Fx.Timing.dash)
+	local function windup(move: string, comboStep: number, bloom: boolean): number
+		local seconds: number
+		if move == "slam" then
+			seconds = part("slam", "windup", 0.45)
+		elseif move == "dash" then
+			seconds = part("dashStrike", "windup", 0.2)
+		elseif move == "downslam" then
+			seconds = part("downslam", "windup", 0.3)
+		elseif move == "meteor" then
+			seconds = part("meteor", "windup", 0.15)
+		elseif move == "strike" and comboStep == 1 then
+			seconds = num(C.firstHitWindup, 0.2)
+		else
+			seconds = strikeGap()
+		end
+		return if bloom then math.min(seconds, part("bloom", "windup", 0.15)) else seconds
+	end
+	local function recovery(move: string, missed: boolean): number
+		local name = if move == "dash" then "dashStrike" else move
+		if missed then
+			return part(name, "missRecovery", num(C.missRecovery, 0.4))
+		end
+		return part(name, "recovery", num(C.finisherRecovery, 0.45))
 	end
 	Fx.Timing.strike = num(C.firstHitWindup, Fx.Timing.strike)
-	Fx.Timing.finisher = Fx.Timing.strike
+	Fx.Timing.slam = windup("slam", 1, false)
+	Fx.Timing.dash = windup("dash", 1, false)
 
 	local buttons = Hud.Init({
 		preferredInput = function(): string
@@ -521,7 +841,18 @@ local function begin(ctx: any, combat: RemoteEvent, fxRemote: Instance?, stateRe
 		combat = combat,
 		legacyStrike = nil,
 		strikeGap = strikeGap,
-		finisherWait = num(C.finisherRecovery, 0.45),
+		windup = windup,
+		recovery = recovery,
+		buffer = if type(C.rate) == "table" then num(C.rate.bufferSeconds, 0.3) else 0.3,
+		bloomFrom = part("bloom", "from", 0.42),
+		bloomTo = part("bloom", "to", 0.62),
+		lungeStuds = part("lunge", "studs", 5),
+		lungeStop = part("lunge", "stopAt", 4),
+		reach = function(): number
+			local class = C.classes and C.classes[state.class]
+			return num(class and class.reach, 8)
+		end,
+		risen = risenTarget,
 		comboReset = num(C.comboResetSeconds, 0.9),
 		aimDegrees = if type(C.hit) == "table" then num(C.hit.aimHelpDegrees, 35) else 35,
 		buttons = buttons,
@@ -565,6 +896,10 @@ local function begin(ctx: any, combat: RemoteEvent, fxRemote: Instance?, stateRe
 			if not ok then
 				warn("[Combat] effect failed: " .. tostring(err))
 			end
+			local okHud, errHud = pcall(onFxForHud, fx)
+			if not okHud then
+				warn("[Combat] fight HUD failed: " .. tostring(errHud))
+			end
 		end)
 	else
 		warn("[Combat] this server has no CombatFx remote: hits will show no effects")
@@ -594,6 +929,7 @@ local function begin(ctx: any, combat: RemoteEvent, fxRemote: Instance?, stateRe
 		Fx.Reset()
 		Input.Reset()
 		recentUntil = 0
+		risen = nil
 		refreshSafely()
 	end)
 

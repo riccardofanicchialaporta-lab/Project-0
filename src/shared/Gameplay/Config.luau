@@ -695,14 +695,19 @@ Config.Steal = {
 -- elsewhere. Combat sets it on the server every step (Combat.wantedSpeed).
 -- Rules: shared/Gameplay/Abilities/MoveRules. Server checks: server/Gameplay/Movement.
 Config.Movement = {
-	walkSpeed = 16, -- outside safe zones (Roblox's normal speed)
+	walkSpeed = 24, -- outside safe zones (was 16 until D-101)
 	safeWalkSpeed = 32, -- inside safe zones (the hub, the market)
+	-- Running (D-101): W twice, left stick press, or a fully pushed phone stick. Not with a stolen crop.
+	sprintSpeed = 36,
+	safeSprintSpeed = 44,
+	sprintTapSeconds = 0.3, -- two taps on W this close together start it
+	touchSprintSeconds = 0.6, -- phone: the stick fully pushed this long
 	-- Character Controller Library abilities the game does not use (kept off on every spawn)
 	disabledAbilities = { "Sprinting", "Crouching" },
 	doubleJump = { height = 8, perAir = 1, minGap = 0.3 }, -- once per time in the air
-	-- Dodge: a burst in any direction. In the air it is the air dash / side jump (once per air time).
+	-- Dodge (the player sees "Dash"): a burst in any direction. Sideways and back it is a small flip, hopUp high. In the air it is the air dash / side jump (once per air time).
 	-- cooldown: Combat may set a player's own (attribute "DodgeCooldown"); carrying a crop: at least carryCooldown.
-	dodge = { speed = 80, seconds = 0.2, cooldown = 2.5, carryCooldown = 4, perAir = 1, invulnerableSeconds = 0.15 },
+	dodge = { speed = 80, seconds = 0.2, hopUp = 30, cooldown = 2.5, carryCooldown = 4, perAir = 1, invulnerableSeconds = 0.15 },
 	-- Slide: only while running on the ground; starts fast and eases off.
 	slide = { startSpeed = 72, endSpeed = 40, seconds = 0.7, cooldown = 2, minSpeedRatio = 0.8 },
 	-- Dash-jump: press Jump during a ground dodge or a slide for a long forward leap.
@@ -815,10 +820,26 @@ Config.Combat = {
 
 	firstHitWindup = 0.2, -- the first hit lands this long after pressing
 	fourthDamage = 12,
-	fourthKnockback = 14, -- studs
+	fourthKnockback = 18, -- studs the fourth hit (the finisher) sends the target back
+	fourthUp = 45, -- ... and its upward speed (about 5 studs high)
 	petHitDamage = 3, -- the Battle Pet's light hit on each fourth hit
 	spiritStrikeDamage = 4, -- during Moonbond, after each fourth hit
 	slam = { damage = 12, windup = 0.45, recovery = 0.3, missRecovery = 0.6 },
+	-- The other endings of the combo (D-100). up / rise: how the body flies; recovery: the attacker waits.
+	-- uppercut: the fourth hit with Jump held (action "strikeUp"). maxHeight keeps the rise under what
+	-- the movement check allows; airMaxHeight is for a target that was already in the air.
+	uppercut = { damage = 10, rise = 14, downSeconds = 1.1, recovery = 0.2, maxHeight = 20, airMaxHeight = 14 },
+	-- meteor: a strike in the air at somebody your own uppercut sent up. Once per rise.
+	meteor = { damage = 8, windup = 0.15, recovery = 0.3, fallSpeed = 90, graceSeconds = 0.2 },
+	-- downslam: the fourth hit while in the air. Breaks a block like a Slam.
+	downslam = { damage = 12, windup = 0.3, recovery = 0.3, missRecovery = 0.6, bounceUp = 14 },
+	-- Full Bloom: the fourth press arrives this long after the third press. Its wind-up is shorter, so
+	-- that a good press lands while the third hit still holds the target.
+	bloom = { from = 0.42, to = 0.62, damage = 3, knockback = 1.4, bond = 0.1, windup = 0.15 },
+	-- wall: a launched body meets a wall. bodyStuds: its middle stops this far from the wall.
+	wall = { damage = 4, helplessSeconds = 0.4, bodyStuds = 1.2, rebound = 3 },
+	-- lunge: the attacker's device carries them toward the target (the server only allows it).
+	lunge = { studs = 5, stopAt = 4 },
 	dashStrike = { damage = 10, windup = 0.2, recovery = 0.45, missRecovery = 0.5, forwardDot = 0.3 },
 	comboResetSeconds = 0.9, -- a longer pause starts the combo again at the first hit
 	finisherRecovery = 0.45, -- the attacker cannot act this long after a fourth hit
@@ -859,7 +880,9 @@ Config.Combat = {
 		pullSpeed = 14, -- Reach class, third hit
 		pushStuds = 3,
 	},
-	knockback = { speedPerStud = 4, upSpeed = 25 }, -- 14 studs: 56 flat + 25 up (Stage 9D used 40 + 25 for about 10)
+	-- speedPerStud, upSpeed: pushes without a launch (Ram, Lash, Ash Step). A launch flies airShare of its
+	-- studs and skids the rest in about skidSeconds.
+	knockback = { speedPerStud = 4, upSpeed = 25, airShare = 0.85, skidSeconds = 0.3 },
 
 	petMoveCooldown = 15,
 	moonbond = { seconds = 8, damageTakenRatio = 0.85, emptyAfterSeconds = 30, petRestSeconds = 10 },
@@ -972,11 +995,14 @@ Config.Combat = {
 		restSeconds = 4, -- back to full health this long after the last hit
 		downSeconds = 2, -- lying down at zero health
 		thinkSeconds = 0.2,
+		hintSeconds = 4, -- a dummy with several hints shows each one this long
+		bounceStuds = 1.2, -- the small bounce where a launched dummy lands
+		rootLies = true, -- a fallen dummy's Root lies down (so it also works without any animation)
 		list = {
-			{ id = "Stand", name = "Straw Dummy", hint = "Hit me: 4 hits" },
+			{ id = "Stand", name = "Straw Dummy", hint = "Hit me: 4 hits", hints = { "Hit me 4 times: I fly!", "Hit 4 with Jump held: UP!", "I am up? Jump and hit!", "Hit 4 in the air: CRASH!", "Wait for the glint, then hit!" } },
 			{ id = "Block", name = "Blocking Dummy", hint = "I block. Jump and hit!" },
 			{ id = "Swing", name = "Swinging Dummy", hint = "I swing slowly" },
-		},
+		} :: { { id: string, name: string, hint: string, hints: { string }? } },
 		swing = { everySeconds = 3, windup = 0.9, strikeDamage = 6, slamDamage = 10, reach = 9, pattern = { "strike", "slam" } },
 	},
 }

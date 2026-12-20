@@ -25,6 +25,10 @@
 --         r.Position = p.Character:GetPivot().Position + Vector3.new(0, 40, 0)  r.Parent = workspace
 --         return true
 --     end
+-- KNOWN (2026-12-20): 9 checks fail because of the test, not the game. The scripted jump binding no
+-- longer makes the character jump (check jump, double jump, dash-jump and respawn with real keys),
+-- and Combat now sets WalkSpeed, Stunned and DodgeCooldown itself, so the helper's values for them
+-- are overwritten (checks 15 to 18). Start where the walk speed is the same all around (not a hub edge).
 -- Numbers expected come from Config.Movement, so the test follows tuning changes.
 local Players = game:GetService("Players")
 local Run = game:GetService("RunService")

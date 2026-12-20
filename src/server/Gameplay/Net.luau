@@ -44,6 +44,12 @@ Net.Leaders = remote("Leaders") -- (Social.Tops()) on join and after every leade
 --   "guardBreak" | "knockdown" | "getup" | "petMove" | "moonbond" | "ultimate" | "miss", attacker: Instance?
 --   (a Player or a dummy Model), target: Instance?, damage: number?, position: Vector3?, finisher: boolean?,
 --   move: string?, direction: Vector3?, duration: number? }
+-- D-100: "windup" and "hit" also carry bloom: boolean? (Full Bloom). "hit": combo (hits in this chain),
+--   total (damage in this chain), health and maxHealth of the target after the hit, launch: { dir: Vector3,
+--   studs (along the ground; a wall shortens it), up (upward speed; below 0: driven down), kind = "back" | "up" |
+--   "down", rise (studs, "up" only), seconds (in the air), wallAt: number? (seconds until the wall) }?
+--   "wall": target, attacker, position, normal: Vector3, damage (0 when already knocked out), and
+--   combo, total, health, maxHealth. Moves of the endings: "finisher" | "uppercut" | "downslam" | "meteor".
 Net.CombatFx = remote("CombatFx")
 -- CombatState (s) to the player only, on change, at most 10 a second: { health, maxHealth, inCombat,
 --   blocking, downUntil, immuneUntil, petMoveReadyAt, breakoutReadyAt, bond (0 to 1), moonbondUntil,
@@ -72,7 +78,7 @@ Net.RoleAnswer = remote("RoleAnswer") -- (id: string, accept: boolean)
 Net.Ward = remote("Ward") -- () raise the Ward of my farm (or the farm I manage)
 Net.Travel = remote("Travel") -- (where: "farm" | "spawn" | "market") the teleport buttons
 Net.Strike = remote("Strike") -- () the same as Combat("strike"): kept from Stage 9D
--- (action: "strike" | "blockStart" | "blockEnd" | "petMove" | "moonbond" | "breakout", aim: Vector3?)
+-- (action: "strike" | "strikeUp" (Strike with Jump held) | "blockStart" | "blockEnd" | "petMove" | "moonbond" | "breakout", aim: Vector3?)
 -- Only a button press and the direction the player faces. The server decides everything else.
 Net.Combat = remote("Combat")
 

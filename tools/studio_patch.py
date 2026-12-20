@@ -10,6 +10,7 @@ Usage:
   python3 tools/studio_patch.py                 # changes since HEAD (uncommitted work)
   python3 tools/studio_patch.py --base abc123   # changes since another commit
   python3 tools/studio_patch.py --max 30000     # split output into parts of ~30 KB
+  python3 tools/studio_patch.py --only src/server,src/shared   # just these paths
 Output goes to stdout; with --max, parts are separated by a line "-- ==== PART ====".
 Run each part in Studio (Edit mode) with execute_luau. Then check hashes:
   python3 tools/sync_gameplay_to_studio.py --checksums
@@ -52,9 +53,13 @@ def git(*a):
 base = arg("--base", "HEAD")
 changed = [l for l in git("diff", "--name-only", base, "--", "src").splitlines() if l.endswith(".luau")]
 changed += [l for l in git("ls-files", "--others", "--exclude-standard", "src").splitlines() if l.endswith(".luau")]
+only = arg("--only")
+if only:
+    changed = [c for c in changed if c.startswith(tuple(only.split(",")))]
 HEADER = ['local log = {}',
           'local function folder(root, names) local p = root for _, n in ipairs(names) do local f = p:FindFirstChild(n) if not f then f = Instance.new("Folder") f.Name = n f.Parent = p end p = f end return p end',
           'local function patch(s, pairs) local src = s.Source for i, p in ipairs(pairs) do local a, b = string.find(src, p[1], 1, true) assert(a, s.Name .. " hunk " .. i .. " not found: Studio differs from the base commit") assert(not string.find(src, p[1], b + 1, true), s.Name .. " hunk " .. i .. " not unique") src = string.sub(src, 1, a - 1) .. p[2] .. string.sub(src, b + 1) end s.Source = src table.insert(log, s.Name) end',
+          'local function swap(s, len, hash, src) local x = 0 for i = 1, #s.Source do x = (x * 31 + string.byte(s.Source, i)) % 2147483647 end assert(#s.Source == len and x == hash, s.Name .. ": Studio differs from the base commit") s.Source = src table.insert(log, s.Name .. " (whole)") end',
           'local function put(parent, cls, name, src) local old = parent:FindFirstChild(name) if old then old:Destroy() end local s = Instance.new(cls) s.Name = name s.Source = src s.Parent = parent table.insert(log, name .. " (new)") end']
 blocks = []
 for f in sorted(set(changed)):
@@ -86,6 +91,13 @@ for f in sorted(set(changed)):
         t = t.replace(o, n)
         hunks.append((o, n))
     assert t == new, f
+    if sum(len(o) + len(n) for o, n in hunks) > len(new):
+        # mostly rewritten: the whole new text is shorter. Still refused if Studio differs.
+        h = 0
+        for c in old.encode():
+            h = (h * 31 + c) % 2147483647
+        blocks.append(f'swap({parent}:FindFirstChild("{inst}"), {len(old.encode())}, {h}, {long_string(new)})')
+        continue
     blocks.append(f'patch({parent}:FindFirstChild("{inst}"), {{' + ",".join("{" + long_string(o) + "," + long_string(n) + "}" for o, n in hunks) + "})")
 
 limit = int(arg("--max", "0") or 0)

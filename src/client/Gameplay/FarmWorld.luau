@@ -330,6 +330,9 @@ end
 
 local baseClock = Lighting.ClockTime
 local baseBrightness = Lighting.Brightness
+local baseAmbient, baseOutdoor = Lighting.Ambient, Lighting.OutdoorAmbient
+-- a moonlit night: blue, but bright enough to farm and to see a punch coming (D-101)
+local NIGHT = { ClockTime = 0.5, Brightness = 1.8, Ambient = Color3.fromRGB(92, 98, 140), OutdoorAmbient = Color3.fromRGB(112, 120, 172) }
 local colorFx = Instance.new("ColorCorrectionEffect")
 colorFx.Name = "NightgardenWeather"
 colorFx.Parent = Lighting
@@ -338,7 +341,7 @@ local function applyLook()
 	local night = workspace:GetAttribute("NG_Night") == true
 	local w = weatherDef(workspace:GetAttribute("NG_Weather"))
 	local info = TweenInfo.new(3)
-	TweenService:Create(Lighting, info, { ClockTime = night and 0.5 or baseClock, Brightness = night and 1 or baseBrightness }):Play()
+	TweenService:Create(Lighting, info, if night then NIGHT else { ClockTime = baseClock, Brightness = baseBrightness, Ambient = baseAmbient, OutdoorAmbient = baseOutdoor }):Play()
 	local tint = Color3.new(1, 1, 1)
 	if w and w.id == "Storm" then
 		tint = Color3.fromRGB(170, 180, 210)

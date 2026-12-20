@@ -35,6 +35,7 @@ set("pet", "none")
 set("class", "Balanced")
 set("bond", 0)
 set("health", C.maxHealth)
+set("wallHits", false) -- D-100: a launch into the yard wall adds a hit (tested in stage20)
 act("blockEnd")
 p.Character:PivotTo(CFrame.new(info.door))
 do
@@ -524,6 +525,7 @@ do
 	end
 end
 -- leave things tidy
+set("wallHits", true)
 set("pet", "none")
 set("bond", 0)
 set("health", C.maxHealth)

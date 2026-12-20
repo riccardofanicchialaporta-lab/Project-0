@@ -1,191 +1,147 @@
 --!strict
--- Stage 13 combat effects on the player's device (COMBAT_DESIGN.md sections 4, 5.5 and 7).
+-- Combat effects on the player's device (COMBAT_DESIGN.md sections 4, 5.5 and 7; D-100).
 -- Looks and sounds only: the server decides every hit and tells us with the CombatFx remote.
 --   * your own wind-up shows at once (Fx.LocalWindup), before the server answers;
---   * every hit: a tiny pause (animations only, never input), a sound, a flash, a number;
---   * finishers get more of each; the camera shake is small and can be switched off;
+--   * your own hit shows at once too: when the wind-up ends FxPredict does the server's reach and
+--     cone test here, and the impact plays. The server's answer then only adds the number and
+--     the launch. Never guessed: damage, launches, K.O.;
+--   * every hit has layers that grow from strike 1 to the endings to Full Bloom and the K.O.;
 --   * every attack by someone else shows its wind-up, with a screen-edge warning when the
 --     attacker is off-screen.
--- PLACEHOLDER ART: glows, arcs and rings carry the right TIMING (0.2 s hit, 0.45 s Slam,
--- 0.7 s ultimate). Our own first animations (D-098) play through CharacterAnims; final
--- animations come in the art stage and must keep this timing.
--- Nothing here grows without limit: every effect comes from a small fixed pool, and the
--- per-frame step only runs while an arc or a shake is on screen.
+-- This file decides WHAT is shown and when. The pieces are made by:
+--   FxShapes (star, ring, crack, moon, sparks, numbers)   FxDebris (splinters, petals, rocks)
+--   FxBody (limb trails, glow, afterimages)               FxFrames (impact frames)
+--   CombatCamera (kick, shake, push-in)                   CharacterAnims (clips, the hit pause)
+-- Everything comes from fixed pools, and nothing runs per frame between fights.
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Assets = require(script.Parent:WaitForChild("FxAssets")) :: any
+local Body = require(script.Parent:WaitForChild("FxBody")) :: any
+local Cam = require(script.Parent:WaitForChild("CombatCamera")) :: any
+local Debris = require(script.Parent:WaitForChild("FxDebris")) :: any
+local Dummies = require(script.Parent:WaitForChild("FxDummies")) :: any
+local Frames = require(script.Parent:WaitForChild("FxFrames")) :: any
+local Predict = require(script.Parent:WaitForChild("FxPredict")) :: any
+local Shapes = require(script.Parent:WaitForChild("FxShapes")) :: any
+local World = require(script.Parent:WaitForChild("FxWorld")) :: any
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gameplay"):WaitForChild("Config")) :: any
 
 local player = Players.LocalPlayer
+local C: any = Config.Combat or {}
 
 local Fx = {}
 
--- The player's own fighting animations (D-098); loaded lazily and optional.
+-- The fighting animations (D-098); loaded lazily and optional.
 local animsModule: any = nil
 local function anims(): any
 	if animsModule == nil then
 		local module = script.Parent.Parent:FindFirstChild("CharacterAnims")
 		local ok, loaded = pcall(function()
-			return if module then require(module) :: any else nil
+			return if module then (require :: any)(module) else nil
 		end)
 		animsModule = if ok and loaded then loaded else false
 	end
 	return if animsModule then animsModule else nil
 end
 
+export type Target = { who: Instance, model: Model, root: BasePart }
 export type Options = {
 	onWarn: ((position: Vector3, seconds: number) -> ())?, -- an attack is coming from off-screen
 	onFlash: ((color: Color3, strength: number) -> ())?, -- a short screen flash
-	onEvent: ((name: string) -> ())?, -- "gotHit" | "hitLanded" | "blocked" | "downed" | "involved"
+	-- "gotHit" | "hitLanded" | "blocked" | "downed" | "involved" | "missed" (my strike hit nothing)
+	-- | "broken" (my combo was stopped: I was hit, or met a Perfect Guard)
+	onEvent: ((name: string) -> ())?,
 	petColor: ((petId: string) -> Color3?)?, -- the Battle Pet's colour (Config.Combat.pets)
+	petTier: ((petId: string) -> number?)?, -- its rarity, 1 (Common) to 6 (Mythic): richer looks only
 	ultimateWindup: ((petId: string) -> number?)?, -- that pet's ultimate wind-up seconds
 	moveName: ((id: string) -> string?)?, -- "AshStep" -> "Ash Step"
+	targets: (() -> { Target })?, -- who could be hit by me right now (for the instant hits)
+	class: (() -> string)?, -- my fighting class
+	OnBloomWindow: ((on: boolean) -> ())?, -- the fourth press would be a Full Bloom now
 }
 
--- Wind-up seconds (COMBAT_DESIGN 4 and 5.3). Timing is gameplay: keep it in the art stage.
-Fx.Timing = { strike = 0.2, finisher = 0.2, slam = 0.45, dash = 0.15, ultimate = 0.7 }
+-- Wind-up seconds (COMBAT_DESIGN 4 and 5.3), used when nobody says how long it takes.
+Fx.Timing = { strike = 0.2, finisher = 0.25, slam = 0.45, dash = 0.2, ultimate = 0.7 }
 
 local MAX_DISTANCE = 160 -- studs from the camera; further effects are not drawn
+local WHITE = Color3.new(1, 1, 1)
 local MOON = Color3.fromRGB(215, 230, 255) -- no fighting pet: plain moonlight
 local STRAW = Color3.fromRGB(235, 205, 120) -- training dummies
 local HURT = Color3.fromRGB(255, 110, 110)
 local GOLD = Color3.fromRGB(255, 220, 110)
 local GUARD = Color3.fromRGB(150, 200, 255)
-local PET_COLORS: { [string]: Color3 } = {
-	gravelhound = Color3.fromRGB(165, 185, 215),
-	ashcrow = Color3.fromRGB(255, 140, 70),
-}
+local GLASS = Color3.fromRGB(190, 240, 255)
+local BROKEN = Color3.fromRGB(255, 190, 90)
+local UP = Vector3.yAxis
 
--- Sounds that ship with Roblox (the files are in the Studio install). Placeholders until the audio pass.
-local SOUNDS: { [string]: { id: string, speed: number, volume: number } } = {
-	swing = { id = "rbxasset://sounds/action_jump.mp3", speed = 1.7, volume = 0.35 },
-	charge = { id = "rbxasset://sounds/action_jump.mp3", speed = 0.8, volume = 0.5 },
-	hit = { id = "rbxasset://sounds/action_jump_land.mp3", speed = 1.35, volume = 0.7 },
-	finisher = { id = "rbxasset://sounds/impact_explosion_03.mp3", speed = 1.5, volume = 0.55 },
-	block = { id = "rbxasset://sounds/volume_slider.ogg", speed = 0.7, volume = 0.9 },
-	perfect = { id = "rbxasset://sounds/volume_slider.ogg", speed = 1.8, volume = 1 },
-	guardBreak = { id = "rbxasset://sounds/impact_explosion_03.mp3", speed = 2.2, volume = 0.5 },
-	knockdown = { id = "rbxasset://sounds/action_jump_land.mp3", speed = 0.7, volume = 0.8 },
-	getup = { id = "rbxasset://sounds/action_get_up.mp3", speed = 1, volume = 0.5 },
-	petMove = { id = "rbxasset://sounds/impact_water.mp3", speed = 1.6, volume = 0.5 },
-	moonbond = { id = "rbxasset://sounds/impact_water.mp3", speed = 0.6, volume = 0.7 },
-	ultimate = { id = "rbxasset://sounds/impact_explosion_03.mp3", speed = 0.7, volume = 0.8 },
-	warn = { id = "rbxasset://sounds/volume_slider.ogg", speed = 1.2, volume = 0.7 },
-}
-
-local LIMBS: { [string]: { string } } = {
-	rightHand = { "RightHand", "Right Arm" },
-	leftHand = { "LeftHand", "Left Arm" },
-	rightFoot = { "RightFoot", "Right Leg" },
-	leftFoot = { "LeftFoot", "Left Leg" },
-}
-local COMBO_LIMBS = { "rightHand", "leftHand", "rightFoot", "rightHand" }
-
-type Burst = { att: Attachment, emitter: ParticleEmitter }
-type NumberSlot = { att: Attachment, gui: BillboardGui, label: TextLabel, stamp: number }
-type RingSlot = { part: Part, stamp: number }
-type FlashSlot = { highlight: Highlight, stamp: number }
-type Blade = {
-	part: Part,
-	near: Attachment,
-	far: Attachment,
-	trail: Trail,
-	root: BasePart?,
-	startedAt: number,
-	seconds: number,
-	from: number,
-	to: number,
-	height: number,
-	reach: number,
-	vertical: boolean,
-	active: boolean,
-	stamp: number,
-}
-type SwingShape = { from: number, to: number, reach: number, length: number, height: number, seconds: number, vertical: boolean? }
+local BLOOM: any = C.bloom or { from = 0.42, to = 0.62 }
+local LIMB_OF_STEP = { "rightHand", "leftHand", "rightFoot" }
+local REACTIONS = { "HitLeft", "HitRight", "HitBody" }
+local ENDINGS: { [string]: boolean } = { finisher = true, uppercut = true, downslam = true }
+local HEAVY: { [string]: boolean } = { finisher = true, uppercut = true, downslam = true, slam = true, meteor = true }
+-- Seconds both bodies stand still (docs/FIGHT_FEEL_PLAN.md, feel targets).
+local STOP = { strike = 0.05, ending = 0.1, bloom = 0.16, perfect = 0.12, wall = 0.08, block = 0.03, ko = 0.25 }
 
 local options: Options = {}
-local shakeOn = true
-local folder: Folder? = nil
-local anchor: Part? = nil
-local bursts: { Burst } = {}
-local numbers: { NumberSlot } = {}
-local rings: { RingSlot } = {}
-local flashes: { FlashSlot } = {}
-local blades: { Blade } = {}
-local soundSlots: { [string]: { att: Attachment, sound: Sound } } = {}
-local burstIndex, numberIndex, ringIndex, flashIndex, bladeIndex = 1, 1, 1, 1, 1
-local otherSteps: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
-
-local loopConn: RBXScriptConnection? = nil
-local frozenUntil = 0
+local ready = false
+local interrupts = 0 -- goes up when my own attack is stopped; older wind-ups then show no impact
 local lastLocalWindup = -math.huge
-local shakeHum: Humanoid? = nil
-local shakeBase = Vector3.zero
-local shakeAmp = 0
-local shakeSeconds = 0.1
-local shakeUntil = 0
+local lastLocalImpact = -math.huge
+local launched: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any -- forgotten is fine
+
+-- Full Bloom cue (see startCue)
+local cueToken = 0
+local cueOpen = false
+local cueLanded = false
+local cueAt = 0 -- os.clock of the third press; 0: no cue running
 
 ----------------------------------------------------------------------------------------------
 -- Small helpers
 ----------------------------------------------------------------------------------------------
-local function modelOf(who: any): Model?
-	if typeof(who) ~= "Instance" then
-		return nil
-	end
-	if who:IsA("Player") then
-		return who.Character
-	elseif who:IsA("Model") then
-		return who
-	end
-	return nil
+local function petOf(who: any): string?
+	local pet = World.Attribute(who, "BattlePet")
+	return if type(pet) == "string" and pet ~= "" then pet else nil
 end
 
-local function rootOf(model: Model?): BasePart?
-	if not model then
-		return nil
-	end
-	local found: any = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart
-	if found and found:IsA("BasePart") then
-		return found
-	end
-	return nil
-end
-
-local function limbOf(model: Model, key: string): BasePart?
-	local names = LIMBS[key]
-	if names then
-		for _, name in ipairs(names) do
-			local part = model:FindFirstChild(name)
-			if part and part:IsA("BasePart") then
-				return part
-			end
-		end
-	end
-	return rootOf(model)
-end
-
--- The glow colour is the colour of the fighter's Battle Pet (player attribute "BattlePet").
+-- The glow colour is the colour of the fighter's Battle Pet.
 local function colorFor(who: any): Color3
-	if typeof(who) ~= "Instance" then
-		return MOON
+	local pet = petOf(who)
+	local lookup = options.petColor
+	local known = if pet and lookup then lookup(pet) else nil
+	if known then
+		return known
 	end
-	if who:IsA("Player") then
-		local pet = who:GetAttribute("BattlePet")
-		if type(pet) == "string" and pet ~= "" then
-			local lookup = options.petColor
-			local known = lookup and lookup(pet)
-			if known then
-				return known
-			end
-			local key = string.lower((string.gsub(pet, "[^%a]", "")))
-			return PET_COLORS[key] or MOON
-		end
-		return MOON
+	return if typeof(who) == "Instance" and not who:IsA("Player") then STRAW else MOON
+end
+
+-- A better pet makes the same hit look richer (COMBAT_DESIGN 5.2). Never longer, never wider.
+local function richness(who: any): number
+	local pet = petOf(who)
+	local lookup = options.petTier
+	local tier = if pet and lookup then lookup(pet) else nil
+	return if tier then 0.85 + 0.1 * math.clamp(tier, 1, 6) else 0.85
+end
+
+local function classOf(who: any): string
+	local lookup = options.class
+	if who == player and lookup then
+		return lookup()
 	end
-	return STRAW
+	local class = World.Attribute(who, "CombatClass")
+	return if type(class) == "string" then class else "Balanced"
 end
 
 local function isBad(v: Vector3): boolean
 	return v.X ~= v.X or v.Y ~= v.Y or v.Z ~= v.Z
+end
+
+local function vector(v: any): Vector3?
+	return if typeof(v) == "Vector3" and not isBad(v) and v.Magnitude < 1e5 then v else nil
+end
+
+local function number(v: any): number?
+	return if type(v) == "number" and v == v and math.abs(v) < 1e6 then v else nil
 end
 
 local function event(name: string)
@@ -195,623 +151,379 @@ local function event(name: string)
 	end
 end
 
-----------------------------------------------------------------------------------------------
--- The fixed pools (made the first time an effect is needed)
-----------------------------------------------------------------------------------------------
-local function ensureWorld(): (Folder, Part)
-	local f, a = folder, anchor
-	if f and a and f.Parent and a.Parent then
-		return f, a
-	end
-	local newFolder = Instance.new("Folder")
-	newFolder.Name = "CombatFxLocal"
-	local newAnchor = Instance.new("Part")
-	newAnchor.Name = "Anchor"
-	newAnchor.Anchored = true
-	newAnchor.CanCollide = false
-	newAnchor.CanQuery = false
-	newAnchor.CanTouch = false
-	newAnchor.Transparency = 1
-	newAnchor.Size = Vector3.one
-	newAnchor.CFrame = CFrame.new(0, 0, 0)
-	newAnchor.Parent = newFolder
-
-	bursts, numbers, rings, flashes, blades, soundSlots = {}, {}, {}, {}, {}, {}
-	burstIndex, numberIndex, ringIndex, flashIndex, bladeIndex = 1, 1, 1, 1, 1
-
-	for i = 1, 8 do
-		local att = Instance.new("Attachment")
-		att.Name = "Burst" .. i
-		att.Parent = newAnchor
-		local emitter = Instance.new("ParticleEmitter")
-		emitter.Rate = 0
-		emitter.Lifetime = NumberRange.new(0.2, 0.45)
-		emitter.Speed = NumberRange.new(7, 12)
-		emitter.SpreadAngle = Vector2.new(180, 180)
-		emitter.Size = NumberSequence.new(0.7, 0)
-		emitter.Transparency = NumberSequence.new(0, 1)
-		emitter.LightEmission = 1
-		emitter.Drag = 3
-		emitter.Parent = att
-		table.insert(bursts, { att = att, emitter = emitter })
-	end
-
-	for i = 1, 10 do
-		local att = Instance.new("Attachment")
-		att.Name = "Number" .. i
-		att.Parent = newAnchor
-		local gui = Instance.new("BillboardGui")
-		gui.Name = "Number" .. i
-		gui.Size = UDim2.fromOffset(220, 50)
-		gui.AlwaysOnTop = true
-		gui.LightInfluence = 0
-		gui.MaxDistance = MAX_DISTANCE
-		gui.Adornee = att
-		gui.Enabled = false
-		gui.Parent = newAnchor
-		local label = Instance.new("TextLabel")
-		label.Size = UDim2.fromScale(1, 1)
-		label.BackgroundTransparency = 1
-		label.Font = Enum.Font.GothamBlack
-		label.TextSize = 26
-		label.TextColor3 = Color3.new(1, 1, 1)
-		label.TextStrokeTransparency = 0.2
-		label.Text = ""
-		label.Parent = gui
-		table.insert(numbers, { att = att, gui = gui, label = label, stamp = 0 })
-	end
-
-	for i = 1, 6 do
-		local part = Instance.new("Part")
-		part.Name = "Ring" .. i
-		part.Shape = Enum.PartType.Cylinder
-		part.Material = Enum.Material.Neon
-		part.Anchored = true
-		part.CanCollide = false
-		part.CanQuery = false
-		part.CanTouch = false
-		part.CastShadow = false
-		part.Transparency = 1
-		part.Size = Vector3.new(0.15, 1, 1)
-		part.Parent = newFolder
-		table.insert(rings, { part = part, stamp = 0 })
-	end
-
-	for i = 1, 4 do
-		local highlight = Instance.new("Highlight")
-		highlight.Name = "Flash" .. i
-		highlight.DepthMode = Enum.HighlightDepthMode.Occluded
-		highlight.OutlineTransparency = 1
-		highlight.FillTransparency = 1
-		highlight.Enabled = false
-		highlight.Parent = newFolder
-		table.insert(flashes, { highlight = highlight, stamp = 0 })
-	end
-
-	for i = 1, 6 do
-		local part = Instance.new("Part")
-		part.Name = "Arc" .. i
-		part.Anchored = true
-		part.CanCollide = false
-		part.CanQuery = false
-		part.CanTouch = false
-		part.CastShadow = false
-		part.Transparency = 1
-		part.Size = Vector3.new(0.2, 0.2, 0.2)
-		local near = Instance.new("Attachment")
-		near.Name = "Near"
-		near.Parent = part
-		local far = Instance.new("Attachment")
-		far.Name = "Far"
-		far.Parent = part
-		local trail = Instance.new("Trail")
-		trail.Attachment0 = near
-		trail.Attachment1 = far
-		trail.Lifetime = 0.16
-		trail.LightEmission = 0.9
-		trail.FaceCamera = true
-		trail.Transparency = NumberSequence.new(0.15, 1)
-		trail.Enabled = false
-		trail.Parent = part
-		part.Parent = newFolder
-		table.insert(blades, {
-			part = part,
-			near = near,
-			far = far,
-			trail = trail,
-			root = nil,
-			startedAt = 0,
-			seconds = 0.2,
-			from = 0,
-			to = 0,
-			height = 0,
-			reach = 3,
-			vertical = false,
-			active = false,
-			stamp = 0,
-		})
-	end
-
-	newFolder.Parent = workspace
-	folder, anchor = newFolder, newAnchor
-	return newFolder, newAnchor
+local function unitOr(v: Vector3, fallback: Vector3): Vector3
+	return if v.Magnitude > 0.05 then v.Unit else fallback
 end
 
-----------------------------------------------------------------------------------------------
--- The per-frame step: swing arcs and the camera shake. Runs only while one of them is active.
-----------------------------------------------------------------------------------------------
-local function placeBlade(b: Blade, t: number)
-	local root = b.root
-	if not root or not root.Parent then
-		b.active = false
-		return
-	end
-	local angle = b.from + (b.to - b.from) * t
-	local turn = if b.vertical then CFrame.Angles(angle, 0, 0) else CFrame.Angles(0, angle, 0)
-	b.part.CFrame = root.CFrame * CFrame.new(0, b.height, 0) * turn * CFrame.new(0, 0, -b.reach)
-end
-
-local function endBlade(b: Blade)
-	b.active = false
-	local stamp = b.stamp
-	task.delay(0.2, function()
-		if b.stamp == stamp then
-			b.trail.Enabled = false
-		end
-	end)
-end
-
-local function step(dt: number)
-	local now = os.clock()
-	local busy = false
-	local frozen = now < frozenUntil
-	for _, b in ipairs(blades) do
-		if b.active then
-			if frozen then
-				b.startedAt += dt -- the tiny pause on a hit holds the arc still
-			else
-				local t = (now - b.startedAt) / b.seconds
-				if t >= 1 then
-					placeBlade(b, 1)
-					endBlade(b)
-				else
-					placeBlade(b, t)
-				end
-			end
-			if b.active then
-				busy = true
-			end
-		end
-	end
-	local hum = shakeHum
-	if hum then
-		if now >= shakeUntil or not hum.Parent then
-			if hum.Parent then
-				hum.CameraOffset = shakeBase
-			end
-			shakeHum = nil
-		else
-			local k = (shakeUntil - now) / shakeSeconds
-			local jitter = Vector3.new(math.random() - 0.5, math.random() - 0.5, 0)
-			hum.CameraOffset = shakeBase + jitter * (2 * shakeAmp * k)
-			busy = true
-		end
-	end
-	local conn = loopConn
-	if not busy and conn then
-		conn:Disconnect()
-		loopConn = nil
-	end
-end
-
-local function ensureLoop()
-	if not loopConn then
-		loopConn = RunService.RenderStepped:Connect(step)
-	end
-end
-
-----------------------------------------------------------------------------------------------
--- Effect pieces
-----------------------------------------------------------------------------------------------
-local function sound(name: string, position: Vector3?, pitch: number?)
-	local def = SOUNDS[name]
-	if not def then
-		return
-	end
-	local _, a = ensureWorld()
-	local slot = soundSlots[name]
-	if not slot then
-		local att = Instance.new("Attachment")
-		att.Name = "Sound_" .. name
-		att.Parent = a
-		local s = Instance.new("Sound")
-		s.Name = name
-		s.SoundId = def.id
-		s.Volume = def.volume
-		s.RollOffMode = Enum.RollOffMode.InverseTapered
-		s.RollOffMinDistance = 12
-		s.RollOffMaxDistance = 110
-		s.Parent = att
-		slot = { att = att, sound = s }
-		soundSlots[name] = slot
-	end
-	local camera = workspace.CurrentCamera
-	local at = position or (camera and camera.CFrame.Position)
-	if at then
-		slot.att.WorldPosition = at
-	end
-	slot.sound.PlaybackSpeed = def.speed * (pitch or 1) * (0.96 + math.random() * 0.08)
-	slot.sound:Play()
-end
-
-local function burst(position: Vector3, color: Color3, count: number, speed: number?)
-	ensureWorld()
-	local slot = bursts[burstIndex]
-	burstIndex = burstIndex % #bursts + 1
-	local s = speed or 12
-	slot.att.WorldPosition = position
-	slot.emitter.Color = ColorSequence.new(color)
-	slot.emitter.Speed = NumberRange.new(s * 0.6, s)
-	slot.emitter:Emit(count)
-end
-
-local function popNumber(position: Vector3, text: string, color: Color3, size: number, seconds: number)
-	ensureWorld()
-	local slot = numbers[numberIndex]
-	numberIndex = numberIndex % #numbers + 1
-	slot.stamp += 1
-	local stamp = slot.stamp
-	slot.att.WorldPosition = position + Vector3.new((math.random() - 0.5) * 1.6, 2.2, (math.random() - 0.5) * 1.6)
-	slot.label.Text = text
-	slot.label.TextColor3 = color
-	slot.label.TextSize = size
-	slot.label.TextTransparency = 0
-	slot.label.TextStrokeTransparency = 0.2
-	slot.gui.StudsOffset = Vector3.zero
-	slot.gui.Enabled = true
-	TweenService:Create(slot.gui, TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { StudsOffset = Vector3.new(0, 2.4, 0) }):Play()
-	local fade = TweenInfo.new(seconds * 0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, seconds * 0.5)
-	TweenService:Create(slot.label, fade, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
-	task.delay(seconds + 0.05, function()
-		if slot.stamp == stamp then
-			slot.gui.Enabled = false
-		end
-	end)
-end
-
--- A flat ring on the ground. Shrinking = "something lands here"; growing = "it landed".
-local function ring(position: Vector3, color: Color3, fromSize: number, toSize: number, seconds: number, fade: boolean)
-	ensureWorld()
-	local slot = rings[ringIndex]
-	ringIndex = ringIndex % #rings + 1
-	slot.stamp += 1
-	local stamp = slot.stamp
-	local part = slot.part
-	part.Color = color
-	part.Size = Vector3.new(0.15, fromSize, fromSize)
-	part.CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90))
-	part.Transparency = 0.4
-	local goal: { [string]: any } = { Size = Vector3.new(0.15, toSize, toSize) }
-	if fade then
-		goal.Transparency = 1
-	end
-	TweenService:Create(part, TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), goal):Play()
-	task.delay(seconds + 0.02, function()
-		if slot.stamp == stamp then
-			part.Transparency = 1
-		end
-	end)
-end
-
-local function groundUnder(model: Model?, position: Vector3): Vector3
-	local f = ensureWorld()
-	local ignore: { Instance } = { f }
-	if model then
-		table.insert(ignore, model)
-	end
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = ignore
-	local hit = workspace:Raycast(position + Vector3.new(0, 2, 0), Vector3.new(0, -40, 0), params)
-	if hit then
-		return hit.Position + Vector3.new(0, 0.15, 0)
-	end
-	return position - Vector3.new(0, 2.9, 0)
-end
-
-local function flash(model: Model?, color: Color3, seconds: number)
-	if not model then
-		return
-	end
-	ensureWorld()
-	local slot = flashes[flashIndex]
-	flashIndex = flashIndex % #flashes + 1
-	slot.stamp += 1
-	local stamp = slot.stamp
-	local h = slot.highlight
-	h.Adornee = model
-	h.FillColor = color
-	h.FillTransparency = 0.2
-	h.Enabled = true
-	TweenService:Create(h, TweenInfo.new(seconds), { FillTransparency = 1 }):Play()
-	task.delay(seconds + 0.02, function()
-		if slot.stamp == stamp then
-			h.Enabled = false
-			h.Adornee = nil
-		end
-	end)
-end
-
--- Hand or foot glow: sparks and a light on the limb for the length of the wind-up.
-local function glow(model: Model, key: string, color: Color3, seconds: number, big: boolean)
-	local part = limbOf(model, key)
-	if not part then
-		return
-	end
-	local att = part:FindFirstChild("CombatGlow") :: Attachment?
-	if not att then
-		local made = Instance.new("Attachment")
-		made.Name = "CombatGlow"
-		local emitter = Instance.new("ParticleEmitter")
-		emitter.Name = "Sparks"
-		emitter.Rate = 0
-		emitter.Lifetime = NumberRange.new(0.15, 0.3)
-		emitter.Speed = NumberRange.new(2, 5)
-		emitter.SpreadAngle = Vector2.new(180, 180)
-		emitter.Size = NumberSequence.new(0.9, 0)
-		emitter.Transparency = NumberSequence.new(0.1, 1)
-		emitter.LightEmission = 1
-		emitter.LockedToPart = true
-		emitter.Parent = made
-		local light = Instance.new("PointLight")
-		light.Name = "Light"
-		light.Range = 9
-		light.Enabled = false
-		light.Parent = made
-		made.Parent = part
-		att = made
-	end
-	local a = att :: Attachment
-	local emitter = a:FindFirstChild("Sparks")
-	local light = a:FindFirstChild("Light")
-	if emitter and emitter:IsA("ParticleEmitter") then
-		emitter.Color = ColorSequence.new(color)
-		emitter:Emit(if big then 16 else 8)
-	end
-	if light and light:IsA("PointLight") then
-		local l = light
-		l.Color = color
-		l.Brightness = if big then 4 else 2
-		l.Enabled = true
-		local stamp = os.clock()
-		a:SetAttribute("Stamp", stamp)
-		task.delay(seconds + 0.1, function()
-			if a.Parent and a:GetAttribute("Stamp") == stamp then
-				l.Enabled = false
-			end
-		end)
-	end
-end
-
-local function swing(root: BasePart, color: Color3, shape: SwingShape)
-	ensureWorld()
-	local b = blades[bladeIndex]
-	bladeIndex = bladeIndex % #blades + 1
-	b.stamp += 1
-	b.root = root
-	b.startedAt = os.clock()
-	b.seconds = math.max(shape.seconds, 0.05)
-	b.from = shape.from
-	b.to = shape.to
-	b.height = shape.height
-	b.reach = shape.reach
-	b.vertical = shape.vertical == true
-	b.near.Position = Vector3.new(0, 0, shape.length / 2)
-	b.far.Position = Vector3.new(0, 0, -shape.length / 2)
-	b.trail.Enabled = false
-	b.active = true
-	placeBlade(b, 0)
-	b.trail.Color = ColorSequence.new(color)
-	b.trail:Clear()
-	b.trail.Enabled = true
-	ensureLoop()
-end
-
--- The tiny pause on a hit: the two fighters' animations stand still for a moment.
--- Input is never paused.
-local function hitStop(models: { Model? }, seconds: number)
-	frozenUntil = math.max(frozenUntil, os.clock() + seconds)
-	for _, model in pairs(models) do
-		local hum = model and model:FindFirstChildOfClass("Humanoid")
-		local animator = hum and hum:FindFirstChildOfClass("Animator")
-		if animator then
-			local saved: { [AnimationTrack]: number } = {}
-			local ok = pcall(function()
-				for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
-					if track.Speed ~= 0 then
-						saved[track] = track.Speed
-						track:AdjustSpeed(0)
-					end
-				end
-			end)
-			if ok and next(saved) ~= nil then
-				task.delay(seconds, function()
-					for track, speed in pairs(saved) do
-						pcall(function()
-							if track.IsPlaying and track.Speed == 0 then
-								track:AdjustSpeed(speed)
-							end
-						end)
-					end
-				end)
-			end
-		end
-	end
-end
-
-local function shake(amount: number, seconds: number)
-	if not shakeOn then
-		return
-	end
-	local character = player.Character
-	local hum = character and character:FindFirstChildOfClass("Humanoid")
-	if not hum then
-		return
-	end
-	local now = os.clock()
-	if shakeHum ~= hum then
-		local old = shakeHum
-		if old and old.Parent then
-			old.CameraOffset = shakeBase
-		end
-		shakeBase = hum.CameraOffset
-		shakeHum = hum
-		shakeAmp = amount
-	else
-		shakeAmp = math.max(amount, shakeAmp * math.max(0, (shakeUntil - now) / shakeSeconds))
-	end
-	shakeSeconds = math.max(seconds, 0.05)
-	shakeUntil = now + shakeSeconds
-	ensureLoop()
-end
-
--- The Moonbond spirit glow around a fighter (placeholder for the huge spirit pet).
-local function aura(model: Model, color: Color3, seconds: number)
-	local root = rootOf(model)
-	if not root then
-		return
-	end
-	local att = root:FindFirstChild("MoonAura") :: Attachment?
-	if not att then
-		if seconds <= 0 then
-			return
-		end
-		local made = Instance.new("Attachment")
-		made.Name = "MoonAura"
-		local newEmitter = Instance.new("ParticleEmitter")
-		newEmitter.Name = "Sparks"
-		newEmitter.Rate = 18
-		newEmitter.Lifetime = NumberRange.new(0.8, 1.2)
-		newEmitter.Speed = NumberRange.new(2, 4)
-		newEmitter.SpreadAngle = Vector2.new(180, 180)
-		newEmitter.Size = NumberSequence.new(1.3, 0)
-		newEmitter.Transparency = NumberSequence.new(0.2, 1)
-		newEmitter.LightEmission = 1
-		newEmitter.Enabled = false
-		newEmitter.Parent = made
-		local newLight = Instance.new("PointLight")
-		newLight.Name = "Light"
-		newLight.Range = 16
-		newLight.Brightness = 2
-		newLight.Enabled = false
-		newLight.Parent = made
-		made.Parent = root
-		att = made
-	end
-	local a = att :: Attachment
-	local emitter: any = a:FindFirstChild("Sparks")
-	local light: any = a:FindFirstChild("Light")
-	local on = seconds > 0
-	if emitter then
-		emitter.Color = ColorSequence.new(color)
-		emitter.Enabled = on
-	end
-	if light then
-		light.Color = color
-		light.Enabled = on
-	end
-	local stamp = os.clock()
-	a:SetAttribute("Stamp", stamp)
-	if on then
-		task.delay(seconds, function()
-			if a.Parent and a:GetAttribute("Stamp") == stamp then
-				if emitter then
-					emitter.Enabled = false
-				end
-				if light then
-					light.Enabled = false
-				end
-			end
-		end)
-	end
-end
-
-----------------------------------------------------------------------------------------------
--- Wind-ups (your own at once; other fighters' when the server says so)
-----------------------------------------------------------------------------------------------
--- move: "strike" | "finisher" | "slam" | "dash" | "ultimate"; comboStep: 1..4 of the combo.
-local function showWindup(model: Model, move: string, comboStep: number, color: Color3, ultimateSeconds: number?)
-	local root = rootOf(model)
-	if not root then
-		return
-	end
-	local T = Fx.Timing
-	if move == "slam" then
-		glow(model, "rightFoot", color, T.slam, true)
-		glow(model, "leftFoot", color, T.slam, true)
-		ring(groundUnder(model, root.Position), color, 10, 2.5, T.slam, false)
-		swing(root, color, { from = math.rad(65), to = math.rad(-75), reach = 3.2, length = 3, height = 0.5, seconds = T.slam, vertical = true })
-		sound("charge", root.Position)
-	elseif move == "ultimate" then
-		local seconds = math.max(T.ultimate, ultimateSeconds or 0) -- never shorter than 0.7 s
-		glow(model, "rightHand", color, seconds, true)
-		glow(model, "leftHand", color, seconds, true)
-		ring(groundUnder(model, root.Position), color, 24, 3, seconds, false)
-		sound("charge", root.Position, 0.7)
-	elseif move == "dash" then
-		glow(model, "rightHand", color, T.dash, false)
-		swing(root, color, { from = math.rad(-20), to = math.rad(20), reach = 3.6, length = 3.4, height = 0.6, seconds = T.dash })
-		sound("swing", root.Position, 1.15)
-	else
-		local s = (math.max(1, math.floor(comboStep)) - 1) % 4 + 1
-		local finisher = move == "finisher" or s == 4
-		local seconds = if finisher then T.finisher else T.strike
-		glow(model, COMBO_LIMBS[s], color, seconds, finisher)
-		local side = if s % 2 == 1 then -1 else 1
-		if finisher then
-			swing(root, color, { from = math.rad(-85) * side, to = math.rad(85) * side, reach = 3.6, length = 3.4, height = 0.4, seconds = seconds })
-		else
-			swing(root, color, { from = math.rad(-55) * side, to = math.rad(55) * side, reach = 2.9, length = 2.2, height = if s == 3 then -1.2 else 0.6, seconds = seconds })
-		end
-		sound("swing", root.Position, if finisher then 0.8 else 1)
-	end
-end
-
-local function classify(move: any, kind: string, finisher: boolean): string
+-- What kind of move is it, and which step of the combo.
+local function classify(move: any, kind: string, finisher: boolean): (string, number)
 	local text = if type(move) == "string" then string.lower(move) else ""
-	if kind == "ultimate" or string.find(text, "ult", 1, true) then
-		return "ultimate"
-	elseif string.find(text, "slam", 1, true) then
-		return "slam"
-	elseif string.find(text, "dash", 1, true) then
-		return "dash"
-	elseif finisher or string.find(text, "finish", 1, true) or string.find(text, "four", 1, true) then
-		return "finisher"
+	if C.petMoves and type(move) == "string" and C.petMoves[move] then
+		return "pet", 0
+	elseif kind == "ultimate" or string.sub(text, 1, 3) == "ult" then
+		return "ultimate", 0
+	elseif ENDINGS[text] then
+		return text, 4
+	elseif text == "slam" or text == "meteor" or text == "dash" then
+		return text, 1
+	elseif text == "pethit" or text == "spirit" then
+		return "extra", 0
 	end
-	return "strike"
+	local step = tonumber((string.match(text, "^strike(%d)")))
+	if step then
+		return "strike", math.clamp(step, 1, 3)
+	end
+	return if finisher then "finisher" else "strike", if finisher then 4 else 1
+end
+
+-- Early looks are matched by this: the server may have chosen another ending than we did.
+local function claimKey(move: string): string
+	return if ENDINGS[move] then "ending" else move
 end
 
 local function moveLabel(move: any, fallback: string): string
 	if type(move) == "string" and #move > 0 and #move <= 28 then
 		local lookup = options.moveName
 		local name = lookup and lookup(move)
-		if type(name) == "string" and #name > 0 and #name <= 28 then
-			return name
-		end
-		return move
+		return if type(name) == "string" and #name > 0 and #name <= 28 then name else move
 	end
 	return fallback
 end
 
 local function ultimateSecondsFor(who: any): number?
 	local lookup = options.ultimateWindup
-	if lookup and typeof(who) == "Instance" and who:IsA("Player") then
-		local pet = who:GetAttribute("BattlePet")
-		if type(pet) == "string" and pet ~= "" then
-			return lookup(pet)
+	local pet = petOf(who)
+	return if lookup and pet then lookup(pet) else nil
+end
+
+----------------------------------------------------------------------------------------------
+-- Full Bloom: the fist teaches the timing
+-- When your third hit lands a ring of light starts to close on your fist. It is closed, with a
+-- flash and a sound, exactly `bloom.from` after the third press: hit then.
+----------------------------------------------------------------------------------------------
+local function setCueOpen(on: boolean)
+	if cueOpen ~= on then
+		cueOpen = on
+		local handler = options.OnBloomWindow
+		if handler then
+			handler(on)
 		end
 	end
-	return nil
+end
+
+local function endCue()
+	cueToken += 1
+	cueAt = 0
+	cueLanded = false
+	Body.StopRing()
+	setCueOpen(false)
+end
+
+local function startCue()
+	endCue()
+	local token = cueToken
+	cueAt = os.clock()
+	task.delay(BLOOM.from, function()
+		local character = player.Character
+		if token ~= cueToken then
+			return
+		elseif not cueLanded or not character then
+			endCue()
+			return
+		end
+		local fist: BasePart? = World.LimbOf(character, "rightHand") or World.RootOf(character)
+		if fist then
+			local color = colorFor(player)
+			Shapes.Star(fist.Position, color, 4.5, 0.16)
+			Shapes.Glow(fist.Position, WHITE, 3)
+			Body.Glow(character, "rightHand", color, BLOOM.to - BLOOM.from, 3)
+			Assets.Sound("bloomReady", fist.Position)
+		end
+		setCueOpen(true)
+		task.delay(BLOOM.to - BLOOM.from, function()
+			if token == cueToken then
+				endCue()
+			end
+		end)
+	end)
+end
+
+-- The third hit landed (seen here first, or told by the server).
+local function cueHit()
+	if cueAt == 0 or cueLanded then
+		return
+	end
+	cueLanded = true
+	local left = cueAt + BLOOM.from - os.clock()
+	local character = player.Character
+	if character and left > 0.06 then
+		Body.CloseRing(character, colorFor(player), left)
+	end
+end
+
+-- My attack was stopped: no impact, no cue, nothing left to match.
+local function interrupted()
+	interrupts += 1
+	endCue()
+	Predict.Clear()
+end
+
+----------------------------------------------------------------------------------------------
+-- Wind-ups (your own at once; other fighters' when the server says so)
+----------------------------------------------------------------------------------------------
+local function limbsFor(move: string, step: number, class: string): { string }
+	if move == "strike" then
+		return { LIMB_OF_STEP[math.clamp(step, 1, 3)] }
+	elseif move == "uppercut" or move == "dash" then
+		return { "rightHand" }
+	elseif move == "slam" or move == "meteor" then
+		return { "rightFoot", "rightHand" }
+	elseif move == "finisher" and (class == "Fast" or class == "Reach") then
+		return { "rightFoot", "rightHand" } -- these two end with a kick
+	end
+	return { "rightHand", "leftHand" }
+end
+
+local function showWindup(who: any, model: Model, move: string, step: number, seconds: number, bloom: boolean)
+	local root = World.RootOf(model)
+	if not root then
+		return
+	end
+	local color = colorFor(who)
+	local rich = richness(who)
+	local heavy = HEAVY[move] == true
+	if move == "pet" then
+		Body.Glow(model, "leftHand", color, seconds, 2)
+		Assets.Sound("swingHeavy", root.Position, 1.2)
+		return
+	elseif move == "ultimate" then
+		Body.Glow(model, "rightHand", color, seconds, 4)
+		Body.Glow(model, "leftHand", color, seconds, 4)
+		local ground = World.GroundUnder(model, root.Position)
+		Shapes.Ring(ground.position, ground.normal, color, 24, 3, seconds)
+		Assets.Sound("ultCharge", root.Position)
+		return
+	end
+	local strength = if bloom then 4 elseif heavy then 2.5 else 1
+	for _, key in ipairs(limbsFor(move, step, classOf(who))) do
+		Body.Glow(model, key, color, seconds, strength * rich)
+		Body.LimbTrail(model, key, color, seconds + 0.08, (if heavy then 1.5 else 1) * (0.8 + 0.3 * rich), if heavy then 0.2 else 0.13)
+	end
+	if move == "slam" then
+		-- where it will land: the only warning a Slam gives
+		local ground = World.GroundUnder(model, root.Position)
+		Shapes.Ring(ground.position, ground.normal, color, 10, 2.5, seconds)
+	end
+	if heavy then
+		Assets.Sound("swingHeavy", root.Position, if move == "meteor" then 1.3 else 1)
+	else
+		Assets.Sound("swing", root.Position, 1, math.max(step, 1) - 1)
+	end
+end
+
+----------------------------------------------------------------------------------------------
+-- The impact itself. The same look is used early (our own punch) and for the server's word.
+----------------------------------------------------------------------------------------------
+type Impact = {
+	who: any, -- the attacker as the server names it
+	attacker: Model?,
+	target: Model?,
+	at: Vector3, -- middle of the body that is hit
+	dir: Vector3, -- flat, from the attacker to the target
+	move: string,
+	step: number,
+	heavy: boolean,
+	mine: boolean,
+	onMe: boolean,
+}
+
+-- The body that is hit answers at once. Other players' bodies play their own clip on their own
+-- device, which Roblox copies to us a moment later: we only add ours when we saw the hit first.
+local function react(model: Model?, name: string, early: boolean)
+	local A = anims()
+	if not A or not model then
+		return
+	end
+	if model == player.Character then
+		A.GotHit(name)
+	elseif early or not Players:GetPlayerFromCharacter(model) then
+		A.PlayOn(model, name, 0.03)
+	end
+end
+
+local function freeze(i: Impact, seconds: number, factor: number?)
+	local A = anims()
+	if A then
+		A.Freeze({ i.attacker, i.target }, seconds, factor)
+	end
+	Body.HoldTrails(i.attacker, seconds)
+end
+
+-- The layer a Full Bloom puts on top of its ending.
+local function showBloom(i: Impact)
+	local color = colorFor(i.who)
+	local rich = richness(i.who)
+	local ground = World.GroundUnder(i.target, i.at)
+	Shapes.Moon(i.at + Vector3.new(0, 1.5, 0), 11, 0.45)
+	Shapes.Star(i.at, color, 11, 0.16)
+	Debris.Petals(i.at, UP, color, 28 * rich, 34, 100)
+	Shapes.Ring(i.at, i.dir, WHITE, 1.5, 14, 0.28, 26)
+	if ground.found and i.at.Y - ground.position.Y < 8 then
+		Shapes.Ring(ground.position, ground.normal, color, 3, 24, 0.45, 18)
+		Shapes.Crack(ground.position, ground.normal, 14, 1.8, color)
+	end
+	Assets.Sound("bloom", i.at)
+	if i.mine or i.onMe then
+		freeze(i, STOP.bloom)
+		Frames.Play(i.attacker, i.target, color)
+		Cam.Kick(i.dir, 0.95)
+		Cam.Shake(0.6)
+		Cam.Fov(3)
+	end
+end
+
+local function showEnding(i: Impact, color: Color3, rich: number, point: Vector3)
+	local move = i.move
+	local class = classOf(i.who)
+	local fromAbove = move == "downslam" or move == "slam" or move == "meteor"
+	local ground = World.GroundUnder(i.target, i.at)
+	local near = ground.found and i.at.Y - ground.position.Y < 8
+	local way = if move == "uppercut" then (UP * 2 + i.dir).Unit elseif fromAbove then UP else (i.dir * 2 + UP).Unit
+
+	Shapes.Star(point, color, 7.5, 0.1)
+	Shapes.Glow(point, color, 6)
+	Debris.Needles(point, way, color, 14, 70, 3.2, if fromAbove then 85 else 50)
+	Shapes.Sparks(point, way, color, 20 * rich, 60, 0.9, 50)
+	Debris.Petals(point, way, color, 12 * rich, 26, 60)
+	Shapes.Ring(point, if move == "uppercut" or fromAbove then UP else i.dir, WHITE, 1, 10, 0.22, 24)
+
+	if near then
+		local size = if fromAbove then 1.35 elseif move == "uppercut" then 0.75 elseif class == "Heavy" then 1.2 else 1
+		Shapes.Ring(ground.position, ground.normal, color, 2, 14 * size, 0.32, 18)
+		Shapes.Dust(ground.position, ground.normal, ground.color, 12 * size, 26, 4.5 * size, 80)
+		Shapes.Crack(ground.position, ground.normal, 9 * size, 1.5)
+		Debris.Rocks(ground.position, if fromAbove then UP else way, ground.color, ground.material, 7 * size, 38, 40, ground.position.Y)
+		if move ~= "uppercut" then
+			Debris.Crater(ground.position, 2.6 * size, ground.color, ground.material, 8 * size, 1.4)
+		end
+	end
+	-- a crescent shows the way the body went (the kicks sweep around, the others cut up or down)
+	local root = World.RootOf(i.attacker)
+	if root then
+		local here = CFrame.lookAlong(root.Position + Vector3.new(0, 0.5, 0), i.dir)
+		if move == "uppercut" then
+			Shapes.Arc(here * CFrame.Angles(0, 0, math.rad(90)), 4.5, 1.3, color, math.rad(110), 0.2)
+		elseif fromAbove then
+			Shapes.Arc(here * CFrame.Angles(0, 0, math.rad(-90)), 4.5, 1.3, color, math.rad(110), 0.18)
+		elseif class == "Fast" or class == "Reach" then
+			Shapes.Arc(here * CFrame.Angles(0, 0, math.rad(12)), if class == "Reach" then 6.5 else 5, 1.5, color, math.rad(150), 0.2)
+		end
+	end
+	Assets.Sound(if move == "uppercut" then "uppercut" elseif fromAbove then "downslam" else "finisher", i.at)
+end
+
+local function showHit(i: Impact, early: boolean)
+	local color = colorFor(i.who)
+	local rich = richness(i.who)
+	local height = if i.move == "strike" and i.step == 3 then 0 else 0.8
+	local point = i.at - i.dir * 0.9 + Vector3.new(0, height, 0) -- where the fist meets the body
+	Shapes.Flash(i.target, if i.onMe then HURT else WHITE, if i.heavy then 0.14 else 0.07, 0.85)
+	if i.heavy then
+		showEnding(i, color, rich, point)
+	else
+		-- strike 1, 2, 3: each one a little bigger than the one before
+		local s = math.clamp(i.step, 1, 3)
+		Shapes.Star(point, color, 2.8 + 0.8 * s, 0.055 + 0.01 * s)
+		Shapes.Glow(point, color, 2 + 0.7 * s)
+		Debris.Needles(point, i.dir, color, 3 + 2 * s, 50, 1.6 + 0.4 * s, 48)
+		Shapes.Sparks(point, i.dir, color, (5 + 3 * s) * rich, 46, 0.6, 45)
+		Debris.Petals(point, (i.dir + UP * 0.6).Unit, color, (1 + 2 * s) * rich, 17, 50)
+		if s == 3 then
+			Shapes.Ring(point, i.dir, WHITE, 0.8, 5.5, 0.18, 22)
+		end
+		Assets.Sound("hit" .. s, i.at, 1, s - 1)
+	end
+	react(i.target, if i.heavy then "HitBody" else REACTIONS[math.clamp(i.step, 1, 3)], early)
+	-- the pause is for everybody who watches; the camera moves only for the two who fight
+	freeze(i, if i.heavy then STOP.ending else STOP.strike)
+	if i.mine or i.onMe then
+		if i.heavy then
+			local down = i.move == "downslam" or i.move == "slam" or i.move == "meteor"
+			Cam.Kick(if i.move == "uppercut" then (UP * 2 + i.dir).Unit elseif down then -UP else i.dir, 0.6)
+			Cam.Shake(0.45)
+			Cam.Fov(4)
+		else
+			Cam.Kick(i.dir, (if i.onMe then 0.22 else 0.12) + 0.05 * i.step)
+			Cam.Shake(if i.onMe then 0.24 else 0.12 + 0.03 * i.step)
+		end
+	end
+end
+
+local function showBlock(i: Impact)
+	local point = i.at - i.dir * 1.4 + Vector3.new(0, 0.6, 0)
+	Shapes.Ring(point, -i.dir, GUARD, 1.5, 5, 0.16, 22)
+	Shapes.Sparks(point, -i.dir, GUARD, 9, 34, 0.5, 65)
+	Debris.Needles(point, -i.dir, GUARD, 4, 36, 1.4, 70)
+	Assets.Sound("block", i.at)
+	local A = anims()
+	if A and i.onMe then
+		A.Play("BlockHit", 0.03)
+	elseif A then
+		A.PlayOn(i.target, "BlockHit", 0.03)
+	end
+	if i.mine or i.onMe then
+		freeze(i, STOP.block)
+		Cam.Kick(i.dir, 0.12)
+	end
+end
+
+----------------------------------------------------------------------------------------------
+-- A body that flies and lands
+----------------------------------------------------------------------------------------------
+local function landing(model: Model, loud: boolean)
+	local root = World.RootOf(model)
+	if not root then
+		return
+	end
+	local ground = World.GroundUnder(model, root.Position)
+	if not ground.found or root.Position.Y - ground.position.Y > 7 then
+		return
+	end
+	Shapes.Dust(ground.position, ground.normal, ground.color, if loud then 9 else 6, 18, 3.6, 82)
+	Shapes.Ring(ground.position, ground.normal, Color3.fromRGB(225, 218, 200), 1.5, if loud then 9 else 6, 0.28, 10)
+	if loud then
+		Debris.Rocks(ground.position, UP, ground.color, ground.material, 4, 24, 55, ground.position.Y)
+	end
+	Assets.Sound("land", root.Position)
+	if model == player.Character then
+		Cam.Shake(0.28)
+	end
+end
+
+local function fly(model: Model, color: Color3, launch: any)
+	local seconds = math.clamp(number(launch.seconds) or 0.4, 0.05, 2)
+	local wallAt = number(launch.wallAt)
+	local at = os.clock()
+	launched[model] = at
+	Body.Fly(model, color, seconds + 0.3)
+	local A = anims()
+	if A and launch.kind ~= "down" then
+		-- A limp body falls by itself (CharacterAnims leaves it alone), and a dummy's flight is
+		-- drawn by the server ("Pose").
+		local clip = if launch.kind == "up" then "RisenUp" else "Launched"
+		if model == player.Character then
+			A.Play(clip, 0.05)
+		elseif not Players:GetPlayerFromCharacter(model) and model:GetAttribute("Pose") == nil then
+			A.PlayOn(model, clip, 0.05)
+		end
+	end
+	if not wallAt or wallAt > seconds then
+		task.delay(seconds, function()
+			if launched[model] == at and model.Parent then
+				landing(model, true)
+			end
+		end)
+	end
 end
 
 ----------------------------------------------------------------------------------------------
@@ -819,17 +531,33 @@ end
 ----------------------------------------------------------------------------------------------
 function Fx.Init(o: Options?)
 	options = o or {}
+	local _, anchor = World.Get()
+	Assets.SetHolder(anchor)
+	Shapes.Prepare()
+	Debris.Prepare()
+	Body.Prepare()
+	Assets.Preload()
+	ready = true
+	local A = anims()
+	if A then
+		A.Preload()
+		Dummies.Start(A)
+	end
 end
 
-function Fx.SetShake(on: boolean)
-	shakeOn = on
-	if not on then
-		local hum = shakeHum
-		if hum and hum.Parent then
-			hum.CameraOffset = shakeBase
-		end
-		shakeHum = nil
+-- The pools live in one folder in the workspace; if something removed it, make them again.
+local function prepared(): boolean
+	if ready then
+		local _, anchor = World.Get()
+		Assets.SetHolder(anchor)
 	end
+	return ready
+end
+
+-- The switch in the fight HUD: camera movement and impact frames together.
+function Fx.SetShake(on: boolean)
+	Cam.SetEnabled(on)
+	Frames.SetEnabled(on)
 end
 
 function Fx.ColorFor(who: any): Color3
@@ -837,17 +565,73 @@ function Fx.ColorFor(who: any): Color3
 end
 
 -- Your own attack, the moment you press (before the server answers).
-function Fx.LocalWindup(move: string, comboStep: number)
+--   move      "strike" | "finisher" | "uppercut" | "downslam" | "slam" | "meteor" | "dash"
+--   seconds   from now until it lands (the wind-up, plus the wait for the punch before it)
+--   aim       flat direction of the attack
+--   bloom     this press came inside the Full Bloom window
+function Fx.LocalWindup(move: string, comboStep: number, seconds: number?, aim: Vector3?, bloom: boolean?)
 	local character = player.Character
-	if not character then
+	local root = World.RootOf(character)
+	if not character or not root or not prepared() then
 		return
 	end
-	lastLocalWindup = os.clock()
-	showWindup(character, move, comboStep, colorFor(player))
+	local T: any = Fx.Timing
+	local wait = math.clamp(number(seconds) or T[move] or T.strike, 0.02, 1.5)
+	local now = os.clock()
+	lastLocalWindup = now
+	lastLocalImpact = now + wait
+	showWindup(player, character, move, comboStep, wait, bloom == true)
 	local A = anims()
 	if A then
-		A.Attack(classify(move, "", comboStep >= 4), comboStep)
+		A.Attack(move, comboStep, classOf(player), wait)
 	end
+	if move == "strike" and comboStep == 3 then
+		startCue()
+	else
+		endCue()
+	end
+
+	local mine = interrupts
+	task.delay(wait, function()
+		if mine ~= interrupts or player.Character ~= character or not root.Parent then
+			return -- stopped, or a new body
+		end
+		local find = options.targets
+		if not find then
+			return
+		end
+		local way = aim or unitOr(World.Flat(root.CFrame.LookVector), -Vector3.zAxis)
+		local guess = Predict.Find(find(), way, classOf(player), move)
+		if not guess then
+			return -- nobody there: the server will say "miss"
+		end
+		local target: Target = guess.target
+		local impact: Impact = {
+			who = player,
+			attacker = character,
+			target = target.model,
+			at = target.root.Position,
+			dir = unitOr(World.Flat(target.root.Position - root.Position), way),
+			move = move,
+			step = comboStep,
+			heavy = HEAVY[move] == true,
+			mine = true,
+			onMe = false,
+		}
+		if guess.look == "block" then
+			Predict.Shown(target.model, claimKey(move), "block")
+			showBlock(impact)
+		else
+			Predict.Shown(target.model, claimKey(move), if bloom then "bloom" else "hit")
+			showHit(impact, true)
+			if bloom then
+				showBloom(impact)
+			end
+		end
+		if move == "strike" and comboStep == 3 then
+			cueHit()
+		end
+	end)
 end
 
 -- Your own block, the moment you press.
@@ -860,212 +644,354 @@ function Fx.LocalBlock(on: boolean)
 	if not character or not on then
 		return
 	end
-	glow(character, "rightHand", GUARD, 0.25, false)
-	glow(character, "leftHand", GUARD, 0.25, false)
+	Body.Glow(character, "rightHand", GUARD, 0.25, 1)
+	Body.Glow(character, "leftHand", GUARD, 0.25, 1)
 end
 
 -- New character: stop what belonged to the old one.
 function Fx.Reset()
-	for _, b in ipairs(blades) do
-		b.active = false
-		b.root = nil
-		b.trail.Enabled = false
+	interrupted()
+	Cam.Reset()
+	Frames.Reset()
+	lastLocalWindup = -math.huge
+	lastLocalImpact = -math.huge
+end
+
+local function onWindup(fx: any, attacker: Model?, aRoot: BasePart?, mine: boolean, onMe: boolean)
+	if not attacker or not aRoot then
+		return
 	end
-	local hum = shakeHum
-	if hum and hum.Parent then
-		hum.CameraOffset = shakeBase
+	local move, step = classify(fx.move, "windup", false)
+	local T: any = Fx.Timing
+	local seconds = math.clamp(number(fx.duration) or T[move] or T.strike, 0.05, 3)
+	if move == "ultimate" then
+		seconds = math.max(seconds, T.ultimate, ultimateSecondsFor(fx.attacker) or 0)
 	end
-	shakeHum = nil
-	frozenUntil = 0
+	local A = anims()
+	if mine then
+		local strike = move ~= "ultimate" and move ~= "pet"
+		if strike and os.clock() - lastLocalWindup < 0.7 then
+			return -- already shown the moment the button was pressed
+		end
+		if A and move ~= "pet" then
+			A.Attack(move, step, classOf(fx.attacker), seconds)
+		end
+	elseif A and move ~= "pet" and not Players:GetPlayerFromCharacter(attacker) then
+		A.AttackOn(attacker, move, step, classOf(fx.attacker), seconds) -- dummies have no device of their own
+	end
+	showWindup(fx.attacker, attacker, move, step, seconds, fx.bloom == true)
+
+	-- nothing hits from off-screen without a warning
+	local myRoot = World.RootOf(player.Character)
+	local camera = workspace.CurrentCamera
+	local warnPlayer = options.onWarn
+	if not mine and myRoot and camera and warnPlayer then
+		local distance = (aRoot.Position - myRoot.Position).Magnitude
+		if distance <= 45 and (onMe or (fx.target == nil and distance <= 16)) then
+			local _, onScreen = camera:WorldToViewportPoint(aRoot.Position)
+			if not onScreen then
+				warnPlayer(aRoot.Position, seconds)
+				Assets.Sound("warn", nil)
+			end
+		end
+	end
+end
+
+-- The K.O.: a slow finish, the moon, and a slow push-in for the two who fought.
+local function onDefeat(i: Impact)
+	local color = colorFor(i.who)
+	Shapes.Moon(i.at + Vector3.new(0, 1.5, 0), 13, 0.8)
+	Shapes.Star(i.at, WHITE, 10, 0.18)
+	Debris.Petals(i.at, UP, color, 26, 30, 90)
+	Assets.Sound("ko", i.at)
+	if i.mine or i.onMe then
+		freeze(i, STOP.ko, 0.15)
+		Cam.PushIn(9, 1.5)
+		Cam.Shake(0.5)
+	else
+		Shapes.Number(i.at + Vector3.new(0, 1, 0), "K.O.!", GOLD, 44, 1.4) -- the two fighters see it on their HUD
+	end
+	local A = anims()
+	if A and i.mine then
+		task.delay(0.7, function()
+			if player:GetAttribute("Downed") ~= true and os.clock() - lastLocalWindup > 0.6 then
+				A.Play("Victory", 0.15)
+			end
+		end)
+	end
+end
+
+local function onPerfect(i: Impact)
+	local point = i.at - i.dir * 1.4 + Vector3.new(0, 0.6, 0)
+	Shapes.Flash(i.target, GLASS, 0.2, 0.7)
+	Shapes.Star(point, GLASS, 7, 0.14)
+	Shapes.Ring(point, -i.dir, GLASS, 1, 10, 0.26, 24)
+	Debris.Needles(point, -i.dir, GLASS, 12, 60, 2.4, 75)
+	Shapes.Sparks(point, -i.dir, GLASS, 18, 50, 0.7, 75)
+	Shapes.Number(i.at, "PERFECT!", Color3.fromRGB(170, 235, 255), 32, 0.9)
+	Assets.Sound("perfect", i.at)
+	local A = anims()
+	if A and i.onMe then
+		A.Play("PerfectGuard", 0.03)
+	elseif A and i.target and not Players:GetPlayerFromCharacter(i.target) then
+		A.PlayOn(i.target, "PerfectGuard", 0.03)
+	end
+	react(i.attacker, "Stagger", false)
+	freeze(i, STOP.perfect)
+	if i.mine or i.onMe then
+		Cam.Kick(-i.dir, 0.25)
+		Cam.Fov(-2)
+	end
+	local screenFlash = options.onFlash
+	if i.onMe and screenFlash then
+		screenFlash(GLASS, 0.2)
+	end
+	if i.mine then
+		interrupted()
+		event("broken")
+	end
+end
+
+local function onGuardBreak(i: Impact)
+	local point = i.at - i.dir * 1.2
+	Shapes.Flash(i.target, BROKEN, 0.2, 0.8)
+	Shapes.Star(point, BROKEN, 7, 0.12)
+	-- the guard itself bursts into pieces
+	Debris.Rocks(point, (UP - i.dir).Unit, GUARD, Enum.Material.Glass, 10, 34, 70, nil)
+	Debris.Needles(point, -i.dir, BROKEN, 10, 52, 2.2, 80)
+	Shapes.Ring(point, -i.dir, BROKEN, 1, 9, 0.25, 24)
+	Shapes.Number(i.at, "GUARD BREAK!", BROKEN, 28, 1)
+	Assets.Sound("guardBreak", i.at)
+	react(i.target, "Stagger", false)
+	freeze(i, STOP.ending)
+	if i.mine or i.onMe then
+		Cam.Kick(i.dir, 0.35)
+		Cam.Shake(0.4)
+	end
+	if i.onMe then
+		interrupted()
+		event("broken")
+	end
+end
+
+local function onWall(fx: any, i: Impact, at: Vector3, damage: number?)
+	local color = colorFor(i.who)
+	local normal = unitOr(vector(fx.normal) or -i.dir, -i.dir)
+	local hit: RaycastResult? = World.Ray(at + normal * 1.5, normal * -3, i.target)
+	local below = World.GroundUnder(i.target, at + normal)
+	local surface = if hit then World.Surface(hit) else below
+	Shapes.Crack(at, normal, 8, 1.8)
+	Shapes.Star(at + normal * 0.5, color, 7, 0.11)
+	Shapes.Ring(at, normal, WHITE, 1.5, 11, 0.25, 20)
+	Shapes.Dust(at, normal, surface.color, 12, 24, 4, 75)
+	Debris.Rocks(at, (normal * 2 + UP).Unit, surface.color, surface.material, 9, 34, 50, below.position.Y)
+	Debris.Petals(at, normal, color, 8, 22, 70)
+	if damage and damage > 0 then -- 0: they were beaten already
+		Shapes.Number(at + normal, tostring(damage), if i.onMe then HURT else GOLD, 34, 0.9)
+	end
+	Assets.Sound("wall", at)
+	react(i.target, "WallSplat", false)
+	freeze(i, STOP.wall)
+	if i.target then
+		launched[i.target] = os.clock() -- its landing is this crash: no second one
+	end
+	if i.mine or i.onMe then
+		Cam.Kick(-normal, 0.4)
+		Cam.Shake(0.55)
+	end
+end
+
+local function onHit(fx: any, i: Impact, damage: number?)
+	local color = colorFor(i.who)
+	if i.move == "extra" then
+		-- the pet's light hit or the spirit's strike, right after an ending: small, no pause
+		if damage and damage > 0 then
+			Shapes.Number(i.at, tostring(damage), if i.onMe then HURT else color, 22, 0.8)
+		end
+		Debris.Petals(i.at, UP, color, 4, 18, 80)
+		return
+	end
+	local bloom = fx.bloom == true
+	local shown = if i.mine then Predict.Claim(i.target, claimKey(i.move)) else nil
+	if shown ~= "hit" and shown ~= "bloom" then
+		showHit(i, false)
+	end
+	if bloom and shown ~= "bloom" then
+		showBloom(i)
+	end
+	if damage then
+		local size = if bloom then 52 elseif i.heavy then 42 else 24 + 3 * math.clamp(i.step, 0, 3)
+		local shade = if i.onMe then HURT elseif bloom then color elseif i.heavy then GOLD else WHITE
+		Shapes.Number(i.at, tostring(damage), shade, size, if i.heavy then 1 else 0.7)
+	end
+	if type(fx.launch) == "table" and i.target then
+		fly(i.target, color, fx.launch)
+	end
+	if i.onMe then
+		interrupted() -- being hit stops my own attack
+		local screenFlash = options.onFlash
+		if screenFlash then
+			screenFlash(HURT, if i.heavy then 0.3 else 0.18)
+		end
+		event("gotHit")
+		event("broken")
+	elseif i.mine then
+		if i.move == "strike" and i.step == 3 then
+			cueHit()
+		end
+		event("hitLanded")
+	end
 end
 
 -- The server's CombatFx message (combat contract).
 function Fx.OnServer(fx: any)
-	if type(fx) ~= "table" or type(fx.kind) ~= "string" then
+	if type(fx) ~= "table" or type(fx.kind) ~= "string" or not prepared() then
 		return
 	end
 	local kind: string = fx.kind
-	local attacker = modelOf(fx.attacker)
-	local target = modelOf(fx.target)
-	local aRoot, tRoot = rootOf(attacker), rootOf(target)
-	local position: Vector3? = nil
-	if typeof(fx.position) == "Vector3" and not isBad(fx.position) then
-		position = fx.position
-	elseif (kind == "windup" or kind == "miss" or kind == "moonbond" or kind == "petMove") and aRoot then
-		position = aRoot.Position
-	elseif tRoot then
-		position = tRoot.Position
-	elseif aRoot then
-		position = aRoot.Position
+	local attacker: Model? = World.ModelOf(fx.attacker)
+	local target: Model? = World.ModelOf(fx.target)
+	local aRoot: BasePart? = World.RootOf(attacker)
+	local tRoot: BasePart? = World.RootOf(target)
+	local position = vector(fx.position)
+	if not position then
+		local byAttacker = kind == "windup" or kind == "miss" or kind == "moonbond" or kind == "petMove"
+		local part = if byAttacker then aRoot or tRoot else tRoot or aRoot
+		position = if part then part.Position else nil
 	end
+	local myCharacter = player.Character
+	local mine = attacker ~= nil and attacker == myCharacter
+	local onMe = target ~= nil and target == myCharacter
 	local camera = workspace.CurrentCamera
 	if not position or not camera or (camera.CFrame.Position - position).Magnitude > MAX_DISTANCE then
 		return
 	end
 	local at: Vector3 = position
-	local myCharacter = player.Character
-	local mine = attacker ~= nil and attacker == myCharacter
-	local onMe = target ~= nil and target == myCharacter
-	local involved = mine or onMe
 	local color = colorFor(fx.attacker)
 	local finisher = fx.finisher == true
-	local move = classify(fx.move, kind, finisher)
-	local damage: number? = nil
-	if type(fx.damage) == "number" and fx.damage == fx.damage then
-		damage = math.clamp(math.floor(fx.damage + 0.5), 0, 999)
+	local move, step = classify(fx.move, kind, finisher)
+	local damage: number? = number(fx.damage)
+	if damage then
+		damage = math.clamp(math.floor(damage + 0.5), 0, 999)
 	end
 	local screenFlash = options.onFlash
-	if involved then
+	if mine or onMe then
 		event("involved")
 	end
 
 	if kind == "windup" then
-		if not attacker then
-			return
-		end
-		if mine and move ~= "ultimate" and os.clock() - lastLocalWindup < 0.4 then
-			return -- already shown the moment the button was pressed
-		end
-		local A = if mine then anims() else nil
-		if A then
-			A.Attack(move, 1) -- the ultimate starts on the server's word
-		end
-		local s = 1
-		if not mine then
-			s = (otherSteps[attacker] or 0) % 4 + 1
-			otherSteps[attacker] = if move == "strike" or move == "finisher" then s else 0
-		end
-		local ultimateSeconds = if move == "ultimate" then ultimateSecondsFor(fx.attacker) else nil
-		showWindup(attacker, move, if move == "finisher" then 4 else s, color, ultimateSeconds)
-		-- nothing hits from off-screen without a warning
-		local myRoot = rootOf(myCharacter)
-		local warnPlayer = options.onWarn
-		if not mine and myRoot and aRoot and warnPlayer then
-			local distance = (aRoot.Position - myRoot.Position).Magnitude
-			if distance <= 45 and (onMe or (target == nil and distance <= 16)) then
-				local _, onScreen = camera:WorldToViewportPoint(aRoot.Position)
-				if not onScreen then
-					local T: any = Fx.Timing
-					warnPlayer(aRoot.Position, ultimateSeconds or T[move] or T.strike)
-					sound("warn", nil)
-				end
-			end
-		end
-	elseif kind == "hit" then
-		flash(target, if onMe then HURT else Color3.new(1, 1, 1), if finisher then 0.18 else 0.1)
-		burst(at, color, if finisher then 28 else 12, if finisher then 18 else 12)
-		if damage then
-			local numberColor = if onMe then HURT elseif finisher then GOLD else Color3.new(1, 1, 1)
-			popNumber(at, tostring(damage), numberColor, if finisher then 40 else 26, if finisher then 1 else 0.7)
-		end
-		sound(if finisher then "finisher" else "hit", at)
-		if finisher then
-			ring(groundUnder(target, at), color, 2, 12, 0.35, true)
-		end
-		if involved then
-			hitStop({ attacker, target }, if finisher then 0.09 else 0.05)
-			shake(if finisher then 0.32 else 0.13, if finisher then 0.24 else 0.12)
-		end
-		if onMe then
-			if screenFlash then
-				screenFlash(HURT, if finisher then 0.3 else 0.18)
-			end
-			local A = anims()
-			if A then
-				A.GotHit()
-			end
-			event("gotHit")
-		elseif mine then
-			event("hitLanded")
-		end
+		onWindup(fx, attacker, aRoot, mine, onMe)
+		return
+	end
+
+	local look = if aRoot then unitOr(World.Flat(aRoot.CFrame.LookVector), -Vector3.zAxis) else -Vector3.zAxis
+	local impact: Impact = {
+		who = fx.attacker,
+		attacker = attacker,
+		target = target,
+		-- on our screen the body may be a step away from where the server saw it: hit the body
+		at = if tRoot and (tRoot.Position - at).Magnitude < 14 then tRoot.Position else at,
+		dir = if aRoot and tRoot then unitOr(World.Flat(tRoot.Position - aRoot.Position), look) else look,
+		move = move,
+		step = step,
+		heavy = HEAVY[move] == true or finisher,
+		mine = mine,
+		onMe = onMe,
+	}
+
+	if kind == "hit" then
+		onHit(fx, impact, damage)
 	elseif kind == "block" then
-		burst(at, GUARD, 8, 8)
-		popNumber(at, if damage and damage > 0 then tostring(damage) else "Block", Color3.fromRGB(190, 200, 215), 20, 0.6)
-		sound("block", at)
-		if onMe then
-			shake(0.06, 0.08)
-		elseif mine then
+		local shown = if mine then Predict.Claim(target, claimKey(move)) else nil
+		if shown ~= "block" then
+			showBlock(impact)
+		end
+		Shapes.Number(impact.at, if damage and damage > 0 then tostring(damage) else "Block", Color3.fromRGB(190, 200, 215), 20, 0.6)
+		if mine then
+			if move == "strike" and step == 3 then
+				cueHit() -- a blocked third hit still carries the combo on
+			end
 			event("blocked")
 		end
 	elseif kind == "perfect" then
-		flash(target, GUARD, 0.2)
-		burst(at, Color3.fromRGB(190, 240, 255), 22, 16)
-		popNumber(at, "PERFECT!", Color3.fromRGB(170, 235, 255), 30, 0.9)
-		sound("perfect", at)
-		if involved then
-			hitStop({ attacker, target }, 0.08)
-		end
-		if onMe and screenFlash then
-			screenFlash(Color3.fromRGB(190, 240, 255), 0.2)
-		end
-		local A = if onMe then anims() else nil
-		if A then
-			A.Play("PerfectGuard", 0.05)
-		end
+		onPerfect(impact)
 	elseif kind == "guardBreak" then
-		flash(target, Color3.fromRGB(255, 190, 90), 0.2)
-		burst(at, Color3.fromRGB(255, 190, 90), 26, 18)
-		popNumber(at, "GUARD BREAK!", Color3.fromRGB(255, 190, 90), 28, 1)
-		ring(groundUnder(target, at), Color3.fromRGB(255, 190, 90), 2, 9, 0.3, true)
-		sound("guardBreak", at)
-		if involved then
-			shake(0.25, 0.2)
-		end
+		onGuardBreak(impact)
+	elseif kind == "wall" then
+		onWall(fx, impact, at, damage)
 	elseif kind == "knockdown" then
-		ring(groundUnder(target, at), Color3.fromRGB(220, 210, 190), 2, 8, 0.4, true)
-		sound("knockdown", at)
+		if fx.move == "defeat" then
+			onDefeat(impact)
+		end
+		if target and os.clock() - (launched[target] or -math.huge) > 0.25 then
+			landing(target, false) -- knocked down where they stand
+		end
 		if onMe then
+			interrupted()
 			local A = anims()
 			if A then
 				A.Down()
 			end
+			event("broken")
 			event("downed")
 		end
 	elseif kind == "getup" then
-		burst(at, Color3.fromRGB(220, 230, 255), 8, 6)
-		sound("getup", at)
+		Shapes.Dust(at - Vector3.new(0, 2, 0), UP, Color3.fromRGB(200, 195, 185), 5, 9, 2.4, 80)
+		Assets.Sound("getup", at)
 		local A = if onMe then anims() else nil
 		if A then
 			A.Up()
 		end
 	elseif kind == "petMove" then
-		ring(groundUnder(attacker, at), color, 2, 10, 0.4, true)
-		burst(at, color, 18, 14)
-		popNumber(at, moveLabel(fx.move, "Pet move!"), color, 24, 1)
-		sound("petMove", at)
+		local ground = World.GroundUnder(attacker, at)
+		Shapes.Ring(ground.position, ground.normal, color, 2, 10, 0.35, 16)
+		Shapes.Sparks(at, nil, color, 16, 30, 0.6)
+		Debris.Petals(at, UP, color, 8, 20, 80)
+		Shapes.Number(at, moveLabel(fx.move, "Pet move!"), color, 24, 1)
+		Assets.Sound("petMove", at)
 	elseif kind == "moonbond" then
 		if attacker then
-			aura(attacker, color, 8)
+			Body.Aura(attacker, color, number(fx.duration) or 8)
 		end
 		local A = if mine then anims() else nil
 		if A then
 			A.Play("Ultimate", 0.08) -- calling the pet's spirit
 		end
-		ring(groundUnder(attacker, at), MOON, 3, 18, 0.6, true)
-		burst(at, MOON, 30, 16)
-		popNumber(at, "MOONBOND!", MOON, 32, 1.2)
-		sound("moonbond", at)
-		if mine and screenFlash then
-			screenFlash(MOON, 0.45)
+		local ground = World.GroundUnder(attacker, at)
+		Shapes.Moon(at + Vector3.new(0, 4, 0), 14, 0.9)
+		Shapes.Ring(ground.position, ground.normal, MOON, 3, 18, 0.6, 18)
+		Shapes.Sparks(at, UP, MOON, 24, 40, 0.8, 70)
+		Debris.Petals(at, UP, color, 24, 28, 90)
+		Shapes.Number(at, "MOONBOND!", MOON, 32, 1.2)
+		Assets.Sound("moonbond", at)
+		if mine then
+			Cam.Fov(5)
+			if screenFlash then
+				screenFlash(MOON, 0.45)
+			end
 		end
 	elseif kind == "ultimate" then
 		if attacker then
-			aura(attacker, color, 0) -- the spirit fades after its one ultimate
+			Body.Aura(attacker, color, 0) -- the spirit fades after its one ultimate
 		end
-		flash(target, color, 0.25)
-		burst(at, color, 40, 24)
-		ring(groundUnder(target or attacker, at), color, 3, 20, 0.5, true)
-		popNumber(at, moveLabel(fx.move, "ULTIMATE!"), color, 34, 1.4)
+		local ground = World.GroundUnder(target or attacker, at)
+		Shapes.Flash(target, color, 0.25, 0.8)
+		Shapes.Star(at, color, 12, 0.18)
+		Debris.Petals(at, UP, color, 30, 34, 90)
+		Debris.Needles(at, UP, color, 14, 70, 3.4, 90)
+		Shapes.Ring(ground.position, ground.normal, color, 3, 22, 0.5, 20)
+		Shapes.Dust(ground.position, ground.normal, ground.color, 14, 30, 5, 82)
+		Shapes.Number(at, moveLabel(fx.move, "ULTIMATE!"), color, 34, 1.4)
 		if damage and damage > 0 then
-			popNumber(at, tostring(damage), if onMe then HURT else GOLD, 40, 1)
+			Shapes.Number(at, tostring(damage), if onMe then HURT else GOLD, 40, 1)
 		end
-		sound("ultimate", at)
-		if involved then
-			hitStop({ attacker, target }, 0.1)
+		Assets.Sound("ultimate", at)
+		if target and (mine or onMe) then
+			freeze(impact, STOP.ending)
 		end
-		local myRoot = rootOf(myCharacter)
+		local myRoot = World.RootOf(myCharacter)
 		if myRoot and (myRoot.Position - at).Magnitude <= 40 then
-			shake(0.45, 0.35) -- small: the camera is never taken away
+			Cam.Shake(0.6) -- the camera shakes, but it is never taken away
 		end
 		if onMe then
 			if screenFlash then
@@ -1073,9 +999,14 @@ function Fx.OnServer(fx: any)
 			end
 			event("gotHit")
 		end
-	elseif kind == "miss" then
-		if mine then
-			popNumber(at, "miss", Color3.fromRGB(170, 175, 185), 18, 0.5)
+	elseif kind == "miss" and mine then
+		Shapes.Number(at, "miss", Color3.fromRGB(170, 175, 185), 18, 0.5)
+		-- my punch hit nothing (not: a pet move, or an ultimate that somebody jumped over)
+		local other = move == "pet" or move == "ultimate" or fx.move == "jumped" or fx.move == "immune"
+		if not other and os.clock() - lastLocalImpact < 0.6 then
+			Predict.Clear()
+			endCue()
+			event("missed")
 		end
 	end
 end

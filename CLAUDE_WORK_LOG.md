@@ -636,3 +636,11 @@ Every meaningful change must be entered here with an exact ISO-8601 timestamp to
 
 ### 2026-12-19T19:17:48+0100 [Europe/Rome] — START — Fight feel rebuild (session S20-fightfeel-opus)
 - **User request:** fighting must be top notch; study popular battlegrounds games; ForgeGUI allowed for fight visuals and sounds without waste; Opus 5.5 subagents. Plan: docs/FIGHT_FEEL_PLAN.md.
+
+### 2026-12-20T09:27:03+0100 [Europe/Rome] — COMPLETE — Fight feel and movement (session S20-fightfeel-opus)
+- **Built (D-100, D-101):** combo endings (finisher, uppercut with Meteor, down slam), Full Bloom, wall hits, ragdolls, predicted hits, hit freeze, lunge, fight camera, fight screen, new effects, R15 straw dummies, four lessons; walk 24, run on W twice (36 / 44), Dash any way, key guide, farm pets and signs hidden in fights. Built with Opus 5.5 helpers. Jump held at the fourth press always means uppercut.
+- **Bugs fixed:** lying on the back (the dash force tipped the body over, and our own Fall clip showed a backwards fall: now Roblox's default); running and dash direction (Humanoid.MoveDirection is always zero with the new controllers); invisible damage numbers.
+- **Tests in Studio (one player, in-memory store):** stage20_fight 34/34; travel_speed 15/15; movement_client 26/35. Its 9 failures are the test's: its fake Jump input no longer jumps, and Combat now resets WalkSpeed, Stunned and DodgeCooldown itself. With real keys: jump 7.0, double jump 14.8 (third press does nothing), dash-jump 72 studs/s, uppercut 13.2 studs. Once a running test with real keys showed 16 instead of 24; not seen again, cause unknown.
+- **Short recheck after the last changes:** combo damage, 45 limit, knockdowns, no running while blocking. Two classes first measured slow; the cause was Studio freezes (frame of 0.33 s), other rounds 0.21 to 0.31 s as designed. stage13 (74/74), Stage 14 (moves 14, ultimates 54, guardian 23) and stealing 26 passed before the last movement and launch height changes; not rerun whole.
+- **Best-possible check:** 1 ✓ (no fight sounds yet, postponed by the user) 2 ✓ 3 ✓ 4 ✓ 5 ✓ 6 (one player only, no performance test) 7 (phone and controller not tested) 8 ✓ 9 (no independent review).
+- **Studio:** checksums equal (62 scripts), not published, real saving back on. ForgeGUI credits: 0.

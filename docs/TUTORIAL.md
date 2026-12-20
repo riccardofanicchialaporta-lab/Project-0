@@ -110,6 +110,10 @@ Nothing here happens before Level 5. **The first thief is never a real player.**
 | The shield (Ward) | Right after | "Shield up! Nobody gets in!" | Raises it. A straw thief bumps into it and falls over |
 | Chasing | Right after | "Thief! Catch him!" | The slow straw thief grabs a practice crop. Follow the light, hit him once, the crop flies home |
 | Hitting | Training yard | "Hit, hit, hit, BOOM!" | Four hits on a straw dummy, which flies away |
+| Launch (D-100) | Training yard, after a combo | "Last hit standing: they fly away!" | Ends a combo standing |
+| Uppercut (D-100) | Training yard, after a combo | "Hold Jump, last hit: up they go!" | Ends a combo holding Jump |
+| Down slam (D-100) | Training yard, after a combo | "Last hit in the air: SMASH!" | Ends a combo in the air |
+| Full Bloom (D-100) | Training yard, after a combo | "Wait for the glint, then hit!" | Waits, then hits at the glint |
 | Blocking | Training yard | "Hold to block!" | Blocks a slow dummy |
 | Slam | Training yard | "He blocks? Jump and hit!" | Breaks the dummy's block |
 | Dodging | Training yard | "Jump aside!" | Avoids a slow swing |

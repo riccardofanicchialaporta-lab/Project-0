@@ -49,6 +49,9 @@ type Guard = {
 	nextMoveAt: number,
 	pushTo: Vector3?,
 	pushUntil: number,
+	liftAt: number, -- a launch: when it started,
+	liftSpeed: number, -- ... its upward speed
+	liftAir: number, -- ... and how long it is in the air (0: no launch)
 	shown: string,
 }
 type Raid = {
@@ -215,6 +218,9 @@ local function callGuard(core: any, raid: Raid, now: number)
 		nextMoveAt = now + G.firstMoveSeconds,
 		pushTo = nil,
 		pushUntil = 0,
+		liftAt = 0,
+		liftSpeed = 0,
+		liftAir = 0,
 		shown = "",
 	}
 	clearIdle(raid.owner)
@@ -265,7 +271,25 @@ function Guardians.Push(f: any, dir: Vector3, studs: number)
 	if body then
 		guard.pushTo = body.Position + dir * studs
 		guard.pushUntil = os.clock() + 0.35
+		guard.liftAir = 0
 	end
+end
+
+-- Thrown by a combo's ending (Combat's Flight): the same, with a hop. It stays a walked body.
+function Guardians.Launch(f: any, flight: any)
+	local guard: Guard = f.guardian
+	local _, body = BattlePet.Body(guard)
+	if not body then
+		return
+	end
+	local raid: Raid = guard.raid
+	local now = os.clock()
+	local goal = body.Position + flight.dir * flight.studs
+	guard.pushTo = goal
+	guard.pushUntil = now + math.max(0.35, flight.air)
+	guard.liftAt, guard.liftSpeed, guard.liftAir = now, flight.up, if flight.up > 0 then flight.air else 0
+	local top = if flight.up > 0 then flight.up * flight.up / (2 * workspace.Gravity) else 0
+	BattlePet.Walk(guard, Vector3.new(goal.X, raid.floorY + 0.9 * G.sizeScale + top, goal.Z), nil, 60) -- at once, not at the next step
 end
 
 -- Shows health over its head.
@@ -307,10 +331,14 @@ local function think(core: any, raid: Raid, guard: Guard, now: number)
 	local y = raid.floorY + 0.9 * G.sizeScale
 	local pushTo = guard.pushTo
 	if pushTo and now < guard.pushUntil then
-		BattlePet.Walk(guard, Vector3.new(pushTo.X, y, pushTo.Z), nil, 60)
+		-- in the first half of a launch it is pulled to the top of the arc, then down again
+		local rising = guard.liftAir > 0 and now - guard.liftAt < guard.liftAir / 2
+		local top = if rising then guard.liftSpeed * guard.liftSpeed / (2 * workspace.Gravity) else 0
+		BattlePet.Walk(guard, Vector3.new(pushTo.X, y + top, pushTo.Z), nil, 60)
 		return
 	end
 	guard.pushTo = nil
+	guard.liftAir = 0
 	if not core.Ready(f, now) then
 		BattlePet.Walk(guard, Vector3.new(pos.X, if f.down then raid.floorY + 0.5 else y, pos.Z), nil, 8)
 		return

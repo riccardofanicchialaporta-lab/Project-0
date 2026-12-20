@@ -1,6 +1,7 @@
 # Nightgarden — Combat Design
 
 **Status:** the official fight design (D-082, updated 2026-12-16 by D-083 to D-086: four-hit combo, four classes inside Guardian and Raider pets, better pets slightly stronger and cooler, an ultimate per fighting pet, and the raid duel). The user asked on 2026-12-16 for the core fighting to be "locked" and really good, inspired by The Strongest Battlegrounds and Chess Battlegrounds.
+- **Changed by D-100 (user, 2026-12-19):** three ways to end a combo, Full Bloom, Meteor and wall hits. See section 4 and `FIGHT_FEEL_PLAN.md`.
 - **Locked:** sections 1–6, the structure of the fight. Do not change it without the user's approval.
 - **Tunable:** every number. Change numbers during testing and record them.
 - **Final say:** the user plays the Stage 13 prototype and approves how it feels. No document can prove that a fight is fun.
@@ -48,8 +49,12 @@ Players fight with **punches and kicks**. Hands and feet glow in the colour of t
 | Action | What it does | Starting values |
 |---|---|---|
 | **Combo** | Three quick hits, then a **fourth knockback punch or kick** | Damage by class, section 5. First hit lands 0.2 s after pressing |
-| **Fourth hit** | Knocks the target down and away | 12 damage, 14 studs |
-| **Slam** | Strike while in the air, alone or as the fourth hit. Knocks the target down where they stand and breaks a block | 12 damage, 0.45 s clear wind-up |
+| **Fourth hit, standing** | Launch: the target flies back, tumbles and skids | 12 damage, 18 studs, about 5 studs high |
+| **Fourth hit, Jump held** | Uppercut: straight up. The attacker may follow and hit once in the air (**Meteor**) | 10 damage, 14 studs up, 1.1 s helpless. Meteor 8 damage |
+| **Fourth hit, in the air** | Down slam: into the ground where they stand. Breaks a block | 12 damage, 0.3 s wind-up |
+| **Full Bloom** | Stop after the third hit, wait for the glint on your fist, then press. The same skill as Perfect Pull on the farm. Holding or mashing the button never gives it | 4th press 0.42 to 0.62 s after the 3rd. +3 damage, throws 1.4 times as far, +0.1 Bond |
+| **Wall hit** | A launched body meets a wall | +4 damage, 0.4 s longer on the ground |
+| **Slam** | Strike while in the air as hit 1, 2 or 3. Knocks the target down where they stand and breaks a block | 12 damage, 0.45 s clear wind-up |
 | **Dash Strike** | Strike during a dodge forward | 10 damage, no follow-up hits |
 | **Block** | Stops hits from the front. Walking is slower | Takes 30% damage. A Slam breaks it at once. Normal hits break it on the **6th**, so one full combo never does. Broken: 1 s stunned |
 | **Perfect Guard** | Block just before a hit lands | 0.2 s window. No damage, attacker staggers 0.6 s |
@@ -108,7 +113,7 @@ Every Guardian and every Raider belongs to one class. **The class of your Battle
 | Legendary | +8% | Its own fourth-hit animation, an entrance before the fight, and an ultimate that turns the whole arena to moonlit night |
 | **Mythic** (D-089) | +10% | Everything above, twice as big, the sky changes during its ultimate, and its own music moment |
 
-- **Why 8% and not more:** a Legendary Balanced combo does about 30 instead of 28. With the pet's light hit included, **every class needs four full combos to win, at every rarity, Mythic included**. A Mythic Heavy combo with the pet's hit does about 36, so it still needs four. That is why player health is 110. Recheck this sum whenever damage or health changes.
+- **Why 8% and not more:** a Legendary Balanced combo does about 30 instead of 28. With the pet's light hit included, **every class needs four full combos to win, at every rarity, Mythic included**. A Mythic Heavy combo with the pet's hit does about 36, so it still needs four. That is why player health is 110. **Since D-100** a combo with both a Full Bloom and a wall hit does 7 more, so a player who lands those can win in three combos. That rewards skill and is the same for every rarity. Recheck this sum whenever damage or health changes.
 - Looks never change timing, reach or the area a move hits. What you see is always fair to read.
 - In a chase or the Wilds, pet level also helps. Rarity and level together never add more than 20%. In duels and the Arena only rarity counts.
 - Ranked (update): suggested without any rarity bonus, so the ladder stays pure skill. The user decides then.

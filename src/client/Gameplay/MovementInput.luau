@@ -6,8 +6,11 @@
 --
 -- Controls (COMBAT_DESIGN 7), through Roblox's Input Action System:
 --   Jump / double jump: Space, controller A, the standard phone jump button (Roblox's JumpAction)
---   Dodge:  Q, controller B, a phone button          Slide: Left Ctrl or C, press right stick, a phone
---   Dash-jump: Jump during a ground dodge or slide          button that appears while running
+--   Dodge ("Dash" on screen):  Q, controller B, a phone button, in the direction you hold. Forward it is
+--       a roll; sideways and back a small flip while you keep facing where the camera looks (D-101)
+--   Slide: C or Left Ctrl, press right stick, a phone button that appears while running
+--   Run:   W twice (keep moving), press left stick, or push the phone stick all the way (D-101)
+--   Dash-jump: Jump during a forward ground dodge or a slide
 -- R (shop prompts, later Pet move), F (Block), G, I and P are left alone. Shift is shift lock (ShiftLock).
 -- The keys are only taken while they can do something: not while a menu or panel has the
 -- focus, not while knocked down (Q / B is then the Breakout) or stunned, and the right-stick press only
@@ -42,10 +45,13 @@ type Char = {
 	hum: Humanoid,
 	manager: ControllerManager?,
 	drive: LinearVelocity,
+	push: Attachment, -- where the drive pushes: the centre of weight
+	hold: AlignOrientation, -- keeps the body upright and facing the right way during a move
 }
 type Active = {
 	kind: string,
 	dir: Vector3, -- flat unit direction
+	face: Vector3, -- where the body looks meanwhile
 	startedAt: number,
 	seconds: number,
 	from: number, -- speed at the start
@@ -140,7 +146,28 @@ local function bodyJoint(model: Model): Instance?
 	return nil
 end
 
-local function showMove(model: Model, kind: string, dir: Vector3, air: boolean)
+-- "forward" | "back" | "side": a move seen from where the body looks.
+local function wayOf(look: Vector3, dir: Vector3): string
+	local l = flat(look)
+	local dot = if l.Magnitude > 0.01 then l.Unit:Dot(dir) else 1
+	return if dot > 0.5 then "forward" elseif dot < -0.5 then "back" else "side"
+end
+
+-- The torso is solid: upside down near the ground it would scrape along and shove you away.
+local function torsoSolid(model: Model, on: boolean)
+	if model ~= player.Character then
+		return
+	end
+	for _, name in ipairs({ "UpperTorso", "LowerTorso" }) do
+		local part = model:FindFirstChild(name)
+		if part and part:IsA("BasePart") then
+			part.CanCollide = on
+		end
+	end
+end
+
+-- flips: a dash in the air, or sideways / back on the ground
+local function showMove(model: Model, kind: string, dir: Vector3, flips: boolean, look: Vector3?)
 	local root = model:FindFirstChild("HumanoidRootPart")
 	if not root or not root:IsA("BasePart") then
 		return
@@ -155,9 +182,11 @@ local function showMove(model: Model, kind: string, dir: Vector3, air: boolean)
 		spins[model] = { joint = joint, startedAt = now, seconds = M.slide.seconds, axis = Vector3.xAxis, angle = math.rad(28), lean = true }
 	elseif kind == "DoubleJump" or kind == "DashJump" then
 		spins[model] = { joint = joint, startedAt = now, seconds = M.flipSeconds, axis = Vector3.xAxis, angle = -2 * math.pi, lean = false }
-	elseif kind == "Dodge" and air then
+	elseif kind == "Dodge" and flips then
 		-- side jump: roll toward the side; forward or back: flip that way
-		local localDir = root.CFrame:VectorToObjectSpace(dir)
+		local facing = flat(look or root.CFrame.LookVector)
+		local frame = if facing.Magnitude > 0.01 then CFrame.lookAt(Vector3.zero, facing) else root.CFrame.Rotation
+		local localDir = frame:VectorToObjectSpace(dir)
 		local axis, angle = Vector3.xAxis, -2 * math.pi
 		if math.abs(localDir.X) > math.abs(localDir.Z) then
 			axis, angle = Vector3.zAxis, if localDir.X > 0 then -2 * math.pi else 2 * math.pi
@@ -165,6 +194,10 @@ local function showMove(model: Model, kind: string, dir: Vector3, air: boolean)
 			angle = 2 * math.pi
 		end
 		spins[model] = { joint = joint, startedAt = now, seconds = M.flipSeconds, axis = axis, angle = angle, lean = false }
+	end
+	local spin = spins[model]
+	if spin and not spin.lean then
+		torsoSolid(model, false)
 	end
 end
 
@@ -174,12 +207,16 @@ local function updateSpins(now: number)
 		local t = (now - spin.startedAt) / spin.seconds
 		-- the animation writes the joint every frame; if nothing did, keep turning from our own start
 		local current: CFrame = joint.Transform
-		local base = if spin.wrote and current == spin.wrote and spin.base then spin.base else current
+		-- (compared with a little room: the joint does not always give back the exact numbers, and
+		-- then every frame would add the turn once more and leave the body lying on its back)
+		local ours = spin.wrote ~= nil and spin.base ~= nil and current:FuzzyEq(spin.wrote, 1e-3)
+		local base = if ours then spin.base :: CFrame else current
 		if t >= 1 or not joint.Parent then
-			if joint.Parent and spin.wrote and current == spin.wrote then
+			if joint.Parent and ours then
 				joint.Transform = base
 			end
 			spins[model] = nil
+			torsoSolid(model, true)
 		else
 			local amount = if spin.lean then math.min(1, t * 6, (1 - t) * 6) else t * t * (3 - 2 * t)
 			local turned = base * CFrame.fromAxisAngle(spin.axis, spin.angle * amount)
@@ -226,9 +263,17 @@ local function context(c: Char): Rules.Context
 	}
 end
 
+-- The direction keys or stick right now. With the Character Controller Library
+-- Humanoid.MoveDirection always stays zero: its ControllerManager knows.
+local function steering(c: Char): Vector3
+	local manager = c.manager or c.model:FindFirstChildOfClass("ControllerManager")
+	c.manager = manager
+	return flat(if manager then manager.MovingDirection else c.hum.MoveDirection)
+end
+
 -- Where the player is steering; with no direction held, where the character faces.
 local function wishDir(c: Char): Vector3
-	local wish = flat(c.hum.MoveDirection)
+	local wish = steering(c)
 	if wish.Magnitude > 0.1 then
 		return wish.Unit
 	end
@@ -238,6 +283,11 @@ end
 
 local function drive(c: Char, a: Active, speed: number)
 	local d = c.drive
+	-- Pushed at its middle the body tips over (its weight sits lower) and lands on its back:
+	-- push at the centre of weight, and hold it upright.
+	c.push.Position = c.root.CFrame:PointToObjectSpace(c.root.AssemblyCenterOfMass)
+	c.hold.CFrame = CFrame.lookAt(Vector3.zero, a.face)
+	c.hold.Enabled = true
 	if a.air then
 		d.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
 		d.VectorVelocity = a.dir * speed
@@ -258,11 +308,12 @@ local function finish(stop: boolean?)
 		return
 	end
 	c.drive.Enabled = false
+	c.hold.Enabled = false
 	if not a then
 		return
 	end
 	local v = c.root.AssemblyLinearVelocity
-	local held = flat(c.hum.MoveDirection).Magnitude > 0.1
+	local held = steering(c).Magnitude > 0.1
 	local keep = if stop then 0 elseif held then c.hum.WalkSpeed else M.exitSpeed
 	local f = flat(v)
 	if f.Magnitude > keep then
@@ -292,21 +343,39 @@ local function begin(kind: string, c: Char, ctx: Rules.Context, now: number)
 		dir = wishDir(c)
 	end
 	local a: Active
+	local face = dir
+	local flips = kind == "DashJump"
 	if kind == "Dodge" then
-		a = { kind = kind, dir = dir, startedAt = now, seconds = M.dodge.seconds, from = M.dodge.speed, to = M.dodge.speed, air = not ctx.grounded }
+		-- Back and sideways you keep looking where the camera looks. With no direction held it goes
+		-- forward, where the body looks.
+		local camera = workspace.CurrentCamera
+		local ahead = if camera then flat(camera.CFrame.LookVector) else Vector3.zero
+		if steering(c).Magnitude > 0.1 and ahead.Magnitude > 0.01 then
+			local way = wayOf(ahead, dir)
+			if way ~= "forward" then
+				face = ahead.Unit
+				flips = true
+				if ctx.grounded then
+					local v = c.root.AssemblyLinearVelocity
+					c.root.AssemblyLinearVelocity = Vector3.new(v.X, M.dodge.hopUp, v.Z)
+				end
+			end
+		end
+		flips = flips or not ctx.grounded
+		a = { kind = kind, dir = dir, face = face, startedAt = now, seconds = M.dodge.seconds, from = M.dodge.speed, to = M.dodge.speed, air = not ctx.grounded }
 	elseif kind == "Slide" then
-		a = { kind = kind, dir = dir, startedAt = now, seconds = M.slide.seconds, from = M.slide.startSpeed, to = M.slide.endSpeed, air = false }
+		a = { kind = kind, dir = dir, face = face, startedAt = now, seconds = M.slide.seconds, from = M.slide.startSpeed, to = M.slide.endSpeed, air = false }
 	else
-		a = { kind = kind, dir = dir, startedAt = now, seconds = M.dashJump.seconds, from = M.dashJump.speed, to = M.dashJump.speed, air = false }
+		a = { kind = kind, dir = dir, face = face, startedAt = now, seconds = M.dashJump.seconds, from = M.dashJump.speed, to = M.dashJump.speed, air = false }
 	end
 	active = a
 	drive(c, a, a.from)
-	showMove(c.model, kind, dir, a.air or kind == "DashJump")
+	showMove(c.model, kind, dir, flips, face)
 	local anims = script.Parent:FindFirstChild("CharacterAnims")
 	if anims then
 		pcall(function()
 			local A = require(anims) :: any
-			A.Move(kind, a.air == true or kind == "DashJump")
+			A.Move(kind, flips)
 		end)
 	end
 end
@@ -335,7 +404,7 @@ local function explain(kind: string, reason: string?, _wait: number?)
 		return -- jump presses stay quiet
 	end
 	if reason == "carrying" then
-		hint("You can't " .. string.lower(kind) .. " while carrying a crop")
+		hint("You can't " .. (if kind == "Dodge" then "dash" else "slide") .. " while carrying a crop")
 	elseif reason == "slow" then
 		hint("Run first, then slide")
 	end
@@ -446,6 +515,17 @@ local function bind(model: Model)
 	local attachment = Instance.new("Attachment")
 	attachment.Name = "MoveAttachment"
 	attachment.Parent = root
+	local upright = Instance.new("Attachment")
+	upright.Name = "MoveUpright"
+	upright.Parent = root
+	local hold = Instance.new("AlignOrientation")
+	hold.Name = "MoveHold"
+	hold.Mode = Enum.OrientationAlignmentMode.OneAttachment
+	hold.Attachment0 = upright
+	hold.MaxTorque = DRIVE_FORCE
+	hold.Responsiveness = 200
+	hold.Enabled = false
+	hold.Parent = root
 	local d = Instance.new("LinearVelocity")
 	d.Name = "MoveDrive"
 	d.Attachment0 = attachment
@@ -454,7 +534,7 @@ local function bind(model: Model)
 	d.Enabled = false
 	d.Parent = root
 	Rules.Landed(rules)
-	char = { model = model, root = root, hum = hum, manager = model:FindFirstChildOfClass("ControllerManager"), drive = d }
+	char = { model = model, root = root, hum = hum, manager = model:FindFirstChildOfClass("ControllerManager"), drive = d, push = attachment, hold = hold }
 end
 
 ----------------------------------------------------------------------------------------------
@@ -474,7 +554,7 @@ local function watchOther(other: Player)
 			local dir = if moving.Magnitude > 1 then moving.Unit else flat(root.CFrame.LookVector).Unit
 			local state = hum:GetState()
 			local air = state == Enum.HumanoidStateType.Freefall or state == Enum.HumanoidStateType.Jumping
-			showMove(model, kind, dir, air)
+			showMove(model, kind, dir, air or wayOf(root.CFrame.LookVector, dir) ~= "forward")
 		end)
 	end
 	other.CharacterAdded:Connect(onCharacter)
@@ -511,7 +591,7 @@ local function buildGui()
 	for _, name in ipairs({ "Dodge", "Slide" }) do
 		local button = Instance.new("TextButton")
 		button.Name = name
-		button.Text = name
+		button.Text = if name == "Dodge" then "Dash" else name
 		button.Size = UDim2.fromOffset(M.touchButtonSize, M.touchButtonSize)
 		button.BackgroundColor3 = Color3.fromRGB(24, 28, 48)
 		button.BackgroundTransparency = 0.35
@@ -626,6 +706,68 @@ local function buildInput()
 	stickContext = stick
 end
 
+----------------------------------------------------------------------------------------------
+-- Running (D-101). The device only asks; the server sets the speed (attribute "Sprinting" = heard).
+----------------------------------------------------------------------------------------------
+local wantRun = false
+local askedAt = -math.huge
+
+local function run(on: boolean)
+	if wantRun ~= on then
+		wantRun = on
+		askedAt = -math.huge
+	end
+end
+
+-- 10 times a second, from refresh(): stop when standing still, and ask again if an answer got lost.
+local fullSince = 0
+local stillSince = 0
+local function refreshRun(c: Char?, now: number)
+	local steer = if c then steering(c).Magnitude else 0
+	if steer > 0.1 then
+		stillSince = now
+	elseif now - stillSince > 0.15 then
+		run(false)
+	end
+	if prefersTouch() then
+		if steer < 0.95 then
+			fullSince = now
+			if steer < 0.7 then
+				run(false)
+			end
+		elseif now - fullSince >= M.touchSprintSeconds then
+			run(true)
+		end
+	end
+	if (player:GetAttribute("Sprinting") == true) ~= wantRun and now - askedAt > 0.5 then
+		askedAt = now
+		remote:FireServer(if wantRun then "SprintOn" else "SprintOff")
+	end
+end
+
+local function hookRun()
+	local lastTap = -math.huge
+	-- (not "processed": Roblox's own walking has already used W)
+	UserInputService.InputBegan:Connect(function(input)
+		if busyWithUi() then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.W or input.KeyCode == Enum.KeyCode.Up then
+			local now = os.clock()
+			if now - lastTap <= M.sprintTapSeconds then
+				stillSince = now
+				run(true)
+				refreshRun(char, now) -- ask at once
+			end
+			lastTap = now
+		elseif input.KeyCode == Enum.KeyCode.ButtonL3 then
+			stillSince = os.clock()
+			run(not wantRun)
+			refreshRun(char, os.clock())
+		end
+	end)
+end
+
 -- Roblox's own jump action fires once per press for Space, controller A and the phone jump button.
 local function findJumpAction(): InputAction?
 	for _, holder in ipairs({ StarterPlayer :: Instance, player:FindFirstChild("PlayerScripts") :: Instance }) do
@@ -678,6 +820,7 @@ function MovementInput.Start(options: { jumpFallback: boolean? }?)
 	buildGui()
 	buildInput()
 	task.spawn(hookJump, options and options.jumpFallback)
+	hookRun()
 	remote.OnClientEvent:Connect(onServer)
 	player.CharacterAdded:Connect(bind)
 	if player.Character then
@@ -697,6 +840,7 @@ function MovementInput.Start(options: { jumpFallback: boolean? }?)
 	task.spawn(function()
 		while true do
 			refresh()
+			refreshRun(char, os.clock())
 			task.wait(0.1)
 		end
 	end)

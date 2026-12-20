@@ -12,6 +12,13 @@
 --   Moonbond   G                  D-pad up     MOON button (appears when the bar is full)
 --   Breakout   Q                  B            ROLL UP! button    (only while knocked down)
 --
+-- The ending of a combo (D-100) is chosen with the fourth press:
+--   standing             finisher: they fly back
+--   Jump HELD            uppercut: they go up (sent as "strikeUp"), also when you have left the ground
+--   in the air, Jump let go   downslam: into the ground
+-- A fourth press inside the Full Bloom window is a Full Bloom. A held button repeats faster than
+-- that window, so it never blooms by itself: let go after the third hit and press on the glint.
+--
 -- No clashes:
 --   * Three input contexts. "Strike" is on only where a hit can count (a fight, the yard, a
 --     thief nearby). "Fight" (Block, Pet move, Moonbond) is on only in a fight or the yard, so
@@ -25,7 +32,10 @@
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
+local StarterPlayer = game:GetService("StarterPlayer")
 local UserInputService = game:GetService("UserInputService")
+
+local Lunge = require(script.Parent:WaitForChild("FxLunge")) :: any
 
 local player = Players.LocalPlayer
 
@@ -35,7 +45,16 @@ export type Options = {
 	combat: RemoteEvent?, -- Combat(action, aim)
 	legacyStrike: RemoteEvent?, -- the old Strike() remote, used only if Combat is missing
 	strikeGap: () -> number, -- seconds between two hits of the combo (by fighting class)
-	finisherWait: number, -- seconds the attacker cannot act after a fourth hit
+	-- The server's own times, so the first picture of a move is the right one:
+	windup: (move: string, comboStep: number, bloom: boolean) -> number, -- seconds until it lands
+	recovery: (move: string, missed: boolean) -> number, -- seconds before the next one after that
+	buffer: number, -- a press this early still counts (the server remembers it)
+	bloomFrom: number, -- Full Bloom: the fourth press this long after the third ...
+	bloomTo: number, -- ... up to this
+	lungeStuds: number, -- a strike carries you at most this far ...
+	lungeStop: number, -- ... and never closer than this
+	reach: () -> number,
+	risen: () -> BasePart?, -- somebody my uppercut sent up, who may be hit once more (Meteor)
 	comboReset: number, -- a longer pause starts the combo again at the first hit
 	aimDegrees: number, -- aim help cone for phones and controllers
 	buttons: { strike: GuiButton, block: GuiButton, pet: GuiButton, moon: GuiButton, breakout: GuiButton },
@@ -46,7 +65,8 @@ export type Options = {
 	petReady: () -> (boolean, boolean), -- has a fighting pet, its move is ready
 	moonReady: () -> boolean,
 	breakoutReady: () -> boolean,
-	onStrike: (move: string, comboStep: number) -> (), -- show the wind-up at once
+	-- show the wind-up at once; `seconds` until it lands
+	onStrike: (move: string, comboStep: number, seconds: number, aim: Vector3?, bloom: boolean) -> (),
 	onBlock: (on: boolean) -> (),
 	note: (text: string) -> (),
 }
@@ -54,9 +74,14 @@ export type Options = {
 local PRIORITY = 400 -- above Roblox's own character (150) and camera (100) controls
 local DOWNED_PRIORITY = 600 -- above the movement context (500): Q / B is Breakout while down
 local MIN_TAP_GAP = 0.12 -- fastest useful tapping; the server buffers a press that is a little early
-local DASH_SPEED = 75 -- flat speed that looks like a dodge (walk 50, dodge 80): Dash Strike
+local DASH_SPEED = 70 -- flat speed that looks like a dodge (a dodge is 80, a lunge at most 42): Dash Strike
+local QUEUE_SECONDS = 0.5 -- the server forgets a buffered press that is older than this
+local AIR_STUDS = 1.5 -- feet higher than this above the ground: in the air (same as the server)
+local SMALL_STEP = 1.5 -- studs forward when nobody is in front
+local SYNC_WAIT = 0.35 -- after my own punch the server's combo step is still the old one for a moment
 -- Gentle aim help (COMBAT_DESIGN 7): phones and controllers turn toward a target within
--- 10 studs and 35 degrees; keyboard + mouse gets less.
+-- 10 studs and 35 degrees; keyboard + mouse gets less. A strike looks further, as far as the
+-- lunge can carry it (reach + lungeStuds), inside the same angles.
 local AIM = {
 	assisted = { range = 10, degrees = 35, turn = 1 },
 	pc = { range = 10, degrees = 18, turn = 0.5 },
@@ -81,7 +106,12 @@ local lastPet = -math.huge
 local lastMoon = -math.huge
 local lastBreakout = -math.huge
 local comboStep = 0
-local comboAt = -math.huge
+local comboAt = -math.huge -- when the last hit of the combo lands
+local landsAt = -math.huge -- when my latest attack lands
+local freeAt = -math.huge -- when the next one can start
+local lastMove = "strike"
+local thirdPress: number? = nil -- os.clock of the third press, while the fourth would be the very next press
+local jumpAction: InputAction? = nil
 
 ----------------------------------------------------------------------------------------------
 -- Helpers
@@ -152,56 +182,104 @@ local function flatUnit(v: Vector3): Vector3?
 	return f.Unit
 end
 
-local function airborne(model: Model, hum: Humanoid): boolean
-	local manager = model:FindFirstChildOfClass("ControllerManager")
-	if manager then
-		local controller = manager.ActiveController
-		return controller ~= nil and controller:IsA("AirController")
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Exclude
+groundParams.RespectCanCollide = true
+
+-- The same test as the server's: more than AIR_STUDS of air under the feet.
+local function airborne(model: Model, root: BasePart, hum: Humanoid): boolean
+	groundParams.FilterDescendantsInstances = { model }
+	local standing = root.Size.Y / 2 + hum.HipHeight
+	return workspace:Raycast(root.Position, Vector3.new(0, -(standing + AIR_STUDS), 0), groundParams) == nil
+end
+
+-- Roblox's own jump action knows Space, controller A and the phone's jump button.
+local function findJumpAction(): InputAction?
+	local found = jumpAction
+	if found and found.Parent then
+		return found
 	end
-	return hum.FloorMaterial == Enum.Material.Air
+	for _, holder in ipairs({ player:FindFirstChild("PlayerScripts") :: any, StarterPlayer:FindFirstChild("StarterPlayerScripts") :: any, StarterPlayer :: any }) do
+		local module = holder and holder:FindFirstChild("PlayerModule")
+		local contexts = module and module:FindFirstChild("InputContexts")
+		local character = contexts and contexts:FindFirstChild("CharacterContext")
+		local jump = character and character:FindFirstChild("JumpAction")
+		if jump and jump:IsA("InputAction") then
+			jumpAction = jump
+			return jump
+		end
+	end
+	return nil
+end
+
+local function jumpHeld(hum: Humanoid): boolean
+	local action = findJumpAction()
+	if action then
+		local ok, down = pcall(function()
+			return action:GetState()
+		end)
+		if ok and down == true then
+			return true
+		end
+	end
+	if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+		return true
+	end
+	for _, pad in ipairs(UserInputService:GetConnectedGamepads()) do
+		if UserInputService:IsGamepadButtonDown(pad, Enum.KeyCode.ButtonA) then
+			return true
+		end
+	end
+	-- older player scripts (phones): they keep Humanoid.Jump true while the button is held
+	return action == nil and hum.Jump
+end
+
+-- With shift lock the camera decides where the body looks.
+local function facingLocked(): boolean
+	return player:GetAttribute("ShiftLock") == true
 end
 
 -- Where the attack goes: where the player steers or faces, gently turned toward a target
--- that is close and nearly in front. Returns a flat unit vector (the server checks it again).
-local function aimDirection(turn: boolean): Vector3?
+-- that is close and nearly in front. Returns a flat unit vector (the server checks it again) and
+-- that target, if there is one.
+local function aimDirection(range: number): (Vector3?, BasePart?)
 	local model, root, hum = myCharacter()
 	if not model or not root or not hum then
-		return nil
+		return nil, nil
 	end
-	local dir = flatUnit(hum.MoveDirection) or flatUnit(root.CFrame.LookVector) or -Vector3.zAxis
+	local look = flatUnit(root.CFrame.LookVector) or -Vector3.zAxis
+	-- (with the Character Controller Library Humanoid.MoveDirection stays zero: its manager knows)
+	local manager = model:FindFirstChildOfClass("ControllerManager")
+	local steering = if manager then manager.MovingDirection else hum.MoveDirection
+	-- walking backward with shift lock still hits forward
+	local dir = if facingLocked() then look else flatUnit(steering) or look
 	local pc = options.preferredInput() == "KeyboardAndMouse"
 	local help = if pc then AIM.pc else AIM.assisted
 	local degrees = if pc then help.degrees else options.aimDegrees
 	local best: Vector3? = nil
+	local bestPart: BasePart? = nil
 	local bestScore = math.huge
 	for _, part in ipairs(options.targets()) do
 		local to = part.Position - root.Position
-		local flat = Vector3.new(to.X, 0, to.Z)
-		local distance = flat.Magnitude
-		if distance > 0.5 and distance <= help.range and math.abs(to.Y) <= 8 then
-			local unit = flat.Unit
+		local across = Vector3.new(to.X, 0, to.Z)
+		local distance = across.Magnitude
+		if distance > 0.5 and distance <= math.max(help.range, range) and math.abs(to.Y) <= 8 then
+			local unit = across.Unit
 			local angle = math.deg(math.acos(math.clamp(dir:Dot(unit), -1, 1)))
 			if angle <= degrees then
 				local score = angle + distance * 2
 				if score < bestScore then
 					bestScore = score
 					best = unit
+					bestPart = part
 				end
 			end
 		end
 	end
 	if not best then
-		return dir
+		return dir, nil
 	end
-	local aimed = flatUnit(dir:Lerp(best, help.turn)) or best
-	if turn and not root.Anchored then
-		local manager = model:FindFirstChildOfClass("ControllerManager")
-		if manager then
-			manager.FacingDirection = aimed
-		end
-		root.CFrame = CFrame.lookAt(root.Position, root.Position + aimed)
-	end
-	return aimed
+	return flatUnit(dir:Lerp(best, help.turn)) or best, bestPart
 end
 
 local function promptUses(keyboard: Enum.KeyCode, gamepad: Enum.KeyCode): boolean
@@ -218,9 +296,31 @@ end
 ----------------------------------------------------------------------------------------------
 -- The actions
 ----------------------------------------------------------------------------------------------
+-- What the server will most likely make of this press: the move and the combo step. The same
+-- order as the server's startAttack. `at`: when the attack can start.
+local function likelyMove(model: Model, root: BasePart, hum: Humanoid, at: number): (string, number)
+	local inAir = airborne(model, root, hum)
+	local step = if at - comboAt > options.comboReset then 1 else comboStep % 4 + 1
+	local v = root.AssemblyLinearVelocity
+	if inAir and options.risen() then
+		return "meteor", 1
+	elseif Vector3.new(v.X, 0, v.Z).Magnitude > DASH_SPEED then
+		return "dash", 1
+	elseif step == 4 and jumpHeld(hum) then
+		return "uppercut", 4
+	elseif inAir and step == 4 then
+		return "downslam", 4
+	elseif inAir then
+		return "slam", 1
+	elseif step == 4 then
+		return "finisher", 4
+	end
+	return "strike", step
+end
+
 local function strikeOnce(first: boolean): boolean
 	local model, root, hum = myCharacter()
-	if not model or not root or not hum or busyWithUi() or options.downed() then
+	if not model or not root or not hum or busyWithUi() or options.downed() or blocking then
 		return false
 	end
 	local now = os.clock()
@@ -234,28 +334,43 @@ local function strikeOnce(first: boolean): boolean
 		return false
 	end
 	lastStrike = now
-	if not send("strike", aimDirection(true)) then
+	local startsAt = math.max(now, freeAt)
+	local move, step = likelyMove(model, root, hum, startsAt)
+	local aim, target = aimDirection(options.reach() + options.lungeStuds)
+	if move == "meteor" then
+		local risen = options.risen()
+		local to = if risen then flatUnit(risen.Position - root.Position) else nil
+		target = risen
+		aim = to or aim
+	end
+	if not send(if move == "uppercut" then "strikeUp" else "strike", aim) then
 		return false
 	end
-	-- What it will most likely be, for the wind-up shown at once. The server decides the real move.
-	local move = "strike"
-	local step = 1
-	local v = root.AssemblyLinearVelocity
-	if airborne(model, hum) then
-		move = "slam"
-		comboStep = 0
-	elseif Vector3.new(v.X, 0, v.Z).Magnitude > DASH_SPEED then
-		move = "dash"
-		comboStep = 0
-	else
-		step = if now - comboAt > options.comboReset then 1 else comboStep % 4 + 1
-		comboStep = step
-		comboAt = now
-		if step == 4 then
-			move = "finisher"
-		end
+	local since = thirdPress
+	thirdPress = nil -- only the very next press can bloom
+	-- Pressed so early that the server will not remember it, or while stunned: nothing to show.
+	local wait = startsAt - now
+	if wait > (if now < landsAt then QUEUE_SECONDS else options.buffer) + 0.05 or player:GetAttribute("Stunned") == true then
+		return true
 	end
-	options.onStrike(move, step)
+	local bloom = step == 4 and since ~= nil and now - since >= options.bloomFrom and now - since <= options.bloomTo
+	local seconds = wait + options.windup(move, step, bloom)
+	landsAt = now + seconds
+	comboAt = landsAt
+	lastMove = move
+	if move == "strike" or step == 4 then
+		comboStep = step
+	else
+		comboStep = 0 -- a Slam, Dash Strike or Meteor ends the combo
+	end
+	freeAt = landsAt + (if move == "strike" then 0 else options.recovery(move, false))
+	if move == "strike" and step == 3 then
+		thirdPress = now
+	end
+	if aim then
+		Lunge.Go(aim, target, if target then options.lungeStuds else SMALL_STEP, options.lungeStop, not facingLocked())
+	end
+	options.onStrike(move, step, seconds, aim, bloom)
 	return true
 end
 
@@ -270,7 +385,8 @@ local function onStrikePressed()
 	-- Holding continues the combo to the fourth hit: phones need no fast tapping.
 	task.spawn(function()
 		while true do
-			task.wait(if comboStep == 4 then options.finisherWait + 0.05 else options.strikeGap() + 0.02)
+			-- not before the server would remember it: after an ending that is a little longer
+			task.wait(math.max(options.strikeGap() + 0.02, freeAt - os.clock() - options.buffer + 0.1))
 			if not held or token ~= holdToken then
 				return
 			end
@@ -307,7 +423,7 @@ local function blockStart()
 	if promptUses(Enum.KeyCode.F, Enum.KeyCode.ButtonL1) then
 		return
 	end
-	if send("blockStart", aimDirection(false)) then
+	if send("blockStart", (aimDirection(0))) then
 		blocking = true
 		options.onBlock(true)
 	end
@@ -334,7 +450,11 @@ local function petMove()
 		return
 	end
 	lastPet = now
-	send("petMove", aimDirection(true))
+	local aim, target = aimDirection(0)
+	if aim then
+		Lunge.Go(aim, target, 0, options.lungeStop, not facingLocked()) -- only turns
+	end
+	send("petMove", aim)
 end
 
 local function moonbond()
@@ -347,7 +467,7 @@ local function moonbond()
 		return
 	end
 	lastMoon = now
-	send("moonbond", aimDirection(false))
+	send("moonbond", (aimDirection(0)))
 end
 
 local function breakout()
@@ -513,15 +633,30 @@ function Input.AdoptStrikeButton(button: GuiButton)
 	strikeButtons[button] = true
 end
 
--- The server's combo step (CombatState.comboStep) keeps the shown hand or foot in step.
+-- The server's combo step (CombatState.comboStep) keeps the shown hand or foot in step. Not right
+-- after a punch of mine: the message on its way still tells the step before it.
 function Input.SyncStep(step: number)
-	if step == step and step >= 0 and step <= 4 then
-		local s = math.floor(step)
-		if s ~= comboStep then
-			comboStep = s
-			comboAt = os.clock()
-		end
+	if step == step and step >= 0 and step <= 4 and os.clock() > landsAt + SYNC_WAIT then
+		comboStep = math.floor(step)
 	end
+end
+
+local function restart(waitSeconds: number)
+	comboStep = 0
+	thirdPress = nil
+	landsAt = -math.huge
+	freeAt = os.clock() + waitSeconds
+end
+
+-- My strike hit nothing: the combo starts again after a short opening.
+function Input.Missed()
+	restart(math.max(0, options.recovery(lastMove, true) - player:GetNetworkPing()))
+end
+
+-- I was hit, or met a Perfect Guard: whatever I was doing is over.
+function Input.Broken()
+	restart(0)
+	Lunge.Stop()
 end
 
 function Input.IsBlocking(): boolean
@@ -533,7 +668,8 @@ function Input.Reset()
 	held = false
 	holdToken += 1
 	blocking = false
-	comboStep = 0
+	restart(0)
+	Lunge.Stop()
 end
 
 -- Same as pressing / releasing the control ("Strike" | "Block" | "PetMove" | "Moonbond" |

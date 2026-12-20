@@ -22,6 +22,7 @@ local TutorialAction = Remotes:WaitForChild("TutorialAction") :: RemoteEvent
 local RevealRemote = Remotes:WaitForChild("Reveal") :: RemoteEvent
 local SetSetting = Remotes:WaitForChild("SetSetting") :: RemoteEvent
 local PetHatched = Remotes:WaitForChild("PetHatched") :: RemoteEvent
+local FightScreen = require(script.Parent:WaitForChild("Combat"):WaitForChild("FightScreen"))
 
 local M = {}
 
@@ -241,6 +242,8 @@ local function buildGuide()
 		make("TextLabel", { Position = UDim2.fromScale(0, 0.6), Size = UDim2.fromScale(1, 0.3), BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextScaled = true, Text = it[2] }, f)
 	end
 	make("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, 120, 0, 60), BackgroundTransparency = 1, TextColor3 = Color3.fromRGB(140, 230, 140), Font = Enum.Font.GothamBlack, TextScaled = true, Text = "↻" }, loopPicture)
+	FightScreen.Slide(guide, UDim2.new(0.5, 0, 0, -360))
+	FightScreen.Slide(loopPicture, UDim2.fromScale(0.5, -1.2))
 end
 
 local function servicePad(name: string): BasePart?
@@ -447,7 +450,10 @@ end)
 -- Egg reveal (SUCCESS_PLAN A3): shake, crack, coloured light by rarity, then the pet.
 ------------------------------------------------------------------------------------------
 local revealing = false
-local function reveal(info: any)
+local closeReveal: (() -> ())? = nil
+local revealInfo: any = nil
+-- Returns the seconds it needs the screen.
+local function reveal(info: any): number
 	local rarity = tostring(info.rarity)
 	local color = rarityColor(rarity)
 	local duration = (Config.Reveal.eggSeconds[rarity] or 3) * (settings.lowEffects and 0.6 or 1)
@@ -462,6 +468,7 @@ local function reveal(info: any)
 		end
 		done = true
 		revealing = false
+		closeReveal = nil
 		overlay:Destroy()
 		if not settings.seenReveal then
 			settings.seenReveal = true
@@ -474,6 +481,8 @@ local function reveal(info: any)
 		skip.MouseButton1Click:Connect(close)
 	end
 	revealing = true
+	closeReveal = close
+	revealInfo = info
 	-- a pet that was bought (a Harvester) never came from an egg: it appears at once
 	local bought = info.bought == true
 	egg.Visible = not bought
@@ -517,11 +526,28 @@ local function reveal(info: any)
 		task.wait(1.6)
 		close()
 	end)
+	return duration + 1
+end
+
+local function queueReveal(info: any)
+	FightScreen.After("reveal:" .. tostring(info.name), function(): number
+		return if revealing then 0 else reveal(info)
+	end)
 end
 
 PetHatched.OnClientEvent:Connect(function(info)
-	if type(info) == "table" and ctx and not revealing then
-		reveal(info)
+	if type(info) == "table" and ctx then
+		queueReveal(info)
+	end
+end)
+
+-- The egg covers the whole screen: a fight that starts takes it away, and it plays again later.
+FightScreen.OnChange(function(fighting)
+	local close = closeReveal
+	if fighting and close then
+		local info = revealInfo
+		close()
+		queueReveal(info)
 	end
 end)
 
@@ -604,15 +630,18 @@ RevealRemote.OnClientEvent:Connect(function(msg)
 			Visible = false,
 		}, ctx.gui)
 		ctx.corner(banner, 10)
+		FightScreen.Slide(banner :: TextLabel, UDim2.new(0.5, 0, 0, -260))
 	end
 	local b = banner :: TextLabel
 	local text = "✨ " .. msg.text
-	b.Text = text
-	b.Visible = true
-	task.delay(5, function()
-		if b.Text == text then
-			b.Visible = false
-		end
+	FightScreen.After("serverMessage", function()
+		b.Text = text
+		b.Visible = true
+		task.delay(5, function()
+			if b.Text == text then
+				b.Visible = false
+			end
+		end)
 	end)
 end)
 
@@ -688,7 +717,8 @@ local lessonQueue: { string } = {}
 local lessonBusy = false
 local lessonQuietUntil = 0
 
-local function showLesson(id: string)
+-- Returns false when a fight cut it off before it could be read: then it counts as not seen.
+local function showLesson(id: string): boolean
 	local def = Config.Lessons[id]
 	local card = make("Frame", {
 		Name = "Lesson",
@@ -721,11 +751,30 @@ local function showLesson(id: string)
 	}, card)
 	TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	sound("rbxasset://sounds/volume_slider.ogg", 1.7, 0.6)
-	SetSetting:FireServer("lesson", id) -- seen: the server remembers it
-	task.wait(LESSON_SECONDS)
+	local began = os.clock()
+	while os.clock() - began < LESSON_SECONDS and not FightScreen.Fighting() do
+		task.wait(0.1)
+	end
+	local read = os.clock() - began > 2
+	if read then
+		SetSetting:FireServer("lesson", id) -- seen: the server remembers it
+	end
 	TweenService:Create(scale, TweenInfo.new(0.2), { Scale = 0 }):Play()
 	task.wait(0.25)
 	card:Destroy()
+	return read
+end
+
+-- "Press Defend!" must come while the raid runs, so it only waits for the fight screen. All
+-- others keep away from fights and from the test yard.
+local function quietFor(id: string): boolean
+	if tutorial.done ~= true or revealing or os.clock() < math.max(lessonQuietUntil, tutorialChangedAt + LESSON_GAP) then
+		return false
+	end
+	if id == "defend" then
+		return not FightScreen.Fighting()
+	end
+	return FightScreen.Calm()
 end
 
 local function pumpLessons()
@@ -735,14 +784,20 @@ local function pumpLessons()
 	lessonBusy = true
 	task.spawn(function()
 		while #lessonQueue > 0 do
-			-- wait for a quiet moment: no first-session guide, no egg on screen
-			while tutorial.done ~= true or revealing or os.clock() < math.max(lessonQuietUntil, tutorialChangedAt + LESSON_GAP) do
+			-- wait for a quiet moment: no first-session guide, no egg on screen, no fight
+			while not quietFor(lessonQueue[1]) do
 				task.wait(0.5)
 			end
 			local id = table.remove(lessonQueue, 1) :: string
-			local ok, err = pcall(showLesson, id)
+			if id == "defend" and player:GetAttribute("FarmRaided") ~= true then
+				lessonsSeen[id] = nil -- the raid is over: teach it at the next one
+				continue
+			end
+			local ok, result = pcall(showLesson, id)
 			if not ok then
-				warn("[Lessons] " .. tostring(err))
+				warn("[Lessons] " .. tostring(result))
+			elseif not result then
+				table.insert(lessonQueue, id) -- cut off by a fight: again later
 			end
 			lessonQuietUntil = os.clock() + LESSON_GAP
 		end

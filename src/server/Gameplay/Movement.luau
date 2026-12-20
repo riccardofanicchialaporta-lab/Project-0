@@ -7,6 +7,7 @@
 --      knocked down or stunned. A refused move is sent back.
 --   2. Distance check: a player may only cover walk speed x tolerance, plus the reach of moves the
 --      server approved. Going further (speed hack, a move the server refused) puts them back.
+--      Running ("SprintOn" / "SprintOff") only sets the attribute "Sprinting"; Combat sets the speed.
 --   3. Height check: no higher above the last ground than jump + approved double jump, also
 --      when arriving on a roof. Hover check: nobody stays in the air without coming down.
 --      NOTE: there are no ladders or deep water in the map today. A tall ladder or swimming
@@ -266,6 +267,11 @@ local function onRequest(player: Player, kind: any)
 		return -- spam: dropped without an answer
 	end
 	s.tokens -= 1
+	if kind == "SprintOn" or kind == "SprintOff" then
+		-- only a wish: Combat decides the speed (slower in a fight, with a stolen crop, when hit)
+		player:SetAttribute("Sprinting", kind == "SprintOn")
+		return
+	end
 	if type(kind) ~= "string" or not VALID[kind] then
 		return
 	end

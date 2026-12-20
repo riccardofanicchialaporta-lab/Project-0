@@ -1,6 +1,6 @@
 # Nightgarden — Project Status
 
-## START HERE — where we are and what is next (2026-12-19)
+## START HERE — where we are and what is next (2026-12-20)
 
 **The game in one line:** grow crops, sell them, upgrade your farm and pets, and steal from or defend against other players.
 
@@ -11,6 +11,15 @@
 | **Waiting for the user's approval** | Stages 2, 8, 9, map v2.1, **9A**, **9B**, and (S18) **9C, 9D, 10, 11, 12, 13, 16**, and (S19) **14** |
 | **Designed and approved, not built** | Everything else in `SUCCESS_PLAN.md`, `COMBAT_DESIGN.md`, `PET_CATALOGUE.md` (120 pets) and `TUTORIAL.md` |
 | **ForgeGUI credits spent** | 0 |
+
+**THE FIGHTING IS REBUILT AND THE MOVEMENT IS FIXED (S20, 2026-12-20, D-100 and D-101).** In Studio (place version 104, **not published**), ready for the user to try in the Training Yard beside the Arena.
+- **Fighting:** three combo endings (launch; hold Jump = uppercut with one air hit; in the air = down slam), Full Bloom timing, wall hits, limp bodies, own hits shown at once, hit freeze, camera, new effects, clean fight screen. Lessons in `TUTORIAL.md`.
+- **Movement:** walk 24 (32 in safe zones), run with W twice (36 / 44), Dash on Q any way you hold, key guide on screen, no more falling on your back.
+- **Tests (one player, test store):** stage20 34/34, travel and speed 15/15, the combat points the last changes touch rechecked. Before those last changes: stage13 74/74, Stage 14 tests, stealing 26/26. `movement_client.luau` gives 26/35: the other 9 are the test's own tricks that no longer work (see its header); jump, double jump and dash-jump were rechecked with real keys.
+- **Not tested:** 2 players, phone, controller, performance on weak devices.
+- **Later:** fight sounds (postponed by the user), own textures, better pet bodies and ultimates (plan parts D and E).
+- **To decide:** a thief with a crop walks at 10 and owners now run at 36, so thieves are caught easily (suggestion: 15).
+- **Next:** the user tries the fight, then a 2-player test.
 
 **STAGE 14 IS BUILT (S19, 2026-12-19 night, D-099).** 27 new pets (16 fight), three new eggs, 10 new pet moves, 16 new ultimates, one free fighter at Level 5, and Guardians that fight thieves. A raided owner gets a red card with Defend, Roar and Haste. In Studio (checksums equal, saved, **not published**).
 - **Tests (one player, test store):** pets 60 (4 checks fixed in the test and rechecked by hand), moves 14, ultimates 54, Guardian 23 plus win chance; older tests rerun: stealing 26, combat 74, Harvesters 60, 9C-11 66. Not rerun: movement 35, 9A, 9B, travel.
