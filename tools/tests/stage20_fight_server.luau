@@ -146,18 +146,19 @@ check("down slam: stays where it stood", r.far < 3, f2(r.far))
 check("down slam: named", r.last == "downslam", r.last)
 
 -- Full Bloom
-r = ending("strike", open, nil, 0.5)
+local MID = (C.bloom.from + C.bloom.to) / 2 -- the middle of the Full Bloom window
+r = ending("strike", open, nil, MID)
 check("bloom: 15 damage", r.list == tostring(C.fourthDamage + C.bloom.damage), r.list)
 check("bloom: still flies back and leaves the ground", r.far > 5 and r.top > 3, "far " .. f2(r.far) .. " top " .. f2(r.top))
 check("bloom: goes through the air and down poses", r.poses.air == true and r.poses.down == true)
 check("bloom: down about 1 s", r.seconds and math.abs(r.seconds - C.getUpSeconds) < 0.15, f2(r.seconds))
 check("bloom: named", r.last == "finisher+bloom", r.last)
 check("bloom: quicker wind-up", r.hitAt and r.hitAt < C.bloom.windup + 0.1, f2(r.hitAt))
-for _, gap in ipairs({ 0.3, 0.8 }) do
+for _, gap in ipairs({ C.bloom.from - 0.1, C.bloom.to + 0.1 }) do
 	r = ending("strike", open, nil, gap)
 	check("no bloom at " .. gap .. " s", r.list == tostring(C.fourthDamage) and r.last == "finisher", r.list)
 end
--- real presses: the last one 0.5 s after the one before
+-- real presses: the last one in the window after the one before
 settle()
 place(open)
 task.wait(0.5)
@@ -172,7 +173,12 @@ do
 	end
 	local t = os.clock()
 	local ready = false
-	while os.clock() - t < 0.5 do ready = ready or state().bloomReady task.wait() end -- the press time under test
+	-- the window counts from the START of hit 5, which waits for the follow-through of hit 4
+	repeat
+		task.wait()
+		local s5 = state()
+		ready = ready or s5.bloomReady
+	until (s5.comboStep == C.comboLength - 1 and s5.sinceThirdPress >= MID) or os.clock() - t > 3
 	act("strike")
 	waitFor(1, function() return d:GetAttribute("Downed") == true end)
 	check("real presses: 1 to 5, wait, 6 = bloom", state().lastEnding == "finisher+bloom" and ready, state().lastEnding)
@@ -187,7 +193,7 @@ for _, every in ipairs({ 0.05, 0.12, 0.2 }) do
 	local whole = hp()
 	local all = C.fourthDamage
 	for _, n in ipairs(C.classes.Balanced.hits) do all += n end
-	while os.clock() - t < 3.5 and whole - hp() < all do act("strike") task.wait(every) end
+	while os.clock() - t < 6 and whole - hp() < all do act("strike") task.wait(every) end
 	check("mashing every " .. every .. " s never blooms", state().lastEnding == "finisher", state().lastEnding)
 end
 
@@ -225,7 +231,7 @@ do
 		if room < near and room > 3 then near, dir = room, v end
 	end
 	if dir then
-		r = ending("strike", dir, nil, 0.5, true) -- a Full Bloom: only that launches now
+		r = ending("strike", dir, nil, MID, true) -- a Full Bloom: only that launches now
 		check("wall hit: 15, then 4 more", r.list == "15,4", r.list .. " (wall at " .. f2(near) .. ")")
 		check("wall hit: 0.4 s longer on the ground", r.seconds and r.seconds > C.getUpSeconds + 0.2 and r.seconds < C.fairness.maxHelplessSeconds + 0.1, f2(r.seconds))
 		check("wall hit: stops before the wall", r.far < near, f2(r.far))
@@ -241,7 +247,7 @@ do
 	set("comboStep", 0)
 	local runStart, freeAt, longest = nil, -math.huge, 0
 	local t, nextPress = os.clock(), 0
-	while os.clock() - t < 7 and hp() > 12 do
+	while os.clock() - t < 12 and hp() > 12 do
 		local now = os.clock()
 		local it = d.Root.Position
 		local me = p.Character:GetPivot().Position
@@ -261,14 +267,14 @@ do
 		end
 		task.wait()
 	end
-	check("strikes without a pause never hold it longer than 2 s in a row", longest > 0.8 and longest <= C.fairness.maxHelplessSeconds + 0.15, f2(longest))
+	check("strikes without a pause never hold it longer than the limit in a row", longest > 0.8 and longest <= C.fairness.maxHelplessSeconds + 0.15, f2(longest))
 end
 
 -- bad input
 check("an unknown action is refused", hook:Invoke("CombatAct", p, "strikeDown", aim) == false)
 check("a broken aim is survived", (pcall(function() hook:Invoke("CombatAct", p, "strikeUp", Vector3.new(0 / 0, 0, 1 / 0)) end)))
 check("the dummy goes home afterwards", settle(), f2((d.Root.Position - home).Magnitude))
-check("never helpless above 2 s", state().longestHelpless <= C.fairness.maxHelplessSeconds + 0.001, f2(state().longestHelpless))
+check("never helpless above the limit", state().longestHelpless <= C.fairness.maxHelplessSeconds + 0.001, f2(state().longestHelpless))
 set("wallHits", true)
 set("health", C.maxHealth)
 return pass .. " passed, " .. fail .. " failed\n" .. table.concat(out, "\n")

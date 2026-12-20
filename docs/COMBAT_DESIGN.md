@@ -2,6 +2,7 @@
 
 **Status:** the official fight design (D-082, updated 2026-12-16 by D-083 to D-086: four-hit combo, four classes inside Guardian and Raider pets, better pets slightly stronger and cooler, an ultimate per fighting pet, and the raid duel). The user asked on 2026-12-16 for the core fighting to be "locked" and really good, inspired by The Strongest Battlegrounds and Chess Battlegrounds.
 - **Changed by D-105 (the user's video, 2026-12-20): the combo has six moves, not four.** Two overhand punches, a high kick, a roundhouse, a jump kick, then the air ball. "Fourth hit" further down always means the last hit, number 6.
+- **Changed by D-107 (user, 2026-12-20):** smoother, slower fighting like the user's video: about 0.5 s per hit with a quick swing and a slow follow-through, whole-body moves, hit reactions on every body, helpless limit 3.3 s. Fights last longer.
 - **Changed by D-100 (user, 2026-12-19):** three ways to end a combo, Full Bloom, Meteor and wall hits. See section 4 and `FIGHT_FEEL_PLAN.md`.
 - **Locked:** sections 1–6, the structure of the fight. Do not change it without the user's approval.
 - **Tunable:** every number. Change numbers during testing and record them.
@@ -54,7 +55,7 @@ Players fight with **punches and kicks**. Hands and feet glow in the colour of t
 | **Punch anywhere** | Click with nobody there, also in the hub: you punch the air and the combo goes on (D-104) | 0.12 s wait after hits 1 to 5 in the air. In the hub it hits nobody |
 | **Last hit, Jump held** | Uppercut: straight up. The attacker may follow and hit once in the air (**Meteor**) | 10 damage, 14 studs up, 1.1 s helpless. Meteor 8 damage |
 | **Last hit, in the air** | Down slam: into the ground where they stand. Breaks a block | 12 damage, 0.3 s wind-up |
-| **Full Bloom** | Stop after the fifth hit, wait for the glint on your fist, then press. The same skill as Perfect Pull on the farm. Holding or mashing the button never gives it | 6th press 0.42 to 0.62 s after the 5th. +3 damage, throws 1.4 times as far, +0.1 Bond |
+| **Full Bloom** | Stop after the fifth hit, wait for the glint on your fist, then press. The same skill as Perfect Pull on the farm. Holding or mashing the button never gives it | 6th press 0.65 to 0.85 s after hit 5 starts (D-107). +3 damage, throws 1.4 times as far, +0.1 Bond |
 | **Wall hit** | A launched body meets a wall | +4 damage, 0.4 s longer on the ground |
 | **Slam** | Strike while in the air as hit 1, 2 or 3. Knocks the target down where they stand and breaks a block | 12 damage, 0.45 s clear wind-up |
 | **Dash Strike** | Strike during a dodge forward | 10 damage, no follow-up hits |
@@ -69,7 +70,7 @@ Players fight with **punches and kicks**. Hands and feet glow in the colour of t
 In the guessing game of section 3, "Strike" means any hit of the combo.
 
 **Fairness limits that always apply:**
-- No player can be helpless for more than **2 seconds** in a row, whatever hits them and however many people attack.
+- No player can be helpless for more than **3.3 seconds** in a row (was 2 s; changed by D-107 so a whole combo, about 3 s, can hold), whatever hits them and however many people attack.
 - One combo, with pet and ultimate included, does at most **45 damage**. Then the target is released and cannot be hit for 0.5 s.
 - A knocked-down player gets up after 1 s without pressing anything.
 - Every attack has a visible wind-up and a sound. Nothing hits from off-screen without a warning.
@@ -95,10 +96,10 @@ Every Guardian and every Raider belongs to one class. **The class of your Battle
 
 | Class | Style | Five hits + last | Time between hits | Reach | Pet health | Special |
 |---|---|---|---|---|---|---|
-| **Balanced** | Good for beginners | 4, 4, 4, 5, 5 + 12 = 34. Last: air ball | 0.25 s | 8 | 90 | Pet move cooldown 13 s |
-| **Fast** | Quick and aggressive | 3, 3, 4, 4, 4 + 12 = 30. Last: air ball | 0.20 s | 8 | 70 | Dodge cooldown 2.2 s |
-| **Heavy** | Slow and strong. Holds its ground | 5, 5, 5, 5, 5 + 12 = 37. Last: air ball | 0.30 s | 8 | 120 | Block breaks on the 9th hit, not the 8th |
-| **Reach** | Keeps distance with long kicks | 4, 4, 4, 4, 4 + 12 = 32. Last: air ball | 0.27 s | 10 | 80 | The third hit pulls the target in a little |
+| **Balanced** | Good for beginners | 4, 4, 4, 5, 5 + 12 = 34. Last: air ball | 0.50 s | 8 | 90 | Pet move cooldown 13 s |
+| **Fast** | Quick and aggressive | 3, 3, 4, 4, 4 + 12 = 30. Last: air ball | 0.44 s | 8 | 70 | Dodge cooldown 2.2 s |
+| **Heavy** | Slow and strong. Holds its ground | 5, 5, 5, 5, 5 + 12 = 37. Last: air ball | 0.54 s | 8 | 120 | Block breaks on the 9th hit, not the 8th |
+| **Reach** | Keeps distance with long kicks | 4, 4, 4, 4, 4 + 12 = 32. Last: air ball | 0.52 s | 10 | 80 | The third hit pulls the target in a little |
 
 - Classes are meant to be equally strong. If one wins clearly more, tune its numbers. Only rarity makes a pet stronger.
 - The class is shown with a word and an icon on the egg board, in the pet list and before every fight.
@@ -273,7 +274,7 @@ Use one duel ground as the test yard. Which stage adds what:
 | At least 6 people, 10 fights each, including phone and controller | Done |
 | "I want to fight again" | 80% |
 | A new player can explain the three-way guessing game after the dummies | 80% |
-| Longest helpless time measured | Never above 2 s |
+| Longest helpless time measured | Never above 3.3 s (D-107) |
 | Average even fight | 20–40 s |
 | Skilled player against a new player | Skill clearly wins, but the new player lands hits and says it felt fair |
 | Phone against PC, similar skill | Neither wins more than 60% |

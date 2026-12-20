@@ -12,7 +12,8 @@
 --   FxShapes (star, ring, crack, moon, sparks, numbers)   FxDebris (splinters, petals, rocks)
 --   FxBody (limb trails, glow, afterimages)               FxFrames (impact frames)
 --   FxAirBall (the ball and the palm push of the last hit)
---   CombatCamera (kick, shake, push-in)                   CharacterAnims (clips, the hit pause)
+--   CombatCamera (push, sway, push-in)                   CharacterAnims (clips)
+--   FightReacts (how a body answers a hit)               BodyPose.Slow (the slow moment of a hit)
 -- Everything comes from fixed pools, and nothing runs per frame between fights.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -26,8 +27,10 @@ local Debris = require(script.Parent:WaitForChild("FxDebris")) :: any
 local Dummies = require(script.Parent:WaitForChild("FxDummies")) :: any
 local Frames = require(script.Parent:WaitForChild("FxFrames")) :: any
 local Predict = require(script.Parent:WaitForChild("FxPredict")) :: any
+local Reacts = require(script.Parent:WaitForChild("FightReacts"))
 local Shapes = require(script.Parent:WaitForChild("FxShapes")) :: any
 local World = require(script.Parent:WaitForChild("FxWorld")) :: any
+local BodyPose = require(script.Parent.Parent:WaitForChild("BodyPose")) :: any
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gameplay"):WaitForChild("Config")) :: any
 
 local player = Players.LocalPlayer
@@ -82,11 +85,24 @@ local BLOOM: any = C.bloom or { from = 0.42, to = 0.62 }
 local LAST: number = C.comboLength or 6 -- the last hit of the combo; BEFORE: the one before it (the bloom cue)
 local BEFORE = LAST - 1
 local LIMB_OF_STEP = { "rightHand", "leftHand", "rightFoot", "leftFoot", "leftFoot" }
-local REACTIONS = { "HitLeft", "HitRight", "HitLeft", "HitRight", "HitBody" }
 local ENDINGS: { [string]: boolean } = { finisher = true, uppercut = true, downslam = true }
 local HEAVY: { [string]: boolean } = { finisher = true, uppercut = true, downslam = true, slam = true, meteor = true }
--- Seconds both bodies stand still (docs/FIGHT_FEEL_PLAN.md, feel targets).
-local STOP = { strike = 0.05, ending = 0.1, bloom = 0.16, perfect = 0.12, wall = 0.08, block = 0.03, ko = 0.25 }
+-- Seconds both bodies move slowly after a hit, and how slowly. Nothing stops dead.
+type Stop = { seconds: number, speed: number }
+local STOP: { [string]: Stop } = {
+	strike = { seconds = 0.06, speed = 0.18 },
+	ending = { seconds = 0.11, speed = 0.12 },
+	bloom = { seconds = 0.17, speed = 0.1 },
+	perfect = { seconds = 0.13, speed = 0.12 },
+	wall = { seconds = 0.09, speed = 0.15 },
+	block = { seconds = 0.04, speed = 0.3 },
+	ko = { seconds = 0.28, speed = 0.15 },
+}
+local THROW_SECONDS = 0.05 -- the body that is hit is thrown first; only then it slows down too
+local CLIPS_FROM = 0.08 -- shorter moments leave the clips alone
+local AIR_STUN: number = C.airBall and C.airBall.stunSeconds or 0.8
+local GUARD_STUN: number = C.block and C.block.perfectStagger or 0.6
+local BREAK_STUN: number = C.block and C.block.brokenSeconds or 1
 
 local options: Options = {}
 local ready = false
@@ -311,12 +327,12 @@ local function showWindup(who: any, model: Model, move: string, step: number, se
 	local strength = if bloom then 4 elseif heavy then 2.5 else 1
 	for _, key in ipairs(limbsFor(move, step)) do
 		Body.Glow(model, key, color, seconds, strength * rich)
-		local width, lasts = (if heavy then 1.5 else 1) * (0.8 + 0.3 * rich), if heavy then 0.2 else 0.13
+		local width, lasts = (if heavy then 1.4 else 1.15) * (0.75 + 0.25 * rich), if heavy then 0.32 else 0.28
 		if move == "finisher" then
 			-- only the push draws a streak: the hands come down from the kick first, across the face
-			task.delay(seconds * 0.55, Body.LimbTrail, model, key, color, seconds * 0.45 + 0.08, width, lasts)
+			task.delay(seconds * 0.55, Body.LimbTrail, model, key, color, seconds * 0.45 + 0.1, width, lasts)
 		else
-			Body.LimbTrail(model, key, color, seconds + 0.08, width, lasts)
+			Body.LimbTrail(model, key, color, seconds + 0.14, width, lasts) -- with the follow-through
 		end
 	end
 	if move == "strike" then
@@ -350,28 +366,68 @@ type Impact = {
 	heavy: boolean,
 	mine: boolean,
 	onMe: boolean,
+	stun: number?, -- seconds, when the server says so
+	launched: boolean?, -- the body flies off
 }
 
--- The body that is hit answers at once. Other players' bodies play their own clip on their own
--- device, which Roblox copies to us a moment later: we only add ours when we saw the hit first.
-local function react(model: Model?, name: string, early: boolean)
+-- The body that is hit answers at once. Our poses do not travel over the network, so every device
+-- plays them for every body, once per hit: early for my own punch, else when the server says so.
+local function react(model: Model?, kind: string, dir: Vector3, seconds: number?)
+	if Reacts.Play(model, kind, dir, seconds) then
+		local A = anims()
+		if A then
+			A.StopAttacks(model)
+		end
+	end
+end
+
+local function reactionOf(i: Impact): (string, number?)
+	if i.move == "uppercut" then
+		return "Up", nil
+	elseif i.move == "downslam" or i.move == "slam" or i.move == "meteor" then
+		return "Down", nil
+	elseif i.move == "finisher" and not i.launched then
+		return "Stagger", i.stun or AIR_STUN
+	elseif i.heavy or i.move ~= "strike" then
+		return "Body", nil
+	end
+	return "Hit" .. math.clamp(i.step, 1, 5), nil
+end
+
+-- A clip, not a pose. Other players' bodies play their own on their own device, which Roblox
+-- copies to us.
+local function clipOn(model: Model?, name: string)
 	local A = anims()
 	if not A or not model then
 		return
 	end
 	if model == player.Character then
 		A.GotHit(name)
-	elseif early or not Players:GetPlayerFromCharacter(model) then
+	elseif not Players:GetPlayerFromCharacter(model) then
 		A.PlayOn(model, name, 0.03)
 	end
 end
 
-local function freeze(i: Impact, seconds: number, factor: number?)
-	local A = anims()
-	if A then
-		A.Freeze({ i.attacker, i.target }, seconds, factor)
+-- The moment of contact: both bodies go on, but very slowly. Looks only: input and the server's
+-- times never wait for it.
+local function slow(i: Impact, stop: Stop)
+	local attacker, target = i.attacker, i.target
+	if BodyPose.Slow then
+		if attacker then
+			BodyPose.Slow(attacker, stop.seconds, stop.speed)
+		end
+		if target then
+			task.delay(THROW_SECONDS, function()
+				if target.Parent then
+					BodyPose.Slow(target, stop.seconds, stop.speed)
+				end
+			end)
+		end
 	end
-	Body.HoldTrails(i.attacker, seconds)
+	local A = anims()
+	if A and stop.seconds >= CLIPS_FROM then
+		A.Freeze({ attacker, target }, stop.seconds, stop.speed)
+	end
 end
 
 -- The layer a Full Bloom puts on top of its ending.
@@ -380,19 +436,19 @@ local function showBloom(i: Impact)
 	local rich = richness(i.who)
 	local ground = World.GroundUnder(i.target, i.at)
 	Shapes.Moon(i.at + Vector3.new(0, 1.5, 0), 11, 0.45)
-	Shapes.Star(i.at, color, 11, 0.16)
+	Shapes.Star(i.at, color, 10, 0.22)
 	Debris.Petals(i.at, UP, color, 28 * rich, 34, 100)
-	Shapes.Ring(i.at, i.dir, WHITE, 1.5, 14, 0.28, 26)
+	Shapes.Burst(i.at, WHITE, 2, 13.5, 0.4, 44)
 	if ground.found and i.at.Y - ground.position.Y < 8 then
 		Shapes.Ring(ground.position, ground.normal, color, 3, 24, 0.45, 18)
 		Shapes.Crack(ground.position, ground.normal, 14, 1.8, color)
 	end
 	Assets.Sound("bloom", i.at)
 	if i.mine or i.onMe then
-		freeze(i, STOP.bloom)
+		slow(i, STOP.bloom)
 		Frames.Play(i.attacker, i.target, color)
-		Cam.Kick(i.dir, 0.95)
-		Cam.Shake(0.6)
+		Cam.Kick(i.dir, 0.75)
+		Cam.Shake(0.5)
 		Cam.Fov(3)
 	end
 end
@@ -405,16 +461,20 @@ local function showEnding(i: Impact, color: Color3, rich: number, point: Vector3
 	local near = ground.found and i.at.Y - ground.position.Y < 8
 	local way = if move == "uppercut" then (UP * 2 + i.dir).Unit elseif fromAbove then UP else (i.dir * 2 + UP).Unit
 
-	Shapes.Star(point, color, 7.5, 0.1)
-	Shapes.Glow(point, color, 6)
+	Shapes.Star(point, color, 7, 0.17)
+	Shapes.Glow(point, color, 5)
 	Debris.Needles(point, way, color, 14, 70, 3.2, if fromAbove then 85 else 50)
 	Shapes.Sparks(point, way, color, 20 * rich, 60, 0.9, 50)
 	Debris.Petals(point, way, color, 12 * rich, 26, 60)
-	Shapes.Ring(point, if move == "uppercut" or fromAbove then UP else i.dir, WHITE, 1, 10, 0.22, 24)
+	if move == "uppercut" or fromAbove then
+		Shapes.Ring(point, UP, WHITE, 1.5, 10, 0.32, 40)
+	else
+		Shapes.Burst(point, color:Lerp(WHITE, 0.7), 1.5, 9.5, 0.34, 46)
+	end
 
 	if near then
 		local size = if fromAbove then 1.35 elseif move == "uppercut" then 0.75 elseif class == "Heavy" then 1.2 else 1
-		Shapes.Ring(ground.position, ground.normal, color, 2, 14 * size, 0.32, 18)
+		Shapes.Ring(ground.position, ground.normal, color, 2, 14 * size, 0.4, 26)
 		Shapes.Dust(ground.position, ground.normal, ground.color, 12 * size, 26, 4.5 * size, 80)
 		Shapes.Crack(ground.position, ground.normal, 9 * size, 1.5)
 		Debris.Rocks(ground.position, if fromAbove then UP else way, ground.color, ground.material, 7 * size, 38, 40, ground.position.Y)
@@ -427,9 +487,9 @@ local function showEnding(i: Impact, color: Color3, rich: number, point: Vector3
 	if root then
 		local here = CFrame.lookAlong(root.Position + Vector3.new(0, 0.5, 0), i.dir)
 		if move == "uppercut" then
-			Shapes.Arc(here * CFrame.Angles(0, 0, math.rad(90)), 4.5, 1.3, color, math.rad(110), 0.2)
+			Shapes.Arc(here * CFrame.Angles(0, 0, math.rad(90)), 4.5, 1.3, color, math.rad(110), 0.26)
 		elseif fromAbove then
-			Shapes.Arc(here * CFrame.Angles(0, 0, math.rad(-90)), 4.5, 1.3, color, math.rad(110), 0.18)
+			Shapes.Arc(here * CFrame.Angles(0, 0, math.rad(-90)), 4.5, 1.3, color, math.rad(110), 0.24)
 		end
 	end
 	Assets.Sound(if move == "uppercut" then "uppercut" elseif fromAbove then "downslam" else "finisher", i.at)
@@ -440,7 +500,7 @@ local function showHit(i: Impact, early: boolean)
 	local rich = richness(i.who)
 	local height = if i.move == "strike" and i.step == BEFORE - 1 then 0.3 else 0.8
 	local point = i.at - i.dir * 0.9 + Vector3.new(0, height, 0) -- where the fist meets the body
-	Shapes.Flash(i.target, if i.onMe then HURT else WHITE, if i.heavy then 0.14 else 0.07, 0.85)
+	Shapes.Flash(i.target, if i.onMe then HURT else WHITE, if i.heavy then 0.18 else 0.12, if i.heavy then 0.8 else 0.6)
 	if i.move == "finisher" then
 		AirBall.Burst(i.attacker, point)
 	end
@@ -449,28 +509,31 @@ local function showHit(i: Impact, early: boolean)
 	else
 		-- each hit a little bigger than the one before: s goes from 1 to 3 over the combo
 		local s = 1 + 2 * (math.clamp(i.step, 1, BEFORE) - 1) / (BEFORE - 1)
-		Shapes.Star(point, color, 2.8 + 0.8 * s, 0.055 + 0.01 * s)
-		Shapes.Glow(point, color, 2 + 0.7 * s)
+		Shapes.Star(point, color, 2.6 + 0.7 * s, 0.11 + 0.01 * s)
+		Shapes.Glow(point, color, 1.8 + 0.6 * s)
+		-- a bright burst that opens into a clean ring: what the eye follows until the next hit
+		Shapes.Burst(point, color:Lerp(WHITE, 0.55), 1.2, 3.8 + 0.9 * s, 0.28 + 0.015 * s, 30 + 4 * s)
 		Debris.Needles(point, i.dir, color, 3 + 2 * s, 50, 1.6 + 0.4 * s, 48)
 		Shapes.Sparks(point, i.dir, color, (5 + 3 * s) * rich, 46, 0.6, 45)
 		Debris.Petals(point, (i.dir + UP * 0.6).Unit, color, (1 + 2 * s) * rich, 17, 50)
-		if i.step >= BEFORE then
-			Shapes.Ring(point, i.dir, WHITE, 0.8, 5.5, 0.18, 22)
-		end
 		Assets.Sound("hit" .. math.round(s), i.at, 1, math.round(s) - 1)
 	end
-	react(i.target, if i.move == "finisher" then "Stagger" elseif i.heavy then "HitBody" else REACTIONS[math.clamp(i.step, 1, #REACTIONS)], early)
-	-- the pause is for everybody who watches; the camera moves only for the two who fight
-	freeze(i, if i.heavy then STOP.ending else STOP.strike)
+	local kind, seconds = reactionOf(i)
+	react(i.target, kind, i.dir, seconds)
+	-- the slow moment is for everybody who watches; the camera moves only for the two who fight
+	slow(i, if i.heavy then STOP.ending else STOP.strike)
 	if i.mine or i.onMe then
 		if i.heavy then
 			local down = i.move == "downslam" or i.move == "slam" or i.move == "meteor"
-			Cam.Kick(if i.move == "uppercut" then (UP * 2 + i.dir).Unit elseif down then -UP else i.dir, 0.6)
-			Cam.Shake(0.45)
-			Cam.Fov(4)
+			Cam.Kick(if i.move == "uppercut" then (UP * 2 + i.dir).Unit elseif down then -UP else i.dir, 0.45)
+			Cam.Shake(0.4)
+			Cam.Fov(3)
 		else
-			Cam.Kick(i.dir, (if i.onMe then 0.22 else 0.12) + 0.05 * i.step)
-			Cam.Shake(if i.onMe then 0.24 else 0.12 + 0.03 * i.step)
+			-- calm on ordinary hits: a small push that swings back, hardly any sway
+			Cam.Kick(i.dir, (if i.onMe then 0.14 else 0.06) + 0.02 * i.step)
+			if i.onMe then
+				Cam.Shake(0.2)
+			end
 		end
 	end
 end
@@ -480,7 +543,7 @@ local function showBlock(i: Impact)
 	if i.move == "finisher" then
 		AirBall.Burst(i.attacker, point)
 	end
-	Shapes.Ring(point, -i.dir, GUARD, 1.5, 5, 0.16, 22)
+	Shapes.Ring(point, -i.dir, GUARD, 1.5, 5, 0.24, 24)
 	Shapes.Sparks(point, -i.dir, GUARD, 9, 34, 0.5, 65)
 	Debris.Needles(point, -i.dir, GUARD, 4, 36, 1.4, 70)
 	Assets.Sound("block", i.at)
@@ -491,7 +554,7 @@ local function showBlock(i: Impact)
 		A.PlayOn(i.target, "BlockHit", 0.03)
 	end
 	if i.mine or i.onMe then
-		freeze(i, STOP.block)
+		slow(i, STOP.block)
 		Cam.Kick(i.dir, 0.12)
 	end
 end
@@ -524,6 +587,7 @@ local function fly(model: Model, color: Color3, launch: any)
 	local wallAt = number(launch.wallAt)
 	local at = os.clock()
 	launched[model] = at
+	Reacts.Stop(model, 0.15) -- the flight takes over from the reaction
 	Body.Fly(model, color, seconds + 0.3)
 	local A = anims()
 	if A and launch.kind ~= "down" then
@@ -724,7 +788,7 @@ local function onDefeat(i: Impact)
 	Debris.Petals(i.at, UP, color, 26, 30, 90)
 	Assets.Sound("ko", i.at)
 	if i.mine or i.onMe then
-		freeze(i, STOP.ko, 0.15)
+		slow(i, STOP.ko)
 		Cam.PushIn(9, 1.5)
 		Cam.Shake(0.5)
 	else
@@ -744,8 +808,8 @@ local function onPerfect(i: Impact)
 	local point = i.at - i.dir * 1.4 + Vector3.new(0, 0.6, 0)
 	AirBall.Burst(i.attacker, point)
 	Shapes.Flash(i.target, GLASS, 0.2, 0.7)
-	Shapes.Star(point, GLASS, 7, 0.14)
-	Shapes.Ring(point, -i.dir, GLASS, 1, 10, 0.26, 24)
+	Shapes.Star(point, GLASS, 7, 0.2)
+	Shapes.Burst(point, GLASS, 1.5, 9.5, 0.34, 40)
 	Debris.Needles(point, -i.dir, GLASS, 12, 60, 2.4, 75)
 	Shapes.Sparks(point, -i.dir, GLASS, 18, 50, 0.7, 75)
 	Shapes.Number(i.at, "PERFECT!", Color3.fromRGB(170, 235, 255), 32, 0.9)
@@ -756,8 +820,8 @@ local function onPerfect(i: Impact)
 	elseif A and i.target and not Players:GetPlayerFromCharacter(i.target) then
 		A.PlayOn(i.target, "PerfectGuard", 0.03)
 	end
-	react(i.attacker, "Stagger", false)
-	freeze(i, STOP.perfect)
+	react(i.attacker, "Stagger", -i.dir, GUARD_STUN)
+	slow(i, STOP.perfect)
 	if i.mine or i.onMe then
 		Cam.Kick(-i.dir, 0.25)
 		Cam.Fov(-2)
@@ -775,15 +839,15 @@ end
 local function onGuardBreak(i: Impact)
 	local point = i.at - i.dir * 1.2
 	Shapes.Flash(i.target, BROKEN, 0.2, 0.8)
-	Shapes.Star(point, BROKEN, 7, 0.12)
+	Shapes.Star(point, BROKEN, 7, 0.18)
 	-- the guard itself bursts into pieces
 	Debris.Rocks(point, (UP - i.dir).Unit, GUARD, Enum.Material.Glass, 10, 34, 70, nil)
 	Debris.Needles(point, -i.dir, BROKEN, 10, 52, 2.2, 80)
-	Shapes.Ring(point, -i.dir, BROKEN, 1, 9, 0.25, 24)
+	Shapes.Burst(point, BROKEN, 1.5, 9, 0.32, 40)
 	Shapes.Number(i.at, "GUARD BREAK!", BROKEN, 28, 1)
 	Assets.Sound("guardBreak", i.at)
-	react(i.target, "Stagger", false)
-	freeze(i, STOP.ending)
+	react(i.target, "Stagger", i.dir, BREAK_STUN)
+	slow(i, STOP.ending)
 	if i.mine or i.onMe then
 		Cam.Kick(i.dir, 0.35)
 		Cam.Shake(0.4)
@@ -801,8 +865,8 @@ local function onWall(fx: any, i: Impact, at: Vector3, damage: number?)
 	local below = World.GroundUnder(i.target, at + normal)
 	local surface = if hit then World.Surface(hit) else below
 	Shapes.Crack(at, normal, 8, 1.8)
-	Shapes.Star(at + normal * 0.5, color, 7, 0.11)
-	Shapes.Ring(at, normal, WHITE, 1.5, 11, 0.25, 20)
+	Shapes.Star(at + normal * 0.5, color, 7, 0.17)
+	Shapes.Ring(at, normal, WHITE, 1.5, 11, 0.34, 34)
 	Shapes.Dust(at, normal, surface.color, 12, 24, 4, 75)
 	Debris.Rocks(at, (normal * 2 + UP).Unit, surface.color, surface.material, 9, 34, 50, below.position.Y)
 	Debris.Petals(at, normal, color, 8, 22, 70)
@@ -810,8 +874,9 @@ local function onWall(fx: any, i: Impact, at: Vector3, damage: number?)
 		Shapes.Number(at + normal, tostring(damage), if i.onMe then HURT else GOLD, 34, 0.9)
 	end
 	Assets.Sound("wall", at)
-	react(i.target, "WallSplat", false)
-	freeze(i, STOP.wall)
+	Reacts.Stop(i.target, 0.08)
+	clipOn(i.target, "WallSplat")
+	slow(i, STOP.wall)
 	if i.target then
 		launched[i.target] = os.clock() -- its landing is this crash: no second one
 	end
@@ -923,6 +988,8 @@ function Fx.OnServer(fx: any)
 		heavy = HEAVY[move] == true or finisher,
 		mine = mine,
 		onMe = onMe,
+		stun = number(fx.stun),
+		launched = type(fx.launch) == "table",
 	}
 
 	if kind == "hit" then
@@ -949,6 +1016,7 @@ function Fx.OnServer(fx: any)
 		if fx.move == "defeat" then
 			onDefeat(impact)
 		end
+		Reacts.Stop(target, 0.1)
 		if target and os.clock() - (launched[target] or -math.huge) > 0.25 then
 			landing(target, false) -- knocked down where they stand
 		end
@@ -1013,7 +1081,7 @@ function Fx.OnServer(fx: any)
 		end
 		Assets.Sound("ultimate", at)
 		if target and (mine or onMe) then
-			freeze(impact, STOP.ending)
+			slow(impact, STOP.ending)
 		end
 		local myRoot = World.RootOf(myCharacter)
 		if myRoot and (myRoot.Position - at).Magnitude <= 40 then

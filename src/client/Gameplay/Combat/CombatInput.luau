@@ -44,12 +44,12 @@ local Input = {}
 export type Options = {
 	combat: RemoteEvent?, -- Combat(action, aim)
 	legacyStrike: RemoteEvent?, -- the old Strike() remote, used only if Combat is missing
-	strikeGap: () -> number, -- seconds between two hits of the combo (by fighting class)
 	-- The server's own times, so the first picture of a move is the right one:
 	windup: (move: string, comboStep: number, bloom: boolean) -> number, -- seconds until it lands
 	recovery: (move: string, missed: boolean) -> number, -- seconds before the next one after that
 	buffer: number, -- a press this early still counts (the server remembers it)
-	bloomFrom: number, -- Full Bloom: the last press this long after the one before ...
+	followThrough: () -> number, -- after a combo hit lands: seconds before the next one starts
+	bloomFrom: number, -- Full Bloom: the last press this long after the hit before it started ...
 	bloomTo: number, -- ... up to this
 	lungeStuds: number, -- a strike carries you at most this far ...
 	lungeStop: number, -- ... and never closer than this
@@ -77,8 +77,8 @@ export type Options = {
 local PRIORITY = 400 -- above Roblox's own character (150) and camera (100) controls
 local DOWNED_PRIORITY = 600 -- above the movement context (500): Q / B is Breakout while down
 local MIN_TAP_GAP = 0.12 -- fastest useful tapping; the server buffers a press that is a little early
-local DASH_SPEED = 70 -- flat speed that looks like a dodge (a dodge is 80, a lunge at most 42): Dash Strike
-local QUEUE_SECONDS = 0.5 -- the server forgets a buffered press that is older than this
+local DASH_SPEED = 70 -- flat speed that looks like a dodge (a dodge is 80, a lunge at most 56): Dash Strike
+local QUEUE_SECONDS = 0.7 -- the server forgets a buffered press that is older than this
 local AIR_STUDS = 1.5 -- feet higher than this above the ground: in the air (same as the server)
 local SMALL_STEP = 1.5 -- studs forward when nobody is in front
 local SYNC_WAIT = 0.35 -- after my own punch the server's combo step is still the old one for a moment
@@ -113,7 +113,10 @@ local comboAt = -math.huge -- when the last hit of the combo lands
 local landsAt = -math.huge -- when my latest attack lands
 local freeAt = -math.huge -- when the next one can start
 local lastMove = "strike"
-local thirdPress: number? = nil -- os.clock of the press before the last, while the last would be the very next press
+local thirdStart: number? = nil -- when the hit before the last started, while the last would be the very next press
+-- A press that came early: its move starts when the follow-through of the one before is over.
+type Plan = { up: boolean, bloom: boolean }
+local plan: Plan? = nil
 local jumpAction: InputAction? = nil
 
 ----------------------------------------------------------------------------------------------
@@ -322,13 +325,50 @@ local function likelyMove(model: Model, root: BasePart, hum: Humanoid, at: numbe
 	return "strike", step
 end
 
+-- The move starts now: show it, and be carried to the target.
+local function startMove(up: boolean, bloomPress: boolean)
+	local model, root, hum = myCharacter()
+	if not model or not root or not hum or options.downed() or blocking or player:GetAttribute("Stunned") == true then
+		return
+	end
+	local now = os.clock()
+	local move, step = likelyMove(model, root, hum, now)
+	if up and step == options.comboLength then
+		move = "uppercut"
+	elseif move == "uppercut" then
+		move = "finisher" -- Jump was not held when the button was pressed
+	end
+	local aim, target = aimDirection(options.reach() + options.lungeStuds)
+	if move == "meteor" then
+		local risen = options.risen()
+		target = risen
+		aim = (if risen then flatUnit(risen.Position - root.Position) else nil) or aim
+	end
+	local bloom = bloomPress and step == options.comboLength
+	local seconds = options.windup(move, step, bloom)
+	landsAt = now + seconds
+	comboAt = landsAt
+	lastMove = move
+	if move == "strike" or step == options.comboLength then
+		comboStep = step
+	else
+		comboStep = 0 -- a Slam, Dash Strike or Meteor ends the combo
+	end
+	freeAt = landsAt + (if move == "strike" then options.followThrough() else options.recovery(move, false))
+	thirdStart = if move == "strike" and step == options.comboLength - 1 then now else nil
+	if aim then
+		Lunge.Go(aim, target, if target then options.lungeStuds elseif options.mayStep() then SMALL_STEP else 0, options.lungeStop, not facingLocked())
+	end
+	options.onStrike(move, step, seconds, aim, bloom)
+end
+
 local function strikeOnce(first: boolean): boolean
 	local model, root, hum = myCharacter()
 	if not model or not root or not hum or busyWithUi() or options.downed() or blocking then
 		return false
 	end
 	local now = os.clock()
-	if now - lastStrike < math.max(MIN_TAP_GAP, options.strikeGap() - 0.08) then
+	if now - lastStrike < MIN_TAP_GAP then
 		return false
 	end
 	if options.carrying() then
@@ -339,42 +379,41 @@ local function strikeOnce(first: boolean): boolean
 	end
 	lastStrike = now
 	local startsAt = math.max(now, freeAt)
-	local move, step = likelyMove(model, root, hum, startsAt)
-	local aim, target = aimDirection(options.reach() + options.lungeStuds)
+	local move = likelyMove(model, root, hum, startsAt)
+	local aim = aimDirection(options.reach() + options.lungeStuds)
 	if move == "meteor" then
 		local risen = options.risen()
-		local to = if risen then flatUnit(risen.Position - root.Position) else nil
-		target = risen
-		aim = to or aim
+		aim = (if risen then flatUnit(risen.Position - root.Position) else nil) or aim
 	end
-	if not send(if move == "uppercut" then "strikeUp" else "strike", aim) then
+	local up = move == "uppercut"
+	if not send(if up then "strikeUp" else "strike", aim) then
 		return false
 	end
-	local since = thirdPress
-	thirdPress = nil -- only the very next press can bloom
+	local waiting = plan
+	if waiting then
+		waiting.up, waiting.bloom = up, false -- the server also keeps only the newest press
+		return true
+	end
+	local since = thirdStart
+	thirdStart = nil -- only the very next press can bloom
 	-- Pressed so early that the server will not remember it, or while stunned: nothing to show.
 	local wait = startsAt - now
 	if wait > (if now < landsAt then QUEUE_SECONDS else options.buffer) + 0.05 or player:GetAttribute("Stunned") == true then
 		return true
 	end
-	local bloom = step == options.comboLength and since ~= nil and now - since >= options.bloomFrom and now - since <= options.bloomTo
-	local seconds = wait + options.windup(move, step, bloom)
-	landsAt = now + seconds
-	comboAt = landsAt
-	lastMove = move
-	if move == "strike" or step == options.comboLength then
-		comboStep = step
-	else
-		comboStep = 0 -- a Slam, Dash Strike or Meteor ends the combo
+	local bloom = since ~= nil and now - since >= options.bloomFrom and now - since <= options.bloomTo
+	if wait <= 0.005 then
+		startMove(up, bloom)
+		return true
 	end
-	freeAt = landsAt + (if move ~= "strike" then options.recovery(move, false) elseif target then 0 else options.whiff)
-	if move == "strike" and step == options.comboLength - 1 then
-		thirdPress = now
-	end
-	if aim then
-		Lunge.Go(aim, target, if target then options.lungeStuds elseif options.mayStep() then SMALL_STEP else 0, options.lungeStop, not facingLocked())
-	end
-	options.onStrike(move, step, seconds, aim, bloom)
+	local mine: Plan = { up = up, bloom = bloom }
+	plan = mine
+	task.delay(wait, function()
+		if plan == mine then
+			plan = nil
+			startMove(mine.up, mine.bloom)
+		end
+	end)
 	return true
 end
 
@@ -389,12 +428,14 @@ local function onStrikePressed()
 	-- Holding continues the combo to the last hit: phones need no fast tapping.
 	task.spawn(function()
 		while true do
-			-- not before the server would remember it: after an ending that is a little longer
-			task.wait(math.max(options.strikeGap() + 0.02, freeAt - os.clock() - options.buffer + 0.1))
+			-- not before the server would remember it: while a move swings through that is a little longer
+			task.wait(math.max(0.1, freeAt - os.clock() - options.buffer + 0.1))
 			if not held or token ~= holdToken then
 				return
 			end
-			strikeOnce(false)
+			if not plan then
+				strikeOnce(false)
+			end
 		end
 	end)
 end
@@ -647,7 +688,8 @@ end
 
 local function restart(waitSeconds: number)
 	comboStep = 0
-	thirdPress = nil
+	thirdStart = nil
+	plan = nil
 	landsAt = -math.huge
 	freeAt = os.clock() + waitSeconds
 end

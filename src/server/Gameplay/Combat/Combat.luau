@@ -8,7 +8,7 @@
 -- where it faces. A hit lands `windup` seconds after the press, and range is checked then.
 --
 -- Fairness limits (COMBAT_DESIGN 4), each in one place:
---   helpless at most 2 s in a row      helpless()
+--   helpless: a limit in a row         helpless()
 --   one combo at most 45 damage        takeDamage() + release()
 --   up again after 1 s                 knockDown() + getUp()
 --   Perfect Guard, block, guard break  Combat.DealHit()
@@ -50,7 +50,7 @@ local LAST: number = C.comboLength -- the last hit of the combo: the ending. ("f
 local F = C.fairness
 local B = C.block
 local STEP_SECONDS = 0.1
-local QUEUE_SECONDS = 0.5 -- a buffered press older than this is forgotten
+local QUEUE_SECONDS = 0.7 -- a buffered press older than this is forgotten
 local ACTIONS: { [string]: boolean } = { strike = true, strikeUp = true, blockStart = true, blockEnd = true, petMove = true, moonbond = true, breakout = true }
 
 type Attack = {
@@ -115,6 +115,7 @@ export type Fighter = {
 	fourthShownUntil: number, -- the fourth hit just landed: CombatState shows 4 until the combo is over
 	comboAt: number,
 	busyUntil: number,
+	strikeAt: number, -- the follow-through of a combo hit: no new Strike before this (a block is fine)
 	pending: Attack?,
 	queuedAt: number, -- a Strike pressed a moment too early (0: none)
 	queuedAim: Vector3?,
@@ -122,7 +123,8 @@ export type Fighter = {
 	-- Full Bloom: when Strike presses ARRIVED (an attack can start later than its press)
 	pressAt: number, -- the latest press
 	pressBefore: number, -- the one before it
-	thirdPressAt: number, -- the press that started the third hit
+	thirdPressAt: number, -- the press that started the hit before the last
+	thirdStartAt: number, -- ... and when that hit started
 	testGap: number?, -- Studio tests: the next fourth press counts as this long after the third
 	lastEnding: string, -- the last ending that hit, for the tests ("uppercut", "finisher+bloom")
 	wallsOff: boolean, -- Studio tests: this fighter's hits never end at a wall
@@ -514,7 +516,7 @@ end
 ------------------------------------------------------------------------------------------
 -- Fairness: helpless time and combo damage
 ------------------------------------------------------------------------------------------
--- Makes `f` helpless for up to `seconds`, never past the 2-second limit. Returns when it ends.
+-- Makes `f` helpless for up to `seconds`, never past the limit (maxHelplessSeconds). Returns when it ends.
 -- When the limit is reached, the fighter is free at that moment and cannot be hit for a bit.
 local function helpless(f: Fighter, seconds: number, now: number): number
 	if now - f.helplessUntil > F.helplessGapSeconds then
@@ -569,6 +571,7 @@ local function interrupt(f: Fighter)
 	f.queuedAim = nil
 	f.queuedUp = false
 	f.comboStep = 0
+	f.strikeAt = 0
 end
 
 local function dropBlock(f: Fighter, now: number)
@@ -616,7 +619,7 @@ end
 local function knockDown(f: Fighter, attacker: Fighter?, now: number, seconds: number?): boolean
 	local untilTime = math.max(helpless(f, seconds or C.getUpSeconds, now), f.downUntil)
 	if untilTime - now < 0.05 then
-		return false -- the 2-second limit is used up: they stay on their feet
+		return false -- the helpless limit is used up: they stay on their feet
 	end
 	interrupt(f)
 	dropBlock(f, now)
@@ -940,7 +943,7 @@ function Combat.DealHit(attacker: Fighter?, target: Fighter, spec: HitSpec): str
 		sendFx({ kind = "miss", attacker = aInst, target = target.inst, position = pos, move = "dodged" })
 		return "dodged"
 	end
-	-- (the 2-second limit makes a target immune early, while it is still helpless: not for a Meteor)
+	-- (the helpless limit makes a target immune early, while it is still helpless: not for a Meteor)
 	if now < target.immuneUntil and not meteor then
 		sendFx({ kind = "miss", attacker = aInst, target = target.inst, position = pos, move = "immune" })
 		return "immune"
@@ -1282,9 +1285,9 @@ local function findTarget(f: Fighter, root: BasePart, dir: Vector3, reach: numbe
 	return best
 end
 
--- Full Bloom: does the fourth press come at the right moment? Both times are when the presses
--- ARRIVED, so network delay cancels out. The fourth press must be the very next press after the
--- third: mashing never blooms, and a held button repeats too fast to reach the window.
+-- Full Bloom: does the last press come at the right moment? Counted from the start of the hit before
+-- it, which the player sees on their own screen; network delay cancels out. The last press must be the very next press after the
+-- one before: mashing never blooms, and a held button repeats too fast to reach the window.
 local function blooms(f: Fighter, pressedAt: number): boolean
 	local gap = f.testGap
 	if gap then
@@ -1293,7 +1296,7 @@ local function blooms(f: Fighter, pressedAt: number): boolean
 		if f.pressAt ~= pressedAt or f.pressBefore ~= f.thirdPressAt then
 			return false
 		end
-		gap = pressedAt - f.thirdPressAt
+		gap = pressedAt - f.thirdStartAt
 	end
 	return gap >= C.bloom.from and gap <= C.bloom.to
 end
@@ -1322,17 +1325,17 @@ local function startAttack(f: Fighter, aim: Vector3?, now: number, pressedAt: nu
 		attack = { kind = "dash", step = 1, damage = C.dashStrike.damage, dir = dir, windup = C.dashStrike.windup }
 	elseif step >= LAST and up then
 		-- before the air check: whoever holds Jump is often off the ground already
-		attack = { kind = "uppercut", step = LAST, damage = C.uppercut.damage, dir = dir, windup = cls.interval }
+		attack = { kind = "uppercut", step = LAST, damage = C.uppercut.damage, dir = dir, windup = cls.swing }
 	elseif inAir and step >= LAST then
 		attack = { kind = "downslam", step = LAST, damage = C.downslam.damage, dir = dir, windup = C.downslam.windup }
 	elseif inAir then
 		attack = { kind = "slam", step = step, damage = C.slam.damage, dir = dir, windup = C.slam.windup }
 	elseif step >= LAST then
-		attack = { kind = "finisher", step = LAST, damage = C.fourthDamage, dir = dir, windup = cls.interval }
+		attack = { kind = "finisher", step = LAST, damage = C.fourthDamage, dir = dir, windup = cls.swing }
 	else
-		attack = { kind = "strike", step = step, damage = cls.hits[step], dir = dir, windup = if step == 1 then C.firstHitWindup else cls.interval }
+		attack = { kind = "strike", step = step, damage = cls.hits[step], dir = dir, windup = if step == 1 then C.firstHitWindup else cls.swing }
 		if step == LAST - 1 then
-			f.thirdPressAt = pressedAt
+			f.thirdPressAt, f.thirdStartAt = pressedAt, now
 		end
 	end
 	if attack.step == LAST and player and blooms(f, pressedAt) then
@@ -1361,6 +1364,16 @@ local function startAttack(f: Fighter, aim: Vector3?, now: number, pressedAt: nu
 		if f.pending == attack then
 			resolveAttack(f, attack)
 		end
+	end)
+end
+
+-- After a combo hit the body swings through (D-107): the next Strike starts when that is over.
+-- Blocking, dodging and pet moves need not wait for it.
+local function followThrough(f: Fighter, cls: any, now: number)
+	local wait = math.max(0, cls.interval - cls.swing)
+	f.strikeAt = now + wait
+	after(wait + 0.001, function()
+		settle(f, os.clock()) -- a press that came a moment early
 	end)
 end
 
@@ -1403,6 +1416,9 @@ resolveAttack = function(f: Fighter, attack: Attack)
 		f.comboStep = if goesOn then attack.step else 0
 		f.comboAt = now
 		f.busyUntil = now + (if goesOn then C.whiffRecovery else missRecovery)
+		if goesOn then
+			followThrough(f, cls, now)
+		end
 		f.dirty = true
 		sendFx({ kind = "miss", attacker = f.inst, position = root.Position, move = if goesOn then "strike" .. attack.step else kind })
 		after(f.busyUntil - now + 0.001, function()
@@ -1421,6 +1437,9 @@ resolveAttack = function(f: Fighter, attack: Attack)
 	}
 	if attack.kind == "strike" or attack.kind == "dash" then
 		spec.stun = C.hitStunSeconds
+		if attack.kind == "strike" then -- held until the next hit of the combo can land
+			spec.stun = math.max(C.hitStunSeconds, if attack.step == LAST - 1 then C.bloom.hold else cls.interval + C.comboHold)
+		end
 		spec.push = if attack.step == 3 and cls.thirdHitPull then -C.hit.pullSpeed else C.hit.pushSpeed
 	elseif attack.kind == "finisher" then
 		spec.launch = { kind = "back", studs = C.fourthKnockback, up = C.fourthUp }
@@ -1480,6 +1499,7 @@ resolveAttack = function(f: Fighter, attack: Attack)
 		f.comboStep = attack.step
 		f.comboAt = now
 		f.busyUntil = now
+		followThrough(f, cls, now)
 	else
 		f.comboStep = 0
 		f.busyUntil = now + (if kind == "finisher"
@@ -1506,14 +1526,15 @@ local function tryStrike(f: Fighter, aim: Vector3?, now: number, up: boolean): b
 		return false
 	end
 	-- (in the hub too: there canHit lets it hit nobody, so it is only for show)
-	if f.pending or now < f.busyUntil then
+	local free = math.max(f.busyUntil, f.strikeAt)
+	if f.pending or now < free then
 		-- pressed a moment early (or the button is held): remember it for when the hit before is done
-		if f.pending or f.busyUntil - now <= C.rate.bufferSeconds then
+		if f.pending or free - now <= C.rate.bufferSeconds then
 			f.queuedAt = now
 			f.queuedAim = aim
 			f.queuedUp = up
 			if not f.pending then
-				after(f.busyUntil - now + 0.001, function()
+				after(free - now + 0.001, function()
 					settle(f, os.clock())
 				end)
 			end
@@ -1619,7 +1640,7 @@ settle = function(f: Fighter, now: number)
 		if now - f.queuedAt > QUEUE_SECONDS then
 			f.queuedAt = 0
 			f.queuedAim = nil
-		elseif not f.pending and now >= f.busyUntil and ready(f, now) then
+		elseif not f.pending and now >= math.max(f.busyUntil, f.strikeAt) and ready(f, now) then
 			local aim, pressedAt, up = f.queuedAim, f.queuedAt, f.queuedUp
 			f.queuedAt = 0
 			f.queuedAim = nil
@@ -2128,6 +2149,7 @@ local function newFighter(inst: Instance, player: Player?, dummy: any?, maxHealt
 		fourthShownUntil = 0,
 		comboAt = -math.huge,
 		busyUntil = 0,
+		strikeAt = 0,
 		pending = nil,
 		queuedAt = 0,
 		queuedAim = nil,
@@ -2135,6 +2157,7 @@ local function newFighter(inst: Instance, player: Player?, dummy: any?, maxHealt
 		pressAt = -math.huge,
 		pressBefore = -math.huge,
 		thirdPressAt = -math.huge,
+		thirdStartAt = -math.huge,
 		testGap = nil,
 		lastEnding = "",
 		wallsOff = false,
@@ -2481,12 +2504,12 @@ function Combat.Debug(player: Player): { [string]: any }?
 			s.canMeteor = true
 		end
 	end
-	local sinceThird = now - f.thirdPressAt
+	local sinceThird = now - f.thirdStartAt
 	s.bloomReady = f.comboStep == LAST - 1 and f.pressAt == f.thirdPressAt and sinceThird >= C.bloom.from and sinceThird <= C.bloom.to
 	s.sinceThirdPress = math.min(sinceThird, 999)
 	s.lastEnding = f.lastEnding
 	s.ragdolled = f.ragdolled
-	s.busy = f.pending ~= nil or now < f.busyUntil
+	s.busy = f.pending ~= nil or now < math.max(f.busyUntil, f.strikeAt)
 	return s
 end
 
@@ -2522,7 +2545,7 @@ function Combat.SetForTests(player: Player, key: string, value: any): boolean
 		f.petId = ""
 		f.lastFightAt = -math.huge
 	elseif key == "cooldowns" then
-		f.petMoveReadyAt, f.breakoutReadyAt, f.busyUntil = 0, 0, 0
+		f.petMoveReadyAt, f.breakoutReadyAt, f.busyUntil, f.strikeAt = 0, 0, 0, 0
 	elseif key == "bloomGap" and (value == nil or type(value) == "number") then
 		f.testGap = value -- the next fourth press counts as arriving this long after the third
 	elseif key == "comboStep" and type(value) == "number" then -- hits already done: LAST - 1 = the next is an ending

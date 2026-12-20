@@ -410,7 +410,14 @@ end
 local function strikeGap(): number
 	local classes: any = C.classes
 	local class = classes and classes[state.class]
-	return num(class and class.interval, 0.25)
+	return num(class and class.interval, 0.5)
+end
+
+-- Press to hit; the rest of strikeGap is the follow-through.
+local function swingTime(): number
+	local classes: any = C.classes
+	local class = classes and classes[state.class]
+	return num(class and class.swing, 0.2)
 end
 
 -- "InFight" (this device only): on with the bars, off a moment after them.
@@ -823,7 +830,7 @@ local function begin(ctx: any, combat: RemoteEvent, fxRemote: Instance?, stateRe
 		elseif move == "strike" and comboStep == 1 then
 			seconds = num(C.firstHitWindup, 0.2)
 		else
-			seconds = strikeGap()
+			seconds = swingTime()
 		end
 		return if bloom then math.min(seconds, part("bloom", "windup", 0.15)) else seconds
 	end
@@ -850,12 +857,14 @@ local function begin(ctx: any, combat: RemoteEvent, fxRemote: Instance?, stateRe
 	local inputOk = Input.Init({
 		combat = combat,
 		legacyStrike = nil,
-		strikeGap = strikeGap,
+		followThrough = function(): number
+			return math.max(0, strikeGap() - swingTime())
+		end,
 		windup = windup,
 		recovery = recovery,
-		buffer = if type(C.rate) == "table" then num(C.rate.bufferSeconds, 0.3) else 0.3,
-		bloomFrom = part("bloom", "from", 0.42),
-		bloomTo = part("bloom", "to", 0.62),
+		buffer = if type(C.rate) == "table" then num(C.rate.bufferSeconds, 0.35) else 0.35,
+		bloomFrom = part("bloom", "from", 0.65),
+		bloomTo = part("bloom", "to", 0.85),
 		lungeStuds = part("lunge", "studs", 5),
 		lungeStop = part("lunge", "stopAt", 4),
 		reach = function(): number

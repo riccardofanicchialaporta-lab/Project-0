@@ -23,8 +23,9 @@ type Run = {
 	aim: Vector3,
 	target: BasePart?,
 	stopAt: number,
-	speed: number, -- 0: only turn
-	startedAt: number,
+	budget: number, -- studs it may still move; 0: only turn
+	passed: number, -- seconds
+	pace: number, -- speed toward the target when it began: never slower than this on the way in
 	turn: boolean,
 }
 
@@ -67,6 +68,22 @@ local function helpless(model: Model): boolean
 	return model:GetAttribute("Ragdoll") == true or player:GetAttribute("Downed") == true or player:GetAttribute("Stunned") == true
 end
 
+-- The way is covered softly: slow, fast, slow (share of the distance after share t of the time).
+-- Not softer than this: the fastest moment must stay well under CombatInput's DASH_SPEED (70), or a
+-- lunge would count as a dodge. 5 studs: 13 studs per second at both ends, 57 in the middle.
+local SOFT = 0.7
+local function eased(t: number): number
+	local c = math.clamp(t, 0, 1)
+	return c + SOFT * (c * c * (3 - 2 * c) - c)
+end
+
+-- The walking speed if a direction is held.
+local function walking(model: Model, hum: Humanoid): number?
+	local manager = model:FindFirstChildOfClass("ControllerManager") -- it knows the keys; MoveDirection stays zero
+	local held = flat(if manager then manager.MovingDirection else hum.MoveDirection).Magnitude > 0.1
+	return if held then hum.WalkSpeed else nil
+end
+
 local function stop(keepPush: boolean)
 	local r = run
 	run = nil
@@ -87,8 +104,7 @@ local function stop(keepPush: boolean)
 		-- do not slide on: back to walking speed
 		local v = r.root.AssemblyLinearVelocity
 		local across = flat(v)
-		local manager = r.model:FindFirstChildOfClass("ControllerManager") -- it knows the keys; MoveDirection stays zero
-		local keep = if flat(if manager then manager.MovingDirection else r.hum.MoveDirection).Magnitude > 0.1 then r.hum.WalkSpeed else END_SPEED
+		local keep = walking(r.model, r.hum) or END_SPEED
 		if across.Magnitude > keep then
 			local slower = across.Unit * keep
 			r.root.AssemblyLinearVelocity = Vector3.new(slower.X, v.Y, slower.Z)
@@ -105,7 +121,7 @@ local function step(dt: number)
 	if player.Character ~= r.model or not r.root.Parent or r.hum.Health <= 0 or helpless(r.model) then
 		stop(true) -- a push from a hit must not be braked
 		return
-	elseif os.clock() - r.startedAt >= SECONDS then
+	elseif r.passed >= SECONDS - 1e-4 then
 		stop(false)
 		return
 	end
@@ -138,12 +154,21 @@ local function step(dt: number)
 	if at then -- pushed at its middle a body tips over: its weight sits lower
 		at.Position = root.CFrame:PointToObjectSpace(root.AssemblyCenterOfMass)
 	end
-	if r.speed <= 0 or movingByItself(root) then
+	local before = eased(r.passed / SECONDS)
+	r.passed += dt
+	local goes = math.min(math.max(0, left), r.budget)
+	if r.budget <= 0 or movingByItself(root) then
 		drive.Enabled = false
 		return
 	end
-	-- slower on the last step, so it stops at the line and not behind it
-	local speed = math.clamp(left / math.max(dt, 1 / 240), 0, r.speed)
+	-- this frame's share of what is left, so it arrives in time even if the target moves
+	local share = math.clamp((eased(r.passed / SECONDS) - before) / math.max(1e-3, 1 - before), 0, 1)
+	local h = math.max(dt, 1 / 240)
+	local speed = goes * share / h
+	-- somebody who already runs is not braked first; and with nobody in front it ends in a walk
+	local least = if not r.target then walking(r.model, r.hum) or 0 elseif r.passed < SECONDS * 0.5 then r.pace else 0
+	speed = math.min(math.max(speed, least), goes / h)
+	r.budget -= speed * h
 	drive.PlaneVelocity = Vector2.new(way.X, way.Z) * speed
 	drive.Enabled = true
 end
@@ -169,8 +194,9 @@ function FxLunge.Go(aim: Vector3, target: BasePart?, studs: number, stopAt: numb
 		aim = aim,
 		target = target,
 		stopAt = stopAt,
-		speed = if distance > 0.2 then distance / SECONDS else 0,
-		startedAt = os.clock(),
+		budget = if distance > 0.2 then distance else 0,
+		passed = 0,
+		pace = math.max(0, flat(root.AssemblyLinearVelocity):Dot(aim)),
 		turn = turn,
 	}
 	connection = RunService.PreSimulation:Connect(step)

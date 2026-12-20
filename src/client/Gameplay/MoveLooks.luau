@@ -7,10 +7,10 @@
 --     a bigger one under the feet.
 --   * Side jump: a side flip to that side. Dash back: a backflip.
 -- Everything is worked out from how the body moves, so nothing extra goes over the network.
+--   * Dash ahead on the ground: low and long, the arms left behind.
 -- Started by MovementInput. The poses are our own (BodyPose).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gameplay"):WaitForChild("Config")) :: any
 local BodyPose = require(script.Parent:WaitForChild("BodyPose"))
@@ -86,25 +86,45 @@ local FALL = pose({ arms = { 0, 128, 0 }, elbows = 14, hips = { 14, 10, 0 }, kne
 BodyPose.Define("JumpRise", {
 	seconds = 0.22,
 	hold = true,
-	fadeIn = 0.08,
+	fadeIn = 0.16,
 	keys = { { t = 0, pose = pose({ arms = { 0, 30, 0 }, elbows = 10, hips = { 0, 3, 0 }, knees = 4 }) }, { t = 1, pose = RISE } },
 })
-BodyPose.Define("JumpFall", { seconds = 0.3, hold = true, fadeIn = 0.25, fadeOut = 0.1, keys = { { t = 0, pose = FALL }, { t = 1, pose = FALL } } })
+BodyPose.Define("JumpFall", { seconds = 0.3, hold = true, fadeIn = 0.34, fadeOut = 0.18, keys = { { t = 0, pose = FALL }, { t = 1, pose = FALL } } })
+-- The knees give way to the landing and come up again; the feet stay on the floor (and whoever runs on, runs on).
+local function landing(drop: number, lean: number, out: number, elbows: number): { [string]: CFrame }
+	local made: { [string]: CFrame } = { Body = CFrame.new(0, -drop, 0), Waist = deg(-lean, 0, 0) }
+	both("Shoulder", 8, out, 0, made)
+	both("Elbow", elbows, 0, 0, made)
+	made.RightFoot, made.LeftFoot = CFrame.new(0.12, 0, 0) * deg(0, -8, 0), CFrame.new(-0.12, 0, 0) * deg(0, 8, 0)
+	return made
+end
 BodyPose.Define("JumpLand", {
-	seconds = 0.2,
-	fadeIn = 0.06,
-	fadeOut = 0.15,
-	keys = {
-		{ t = 0, pose = pose({ arms = { 10, 45, 0 }, elbows = 15, hips = { 34, 16, 0 }, knees = 58, waist = 12 }) },
-		{ t = 1, pose = pose({ arms = { 5, 25, 0 }, elbows = 10, hips = { 14, 8, 0 }, knees = 24, waist = 5 }) },
-	},
+	seconds = 0.26,
+	fadeIn = 0.09,
+	fadeOut = 0.24,
+	keys = { { t = 0, pose = landing(0.2, 4, 60, 10) }, { t = 0.36, pose = landing(0.55, 15, 42, 20) }, { t = 1, pose = landing(0.2, 6, 20, 12) } },
+})
+-- Ahead on the ground, as fast as it goes: the body low and long, the arms left behind.
+local function dashing(lean: number, back: number, stride: number): { [string]: CFrame }
+	local made: { [string]: CFrame } = { Body = deg(-lean, 0, 0) + Vector3.new(0, -0.25, 0), Waist = deg(-12, -10, 0), Head = deg(-4, 0, 0) }
+	both("Shoulder", -back, 22, 0, made)
+	both("Elbow", 20, 0, 0, made)
+	made.RightHip, made.RightKnee = limb(1, stride + lean, 4, 0), deg(-70, 0, 0)
+	made.LeftHip, made.LeftKnee = limb(-1, lean - 50, 4, 0), deg(-25, 0, 0)
+	return made
+end
+BodyPose.Define("DashAhead", {
+	seconds = 0.24,
+	fadeIn = 0.1,
+	fadeOut = 0.22,
+	keys = { { t = 0, pose = dashing(26, 40, 50) }, { t = 0.5, pose = dashing(32, 62, 42) }, { t = 1, pose = dashing(22, 48, 25) } },
 })
 -- The user's own double jump, from the video: arms up, then knees wide with the feet together.
 local TUCK = pose({ arms = { 10, 82, 0 }, elbows = 35, hips = { 20, 62, -70 }, knees = 98, waist = 4 })
 BodyPose.Define("DoubleJump", {
 	seconds = 0.62,
 	hold = true,
-	fadeIn = 0.05,
+	fadeIn = 0.14,
 	keys = {
 		{ t = 0, pose = pose({ arms = { 150, 12, 0 }, elbows = 25, hips = { 5, 12, 0 }, knees = 18, waist = -4 }) },
 		{ t = 0.18, pose = pose({ arms = { 165, 14, 0 }, elbows = 20, hips = { 0, 16, 0 }, knees = 10, waist = -6 }) },
@@ -116,15 +136,15 @@ BodyPose.Define("DoubleJump", {
 -- Rolled up small for the flips.
 BodyPose.Define("FlipTuck", {
 	seconds = L.flipSeconds,
-	fadeIn = 0.07,
-	fadeOut = 0.12,
+	fadeIn = 0.16,
+	fadeOut = 0.2,
 	keys = {
 		{ t = 0, pose = pose({ arms = { 60, 25, 0 }, elbows = 40, hips = { 50, 8, 0 }, knees = 70, waist = 10 }) },
 		{ t = 0.4, pose = pose({ arms = { 70, 15, 0 }, elbows = 70, hips = { 95, 8, 0 }, knees = 115, waist = 18 }) },
 		{ t = 1, pose = pose({ arms = { 20, 40, 0 }, elbows = 20, hips = { 25, 10, 0 }, knees = 40, waist = 4 }) },
 	},
 })
-local MINE: { [string]: boolean } = { JumpRise = true, JumpFall = true, JumpLand = true, DoubleJump = true, FlipTuck = true }
+local MINE: { [string]: boolean } = { JumpRise = true, JumpFall = true, JumpLand = true, DoubleJump = true, FlipTuck = true, DashAhead = true }
 
 ----------------------------------------------------------------------------------------------
 -- Rings and streaks
@@ -258,11 +278,11 @@ local function jumpLooks(b: Body, now: number, v: Vector3)
 				return
 			end
 		end
-		dropPose(b, 0.1)
+		dropPose(b, 0.18)
 		return
 	end
 	if posesOff(b) then
-		dropPose(b, 0.06)
+		dropPose(b, 0.12)
 		return
 	end
 	local showing = BodyPose.Playing(b.model)
@@ -414,6 +434,9 @@ function MoveLooks.Show(model: Model, kind: string, dir: Vector3, flips: boolean
 		return
 	end
 	if not flips and kind ~= "DashJump" then
+		if kind == "Dodge" and not b.air and not posesOff(b) then
+			BodyPose.Play(model, "DashAhead")
+		end
 		return
 	end
 	local facing = flat(look or b.root.CFrame.LookVector)
@@ -443,7 +466,7 @@ function MoveLooks.Start()
 	for _, player in ipairs(Players:GetPlayers()) do
 		task.spawn(watch, player)
 	end
-	RunService.PreSimulation:Connect(update)
+	BodyPose.Between(update) -- every frame, after the poses of the upper body and before the legs
 end
 
 return MoveLooks

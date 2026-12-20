@@ -1,6 +1,7 @@
 --!strict
--- Camera feel of the fight (D-100): a kick in the direction of the hit with a spring back, a
--- small turning shake, a field of view punch and the slow K.O. push-in.
+-- Camera feel of the fight (D-100): a soft push in the direction of the hit that swings back, a
+-- small turning sway, a field of view breath and the slow K.O. push-in. Nothing jumps: a push is a
+-- speed given to a spring, never a place, so the picture always moves smoothly.
 --
 -- It is a layer ON TOP of Roblox's camera, never a camera of its own:
 --   * after Roblox has placed the camera (priority Camera + 1) the offset is added;
@@ -15,18 +16,22 @@ local CombatCamera = {}
 local UNDO_STEP = "NightgardenFightCameraUndo"
 local APPLY_STEP = "NightgardenFightCameraApply"
 
-local STIFFNESS = 260 -- spring back of the kick and the field of view
-local DAMPING = 22
+-- The spring of the push and the field of view: furthest out after 1 / SPRING seconds, then back
+-- without swinging past (critically damped, worked out exactly, so it is the same at any frame rate).
+local SPRING = 17
+local TO_SPEED = SPRING * math.exp(1) -- this speed takes the spring exactly 1 away
 local MAX_KICK = 1.1 -- studs
 local MAX_TURN = math.rad(2.4) -- shake at full trauma
 local MAX_ROLL = math.rad(2)
 local TRAUMA_DECAY = 2.4 -- per second
-local NOISE_SPEED = 22
+local NOISE_SPEED = 11
+local SHAKE_EASE = 24 -- how fast the shake comes in
 local MAX_FOV = 9 -- degrees, either way
 
 local enabled = true
 local bound = false
 local trauma = 0
+local shaken = 0 -- what is shown of it, always a little behind
 local clock = 0 -- for the noise; runs only while bound
 local kick = Vector3.zero -- world space
 local kickVelocity = Vector3.zero
@@ -84,22 +89,22 @@ local function pushNow(now: number): number
 end
 
 local function apply(dt: number)
-	dt = math.min(dt, 1 / 20)
+	dt = math.min(dt, 1 / 10)
 	clock += dt
 	trauma = math.max(0, trauma - TRAUMA_DECAY * dt)
-	-- two half steps keep the spring calm on slow phones
-	for _ = 1, 2 do
-		local h = dt / 2
-		kickVelocity += (kick * -STIFFNESS - kickVelocity * DAMPING) * h
-		kick += kickVelocity * h
-		fovVelocity += (fov * -STIFFNESS - fovVelocity * DAMPING) * h
-		fov += fovVelocity * h
-	end
+	shaken += (trauma * trauma - shaken) * (1 - math.exp(-SHAKE_EASE * dt))
+	local fade = math.exp(-SPRING * dt)
+	local pull = kickVelocity + kick * SPRING
+	kick = (kick + pull * dt) * fade
+	kickVelocity = (kickVelocity - pull * (SPRING * dt)) * fade
+	local fovPull = fovVelocity + fov * SPRING
+	fov = (fov + fovPull * dt) * fade
+	fovVelocity = (fovVelocity - fovPull * (SPRING * dt)) * fade
 	local pushed = pushNow(os.clock())
 
-	local still = trauma <= 0 and push == nil and kick.Magnitude < 0.004 and kickVelocity.Magnitude < 0.05 and math.abs(fov) < 0.02 and math.abs(fovVelocity) < 0.3
+	local still = trauma <= 0 and shaken < 0.002 and push == nil and kick.Magnitude < 0.004 and kickVelocity.Magnitude < 0.05 and math.abs(fov) < 0.02 and math.abs(fovVelocity) < 0.3
 	if still then
-		kick, kickVelocity, fov, fovVelocity = Vector3.zero, Vector3.zero, 0, 0
+		kick, kickVelocity, fov, fovVelocity, shaken = Vector3.zero, Vector3.zero, 0, 0, 0
 		unbind()
 		return
 	end
@@ -109,7 +114,7 @@ local function apply(dt: number)
 		return -- somebody else is showing something: stay out of it
 	end
 	local clean = camera.CFrame
-	local amount = trauma * trauma
+	local amount = shaken
 	local t = clock * NOISE_SPEED
 	local turn = CFrame.Angles(
 		math.noise(t, 1.3) * 2 * MAX_TURN * amount,
@@ -118,7 +123,8 @@ local function apply(dt: number)
 	)
 	local base = camera.FieldOfView
 	cleanCFrame, cleanFov = clean, base
-	camera.CFrame = (clean + kick) * turn
+	local shift = if kick.Magnitude > MAX_KICK then kick.Unit * MAX_KICK else kick
+	camera.CFrame = (clean + shift) * turn
 	camera.FieldOfView = math.clamp(base + math.clamp(fov, -MAX_FOV, MAX_FOV) + pushed, 1, 120)
 	wroteCFrame, wroteFov = camera.CFrame, camera.FieldOfView -- as Roblox stored them
 	wroteCamera = camera
@@ -133,14 +139,14 @@ local function wake()
 	RunService:BindToRenderStep(APPLY_STEP, Enum.RenderPriority.Camera.Value + 1, apply)
 end
 
--- A short shove of the picture in a world direction.
+-- A soft shove of the picture in a world direction; `studs` is the furthest it goes.
 function CombatCamera.Kick(direction: Vector3, studs: number)
 	if not enabled or direction.Magnitude < 0.01 then
 		return
 	end
-	-- the push starts as a shift at once and swings back, so it is felt on the same frame
-	local wanted = kick + direction.Unit * math.min(studs, MAX_KICK)
-	kick = if wanted.Magnitude > MAX_KICK then wanted.Unit * MAX_KICK else wanted
+	local wanted = kickVelocity + direction.Unit * (math.min(studs, MAX_KICK) * TO_SPEED)
+	local most = MAX_KICK * TO_SPEED
+	kickVelocity = if wanted.Magnitude > most then wanted.Unit * most else wanted
 	wake()
 end
 
@@ -158,7 +164,7 @@ function CombatCamera.Fov(degrees: number)
 	if not enabled then
 		return
 	end
-	fov = math.clamp(fov + degrees, -MAX_FOV, MAX_FOV)
+	fovVelocity = math.clamp(fovVelocity + degrees * TO_SPEED, -MAX_FOV * TO_SPEED, MAX_FOV * TO_SPEED)
 	wake()
 end
 
@@ -175,7 +181,7 @@ end
 function CombatCamera.Reset()
 	undo()
 	unbind()
-	trauma, fov, fovVelocity = 0, 0, 0
+	trauma, shaken, fov, fovVelocity = 0, 0, 0, 0
 	kick, kickVelocity = Vector3.zero, Vector3.zero
 	push = nil
 end

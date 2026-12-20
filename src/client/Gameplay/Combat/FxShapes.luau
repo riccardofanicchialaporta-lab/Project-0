@@ -1,7 +1,8 @@
 --!strict
 -- The shapes of a hit (D-100), all from small fixed pools:
 --   Star     a hard star that pops and spins for a few frames      (UI on a billboard)
---   Ring     a thin shock ring on the ground, a wall or in the air  (UI on a flat part)
+--   Ring     a shock ring on the ground, a wall or in the air       (UI on a flat part)
+--   Burst    the same ring turned to the camera: what a hit leaves
 --   Crack    cracks in the ground or a wall                         (UI on a flat part)
 --   Moon     a full moon that flashes up behind the fighters        (UI on a billboard)
 --   Arc      a crescent that sweeps around                          (two curved beams)
@@ -18,6 +19,7 @@ local FxShapes = {}
 
 local WHITE = Color3.new(1, 1, 1)
 local MAX_DISTANCE = 160
+local RING_EDGE = 118 -- pixels from the middle to the outer edge of a ring (its picture is 256 wide)
 
 type Star = { att: Attachment, gui: BillboardGui, spin: Frame, rays: { GuiObject }, core: GuiObject?, stamp: number }
 type Ring = { part: Part, guis: { SurfaceGui }, strokes: { UIStroke }, images: { ImageLabel }, stamp: number }
@@ -283,7 +285,7 @@ local function buildRig(i: number, anchor: Part): Rig
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	local glow = emitter("Glow", "glow")
-	glow.Lifetime = NumberRange.new(0.08, 0.13)
+	glow.Lifetime = NumberRange.new(0.12, 0.18)
 	glow.Speed = NumberRange.new(0)
 	glow.LightEmission = 1
 	glow.Brightness = 2
@@ -430,7 +432,7 @@ local wakeArcs = World.Register(function(_dt: number, now: number): boolean
 				local eased = 1 - (1 - t) * (1 - t)
 				local base = if follow then follow.CFrame * arc.base else arc.base
 				arc.part.CFrame = base * CFrame.Angles(0, arc.from + (arc.to - arc.from) * eased, 0)
-				local fade = NumberSequence.new(math.clamp(t * t, 0, 1))
+				local fade = NumberSequence.new(1 - math.min(1, t / 0.15) * (1 - t * t)) -- in quickly, out slowly
 				for _, beam in ipairs(arc.beams) do
 					beam.Transparency = fade
 				end
@@ -466,8 +468,23 @@ function FxShapes.Star(position: Vector3, color: Color3, studs: number, seconds:
 	slot.spin.Rotation = turn
 	slot.gui.Size = UDim2.fromScale(studs, studs) -- full size on the very first frame: that is the crack
 	slot.gui.Enabled = true
-	tween(slot.spin, seconds, { Rotation = turn + 70 })
-	tween(slot.gui, seconds, { Size = UDim2.fromScale(studs * 0.12, studs * 0.12) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	tween(slot.spin, seconds, { Rotation = turn + 40 })
+	tween(slot.gui, seconds, { Size = UDim2.fromScale(studs * 0.4, studs * 0.4) }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+	-- it melts away instead of going out
+	for _, ray in ipairs(slot.rays) do
+		if ray:IsA("ImageLabel") then
+			ray.ImageTransparency = 0
+			tween(ray, seconds, { ImageTransparency = 1 }, nil, Enum.EasingDirection.In)
+		else
+			ray.BackgroundTransparency = 0
+			tween(ray, seconds, { BackgroundTransparency = 1 }, nil, Enum.EasingDirection.In)
+		end
+	end
+	local core = slot.core
+	if core then
+		core.BackgroundTransparency = 0
+		tween(core, seconds, { BackgroundTransparency = 1 }, nil, Enum.EasingDirection.In)
+	end
 	task.delay(seconds, function()
 		if slot.stamp == stamp then
 			slot.gui.Enabled = false
@@ -476,7 +493,8 @@ function FxShapes.Star(position: Vector3, color: Color3, studs: number, seconds:
 end
 
 -- A ring flat on `normal` (up: the ground; the hit direction: a ring in the air).
--- Growing = "it landed"; shrinking = "it lands here".
+-- Growing = "it landed": starts thick, shoots out, gets thin and fades as it slows down.
+-- Shrinking = "it lands here".
 function FxShapes.Ring(position: Vector3, normal: Vector3, color: Color3, from: number, to: number, seconds: number, thick: number?)
 	ensure()
 	local slot = rings[nextIndex("ring", #rings)]
@@ -488,13 +506,33 @@ function FxShapes.Ring(position: Vector3, normal: Vector3, color: Color3, from: 
 	for _, gui in ipairs(slot.guis) do
 		gui.Enabled = true
 	end
-	local style = if growing then Enum.EasingStyle.Quart else Enum.EasingStyle.Linear
+	local style = if growing then Enum.EasingStyle.Cubic else Enum.EasingStyle.Linear
+	local wide = thick or 20
 	tween(slot.part, seconds, { Size = Vector3.new(to, 0.05, to) }, style)
 	for _, stroke in ipairs(slot.strokes) do
 		stroke.Color = color
-		stroke.Thickness = if growing then (thick or 20) else 6
-		stroke.Transparency = if growing then 0 else 0.3
-		tween(stroke, seconds, { Thickness = if growing then 1 else 12, Transparency = if growing then 1 else 0 }, Enum.EasingStyle.Quad, if growing then Enum.EasingDirection.In else Enum.EasingDirection.Out)
+		local circle = stroke.Parent
+		if growing then
+			-- the outer edge keeps its place in the picture; the line gets thin toward the inside
+			stroke.Thickness = wide
+			stroke.Transparency = 0.05
+			tween(stroke, seconds, { Thickness = 1.5 })
+			-- (Out on the thickness, In on the fade: two tweens, each on its own property)
+			tween(stroke, seconds, { Transparency = 1 }, nil, Enum.EasingDirection.In)
+			if circle and circle:IsA("GuiObject") then
+				local start = math.max(0.1, (RING_EDGE - wide) / 128)
+				circle.Size = UDim2.fromScale(start, start)
+				tween(circle, seconds, { Size = UDim2.fromScale((RING_EDGE - 1.5) / 128, (RING_EDGE - 1.5) / 128) })
+			end
+		else
+			stroke.Thickness = 6
+			stroke.Transparency = 1
+			if circle and circle:IsA("GuiObject") then
+				circle.Size = UDim2.fromScale(0.84, 0.84)
+				tween(circle, 0.01, { Size = UDim2.fromScale(0.84, 0.84) }) -- ends a growing ring that still runs here
+			end
+			tween(stroke, seconds, { Thickness = 12, Transparency = 0 })
+		end
 	end
 	for _, image in ipairs(slot.images) do
 		image.ImageColor3 = color
@@ -508,6 +546,13 @@ function FxShapes.Ring(position: Vector3, normal: Vector3, color: Color3, from: 
 			end
 		end
 	end)
+end
+
+-- The ring of a hit: thick and bright at first, then a clean thin circle, turned to the camera.
+function FxShapes.Burst(position: Vector3, color: Color3, from: number, to: number, seconds: number, thick: number?)
+	local camera = workspace.CurrentCamera
+	local toCamera = if camera then camera.CFrame.Position - position else Vector3.yAxis
+	FxShapes.Ring(position, if toCamera.Magnitude > 0.1 then toCamera.Unit else Vector3.yAxis, color, from, to, seconds, thick)
 end
 
 -- glow: the lines light up in this colour first (Full Bloom), then go dark.
@@ -595,7 +640,7 @@ function FxShapes.Arc(base: CFrame, radius: number, width: number, color: Color3
 		beam.Width0 = if n == 1 then 0 else width
 		beam.Width1 = if n == 1 then width else 0
 		beam.Color = ColorSequence.new(color:Lerp(WHITE, 0.35))
-		beam.Transparency = NumberSequence.new(0)
+		beam.Transparency = NumberSequence.new(1)
 		beam.Enabled = true
 	end
 	arc.part.CFrame = (if follow then follow.CFrame * base else base) * CFrame.Angles(0, arc.from, 0)
@@ -624,7 +669,12 @@ end
 function FxShapes.Glow(position: Vector3, color: Color3, size: number)
 	local e = rigAt(position).glow
 	e.Color = ColorSequence.new(color)
-	e.Size = NumberSequence.new(math.min(size, 10), 0)
+	local full = math.min(size, 10)
+	e.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, full * 0.7),
+		NumberSequenceKeypoint.new(0.25, full),
+		NumberSequenceKeypoint.new(1, full * 0.6),
+	})
 	e:Emit(2)
 end
 

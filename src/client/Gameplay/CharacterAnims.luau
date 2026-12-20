@@ -4,12 +4,14 @@
 --                             copies tracks on your own character to everyone else.
 --   Anims.PlayOn(model, name) on another character or a dummy, on this screen only: a body you
 --                             hit reacts at once, before the server has answered.
---   Anims.Freeze(models, s)   the tiny pause on a hit. Animations only, never input.
+--   Anims.Freeze(models, s)   the slow moment of a heavy hit. Fight clips only: never input, never
+--                             the walking legs, and never a dead stop. (Poses: BodyPose.Slow)
 -- Ids come from ReplicatedStorage.NightgardenAnimationIds (set by the server module
 -- CharacterAnimations). A clip without an id uses the one it stands in for (FALLBACK), and if
 -- that is missing too it is skipped, so nothing breaks without them.
 -- Attack clips are played so fast that the fist lands exactly when the wind-up ends (HIT_POINT).
 local ContentProvider = game:GetService("ContentProvider")
+local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -18,7 +20,8 @@ local player = Players.LocalPlayer
 local Anims = {}
 
 type Info = { seconds: number, priority: Enum.AnimationPriority, loop: boolean? }
-type Frozen = { tracks: { [AnimationTrack]: number }, untilTime: number, factor: number }
+-- scale: the share of their speed the clips have now; shown: the share they were last given
+type Frozen = { tracks: { [AnimationTrack]: number }, untilTime: number, factor: number, scale: number, shown: number }
 
 local P = Enum.AnimationPriority
 -- name -> seconds it should last, and how strongly it wins over other animations
@@ -175,7 +178,7 @@ local function setSpeed(animator: Animator?, t: AnimationTrack, speed: number)
 	local pause = animator and frozen[animator]
 	if pause and pause.tracks[t] then
 		pause.tracks[t] = speed
-		t:AdjustSpeed(speed * pause.factor)
+		t:AdjustSpeed(speed * pause.shown)
 	else
 		t:AdjustSpeed(speed)
 	end
@@ -252,46 +255,68 @@ end
 ----------------------------------------------------------------------------------------------
 -- The pause on a hit
 ----------------------------------------------------------------------------------------------
-local function thaw(animator: Animator, pause: Frozen)
-	if frozen[animator] ~= pause then
-		return
-	end
-	if os.clock() < pause.untilTime - 0.004 then
-		return -- a later hit made it longer: that one wakes them up
-	end
-	frozen[animator] = nil
+local SLOWEST = 0.1 -- a body never stands dead still
+local SLOW_EASE, WAKE_EASE = 70, 26 -- how fast it slows down, and comes back (per second)
+local SPEED_STEP = 0.08 -- smaller changes wait: every change on my own body travels to everybody
+local slowing: RBXScriptConnection? = nil
+
+local function give(pause: Frozen, scale: number)
+	pause.shown = scale
 	for t, speed in pairs(pause.tracks) do
 		pcall(function()
-			if t.IsPlaying then
-				t:AdjustSpeed(speed)
-			end
+			t:AdjustSpeed(speed * scale)
 		end)
 	end
 end
 
--- factor 0 = stand still; 0.15 = the slow finish of a K.O.
+local function stepSlow(dt: number)
+	local now = os.clock()
+	for animator, pause in pairs(frozen) do
+		local on = now < pause.untilTime
+		local goal = if on then pause.factor else 1
+		pause.scale += (goal - pause.scale) * (1 - math.exp(-(if on then SLOW_EASE else WAKE_EASE) * dt))
+		if not on and pause.scale > 0.96 then
+			frozen[animator] = nil
+			give(pause, 1)
+		elseif math.abs(pause.scale - pause.shown) > SPEED_STEP then
+			give(pause, pause.scale)
+		end
+	end
+	local c = slowing
+	if c and not next(frozen) then
+		c:Disconnect()
+		slowing = nil
+	end
+end
+
+-- Slows the fight clips of these bodies down softly for a moment; factor: the share of their speed.
 -- Pauses that overlap count as one: the real speeds are remembered once and always come back.
 function Anims.Freeze(models: { Model? }, seconds: number, factor: number?)
 	for _, model in pairs(models) do
 		local animator = animatorOf(model)
 		if animator then
 			tracksOf(animator) -- so the entry is cleaned up with the body
-			local pause: Frozen = frozen[animator] or { tracks = {}, untilTime = 0, factor = factor or 0 }
-			frozen[animator] = pause
-			pause.factor = factor or pause.factor -- a K.O. turns the pause of its last hit into slow motion
+			local pause: Frozen = frozen[animator] or { tracks = {}, untilTime = 0, factor = SLOWEST, scale = 1, shown = 1 }
 			pcall(function()
-				for t, speed in pairs(pause.tracks) do
-					t:AdjustSpeed(speed * pause.factor)
-				end
 				for _, t in ipairs(animator:GetPlayingAnimationTracks()) do
-					if not pause.tracks[t] and t.Speed ~= 0 then
+					local priority = t.Priority.Value
+					local fight = priority >= P.Action.Value and priority < P.Core.Value
+					if fight and not pause.tracks[t] and t.Speed ~= 0 then
 						pause.tracks[t] = t.Speed
-						t:AdjustSpeed(t.Speed * pause.factor)
+						if pause.shown < 1 then
+							t:AdjustSpeed(t.Speed * pause.shown)
+						end
 					end
 				end
 			end)
-			pause.untilTime = math.max(pause.untilTime, os.clock() + seconds)
-			task.delay(seconds, thaw, animator, pause)
+			if next(pause.tracks) then
+				frozen[animator] = pause
+				pause.factor = math.max(SLOWEST, factor or SLOWEST)
+				pause.untilTime = math.max(pause.untilTime, os.clock() + seconds)
+				if not slowing then
+					slowing = RunService.Heartbeat:Connect(stepSlow)
+				end
+			end
 		end
 	end
 end
@@ -310,6 +335,14 @@ end
 
 function Anims.Stop(name: string, fade: number?)
 	stop(player.Character, name, fade)
+end
+
+-- The body was hit: the attack clip it was playing lets go (the server has cancelled the attack).
+local ATTACKS = { "Uppercut", "Downslam", "Meteor", "Slam", "DashStrike", "Ultimate" }
+function Anims.StopAttacks(model: Model?)
+	for _, name in ipairs(ATTACKS) do
+		stop(model, name, 0.12)
+	end
 end
 
 -- Which clip an attack uses, and how long it must last to land after `windup` seconds.

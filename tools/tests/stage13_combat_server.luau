@@ -125,7 +125,7 @@ for _, id in ipairs(C.classOrder) do
 	local listed = rec.list()
 	task.wait(1)
 	rec.stop()
-	-- the last hit stuns for 0.8 s, less when the whole combo would pass the 2 s helpless limit (D-105)
+	-- the last hit stuns for 0.8 s, less when the whole combo would pass the helpless limit (D-105)
 	local ball, free = rec.drops[LAST], nil
 	if ball then free = rec.first("Stunned", false, ball.t) end
 	local stun = free and free.t - ball.t
@@ -164,7 +164,7 @@ do
 	repeat task.wait(0.1) until blocker:GetAttribute("Blocking") or os.clock() - t > 3
 	check("the Blocking Dummy holds its block", blocker:GetAttribute("Blocking") == true)
 	local rec = watch(blocker)
-	strikeUntil(rec, C.block.breakHits, 7)
+	strikeUntil(rec, C.block.breakHits, 12)
 	task.wait(1.4)
 	rec.stop()
 	-- what the label should show after each blocked hit (health is rounded up on the label)
@@ -313,10 +313,13 @@ place(stand, 5)
 do
 	local rec = watch(stand)
 	local chain, most, seen, lastT, reachedAt = 0, 0, 0, nil, nil
+	-- plain combos are let go by the helpless limit before they get there (D-107): last hits in a row
+	set("comboStep", LAST - 1)
 	strikeUntil(rec, 99, 12, function()
 		follow(stand)
 		while seen < #rec.drops do
 			seen += 1
+			set("comboStep", LAST - 1)
 			local x = rec.drops[seen]
 			if lastT and x.t - lastT > C.fairness.comboWindowSeconds then chain = 0 end
 			chain += x.d
@@ -348,11 +351,11 @@ place(stand, 5)
 do
 	local rec = watch(stand)
 	local gripAt, gripOk
-	-- three hits and a Full Bloom, which still knocks down. After a whole combo the knockdown alone
+	-- four hits and a Full Bloom, which still knocks down. After a whole combo the knockdown alone
 	-- reaches the limit (D-105), so nothing would be left of the hold to measure.
-	set("comboStep", LAST - 4)
-	set("bloomGap", 0.5)
-	strikeUntil(rec, 4, 5)
+	set("comboStep", LAST - 5)
+	set("bloomGap", (C.bloom.from + C.bloom.to) / 2)
+	strikeUntil(rec, 5, 6)
 	local down = rec.first("Downed", true)
 	if down then
 		task.wait(math.max(0, rec.t0 + down.t + C.getUpSeconds - C.petMoves.Grip.windup + 0.06 - os.clock()))
@@ -380,7 +383,7 @@ do
 	end
 	check("Grip was used as the dummy got up", gripOk == true and upAt ~= nil and gripAt ~= nil, gripAt and upAt and string.format("pressed %.2f, up %.2f", gripAt, upAt.t))
 	check("the 1 s hold is cut short by the 2 s limit", stunAfterUp > 0.02 and stunAfterUp < 0.6, f2(stunAfterUp))
-	check("helpless in a row is never above 2 s (and the limit was reached)", longest <= C.fairness.maxHelplessSeconds + 0.12 and longest >= 1.85, f2(longest))
+	check("helpless in a row is never above 2 s (and the limit was reached)", longest <= C.fairness.maxHelplessSeconds + 0.12 and longest >= C.fairness.maxHelplessSeconds - 0.15, f2(longest))
 end
 
 ------------------------------------------------------------------------------------------
