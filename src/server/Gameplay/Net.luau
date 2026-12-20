@@ -62,10 +62,17 @@ Net.Raid = remote("Raid")
 -- Stage 15, both ways (Combat/Duels). Server -> client (msg), times are workspace:GetServerTimeNow() seconds:
 --   { kind = "rules" }: first steal ever, show the card; it is confirmed with SetSetting("lesson", "duelRules")
 --   { kind = "offer", id, thief (name), crop, untilTime, seconds, first } to the owner; { kind = "offerGone" }
---   { kind = "start", owner (bool), me, foe = { userId, name, class, pet, rarity }, crop, ground, moveAt, liveAt, overtimeAt, closedAt }
+--   { kind = "start", owner (bool), me, foe = { userId, name, class, pet, rarity }, crop, at (CFrame: your mark), ground, moveAt, liveAt, overtimeAt, closedAt }
 --   { kind = "result", won, owner, why, crop, coins, xp, pet (a Raider that rests now), backAt }; { kind = "end" }
 -- Client -> server: ("accept" | "decline", offerId). Duels.Act checks everything.
 Net.Duel = remote("Duel")
+-- Stage 17, both ways (Combat/Arena). The match itself is shown by Net.Duel, with arena = true:
+--   "start" also has round, mine, theirs (rounds won); { kind = "round", won (nil: nobody), mine, theirs };
+--   "result": won (nil: a draw), mine, theirs, coins, xp, wins, rematch (bool), backAt; { kind = "rematch", name }; { kind = "back", backAt }
+-- Server -> client here: { kind = "status", queued, place, waiting, courts, free, wins, restUntil, people = { { id, name, level } } }
+--   { kind = "found", id, name, pet, class, level, challenge (bool), untilTime, seconds }; { kind = "asked", id, name, untilTime, seconds } (you challenged); { kind = "foundGone" }; { kind = "accepted" }
+-- Client -> server: ("open" | "close" | "join" | "leave" | "accept" | "decline" | "challenge" | "rematch" | "exit", number?).
+Net.Arena = remote("Arena")
 -- client -> server
 Net.ToggleFavorite = remote("ToggleFavorite")
 Net.ExpansionAnswer = remote("ExpansionAnswer")

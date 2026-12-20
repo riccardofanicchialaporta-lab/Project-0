@@ -64,6 +64,11 @@ function Duels.Of(player: Player): Duel?
 	return inDuel[player]
 end
 
+-- Is this owner being asked right now? (Then the Arena does not call them.)
+function Duels.HasOffer(player: Player): boolean
+	return offers[player] ~= nil
+end
+
 local function rootOf(player: Player): BasePart?
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -106,7 +111,7 @@ function Duels.OnTheft(stage: string, thief: Player, owner: Player)
 		end
 		return
 	end
-	if stage ~= "taken" or thief == owner or inDuel[owner] or inDuel[thief] then
+	if stage ~= "taken" or thief == owner or inDuel[owner] or inDuel[thief] or owner:GetAttribute("InDuel") then
 		return
 	end
 	local profile = Bridge.GetWritable(owner)
@@ -208,6 +213,7 @@ local function start(core: any, offer: Offer, slot: number)
 			me = if isOwner then ownerCard else thiefCard,
 			foe = if isOwner then thiefCard else ownerCard,
 			crop = crop,
+			at = DuelGrounds.Start(ground, side.side),
 			ground = ground.name,
 			moveAt = shared(duel.moveAt),
 			liveAt = shared(duel.liveAt),

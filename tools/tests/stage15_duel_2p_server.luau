@@ -133,7 +133,7 @@ check("thief at normal speed in the duel", untilTrue(function() return near(hum(
 local function beat(winner, loser, health)
 	if health then call("CombatSet", loser, "health", health) end
 	local t = os.clock()
-	while os.clock() - t < 25 and call("Duel", winner).phase == "fight" do
+	while os.clock() - t < 70 and call("Duel", winner).phase == "fight" do
 		local w, l = root(winner), root(loser)
 		local dir = (l.Position - w.Position) * Vector3.new(1, 0, 1)
 		if dir.Magnitude > 7 or dir.Magnitude < 1 then

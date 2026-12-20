@@ -13,7 +13,7 @@
 -- normalizers in PlayerDataBridge, which rebuild them from known fields only.
 local Schema = {}
 
-Schema.Version = 7
+Schema.Version = 8
 
 function Schema.NewData(now: number): { [string]: any }
 	return { meta = { createdAt = now } }
@@ -90,6 +90,13 @@ Schema.Migrations = {
 		end
 		if type(data.social) == "table" then
 			data.social.duels = { day = 0, wins = 0 }
+		end
+		return data
+	end,
+	-- v7 -> v8 (Stage 17): Arena matches that gave a prize today, and lifetime Arena wins.
+	[7] = function(data: { [string]: any }): { [string]: any }
+		if type(data.social) == "table" then
+			data.social.arena = { day = 0, paid = 0, wins = 0 }
 		end
 		return data
 	end,

@@ -32,6 +32,7 @@ local Steal = require(Gameplay.Stealing.Steal)
 local Combat = require(Gameplay.Combat.Combat)
 local Guardians = require(Gameplay.Combat.Guardians)
 local Duels = require(Gameplay.Combat.Duels)
+local Arena = require(Gameplay.Combat.Arena)
 local RaidRest = require(Gameplay.Pets.RaidRest)
 local Travel = require(Gameplay.Travel)
 local CharacterAnimations = require(Gameplay.CharacterAnimations)
@@ -508,6 +509,7 @@ Players.PlayerRemoving:Connect(function(player)
 	-- home now, while both players' data is still open (before FarmPlots and Bridge release).
 	-- Stage 15: leaving a duel counts as losing it, so that is decided first.
 	Duels.Forget(Combat, player)
+	Arena.Forget(Combat, player)
 	Steal.Forget(player)
 	Combat.Forget(player)
 	Travel.Forget(player)
@@ -634,6 +636,8 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt,
 		Net.OpenPanel:FireClient(player, "Pets")
 	elseif kind == "OpenHarvesters" then
 		Net.OpenPanel:FireClient(player, "Harvesters")
+	elseif kind == "OpenArena" then
+		Net.OpenPanel:FireClient(player, "Arena")
 	end
 end)
 
@@ -906,6 +910,13 @@ Net.Duel.OnServerEvent:Connect(function(player, what, id)
 	end
 end)
 
+-- Stage 17: the Arena's buttons. Only a button name and one number are sent.
+Net.Arena.OnServerEvent:Connect(function(player, what, id)
+	if joined[player] and Net.IsText(what, 10) then
+		report(player, Arena.Act(Combat, player, what, id))
+	end
+end)
+
 -- The Stage 9D Strike button: the same as Combat("strike").
 Net.Strike.OnServerEvent:Connect(function(player)
 	if joined[player] then
@@ -1103,6 +1114,7 @@ if RunService:IsStudio() then
 			-- simulate leave + rejoin with the same stored data; `a` = seconds spent offline
 			joined[player] = nil
 			Duels.Forget(Combat, player)
+			Arena.Forget(Combat, player)
 			Steal.Forget(player) -- carried crops go home before the data is released
 			Combat.Forget(player)
 			Travel.Forget(player)
@@ -1160,6 +1172,16 @@ if RunService:IsStudio() then
 			return Duels.Act(Combat, player, a, b)
 		elseif action == "DuelSkip" then -- (seconds): the fight clock jumps forward
 			Duels.SkipForTests(player, a)
+			return true
+		elseif action == "Arena" then
+			return Arena.Debug(player)
+		elseif action == "ArenaAct" then -- (what, id)
+			return Arena.Act(Combat, player, a, b)
+		elseif action == "ArenaSkip" then -- (seconds)
+			Arena.SkipForTests(player, a)
+			return true
+		elseif action == "ArenaReset" then
+			Arena.ResetForTests()
 			return true
 		elseif action == "Lesson" then -- (id, seen)
 			local profile = Bridge.GetWritable(player)
@@ -1363,6 +1385,7 @@ if RunService:IsStudio() then
 		elseif action == "ResetProfile" then
 			joined[player] = nil
 			Duels.Forget(Combat, player)
+			Arena.Forget(Combat, player)
 			Steal.Forget(player)
 			Combat.Forget(player)
 			Travel.Forget(player)

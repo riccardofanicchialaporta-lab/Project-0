@@ -638,6 +638,8 @@ OpenPanelRemote.OnClientEvent:Connect(function(which)
 		togglePanel(eggPanel, true)
 	elseif which == "Harvesters" then
 		togglePanel(harvPanel, true)
+	elseif which == "Arena" then
+		togglePanel(nil) -- the board is a card of its own (Combat/ArenaScreen)
 	end
 end)
 
@@ -1314,6 +1316,20 @@ task.spawn(function()
 	end)
 	if not ok then
 		warn("[GameplayClient] Combat did not start: " .. tostring(err))
+	end
+end)
+
+task.spawn(function() -- Stage 17: the Arena board, the waiting line and "opponent found"
+	local ok, err = pcall(function()
+		local folder = script.Parent:WaitForChild("Combat", 10) :: Instance
+		(require(folder:WaitForChild("ArenaScreen", 10) :: ModuleScript) :: any).Start({
+			preferredInput = preferredInput,
+			tutorialActive = FirstFiveMinutes.TutorialActive,
+			lesson = FirstFiveMinutes.Lesson,
+		})
+	end)
+	if not ok then
+		warn("[GameplayClient] The Arena screen did not start: " .. tostring(err))
 	end
 end)
 

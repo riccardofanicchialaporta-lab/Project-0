@@ -5,7 +5,9 @@
 --   versus       both, before the fight: names, pets, classes, what is at stake, 3-2-1
 --   clock        time left, then OVERTIME
 --   result       who won, where the crop went, how long the farm is safe
--- Display only. The server (Combat/Duels) decides everything; a button sends its name and the
+-- Stage 17: Arena matches use the same countdown, clock and result card (messages with arena = true),
+-- plus the score between rounds and the Rematch and Leave buttons.
+-- Display only. The server (Combat/Duels, Combat/Arena) decides everything; a button sends its name and the
 -- offer's number. Doing nothing never starts a duel. Placeholder native UI (no ForgeGUI).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -34,6 +36,7 @@ local NO = { key = Enum.KeyCode.U, pad = Enum.KeyCode.DPadRight, padName = "D-pa
 local started = false
 local preferredInput: () -> string
 local duelRemote: RemoteEvent
+local arenaRemote: RemoteEvent?
 local settingRemote: RemoteEvent
 
 local function now(): number
@@ -91,6 +94,10 @@ local clock: TextLabel
 local resultCard: Frame
 local resultTitle: TextLabel
 local resultText: TextLabel
+local againButton: TextButton
+local leaveButton: TextButton
+local again = false -- Rematch was pressed
+local between = false -- an Arena match, between two rounds
 
 local offer: any = nil
 local duel: any = nil
@@ -123,6 +130,8 @@ local function layout()
 	yesButton.Text = "FIGHT 1v1" .. keyHint(YES)
 	noButton.Text = "No, I'll chase" .. keyHint(NO)
 	rulesButton.Text = "Got it!" .. keyHint(YES)
+	againButton.Text = if again then "Waiting..." else "REMATCH!" .. keyHint(YES)
+	leaveButton.Text = "Leave" .. keyHint(NO)
 end
 
 -- The raid card (Panels) makes room while the offer is up.
@@ -172,25 +181,47 @@ local function showBars(on: boolean)
 	end
 end
 
+-- The Arena's big sign and the score above the court hang behind the enemy's bar: the two who fight
+-- do not see them (everybody else does).
+local function showSigns(on: boolean)
+	local map = workspace:FindFirstChild("NightgardenMap")
+	local district = map and map:FindFirstChild("ArenaDistrict")
+	for _, holder in ipairs(if district then district:GetChildren() else {}) do
+		local sign = if string.sub(holder.Name, 1, 6) == "Label_" then holder:FindFirstChildWhichIsA("BillboardGui", true) else nil
+		if sign then
+			sign.Enabled = on
+		end
+	end
+	for i = 1, #Config.Arena.court.offsets do
+		local court = workspace:FindFirstChild("ArenaCourt_" .. i)
+		local score = court and court:FindFirstChild("Score")
+		local sign = score and score:FindFirstChildWhichIsA("BillboardGui")
+		if sign then
+			sign.Enabled = on
+		end
+	end
+end
+
 -- A wall between the camera and the fight is see-through: in overtime the ground gets smaller than
 -- the distance of the camera.
 local function clearView()
+	showSigns(false)
 	local camera = workspace.CurrentCamera
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if not camera or not root or not root:IsA("BasePart") then
 		return
 	end
-	for slot = 1, D.maxAtOnce do
-		local ground = workspace:FindFirstChild("DuelGround_" .. slot)
+	for slot = 1, D.maxAtOnce + #Config.Arena.court.offsets do
+		local ground = workspace:FindFirstChild(if slot <= D.maxAtOnce then "DuelGround_" .. slot else "ArenaCourt_" .. slot - D.maxAtOnce)
 		local floor = ground and ground:FindFirstChild("Floor")
-		if ground and floor and floor:IsA("BasePart") and (floor.Position - root.Position).Magnitude < D.spacing / 2 then
+		if ground and floor and floor:IsA("BasePart") and math.max(math.abs(floor.Position.X - root.Position.X), math.abs(floor.Position.Z - root.Position.Z)) < D.size / 2 + 5 then
 			for i = 1, 4 do
 				local wall = ground:FindFirstChild("Wall" .. i)
 				if wall and wall:IsA("BasePart") then
 					local across = (wall.Position - floor.Position) * Vector3.new(1, 0, 1)
 					local out = across.Unit
-					local behind = (camera.CFrame.Position - floor.Position):Dot(out) > across.Magnitude - D.wallThickness / 2 - 1
+					local behind = (camera.CFrame.Position - floor.Position):Dot(out) > across.Magnitude - math.min(wall.Size.X, wall.Size.Z) / 2 - 1
 					for _, name in ipairs({ "Face", "Trim" }) do
 						local seen = ground:FindFirstChild("Wall" .. i .. name)
 						if seen and seen:IsA("BasePart") then
@@ -208,6 +239,8 @@ local function begin(d: any)
 	rulesCard.Visible = false
 	resultCard.Visible = false
 	result = nil
+	between, again = false, false
+	versus.Visible, clock.Visible = false, false
 	duel = d
 	shownCount, faced, overtimeShown = -1, false, false
 	layout()
@@ -217,9 +250,62 @@ local function begin(d: any)
 	sides[2].name.Text = tostring(right.name or "?")
 	sides[2].info.Text = describe(right)
 	stake.Text = "WINNER TAKES THE CROP\n" .. tostring(d.crop or "")
+	if d.arena then
+		stake.Text = if (tonumber(d.round) or 1) > 1
+			then string.format("ROUND %d\nYou %d : %d %s", d.round, d.mine, d.theirs, tostring(right.name or "?"))
+			else "FRIENDLY FIGHT\nFirst to win 2 rounds"
+	end
 	count.Text = ""
 	showBars(false)
 	dark(true, math.max(0.1, (tonumber(d.moveAt) or 0) - now()))
+end
+
+-- An Arena round is over, the match goes on.
+local function roundOver(m: any)
+	duel = nil
+	between = true
+	clock.Visible = false
+	for _, s in ipairs(sides) do
+		(s.name.Parent :: Frame).Visible = false
+	end
+	stake.Visible = true
+	stake.Text = string.format("%s\nYou %d : %d %s", if m.won == true then "YOU WIN THE ROUND!" elseif m.won == false then tostring(m.foe) .. " wins the round" else "Both down! Once more", m.mine, m.theirs, tostring(m.foe))
+	count.Text = ""
+	versus.Visible = true
+	pop(versus)
+	tick(if m.won == true then 1.6 else 0.7, 0.8)
+end
+
+local function finishArena(r: any)
+	resultTitle.Text = if r.won == true then "YOU WIN!" elseif r.won == false then "YOU LOST" else "DRAW!"
+	resultTitle.TextColor3 = if r.won == true then GOLD elseif r.won == false then Color3.fromRGB(255, 150, 140) else WHITE
+	local lines = { string.format("You %d : %d %s", r.mine, r.theirs, tostring(r.foe)) }
+	if r.why == "left" then
+		table.insert(lines, if r.won == true then "The other player gave up." else "The match was stopped.")
+	end
+	if (tonumber(r.coins) or 0) > 0 or (tonumber(r.xp) or 0) > 0 then
+		table.insert(lines, string.format("+%d Coins   +%d XP", tonumber(r.coins) or 0, tonumber(r.xp) or 0))
+	else
+		table.insert(lines, "No prize this time, just for fun.")
+	end
+	table.insert(lines, string.format("🏆 Arena wins: %d", tonumber(r.wins) or 0))
+	resultText.Text = table.concat(lines, "\n")
+end
+
+-- Rematch or Leave, on the Arena's result card.
+local function choose(what: string)
+	local r = result
+	if r and r.arena and not r.back and arenaRemote then
+		if what == "rematch" then
+			if again or not againButton.Visible then
+				return
+			end
+			again = true
+			againButton.BackgroundColor3 = GREY
+			layout()
+		end
+		arenaRemote:FireServer(what)
+	end
 end
 
 local function finish(r: any)
@@ -228,6 +314,20 @@ local function finish(r: any)
 	clock.Visible = false
 	duel = nil
 	result = r
+	between, again = false, false
+	againButton.Visible = r.arena == true and r.rematch == true
+	againButton.BackgroundColor3 = GREEN
+	leaveButton.Visible = r.arena == true
+	resultCard.Size = UDim2.fromOffset(480, if r.arena then 268 else 220)
+	resultText.Size = UDim2.new(1, -32, 1, if r.arena then -152 else -84)
+	if r.arena then
+		finishArena(r)
+		layout()
+		resultCard.Visible = true
+		pop(resultCard)
+		tick(if r.won == true then 1.8 else 0.8, 0.8)
+		return
+	end
 	local won = r.won == true
 	resultTitle.Text = if won then "YOU WIN!" else "YOU LOST"
 	resultTitle.TextColor3 = if won then GOLD else Color3.fromRGB(255, 150, 140)
@@ -265,6 +365,8 @@ end
 local function over()
 	showBars(true)
 	duel, result = nil, nil
+	between, again = false, false
+	showSigns(true)
 	versus.Visible, clock.Visible, resultCard.Visible = false, false, false
 	dark(false, 0.5)
 end
@@ -275,12 +377,12 @@ local function mmss(seconds: number): string
 end
 
 -- Look at the opponent when the fade opens.
-local function faceFoe()
+local function faceFoe(at: CFrame?)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local camera = workspace.CurrentCamera
 	if root and root:IsA("BasePart") and camera then
-		local look = root.CFrame.LookVector
+		local look = if at then at.LookVector else root.CFrame.LookVector -- (the body may still turn)
 		camera.CFrame = CFrame.lookAt(root.Position - look * 13 + Vector3.new(0, 6, 0), root.Position + look * 20)
 	end
 end
@@ -296,7 +398,7 @@ local function step()
 			offerRing.Size = UDim2.new(math.clamp(left / math.max(1, tonumber(o.seconds) or 8), 0, 1), -28, 0, 8)
 		end
 	end
-	if duel or result then
+	if duel or result or between then
 		clearView()
 	end
 	local d = duel
@@ -304,7 +406,7 @@ local function step()
 		local untilLive = d.liveAt - t
 		if t >= d.moveAt + 0.35 and not faced then
 			faced = true
-			faceFoe()
+			faceFoe(if typeof(d.at) == "CFrame" then d.at else nil)
 			versus.Visible = true
 			pop(versus)
 			dark(false, 0.4)
@@ -331,7 +433,7 @@ local function step()
 			clock.Visible = true
 			if t < d.overtimeAt then
 				local left = d.overtimeAt - t
-				clock.Text = mmss(left)
+				clock.Text = if d.arena then string.format("%d : %d   %s", d.mine, d.theirs, mmss(left)) else mmss(left)
 				clock.TextColor3 = if left <= 10 then Color3.fromRGB(255, 170, 120) else WHITE
 			elseif t < d.closedAt then
 				if not overtimeShown then
@@ -348,7 +450,7 @@ local function step()
 		end
 	end
 	local r = result
-	if r and not r.darkened and t >= (tonumber(r.backAt) or 0) - 0.5 then
+	if r and (r.back or not r.arena) and not r.darkened and t >= (tonumber(r.backAt) or 0) - 0.5 then
 		r.darkened = true
 		dark(true, 0.45)
 	end
@@ -418,6 +520,13 @@ local function build()
 
 	resultCard = card("Result", UDim2.fromOffset(480, 220), UDim2.fromScale(0.5, 0.36), GOLD)
 	resultTitle = words(resultCard, { Position = UDim2.fromOffset(12, 12), Size = UDim2.new(1, -24, 0, 56), TextSize = 44, Font = Enum.Font.GothamBlack })
+	againButton = button(resultCard, "Rematch", UDim2.new(0, 14, 1, -72), UDim2.new(0.58, -20, 0, 58), GREEN, function()
+		choose("rematch")
+	end)
+	leaveButton = button(resultCard, "Leave", UDim2.new(0.58, 2, 1, -72), UDim2.new(0.42, -16, 0, 58), GREY, function()
+		choose("exit")
+	end)
+	againButton.Visible, leaveButton.Visible = false, false
 	resultText = words(resultCard, { Position = UDim2.fromOffset(16, 74), Size = UDim2.new(1, -32, 1, -84), TextSize = 18, Font = Enum.Font.GothamMedium, LineHeight = 1.15 })
 	gui.Parent = player:WaitForChild("PlayerGui")
 	layout()
@@ -439,10 +548,23 @@ local function onMessage(m: any)
 		end
 	elseif m.kind == "start" then
 		for _, s in ipairs(sides) do
-			(s.name.Parent :: Frame).Visible = true
+			(s.name.Parent :: Frame).Visible = not m.arena or m.round == 1
 		end
 		stake.Visible = true
 		begin(m)
+	elseif m.kind == "round" then
+		roundOver(m)
+	elseif m.kind == "rematch" then
+		if result and result.arena and not again then
+			againButton.Text = tostring(m.name) .. " wants a rematch!" .. keyHint(YES)
+			againButton.BackgroundColor3 = Color3.fromRGB(190, 130, 30)
+			pop(resultCard)
+			tick(1.4, 0.8)
+		end
+	elseif m.kind == "back" then
+		if result then
+			result.back, result.backAt, result.darkened = true, m.backAt, nil
+		end
 	elseif m.kind == "result" then
 		finish(m)
 	elseif m.kind == "end" then
@@ -463,6 +585,8 @@ function DuelScreen.Start(getInput: () -> string)
 		return
 	end
 	duelRemote, settingRemote = found, setting
+	local arena = remotes:WaitForChild("Arena", 5)
+	arenaRemote = if arena and arena:IsA("RemoteEvent") then arena else nil
 	build()
 	duelRemote.OnClientEvent:Connect(function(m: any)
 		local ok, err = pcall(onMessage, m)
@@ -483,11 +607,15 @@ function DuelScreen.Start(getInput: () -> string)
 			answer("accept")
 		elseif offer and no then
 			answer("decline")
+		elseif result and result.arena and yes then
+			choose("rematch")
+		elseif result and result.arena and no then
+			choose("exit")
 		end
 	end)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(layout)
 	RunService.PreRender:Connect(function()
-		if offer or duel or result then
+		if offer or duel or result or between then
 			step()
 		end
 	end)

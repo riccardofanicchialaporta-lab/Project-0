@@ -4,6 +4,7 @@
 -- empty in the middle, with 2 low walls, 1 ramp, 1 platform and 3 trees. Both sides are mirror
 -- images. Placeholder parts (no final art). Only the two fighters load it (PersistentPerPlayer).
 -- In overtime DuelGrounds.Close moves the walls in and sinks the props.
+-- Stage 17: the Arena's courts are the same ground, smaller, with low walls, on the Arena's floor (`court`).
 local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Config)
 
 local DuelGrounds = {}
@@ -17,13 +18,18 @@ export type Ground = {
 	walls: { { part: BasePart, dir: Vector3 } },
 	props: { { part: BasePart, home: CFrame } },
 	half: number, -- from the centre to a wall, now
+	size: number, -- at the start, inside the walls
+	thick: number, -- of a wall
+	startStuds: number,
 	name: string,
 }
 
+export type Court = { name: string, centre: Vector3, size: number, thick: number, wallHeight: number, startStuds: number }
 type Prop = { kind: string, x: number, z: number }
 -- The fighters start at (0, -startStuds) and (0, +startStuds). Every layout is the same seen from
 -- both sides: each prop lies on the middle line z = 0 or has a twin at -z.
-local LAYOUTS: { { name: string, floor: Color3, trim: Color3, props: { Prop } } } = {
+type Layout = { name: string, floor: Color3, trim: Color3, props: { Prop } }
+local LAYOUTS: { Layout } = {
 	{
 		name = "Moonwell",
 		floor = Color3.fromRGB(62, 70, 104),
@@ -56,6 +62,16 @@ local LAYOUTS: { { name: string, floor: Color3, trim: Color3, props: { Prop } } 
 	},
 }
 DuelGrounds.Count = #LAYOUTS
+local COURT: Layout = {
+	name = "Arena",
+	floor = Color3.fromRGB(84, 76, 120),
+	trim = Color3.fromRGB(255, 215, 110),
+	props = {
+		{ kind = "low", x = 17, z = 13 }, { kind = "low", x = 17, z = -13 },
+		{ kind = "low", x = -17, z = 13 }, { kind = "low", x = -17, z = -13 },
+		{ kind = "tree", x = 27, z = 0 }, { kind = "tree", x = -27, z = 0 },
+	},
+}
 
 local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3): Part
 	local p = Instance.new("Part")
@@ -72,19 +88,24 @@ local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, c
 end
 
 -- `slot` 1 to Config.Duel.maxAtOnce: each duel has its own place. `viewers` load it for sure.
-function DuelGrounds.Build(slot: number, layoutIndex: number, viewers: { Player }): Ground
-	local layout = LAYOUTS[layoutIndex]
-	local centre = D.origin + Vector3.new(D.spacing * (slot - 1), 0, 0)
+-- With `court` it stands there instead (the slot and the layout do not count then).
+function DuelGrounds.Build(slot: number, layoutIndex: number, viewers: { Player }, court: Court?): Ground
+	local layout = if court then COURT else LAYOUTS[layoutIndex]
+	local centre = if court then court.centre else D.origin + Vector3.new(D.spacing * (slot - 1), 0, 0)
+	local groundSize = if court then court.size else D.size
+	local thick = if court then court.thick else D.wallThickness
+	local seenHeight = if court then court.wallHeight else D.wallHeight
+	local startStuds = if court then court.startStuds else D.startStuds
 	local at = CFrame.new(centre)
-	local half = D.size / 2
+	local half = groundSize / 2
 	local model = Instance.new("Model")
-	model.Name = "DuelGround_" .. slot
+	model.Name = if court then court.name else "DuelGround_" .. slot
 	model.ModelStreamingMode = Enum.ModelStreamingMode.PersistentPerPlayer
 
-	local floor = part(model, "Floor", Vector3.new(D.size + 2 * D.wallThickness, FLOOR, D.size + 2 * D.wallThickness), at * CFrame.new(0, -FLOOR / 2, 0), layout.floor)
+	local floor = part(model, "Floor", Vector3.new(groundSize + 2 * thick, FLOOR, groundSize + 2 * thick), at * CFrame.new(0, -FLOOR / 2, 0), layout.floor)
 	floor.Material = Enum.Material.Slate
 	-- flat marks: the middle, and the two starting places
-	for i, spec in ipairs({ { 0, 0, 22 }, { 0, D.startStuds, 8 }, { 0, -D.startStuds, 8 } }) do
+	for i, spec in ipairs({ { 0, 0, 22 }, { 0, startStuds, 8 }, { 0, -startStuds, 8 } }) do
 		local ring = part(model, "Mark" .. i, Vector3.new(0.1, spec[3], spec[3]), at * CFrame.new(spec[1], 0.03, spec[2]) * CFrame.Angles(0, 0, math.pi / 2), layout.floor:Lerp(layout.trim, 0.35))
 		ring.Shape = Enum.PartType.Cylinder
 		ring.CanCollide, ring.CanQuery, ring.CanTouch = false, false, false
@@ -95,12 +116,12 @@ function DuelGrounds.Build(slot: number, layoutIndex: number, viewers: { Player 
 	for i, dir in ipairs({ Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis }) do
 		-- The part is as high as the flight of an uppercut, so nobody leaves over the top. Its lower
 		-- piece is what you see; the rest is invisible.
-		local long = D.size + 2 * D.wallThickness
-		local size = if dir.X ~= 0 then Vector3.new(D.wallThickness, D.guardHeight, long) else Vector3.new(long, D.guardHeight, D.wallThickness)
-		local wall = part(model, "Wall" .. i, size, at * CFrame.new(dir * (half + D.wallThickness / 2) + Vector3.new(0, D.guardHeight / 2, 0)), layout.trim)
+		local long = groundSize + 2 * thick
+		local size = if dir.X ~= 0 then Vector3.new(thick, D.guardHeight, long) else Vector3.new(long, D.guardHeight, thick)
+		local wall = part(model, "Wall" .. i, size, at * CFrame.new(dir * (half + thick / 2) + Vector3.new(0, D.guardHeight / 2, 0)), layout.trim)
 		wall.Transparency = 1
 		table.insert(walls, { part = wall :: BasePart, dir = dir })
-		for _, look in ipairs({ { name = "Face", height = D.wallHeight, y = D.wallHeight / 2, grow = 0 }, { name = "Trim", height = 0.6, y = D.wallHeight, grow = 0.3 } }) do
+		for _, look in ipairs({ { name = "Face", height = seenHeight, y = seenHeight / 2, grow = 0 }, { name = "Trim", height = 0.6, y = seenHeight, grow = 0.3 } }) do
 			local seen = part(model, "Wall" .. i .. look.name, Vector3.new(size.X + look.grow, look.height, size.Z + look.grow), wall.CFrame * CFrame.new(0, look.y - D.guardHeight / 2, 0), if look.name == "Trim" then layout.trim else layout.floor:Lerp(Color3.new(0, 0, 0), 0.25))
 			seen.Material = if look.name == "Trim" then Enum.Material.Neon else Enum.Material.Slate
 			seen.CanCollide, seen.CanQuery, seen.CanTouch = false, false, false
@@ -146,16 +167,16 @@ function DuelGrounds.Build(slot: number, layoutIndex: number, viewers: { Player 
 	for _, player in ipairs(viewers) do
 		model:AddPersistentPlayer(player)
 	end
-	return { model = model, centre = centre, walls = walls, props = props, half = half, name = layout.name }
+	return { model = model, centre = centre, walls = walls, props = props, half = half, name = layout.name, size = groundSize, thick = thick, startStuds = startStuds }
 end
 
 -- `share` 0 to 1: how far the walls have come in (1: smallSize).
 function DuelGrounds.Close(g: Ground, share: number)
 	share = math.clamp(share, 0, 1)
-	local half = (D.size + (D.smallSize - D.size) * share) / 2
+	local half = (g.size + (D.smallSize - g.size) * share) / 2
 	for _, w in ipairs(g.walls) do
 		local p = w.part
-		local out = g.centre + w.dir * (half + D.wallThickness / 2)
+		local out = g.centre + w.dir * (half + g.thick / 2)
 		p.CFrame = CFrame.new(if w.dir.X ~= 0 then out.X else p.Position.X, p.Position.Y, if w.dir.Z ~= 0 then out.Z else p.Position.Z)
 	end
 	g.half = half
@@ -176,7 +197,7 @@ end
 
 -- Where fighter `side` (1 or -1) starts, facing the other one.
 function DuelGrounds.Start(g: Ground, side: number): CFrame
-	local at = g.centre + Vector3.new(0, 3.2, D.startStuds * side)
+	local at = g.centre + Vector3.new(0, 3.2, g.startStuds * side)
 	return CFrame.lookAt(at, Vector3.new(g.centre.X, at.Y, g.centre.Z))
 end
 

@@ -6,11 +6,18 @@
 
 | | |
 |---|---|
-| **Built** | Stages 1–16 (one-player tested; Stage 15 with 2 and 3 players), map v2.1, **9A** (first five minutes, Perfect Pull, reveals) and **9B** (four crops, Seed Shop panel with stock that changes every 5 minutes, seed bar, day/night, four weather types, Worker favourite crops, all 8 Meadow Egg Workers) |
+| **Built** | Stages 1–17 (one-player tested; Stages 15 and 17 with 3 test players), map v2.1, **9A** (first five minutes, Perfect Pull, reveals) and **9B** (four crops, Seed Shop panel with stock that changes every 5 minutes, seed bar, day/night, four weather types, Worker favourite crops, all 8 Meadow Egg Workers) |
 | **Approved** | Stages 1, 3, 4, 5, 6, 7 |
-| **Waiting for the user's approval** | Stages 2, 8, 9, map v2.1, **9A**, **9B**, and (S18) **9C, 9D, 10, 11, 12, 13, 16**, (S19) **14**, and (S21) **15** |
+| **Waiting for the user's approval** | Stages 2, 8, 9, map v2.1, **9A**, **9B**, and (S18) **9C, 9D, 10, 11, 12, 13, 16**, (S19) **14**, (S21) **15**, and (S22) **17** |
 | **Designed and approved, not built** | Everything else in `SUCCESS_PLAN.md`, `COMBAT_DESIGN.md`, `PET_CATALOGUE.md` (120 pets) and `TUTORIAL.md` |
 | **ForgeGUI credits spent** | 0 |
+
+**STAGE 17 IS BUILT: THE ARENA, CASUAL 1v1 (S22, 2026-12-20, D-103).** In Studio (place version 119, **not published**), waiting for the user's approval.
+- **How it works:** board at the Arena: Find a fight, or challenge a player there (Level 5+). Both say yes, best of three on one of two courts on the Arena floor; others can watch. Rematch or Leave, then back to where you were. Nothing to lose, no rating, small prizes.
+- **Tests (3 test players in Studio, test store):** stage17_arena 53/53; raid duel test again 65/65; old saves (version 7, nonsense values) fine; board, challenge, win card, waiting bar and the Y key checked live on the screens.
+- **Not tested:** two courts busy at once (needs 4 players), real people online, phone, controller, weak devices. Not rerun: stage13 combat, stage20, stealing, travel, Stage 14 and 16 tests.
+- **Known gaps:** nobody to fight on an empty server (no straw opponent yet); no sounds of its own; no win milestones.
+- **Next:** the user approves Stages 15 and 17 or lists the fight fixes. After that, Stage 22 (traits and the rest of the launch content).
 
 **STAGE 15 IS BUILT: THE RAID DUEL (S21, 2026-12-20, D-102).** In Studio (place version 112, **not published**), waiting for the user's approval.
 - **Thief:** 30% slower with a crop, walking (16.8) and running (25.2).

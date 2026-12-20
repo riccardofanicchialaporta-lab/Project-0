@@ -37,6 +37,7 @@ local BattlePet = require(script.Parent.BattlePet)
 local PetMoves = require(script.Parent.PetMoves)
 local Guardians = require(script.Parent.Guardians)
 local Duels = require(script.Parent.Duels)
+local Arena = require(script.Parent.Arena)
 local Bridge = require(Gameplay.Data.PlayerDataBridge)
 local Pets = require(Gameplay.Pets.Pets)
 local WorkerEffects = require(Gameplay.Pets.WorkerEffects)
@@ -1932,8 +1933,24 @@ function Combat.EnterDuel(player: Player, duel: any): number
 	return before
 end
 
--- Out of it: home, with the lower of the health before and after (D-084: never a free heal).
-function Combat.LeaveDuel(player: Player, before: number, sendHome: boolean)
+-- Stage 17: the next round of the same match starts like the first: full health, rested pet.
+function Combat.DuelRound(player: Player)
+	local f = fighters[player]
+	if f and f.duel then
+		freshen(f, os.clock())
+		f.health = f.maxHealth
+		refresh(f)
+	end
+end
+
+-- The pet that fights beside this player now, or nil (Arena).
+function Combat.PetOf(player: Player): string?
+	local f = fighters[player]
+	return if f and f.pet and f.petId ~= "" then f.petId else nil
+end
+
+-- Out of it: home (or to `place`), with the lower of the health before and after (D-084: never a free heal).
+function Combat.LeaveDuel(player: Player, before: number, sendHome: boolean, place: CFrame?)
 	local f = fighters[player]
 	if not f then
 		return
@@ -1946,7 +1963,7 @@ function Combat.LeaveDuel(player: Player, before: number, sendHome: boolean)
 	f.regenAt = now + C.regen.delaySeconds
 	f.lastFightAt = -math.huge
 	if sendHome then
-		local character, to = player.Character, homeOf(player)
+		local character, to = player.Character, place or homeOf(player)
 		if character and to then
 			character:PivotTo(to)
 		end
@@ -2280,6 +2297,7 @@ local function slowStep(now: number, dt: number)
 	Dummies.Think(Combat, now)
 	Guardians.Step(Combat, now)
 	Duels.Step(Combat, now, dt)
+	Arena.Step(Combat, now, dt)
 	-- forget old "who hit whom" notes, so the lists stay short
 	if now - lastSweep >= 15 then
 		lastSweep = now
@@ -2301,6 +2319,10 @@ end
 local function setUpYard()
 	local map = workspace:WaitForChild("NightgardenMap", 10) -- nil after 10 s: the numbers in Config are used
 	Zones.Init(map)
+	local okArena, errArena = pcall(Arena.Init, map)
+	if not okArena then
+		Log.Warn("Combat", "the Arena could not be set up: %s", tostring(errArena))
+	end
 	local info = TestYard.Build(map) -- yields while it looks for clear ground
 	yard = info
 	for _, pedestal in ipairs(info.pedestals) do

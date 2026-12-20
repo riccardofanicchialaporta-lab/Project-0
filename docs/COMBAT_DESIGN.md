@@ -210,6 +210,8 @@ Short words, large buttons, pictures before text, and the same layout on phone, 
 
 **Arena, Casual 1v1:** best of three rounds, 75 s each, equal full health at the start of every round. Rounds are part of one match, so this does not break the no-free-healing rule: you leave with the health you had at the end. When a round runs out of time, the same overtime as in the raid duel decides it.
 
+How it is built (Stage 17, D-103): a board at the Arena opens "Find a fight" and a list of players to challenge (Level 5 and up). Both must say yes within 15 s. While you wait in line you may go on farming. Two courts (68 x 68) stand on the Arena's own floor, with low walls, so everybody can watch; nobody else can enter or hit. Both fall at the same moment: the round is played again, at most twice, then it can be a draw. Leaving or resetting loses the match. Afterwards: Rematch or Leave, and you return to the place you came from. Your farm is safe while you fight. Numbers: `Config.Arena`.
+
 **Pet strength:** see 5.2. A better pet helps a little, and skill decides.
 
 ## 7. How it must feel

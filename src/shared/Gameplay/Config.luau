@@ -493,6 +493,7 @@ Config.RateLimits = {
 	tutorial = 0.5,
 	setting = 0.3,
 	duel = 0.3,
+	arena = 0.2,
 	harvesterBuy = 1,
 	raid = 0.3,
 }
@@ -564,6 +565,7 @@ Config.Lessons = {
 	-- Stage 15. These two are cards of their own (client Combat/DuelScreen), only remembered here.
 	duelRules = { picture = "⚔️", words = "Steal? They can fight you 1v1!" },
 	duelOffer = { picture = "⚔️", words = "Fight 1v1! Winner takes the crop!" },
+	arena = { picture = "🏟️", words = "Fight for fun. Lose nothing!" }, -- Stage 17
 } :: { [string]: { picture: string, words: string } }
 
 -- Stage 9C (SUCCESS_PLAN A4, A5, A8, A9). ALL PLACEHOLDERS (D-093).
@@ -729,6 +731,32 @@ Config.Duel = {
 	rewardShare = 0.10, -- of the crop's value, in Coins, for an owner who wins ...
 	rewardXp = 60, -- ... and Defender XP ...
 	rewardsPerDay = 5, -- ... this many times a day
+}
+
+-- Stage 17: the Arena, Casual 1v1 (COMBAT_DESIGN 6, SUCCESS_PLAN B5). Round time, overtime and the
+-- countdown are those of the raid duel above. Prizes are small on purpose: farming pays more.
+-- A match lasts about 2 to 5 minutes.
+Config.Arena = {
+	minLevel = 5, -- the free fighter comes at this level
+	roundsToWin = 2,
+	maxTies = 2, -- both down at the same moment: the round is played again, this many times at most
+	betweenSeconds = 3, -- who won the round, then the next one
+	againSeconds = 14, -- the result screen, with Rematch and Leave
+	answerSeconds = 15, -- "Opponent found!"
+	declineSeconds = 60, -- these two are not matched again this long after a No
+	challengeSeconds = 30, -- between two challenges to the same player
+	recoverySeconds = 180, -- Battle Recovery: the pet of a beaten player rests from the Arena (D-031)
+	statusSeconds = 1,
+	peopleShown = 6, -- names in the challenge list
+	prizes = {
+		win = { coins = 60, xp = 40 },
+		lose = { coins = 25, xp = 20 }, -- only for somebody who fought
+		perDay = 10, -- matches with a prize
+		pairSeconds = 600, -- the same two players: one prize, and one win that counts
+	},
+	-- two courts on the Arena's match floor (Workspace.NightgardenMap.ArenaDistrict.MatchFloor)
+	court = { size = 68, thick = 2, wallHeight = 3, startStuds = 25, height = 0.7, offsets = { -50, 50 } },
+	sign = { offset = Vector3.new(9, 0, -13), size = Vector3.new(1, 9, 14) }, -- from the middle of the Queue_Casual pad
 }
 
 -- Stage 12 movement (COMBAT_DESIGN 4 and 7). Speeds are studs per second. All placeholders (D-066).

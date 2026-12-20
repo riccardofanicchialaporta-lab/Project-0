@@ -237,9 +237,9 @@ See **`COMBAT_DESIGN.md`**. It holds every move, number, control, fairness limit
 
 | Question | Answer |
 |---|---|
-| Launch mode | Casual 1v1, best of three, 90 s rounds |
-| Health | Must be full to queue. The queue area is safe, so this takes about 25 s |
-| Battle Recovery | 3 minutes |
+| Launch mode | Casual 1v1, best of three, 75 s rounds, then overtime (`COMBAT_DESIGN.md` 6, D-103) |
+| Health | Full at the start of every round. You leave with the lower of your health before and after (D-103) |
+| Battle Recovery | 3 minutes for the beaten pet, Arena only. A rematch is allowed at once (D-103) |
 | Ranked (update) | 1v1 only. Start at 1,000. Rating changes by opponent strength, at most 32 points a match |
 | Leagues | Bronze under 900, Silver 900, Gold 1,100, Platinum 1,300, Diamond 1,500, Champion 1,700 |
 | Seasons | 8 weeks. Rating moves halfway back to 1,000. Lifetime wins never reset |

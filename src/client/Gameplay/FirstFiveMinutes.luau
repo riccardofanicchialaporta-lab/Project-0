@@ -689,7 +689,7 @@ local function buildSettings()
 	make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, panel)
 	table.insert(refreshers, toggleRow(panel, 1, "easyPull", "Easy pull (no timing, +10%)"))
 	table.insert(refreshers, toggleRow(panel, 2, "lowEffects", "Low effects"))
-	table.insert(refreshers, toggleRow(panel, 3, "duelOffers", "Ask me to fight thieves 1v1"))
+	table.insert(refreshers, toggleRow(panel, 3, "duelOffers", "Ask me to fight 1v1"))
 	button.MouseButton1Click:Connect(function()
 		panel.Visible = not panel.Visible
 	end)
