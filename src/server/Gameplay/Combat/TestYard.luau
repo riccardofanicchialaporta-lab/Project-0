@@ -319,7 +319,7 @@ end
 
 local function describeClass(id: string): string
 	local c = C.classes[id]
-	return string.format("%s\n%d · %d · %d + %d", id, c.hits[1], c.hits[2], c.hits[3], C.fourthDamage)
+	return string.format("%s\n%s + %d", id, table.concat(c.hits, " · "), C.fourthDamage)
 end
 
 local function build(spot: Spot, groundY: number): Info

@@ -12,12 +12,12 @@
 --   Moonbond   G                  D-pad up     MOON button (appears when the bar is full)
 --   Breakout   Q                  B            ROLL UP! button    (only while knocked down)
 --
--- The ending of a combo (D-100) is chosen with the fourth press:
+-- The ending of a combo (D-100) is chosen with the last press (Config.Combat.comboLength):
 --   standing             finisher: both palms push a ball of air that stuns them (D-104)
 --   Jump HELD            uppercut: they go up (sent as "strikeUp"), also when you have left the ground
 --   in the air, Jump let go   downslam: into the ground
--- A fourth press inside the Full Bloom window is a Full Bloom. A held button repeats faster than
--- that window, so it never blooms by itself: let go after the third hit and press on the glint.
+-- A last press inside the Full Bloom window is a Full Bloom. A held button repeats faster than
+-- that window, so it never blooms by itself: let go after the hit before and press on the glint.
 --
 -- No clashes:
 --   * Three input contexts. "Strike" is on everywhere (D-104): with nobody there it is a punch in
@@ -49,14 +49,15 @@ export type Options = {
 	windup: (move: string, comboStep: number, bloom: boolean) -> number, -- seconds until it lands
 	recovery: (move: string, missed: boolean) -> number, -- seconds before the next one after that
 	buffer: number, -- a press this early still counts (the server remembers it)
-	bloomFrom: number, -- Full Bloom: the fourth press this long after the third ...
+	bloomFrom: number, -- Full Bloom: the last press this long after the one before ...
 	bloomTo: number, -- ... up to this
 	lungeStuds: number, -- a strike carries you at most this far ...
 	lungeStop: number, -- ... and never closer than this
 	mayStep: () -> boolean, -- the small step of a punch at nobody: only where fighting goes on
-	whiff: number, -- hits 1 to 3 at nobody: this little wait, and the combo goes on
+	whiff: number, -- a hit at nobody before the last: this little wait, and the combo goes on
 	reach: () -> number,
 	risen: () -> BasePart?, -- somebody my uppercut sent up, who may be hit once more (Meteor)
+	comboLength: number, -- hits in the combo; the last one is the ending
 	comboReset: number, -- a longer pause starts the combo again at the first hit
 	aimDegrees: number, -- aim help cone for phones and controllers
 	buttons: { strike: GuiButton, block: GuiButton, pet: GuiButton, moon: GuiButton, breakout: GuiButton },
@@ -112,7 +113,7 @@ local comboAt = -math.huge -- when the last hit of the combo lands
 local landsAt = -math.huge -- when my latest attack lands
 local freeAt = -math.huge -- when the next one can start
 local lastMove = "strike"
-local thirdPress: number? = nil -- os.clock of the third press, while the fourth would be the very next press
+local thirdPress: number? = nil -- os.clock of the press before the last, while the last would be the very next press
 local jumpAction: InputAction? = nil
 
 ----------------------------------------------------------------------------------------------
@@ -302,20 +303,21 @@ end
 -- order as the server's startAttack. `at`: when the attack can start.
 local function likelyMove(model: Model, root: BasePart, hum: Humanoid, at: number): (string, number)
 	local inAir = airborne(model, root, hum)
-	local step = if at - comboAt > options.comboReset then 1 else comboStep % 4 + 1
+	local LAST = options.comboLength
+	local step = if at - comboAt > options.comboReset then 1 else comboStep % options.comboLength + 1
 	local v = root.AssemblyLinearVelocity
 	if inAir and options.risen() then
 		return "meteor", 1
 	elseif Vector3.new(v.X, 0, v.Z).Magnitude > DASH_SPEED then
 		return "dash", 1
-	elseif step == 4 and jumpHeld(hum) then
-		return "uppercut", 4
-	elseif inAir and step == 4 then
-		return "downslam", 4
+	elseif step == LAST and jumpHeld(hum) then
+		return "uppercut", LAST
+	elseif inAir and step == LAST then
+		return "downslam", LAST
 	elseif inAir then
 		return "slam", 1
-	elseif step == 4 then
-		return "finisher", 4
+	elseif step == LAST then
+		return "finisher", LAST
 	end
 	return "strike", step
 end
@@ -355,18 +357,18 @@ local function strikeOnce(first: boolean): boolean
 	if wait > (if now < landsAt then QUEUE_SECONDS else options.buffer) + 0.05 or player:GetAttribute("Stunned") == true then
 		return true
 	end
-	local bloom = step == 4 and since ~= nil and now - since >= options.bloomFrom and now - since <= options.bloomTo
+	local bloom = step == options.comboLength and since ~= nil and now - since >= options.bloomFrom and now - since <= options.bloomTo
 	local seconds = wait + options.windup(move, step, bloom)
 	landsAt = now + seconds
 	comboAt = landsAt
 	lastMove = move
-	if move == "strike" or step == 4 then
+	if move == "strike" or step == options.comboLength then
 		comboStep = step
 	else
 		comboStep = 0 -- a Slam, Dash Strike or Meteor ends the combo
 	end
 	freeAt = landsAt + (if move ~= "strike" then options.recovery(move, false) elseif target then 0 else options.whiff)
-	if move == "strike" and step == 3 then
+	if move == "strike" and step == options.comboLength - 1 then
 		thirdPress = now
 	end
 	if aim then
@@ -384,7 +386,7 @@ local function onStrikePressed()
 	holdToken += 1
 	local token = holdToken
 	strikeOnce(true)
-	-- Holding continues the combo to the fourth hit: phones need no fast tapping.
+	-- Holding continues the combo to the last hit: phones need no fast tapping.
 	task.spawn(function()
 		while true do
 			-- not before the server would remember it: after an ending that is a little longer
@@ -638,7 +640,7 @@ end
 -- The server's combo step (CombatState.comboStep) keeps the shown hand or foot in step. Not right
 -- after a punch of mine: the message on its way still tells the step before it.
 function Input.SyncStep(step: number)
-	if step == step and step >= 0 and step <= 4 and os.clock() > landsAt + SYNC_WAIT then
+	if step == step and step >= 0 and step <= options.comboLength and os.clock() > landsAt + SYNC_WAIT then
 		comboStep = math.floor(step)
 	end
 end
@@ -650,7 +652,7 @@ local function restart(waitSeconds: number)
 	freeAt = os.clock() + waitSeconds
 end
 
--- My attack hit nothing. Hits 1 to 3 carry the combo on after a very short wait; after anything
+-- My attack hit nothing. The hits before the last carry the combo on after a very short wait; after anything
 -- else the combo starts again, with a short opening.
 function Input.Missed()
 	if lastMove == "strike" then

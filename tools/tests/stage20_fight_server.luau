@@ -48,13 +48,13 @@ local function place(dir, up)
 	p.Character:PivotTo(CFrame.lookAt(pos, Vector3.new(target.X, pos.Y, target.Z)))
 	aim = dir
 end
--- one ending: the fourth hit of a combo, with health drops, height, distance and pose recorded
+-- one ending: the last hit of a combo, with health drops, height, distance and pose recorded
 local function ending(action, dir, up, gap, walls)
 	settle()
 	set("wallHits", walls == true)
 	place(dir, up)
 	task.wait(if up then 0.05 else 0.5)
-	set("comboStep", 3)
+	set("comboStep", C.comboLength - 1)
 	if gap then set("bloomGap", gap) end
 	local r = { drops = {}, top = 0, far = 0, poses = {}, down = nil, up = nil, stun = nil, free = nil }
 	local last = hp()
@@ -119,7 +119,7 @@ local function ballFrom(dist, off)
 	aim = CFrame.Angles(0, math.rad(off or 0), 0):VectorToWorldSpace(straight)
 	p.Character:PivotTo(CFrame.lookAt(pos, pos + aim))
 	task.wait(0.5)
-	set("comboStep", 3)
+	set("comboStep", C.comboLength - 1)
 	local h = hp()
 	act("strike")
 	waitFor(0.8, function() return hp() < h end)
@@ -157,7 +157,7 @@ for _, gap in ipairs({ 0.3, 0.8 }) do
 	r = ending("strike", open, nil, gap)
 	check("no bloom at " .. gap .. " s", r.list == tostring(C.fourthDamage) and r.last == "finisher", r.list)
 end
--- real presses: the fourth one 0.5 s after the third
+-- real presses: the last one 0.5 s after the one before
 settle()
 place(open)
 task.wait(0.5)
@@ -166,15 +166,16 @@ do
 	local every = C.classes.Balanced.interval + 0.06
 	act("strike")
 	task.wait(C.firstHitWindup + 0.06)
-	act("strike")
-	task.wait(every)
-	act("strike")
+	for i = 2, C.comboLength - 1 do
+		act("strike")
+		if i < C.comboLength - 1 then task.wait(every) end
+	end
 	local t = os.clock()
 	local ready = false
 	while os.clock() - t < 0.5 do ready = ready or state().bloomReady task.wait() end -- the press time under test
 	act("strike")
 	waitFor(1, function() return d:GetAttribute("Downed") == true end)
-	check("real presses: 1, 2, 3, wait, 4 = bloom", state().lastEnding == "finisher+bloom" and ready, state().lastEnding)
+	check("real presses: 1 to 5, wait, 6 = bloom", state().lastEnding == "finisher+bloom" and ready, state().lastEnding)
 end
 -- mashing never blooms
 for _, every in ipairs({ 0.05, 0.12, 0.2 }) do
@@ -184,7 +185,9 @@ for _, every in ipairs({ 0.05, 0.12, 0.2 }) do
 	task.wait(0.5)
 	local t = os.clock()
 	local whole = hp()
-	while os.clock() - t < 2 and whole - hp() < 5 + 5 + 6 + C.fourthDamage do act("strike") task.wait(every) end
+	local all = C.fourthDamage
+	for _, n in ipairs(C.classes.Balanced.hits) do all += n end
+	while os.clock() - t < 3.5 and whole - hp() < all do act("strike") task.wait(every) end
 	check("mashing every " .. every .. " s never blooms", state().lastEnding == "finisher", state().lastEnding)
 end
 
@@ -194,7 +197,7 @@ set("wallHits", false)
 place(open)
 task.wait(0.5)
 do
-	set("comboStep", 3)
+	set("comboStep", C.comboLength - 1)
 	act("strikeUp")
 	local follow = waitFor(1, function() return state().canMeteor end)
 	check("after an uppercut the attacker may follow", follow)

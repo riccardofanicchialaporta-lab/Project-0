@@ -110,8 +110,10 @@ local function strikeUntil(rec, n, seconds, each)
 	end
 end
 
+local LAST = C.comboLength
+local function listOf(cls, last) local l = table.clone(cls.hits) table.insert(l, last) return table.concat(l, ",") end
 ------------------------------------------------------------------------------------------
--- 1. The four-hit combo of each class (COMBAT_DESIGN 3.1), on the Straw Dummy
+-- 1. The whole combo of each class (COMBAT_DESIGN 3.1), on the Straw Dummy
 ------------------------------------------------------------------------------------------
 for _, id in ipairs(C.classOrder) do
 	local cls = C.classes[id]
@@ -119,17 +121,21 @@ for _, id in ipairs(C.classOrder) do
 	settle(stand)
 	place(stand, 5)
 	local rec = watch(stand)
-	strikeUntil(rec, 4, 4)
+	strikeUntil(rec, LAST, 5)
 	local listed = rec.list()
-	task.wait(0.5)
-	local stunnedLater = stand:GetAttribute("Stunned") == true -- a normal hit's 0.35 s would be over
+	task.wait(1)
 	rec.stop()
-	local want = string.format("%d,%d,%d,%d", cls.hits[1], cls.hits[2], cls.hits[3], C.fourthDamage)
+	-- the last hit stuns for 0.8 s, less when the whole combo would pass the 2 s helpless limit (D-105)
+	local ball, free = rec.drops[LAST], nil
+	if ball then free = rec.first("Stunned", false, ball.t) end
+	local stun = free and free.t - ball.t
+	local most = ball and math.min(C.airBall.stunSeconds, C.fairness.maxHelplessSeconds - (ball.t - rec.drops[1].t))
+	local want = listOf(cls, C.fourthDamage)
 	check(id .. " combo damage is " .. want, listed == want, listed)
-	if #rec.drops >= 4 then
+	if #rec.drops >= LAST then
 		local gap = (rec.drops[3].t - rec.drops[1].t) / 2
 		check(id .. " time between hits is about " .. cls.interval .. " s", near(gap, cls.interval, 0.06), f2(gap))
-		check(id .. " last hit stuns on the feet, no knockdown", stunnedLater and rec.first("Downed", true) == nil, stunnedLater)
+		check(id .. " last hit stuns on the feet for " .. f2(most) .. " s, no knockdown", near(stun, most, 0.1) and stun > 0.4 and rec.first("Downed", true) == nil, f2(stun))
 	end
 end
 set("class", "Balanced")
@@ -139,17 +145,17 @@ settle(stand)
 place(stand, 5)
 do
 	local rec = watch(stand)
-	strikeUntil(rec, 4, 4)
+	strikeUntil(rec, LAST, 5)
 	task.wait(0.25)
 	rec.stop()
-	local want = string.format("5,5,6,%d", C.fourthDamage + C.petHitDamage)
-	check("with a Battle Pet the fourth hit is 12 + 3", rec.list() == want, rec.list())
-	check("a fourth hit fills the Bond bar by 0.2", near(state().bond, C.bond.fourthHit, 0.001), state().bond)
+	local want = listOf(C.classes.Balanced, C.fourthDamage + C.petHitDamage)
+	check("with a Battle Pet the last hit is 12 + 3", rec.list() == want, rec.list())
+	check("a last hit fills the Bond bar by 0.2", near(state().bond, C.bond.fourthHit, 0.001), state().bond)
 end
 set("pet", "none")
 
 ------------------------------------------------------------------------------------------
--- 2. Block: 30% damage, breaks on the 6th hit. Slam breaks it at once.
+-- 2. Block: 30% damage, breaks on hit C.block.breakHits. Slam breaks it at once.
 ------------------------------------------------------------------------------------------
 settle(blocker)
 place(blocker, 5, away * 2)
@@ -158,19 +164,22 @@ do
 	repeat task.wait(0.1) until blocker:GetAttribute("Blocking") or os.clock() - t > 3
 	check("the Blocking Dummy holds its block", blocker:GetAttribute("Blocking") == true)
 	local rec = watch(blocker)
-	strikeUntil(rec, 6, 6)
+	strikeUntil(rec, C.block.breakHits, 7)
 	task.wait(1.4)
 	rec.stop()
 	-- what the label should show after each blocked hit (health is rounded up on the label)
 	local h, want, got = C.dummies.health, {}, {}
-	for _, dmg in ipairs({ 5, 5, 6, C.fourthDamage, 5, 5 }) do
+	local hits = C.classes.Balanced.hits
+	for i = 1, C.block.breakHits do
+		local step = (i - 1) % LAST + 1
+		local dmg = if step == LAST then C.fourthDamage else hits[step]
 		h -= math.floor(dmg * C.block.damageRatio * 10 + 0.5) / 10
 		table.insert(want, tostring(math.ceil(h - 1e-6)))
 	end
-	for i = 1, math.min(6, #rec.drops) do table.insert(got, tostring(rec.drops[i].h)) end -- a 7th hit lands on the broken block
-	check("6 blocked hits take 30%: health " .. table.concat(want, ","), table.concat(got, ",") == table.concat(want, ","), table.concat(got, ","))
+	for i = 1, math.min(C.block.breakHits, #rec.drops) do table.insert(got, tostring(rec.drops[i].h)) end -- one more hit lands on the broken block
+	check("blocked hits take 30%: health " .. table.concat(want, ","), table.concat(got, ",") == table.concat(want, ","), table.concat(got, ","))
 	local broke = rec.first("Stunned", true)
-	check("the block breaks on the 6th hit (not before)", broke ~= nil and broke.drops == C.block.breakHits, broke and broke.drops)
+	check("the block breaks on hit " .. C.block.breakHits .. " (not before)", broke ~= nil and broke.drops == C.block.breakHits, broke and broke.drops)
 	local dropped = rec.first("Blocking", false)
 	check("a broken block is down", dropped ~= nil and dropped.drops == C.block.breakHits, dropped and dropped.drops)
 	local back = broke and rec.first("Stunned", false, broke.t)
@@ -339,8 +348,11 @@ place(stand, 5)
 do
 	local rec = watch(stand)
 	local gripAt, gripOk
-	set("bloomGap", 0.5) -- a Full Bloom ending still knocks down
-	strikeUntil(rec, 4, 4)
+	-- three hits and a Full Bloom, which still knocks down. After a whole combo the knockdown alone
+	-- reaches the limit (D-105), so nothing would be left of the hold to measure.
+	set("comboStep", LAST - 4)
+	set("bloomGap", 0.5)
+	strikeUntil(rec, 4, 5)
 	local down = rec.first("Downed", true)
 	if down then
 		task.wait(math.max(0, rec.t0 + down.t + C.getUpSeconds - C.petMoves.Grip.windup + 0.06 - os.clock()))
@@ -532,7 +544,7 @@ do
 		check("in the hub the player is marked safe", p:GetAttribute("CombatSafe") == true)
 		check("in the hub a Strike starts (" .. hub.Name .. ")", act("strike") == true)
 		local most = 0
-		for _ = 1, 3 do
+		for _ = 1, LAST - 1 do
 			local want = most + 1
 			local t = os.clock()
 			repeat
@@ -540,14 +552,14 @@ do
 				if state().comboStep == want and not state().busy then break end
 			until os.clock() - t > 1.2
 			most = math.max(most, state().comboStep)
-			if want < 3 then act("strike") end
+			if want < LAST - 1 then act("strike") end
 		end
-		check("punching the air carries the combo on to step 3", most == 3, most)
+		check("punching the air carries the combo on to the hit before the last", most == LAST - 1, most)
 		local fourth = act("strike")
 		task.wait(0.1)
 		local before = state().comboStep
 		task.wait(0.5)
-		check("the fourth air punch is the last hit: the combo is over", fourth and before == 3 and state().comboStep == 0, before .. " then " .. state().comboStep)
+		check("the next air punch is the last hit: the combo is over", fourth and before == LAST - 1 and state().comboStep == 0, before .. " then " .. state().comboStep)
 		check("air punches are no fight", p:GetAttribute("InCombat") == false and state().health == C.maxHealth)
 		check("air punches do not slow you down", p.Character.Humanoid.WalkSpeed >= Config.Movement.safeWalkSpeed - 0.5, p.Character.Humanoid.WalkSpeed)
 		act("strike")

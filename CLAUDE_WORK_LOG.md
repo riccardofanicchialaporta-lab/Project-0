@@ -678,3 +678,11 @@ Task: movement and fighting as shown in the user's videos. Branch main, this wor
 - **Not tested:** phone, controller, real people online, weak devices. Not rerun: stage17, stage9d_steal, travel_speed, Stage 14, 16. `movement_client.luau` changed but not run.
 - **Best-possible check:** 1 ✓ (no sounds, postponed by the user) 2 ✓ 3 ✓ 4 ✓ 5 ✓ 6 (2 test players) 7 (phone and controller not tested) 8 ✓ 9 (no independent review). Open gaps: the user's punch clip (18.06) was missing, hits 1 to 3 look as before.
 - **Studio:** digest equal (71 scripts), saved as version 123, not published, real saving back on. ForgeGUI credits: 0.
+
+### 2026-12-20T19:36:58+0100 [Europe/Rome] — COMPLETE — Six fighting moves from the user's video (session S24-sixmoves-opus; START was not logged separately)
+- **Built (D-105):** new client `Combat/FightMoves.luau` (poses in code), `BodyPose` can turn the whole body, six-hit combo through `Config.Combat.comboLength` on server and client, new damage lists, block breaks on hit 8 (Heavy 9), lesson and dummy texts.
+- **Found by filming and fixed:** the hand streak of the air ball covered the face; it now starts with the push.
+- **Tests in Studio (in-memory store):** stage20 41/41. stage13 77/79: the 2 s helpless limit shortens the stun after a longer combo (Heavy) and a knockdown, so nothing was left of the Grip hold. Rule kept; both checks now measure the limit and passed in a separate run (5/5); the whole stage13 file was not run again after that edit. Two test players: 4,4,4,5,5,12, stun 0.72 s, no knockdown, the other player sees all six moves. The very first two-player try, right after joining, hit nothing; three later tries worked, cause not found.
+- **Not tested:** phone, controller, real people online, weak devices. Not rerun: stage15, stage17, stealing, travel, Stage 14, 16.
+- **Best-possible check:** 1 ✓ (no new sounds, postponed by the user) 2 ✓ 3 ✓ 4 ✓ 5 ✓ 6 (2 test players) 7 (phone and controller not tested) 8 ✓ provisional 9 (no independent review).
+- **Studio:** digest equal (72 scripts), saved as version 126, not published, real saving back on. ForgeGUI credits: 0.

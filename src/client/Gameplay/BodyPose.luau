@@ -5,9 +5,11 @@
 --   BodyPose.Define(name, { seconds, hold?, fadeIn?, fadeOut?, keys = { { t = 0..1, pose = { [joint] = CFrame } } } })
 --   BodyPose.Play(model, name, seconds?)     BodyPose.Stop(model, fade?)     BodyPose.Playing(model)
 -- Joint names are the R15 ones (Waist, Neck, LeftShoulder ... RightAnkle). Never "Root": the turns
--- and leans of the whole body belong to MoveLooks.
+-- and leans of the whole body belong to MoveLooks. A clip may name "Body": a turn (and a small lift) of
+-- the whole body, which MoveLooks draws for players (BodyPose.Body); on a dummy this module does.
 -- A CFrame here is the joint's Transform. Shoulder / hip: X + = forward and up. Elbow: X + = bent.
 -- Knee: X - = bent. Z + = the limb swings to the body's right (out, for a right limb).
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 export type Key = { t: number, pose: { [string]: CFrame } }
@@ -21,6 +23,9 @@ type Live = {
 	stopAt: number?, -- fading out since
 	fadeOut: number,
 	joints: { [string]: Joint },
+	body: CFrame?, -- the whole body's turn right now
+	bodyFrom: CFrame, -- ... and where it came from
+	root: Joint?, -- dummies: the joint it is drawn on
 }
 
 local BodyPose = {}
@@ -67,6 +72,10 @@ local function sample(clip: Clip, name: string, t: number): CFrame?
 end
 
 local function release(entry: Live)
+	local r = entry.root
+	if r and r.joint.Parent and r.base then
+		r.joint.Transform = r.base
+	end
 	for _, j in pairs(entry.joints) do
 		local joint = j.joint
 		if joint.Parent and j.base and j.wrote and joint.Transform:FuzzyEq(j.wrote, 1e-3) then
@@ -111,7 +120,34 @@ local function step(model: Model, entry: Live, now: number): boolean -- false: f
 			j.base, j.wrote, j.last = base, out, out
 		end
 	end
+	local goal = sample(clip, "Body", math.clamp(t, 0, 1)) or CFrame.identity
+	local body = entry.bodyFrom:Lerp(goal, smooth(arrive))
+	if weight < 1 then
+		body = CFrame.identity:Lerp(body, smooth(weight))
+	end
+	entry.body = body
+	local r = entry.root
+	if r and r.joint.Parent then
+		local current: CFrame = r.joint.Transform
+		local base = if r.wrote and r.base and current:FuzzyEq(r.wrote, 1e-3) then r.base else current
+		r.joint.Transform = base * body
+		r.base, r.wrote = base, base * body
+	end
 	return true
+end
+
+-- Dummies have no MoveLooks: their whole-body turn is drawn here.
+local function dummyRoot(model: Model): Joint?
+	if Players:GetPlayerFromCharacter(model) then
+		return nil
+	end
+	local lower = model:FindFirstChild("LowerTorso")
+	for _, child in ipairs(if lower then lower:GetChildren() else {}) do
+		if child.Name == "Root" and (child:IsA("Motor6D") or child:IsA("AnimationConstraint")) then
+			return { joint = child }
+		end
+	end
+	return nil
 end
 
 function BodyPose.Define(name: string, clip: Clip)
@@ -139,6 +175,9 @@ function BodyPose.Play(model: Model?, name: string, seconds: number?): boolean
 		seconds = math.max(0.05, seconds or clip.seconds),
 		fadeOut = math.max(0.01, clip.fadeOut or 0.15),
 		joints = joints,
+		body = nil,
+		bodyFrom = if old and old.body then old.body else CFrame.identity,
+		root = if old then old.root else dummyRoot(model),
 	}
 	return true
 end
@@ -150,6 +189,12 @@ function BodyPose.Stop(model: Model?, fade: number?, name: string?)
 		entry.stopAt = os.clock()
 		entry.fadeOut = math.max(0.01, fade or entry.fadeOut)
 	end
+end
+
+-- How the whole body is turned by the pose right now (nil: not at all).
+function BodyPose.Body(model: Model): CFrame?
+	local entry = live[model]
+	return if entry then entry.body else nil
 end
 
 -- The name of the pose that is on (nil while fading out).

@@ -17,6 +17,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Moves = require(script.Parent:WaitForChild("FightMoves"))
 local AirBall = require(script.Parent:WaitForChild("FxAirBall")) :: any
 local Assets = require(script.Parent:WaitForChild("FxAssets")) :: any
 local Body = require(script.Parent:WaitForChild("FxBody")) :: any
@@ -60,7 +61,7 @@ export type Options = {
 	moveName: ((id: string) -> string?)?, -- "AshStep" -> "Ash Step"
 	targets: (() -> { Target })?, -- who could be hit by me right now (for the instant hits)
 	class: (() -> string)?, -- my fighting class
-	OnBloomWindow: ((on: boolean) -> ())?, -- the fourth press would be a Full Bloom now
+	OnBloomWindow: ((on: boolean) -> ())?, -- the last press would be a Full Bloom now
 }
 
 -- Wind-up seconds (COMBAT_DESIGN 4 and 5.3), used when nobody says how long it takes.
@@ -78,8 +79,10 @@ local BROKEN = Color3.fromRGB(255, 190, 90)
 local UP = Vector3.yAxis
 
 local BLOOM: any = C.bloom or { from = 0.42, to = 0.62 }
-local LIMB_OF_STEP = { "rightHand", "leftHand", "rightFoot" }
-local REACTIONS = { "HitLeft", "HitRight", "HitBody" }
+local LAST: number = C.comboLength or 6 -- the last hit of the combo; BEFORE: the one before it (the bloom cue)
+local BEFORE = LAST - 1
+local LIMB_OF_STEP = { "rightHand", "leftHand", "rightFoot", "leftFoot", "leftFoot" }
+local REACTIONS = { "HitLeft", "HitRight", "HitLeft", "HitRight", "HitBody" }
 local ENDINGS: { [string]: boolean } = { finisher = true, uppercut = true, downslam = true }
 local HEAVY: { [string]: boolean } = { finisher = true, uppercut = true, downslam = true, slam = true, meteor = true }
 -- Seconds both bodies stand still (docs/FIGHT_FEEL_PLAN.md, feel targets).
@@ -96,7 +99,7 @@ local launched: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any 
 local cueToken = 0
 local cueOpen = false
 local cueLanded = false
-local cueAt = 0 -- os.clock of the third press; 0: no cue running
+local cueAt = 0 -- os.clock of the press before the last; 0: no cue running
 
 ----------------------------------------------------------------------------------------------
 -- Small helpers
@@ -165,7 +168,7 @@ local function classify(move: any, kind: string, finisher: boolean): (string, nu
 	elseif kind == "ultimate" or string.sub(text, 1, 3) == "ult" then
 		return "ultimate", 0
 	elseif ENDINGS[text] then
-		return text, 4
+		return text, LAST
 	elseif text == "slam" or text == "meteor" or text == "dash" then
 		return text, 1
 	elseif text == "pethit" or text == "spirit" then
@@ -173,9 +176,9 @@ local function classify(move: any, kind: string, finisher: boolean): (string, nu
 	end
 	local step = tonumber((string.match(text, "^strike(%d)")))
 	if step then
-		return "strike", math.clamp(step, 1, 3)
+		return "strike", math.clamp(step, 1, BEFORE)
 	end
-	return if finisher then "finisher" else "strike", if finisher then 4 else 1
+	return if finisher then "finisher" else "strike", if finisher then LAST else 1
 end
 
 -- Early looks are matched by this: the server may have chosen another ending than we did.
@@ -200,8 +203,8 @@ end
 
 ----------------------------------------------------------------------------------------------
 -- Full Bloom: the fist teaches the timing
--- When your third hit lands a ring of light starts to close on your fist. It is closed, with a
--- flash and a sound, exactly `bloom.from` after the third press: hit then.
+-- When the hit before the last lands a ring of light starts to close on your fist. It is closed, with a
+-- flash and a sound, exactly `bloom.from` after that press: hit then.
 ----------------------------------------------------------------------------------------------
 local function setCueOpen(on: boolean)
 	if cueOpen ~= on then
@@ -250,7 +253,7 @@ local function startCue()
 	end)
 end
 
--- The third hit landed (seen here first, or told by the server).
+-- The hit before the last landed (seen here first, or told by the server).
 local function cueHit()
 	if cueAt == 0 or cueLanded then
 		return
@@ -276,7 +279,7 @@ end
 ----------------------------------------------------------------------------------------------
 local function limbsFor(move: string, step: number): { string }
 	if move == "strike" then
-		return { LIMB_OF_STEP[math.clamp(step, 1, 3)] }
+		return { LIMB_OF_STEP[math.clamp(step, 1, #LIMB_OF_STEP)] }
 	elseif move == "uppercut" or move == "dash" then
 		return { "rightHand" }
 	elseif move == "slam" or move == "meteor" then
@@ -308,9 +311,17 @@ local function showWindup(who: any, model: Model, move: string, step: number, se
 	local strength = if bloom then 4 elseif heavy then 2.5 else 1
 	for _, key in ipairs(limbsFor(move, step)) do
 		Body.Glow(model, key, color, seconds, strength * rich)
-		Body.LimbTrail(model, key, color, seconds + 0.08, (if heavy then 1.5 else 1) * (0.8 + 0.3 * rich), if heavy then 0.2 else 0.13)
+		local width, lasts = (if heavy then 1.5 else 1) * (0.8 + 0.3 * rich), if heavy then 0.2 else 0.13
+		if move == "finisher" then
+			-- only the push draws a streak: the hands come down from the kick first, across the face
+			task.delay(seconds * 0.55, Body.LimbTrail, model, key, color, seconds * 0.45 + 0.08, width, lasts)
+		else
+			Body.LimbTrail(model, key, color, seconds + 0.08, width, lasts)
+		end
 	end
-	if move == "finisher" then
+	if move == "strike" then
+		Moves.Play(model, step, seconds)
+	elseif move == "finisher" then
 		AirBall.Throw(model, dir, seconds, color, bloom, classOf(who))
 	end
 	if move == "slam" then
@@ -427,7 +438,7 @@ end
 local function showHit(i: Impact, early: boolean)
 	local color = colorFor(i.who)
 	local rich = richness(i.who)
-	local height = if i.move == "strike" and i.step == 3 then 0 else 0.8
+	local height = if i.move == "strike" and i.step == BEFORE - 1 then 0.3 else 0.8
 	local point = i.at - i.dir * 0.9 + Vector3.new(0, height, 0) -- where the fist meets the body
 	Shapes.Flash(i.target, if i.onMe then HURT else WHITE, if i.heavy then 0.14 else 0.07, 0.85)
 	if i.move == "finisher" then
@@ -436,19 +447,19 @@ local function showHit(i: Impact, early: boolean)
 	if i.heavy then
 		showEnding(i, color, rich, point)
 	else
-		-- strike 1, 2, 3: each one a little bigger than the one before
-		local s = math.clamp(i.step, 1, 3)
+		-- each hit a little bigger than the one before: s goes from 1 to 3 over the combo
+		local s = 1 + 2 * (math.clamp(i.step, 1, BEFORE) - 1) / (BEFORE - 1)
 		Shapes.Star(point, color, 2.8 + 0.8 * s, 0.055 + 0.01 * s)
 		Shapes.Glow(point, color, 2 + 0.7 * s)
 		Debris.Needles(point, i.dir, color, 3 + 2 * s, 50, 1.6 + 0.4 * s, 48)
 		Shapes.Sparks(point, i.dir, color, (5 + 3 * s) * rich, 46, 0.6, 45)
 		Debris.Petals(point, (i.dir + UP * 0.6).Unit, color, (1 + 2 * s) * rich, 17, 50)
-		if s == 3 then
+		if i.step >= BEFORE then
 			Shapes.Ring(point, i.dir, WHITE, 0.8, 5.5, 0.18, 22)
 		end
-		Assets.Sound("hit" .. s, i.at, 1, s - 1)
+		Assets.Sound("hit" .. math.round(s), i.at, 1, math.round(s) - 1)
 	end
-	react(i.target, if i.move == "finisher" then "Stagger" elseif i.heavy then "HitBody" else REACTIONS[math.clamp(i.step, 1, 3)], early)
+	react(i.target, if i.move == "finisher" then "Stagger" elseif i.heavy then "HitBody" else REACTIONS[math.clamp(i.step, 1, #REACTIONS)], early)
 	-- the pause is for everybody who watches; the camera moves only for the two who fight
 	freeze(i, if i.heavy then STOP.ending else STOP.strike)
 	if i.mine or i.onMe then
@@ -593,7 +604,7 @@ function Fx.LocalWindup(move: string, comboStep: number, seconds: number?, aim: 
 	if A then
 		A.Attack(move, comboStep, classOf(player), wait)
 	end
-	if move == "strike" and comboStep == 3 then
+	if move == "strike" and comboStep == BEFORE then
 		startCue()
 	else
 		endCue()
@@ -636,7 +647,7 @@ function Fx.LocalWindup(move: string, comboStep: number, seconds: number?, aim: 
 				showBloom(impact)
 			end
 		end
-		if move == "strike" and comboStep == 3 then
+		if move == "strike" and comboStep == BEFORE then
 			cueHit()
 		end
 	end)
@@ -850,7 +861,7 @@ local function onHit(fx: any, i: Impact, damage: number?)
 		event("gotHit")
 		event("broken")
 	elseif i.mine then
-		if i.move == "strike" and i.step == 3 then
+		if i.move == "strike" and i.step == BEFORE then
 			cueHit()
 		end
 		event("hitLanded")
@@ -923,8 +934,8 @@ function Fx.OnServer(fx: any)
 		end
 		Shapes.Number(impact.at, if damage and damage > 0 then tostring(damage) else "Block", Color3.fromRGB(190, 200, 215), 20, 0.6)
 		if mine then
-			if move == "strike" and step == 3 then
-				cueHit() -- a blocked third hit still carries the combo on
+			if move == "strike" and step == BEFORE then
+				cueHit() -- a blocked hit before the last still carries the combo on
 			end
 			event("blocked")
 		end
@@ -1024,8 +1035,8 @@ function Fx.OnServer(fx: any)
 			if move ~= "strike" then
 				Predict.Clear()
 				endCue()
-			elseif step == 3 then
-				endCue() -- hits 1 and 2 at nobody carry the combo on: a cue that runs belongs to a later press
+			elseif step == BEFORE then
+				endCue() -- the earlier hits at nobody carry the combo on: a cue that runs belongs to a later press
 			end
 			event("missed")
 		end

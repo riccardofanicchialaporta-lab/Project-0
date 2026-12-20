@@ -5,12 +5,13 @@
 --   Throw(model, dir, seconds, ...)  at the wind-up: the palm push starts, the ball grows between the
 --                                    hands and flies off so that it arrives as the hit lands
 --   Burst(model, at)                 it met somebody: the ball ends there
---   Cancel(model)                    the attack was stopped: no push, and no ball if it had not left
+--   Cancel(model)                    the attack was stopped: its pose ends, and no ball if it had not left
 -- A fixed pool of balls; nothing runs while none is flying.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shapes = require(script.Parent:WaitForChild("FxShapes")) :: any
 local World = require(script.Parent:WaitForChild("FxWorld")) :: any
+local Moves = require(script.Parent:WaitForChild("FightMoves"))
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gameplay"):WaitForChild("Config")) :: any
 
 local FxAirBall = {}
@@ -18,7 +19,6 @@ local FxAirBall = {}
 local C: any = Config.Combat or {}
 local A: any = C.airBall or { reach = 6, speed = 70, size = 1.8, bloomSize = 3, lead = 0.08 }
 local COUNT = 8
-local PUSH_AT = 0.45 -- the share of the palm push that has passed when the hit lands
 local GROW_FROM = 0.3 -- the ball appears after this share of the wind-up
 local SPIN = math.rad(1300) -- per second
 local WHITE = Color3.new(1, 1, 1)
@@ -46,53 +46,6 @@ local balls: { Ball } = {}
 local generation = -1
 local nextBall = 0
 local wake: () -> ()
-
-----------------------------------------------------------------------------------------------
--- The palm push
-----------------------------------------------------------------------------------------------
-local poseModule: any = nil
-local function poses(): any
-	if poseModule == nil then
-		local module = script.Parent.Parent:FindFirstChild("BodyPose")
-		local ok, loaded = pcall(function()
-			return if module then (require :: any)(module) else nil
-		end)
-		poseModule = if ok and loaded then loaded else false
-		if poseModule then
-			local function turn(x: number, y: number?, z: number?): CFrame
-				return CFrame.Angles(math.rad(x), math.rad(y or 0), math.rad(z or 0))
-			end
-			local gather = { -- hands together at the chest, body wound up
-				Waist = turn(8, -22),
-				Neck = turn(0, 18),
-				LeftShoulder = turn(35, 0, 12),
-				RightShoulder = turn(25, 0, -12),
-				LeftElbow = turn(105),
-				RightElbow = turn(115),
-			}
-			local push = { -- both arms straight out, leaning into it
-				Waist = turn(-16),
-				Neck = turn(10),
-				LeftShoulder = turn(98, 0, 8),
-				RightShoulder = turn(98, 0, -8),
-				LeftElbow = turn(4),
-				RightElbow = turn(4),
-			}
-			poseModule.Define("PalmPush", {
-				seconds = 0.55,
-				fadeIn = 0.05,
-				fadeOut = 0.14,
-				keys = {
-					{ t = 0, pose = gather },
-					{ t = 0.24, pose = gather },
-					{ t = PUSH_AT - 0.04, pose = push },
-					{ t = 1, pose = push },
-				},
-			})
-		end
-	end
-	return if poseModule then poseModule else nil
-end
 
 ----------------------------------------------------------------------------------------------
 -- The balls
@@ -254,10 +207,7 @@ end
 ----------------------------------------------------------------------------------------------
 function FxAirBall.Throw(model: Model, dir: Vector3?, seconds: number, color: Color3, bloom: boolean, class: string)
 	ensure()
-	local P = poses()
-	if P then
-		P.Play(model, "PalmPush", seconds / PUSH_AT)
-	end
+	Moves.Push(model, seconds)
 	local ball = ballOf(model)
 	if not ball then
 		nextBall = nextBall % #balls + 1
@@ -300,10 +250,7 @@ function FxAirBall.Cancel(model: Model?)
 	if ball and not ball.flying then
 		hide(ball)
 	end
-	local P = poses()
-	if P then
-		P.Stop(model, 0.08, "PalmPush")
-	end
+	Moves.Stop(model)
 end
 
 return FxAirBall

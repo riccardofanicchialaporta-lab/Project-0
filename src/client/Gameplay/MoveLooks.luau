@@ -315,6 +315,10 @@ local function leanAndSpin(b: Body, now: number, dt: number, v: Vector3)
 	-- every frame would add the turn once more and leave the body lying on its back, D-101)
 	local current: CFrame = joint.Transform
 	local base = if b.wrote and b.base and current:FuzzyEq(b.wrote, 1e-3) then b.base else current
+	local pose = BodyPose.Body(b.model)
+	if pose then
+		turned = turned * pose
+	end
 	local out = base * turned
 	joint.Transform = out
 	b.base, b.wrote = base, out

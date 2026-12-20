@@ -871,6 +871,7 @@ local function begin(ctx: any, combat: RemoteEvent, fxRemote: Instance?, stateRe
 		end,
 		whiff = num(C.whiffRecovery, 0.12),
 		risen = risenTarget,
+		comboLength = num(C.comboLength, 6),
 		comboReset = num(C.comboResetSeconds, 0.9),
 		aimDegrees = if type(C.hit) == "table" then num(C.hit.aimHelpDegrees, 35) else 35,
 		buttons = buttons,

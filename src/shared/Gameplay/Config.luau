@@ -822,13 +822,13 @@ Config.Travel = {
 -- Server: server/Gameplay/Combat. The server decides every hit; the client only sends presses.
 export type CombatClass = {
 	id: string,
-	hits: { number }, -- damage of the first three hits
+	hits: { number }, -- damage of the hits before the last (comboLength - 1 of them)
 	interval: number, -- seconds between hits of the combo
 	reach: number,
 	petHealth: number, -- not used yet (no rule says what hurts a pet)
 	petMoveCooldown: number?, -- Balanced: 13 s
 	dodgeCooldown: number?, -- Fast: 2.2 s (the movement system must read this)
-	blockBreakHits: number?, -- Heavy: the block breaks on the 7th hit
+	blockBreakHits: number?, -- Heavy: the block breaks one hit later than for others
 	thirdHitPull: boolean?, -- Reach: the third hit pulls the target in a little
 	fourthName: string,
 }
@@ -888,6 +888,9 @@ Config.Combat = {
 	pace = { fightSpeed = 34, holdSeconds = 3, easePerSecond = 45, blockSpeedRatio = 0.5 },
 	hudSeconds = 8, -- player attribute InCombat stays true this long after the last hit
 
+	-- The combo (D-105, from the user's video): two overhand punches, three kicks, then the ending.
+	-- "fourth" in the names below is that last hit. Each class lists the damage of the hits before it.
+	comboLength = 6,
 	firstHitWindup = 0.2, -- the first hit lands this long after pressing
 	fourthDamage = 12,
 	fourthKnockback = 18, -- studs a Full Bloom last hit (or one that wins the fight) sends the target back
@@ -918,7 +921,7 @@ Config.Combat = {
 	-- before the hit lands): also used for the looks.
 	airBall = { reach = 6, radius = 3.5, stunSeconds = 0.8, pushStuds = 5, speed = 70, size = 1.8, bloomSize = 3, lead = 0.08 },
 	finisherRecovery = 0.45, -- the attacker cannot act this long after a fourth hit
-	whiffRecovery = 0.12, -- hits 1 to 3 at nobody: this little wait, and the combo goes on
+	whiffRecovery = 0.12, -- a hit at nobody before the last: this little wait, and the combo goes on
 	missRecovery = 0.4, -- the opening after any other attack that hits nothing
 	hitStunSeconds = 0.35, -- a normal hit stops the target this long (and cancels its attack)
 	getUpSeconds = 1, -- a knocked-down player gets up by themselves
@@ -926,7 +929,7 @@ Config.Combat = {
 
 	block = {
 		damageRatio = 0.3,
-		breakHits = 6, -- normal hits: the block breaks on this one
+		breakHits = 8, -- normal hits: the block breaks on this one, so one full combo never does
 		brokenSeconds = 1,
 		countResetSeconds = 3, -- blocked hits are forgotten after this long without one
 		perfectWindow = 0.2,
@@ -968,10 +971,10 @@ Config.Combat = {
 
 	classOrder = { "Balanced", "Fast", "Heavy", "Reach" },
 	classes = {
-		Balanced = { id = "Balanced", hits = { 5, 5, 6 }, interval = 0.25, reach = 8, petHealth = 90, petMoveCooldown = 13, fourthName = "ball of air" },
-		Fast = { id = "Fast", hits = { 4, 4, 5 }, interval = 0.20, reach = 8, petHealth = 70, dodgeCooldown = 2.2, fourthName = "ball of air" },
-		Heavy = { id = "Heavy", hits = { 6, 6, 6 }, interval = 0.30, reach = 8, petHealth = 120, blockBreakHits = 7, fourthName = "ball of air" },
-		Reach = { id = "Reach", hits = { 5, 5, 5 }, interval = 0.27, reach = 10, petHealth = 80, thirdHitPull = true, fourthName = "ball of air" },
+		Balanced = { id = "Balanced", hits = { 4, 4, 4, 5, 5 }, interval = 0.25, reach = 8, petHealth = 90, petMoveCooldown = 13, fourthName = "ball of air" },
+		Fast = { id = "Fast", hits = { 3, 3, 4, 4, 4 }, interval = 0.20, reach = 8, petHealth = 70, dodgeCooldown = 2.2, fourthName = "ball of air" },
+		Heavy = { id = "Heavy", hits = { 5, 5, 5, 5, 5 }, interval = 0.30, reach = 8, petHealth = 120, blockBreakHits = 9, fourthName = "ball of air" },
+		Reach = { id = "Reach", hits = { 4, 4, 4, 4, 4 }, interval = 0.27, reach = 10, petHealth = 80, thirdHitPull = true, fourthName = "ball of air" },
 	} :: { [string]: CombatClass },
 	-- The two test fighters of Stage 13 (picked at the yard's fighter stand, never saved or owned).
 	-- Fighters the test yard's stand offers one by one; the "Try another pet" stand shows all.
@@ -1075,7 +1078,7 @@ Config.Combat = {
 		bounceStuds = 1.2, -- the small bounce where a launched dummy lands
 		rootLies = true, -- a fallen dummy's Root lies down (so it also works without any animation)
 		list = {
-			{ id = "Stand", name = "Straw Dummy", hint = "Hit me: 4 hits", hints = { "Hit me 4 times: AIR BALL!", "Hit 4 with Jump held: UP!", "I am up? Jump and hit!", "Hit 4 in the air: CRASH!", "Wait for the glint, then hit!" } },
+			{ id = "Stand", name = "Straw Dummy", hint = "Hit me: 6 hits", hints = { "Hit me 6 times: AIR BALL!", "Hit 6 with Jump held: UP!", "I am up? Jump and hit!", "Hit 6 in the air: CRASH!", "Wait for the glint, then hit!" } },
 			{ id = "Block", name = "Blocking Dummy", hint = "I block. Jump and hit!" },
 			{ id = "Swing", name = "Swinging Dummy", hint = "I swing slowly" },
 		} :: { { id: string, name: string, hint: string, hints: { string }? } },

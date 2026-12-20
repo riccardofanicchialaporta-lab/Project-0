@@ -46,6 +46,7 @@ local RaidRest = require(Gameplay.Pets.RaidRest)
 local Combat = {}
 
 local C = Config.Combat
+local LAST: number = C.comboLength -- the last hit of the combo: the ending. ("fourth" in older names means this one)
 local F = C.fairness
 local B = C.block
 local STEP_SECONDS = 0.1
@@ -110,7 +111,7 @@ export type Fighter = {
 	regenAt: number,
 	healFrom: number, -- when healing last ran (os.clock time); 0 = not healing
 	-- attacking
-	comboStep: number, -- hits already thrown in this combo (0 to 3)
+	comboStep: number, -- hits already thrown in this combo (0 to LAST - 1)
 	fourthShownUntil: number, -- the fourth hit just landed: CombatState shows 4 until the combo is over
 	comboAt: number,
 	busyUntil: number,
@@ -371,7 +372,7 @@ local function stateOf(f: Fighter, now: number): { [string]: any }
 		ultimateReady = f.ultimateReady and f.moonbondUntil > now,
 		class = f.class,
 		pet = f.pet or "",
-		comboStep = if now < f.fourthShownUntil then 4 else f.comboStep, -- hits done in this combo (0 to 4)
+		comboStep = if now < f.fourthShownUntil then LAST else f.comboStep, -- hits done in this combo (0 to LAST)
 		-- more than the contract asks for; a client may ignore these
 		stunUntil = if f.stunUntil > now then shared(f.stunUntil) else 0,
 		lost = f.lostUntil > 0,
@@ -1319,22 +1320,22 @@ local function startAttack(f: Fighter, aim: Vector3?, now: number, pressedAt: nu
 		attack = { kind = "meteor", step = 1, damage = C.meteor.damage, dir = dir, windup = C.meteor.windup }
 	elseif player and dashing(player, root, look) then
 		attack = { kind = "dash", step = 1, damage = C.dashStrike.damage, dir = dir, windup = C.dashStrike.windup }
-	elseif step >= 4 and up then
+	elseif step >= LAST and up then
 		-- before the air check: whoever holds Jump is often off the ground already
-		attack = { kind = "uppercut", step = 4, damage = C.uppercut.damage, dir = dir, windup = cls.interval }
-	elseif inAir and step >= 4 then
-		attack = { kind = "downslam", step = 4, damage = C.downslam.damage, dir = dir, windup = C.downslam.windup }
+		attack = { kind = "uppercut", step = LAST, damage = C.uppercut.damage, dir = dir, windup = cls.interval }
+	elseif inAir and step >= LAST then
+		attack = { kind = "downslam", step = LAST, damage = C.downslam.damage, dir = dir, windup = C.downslam.windup }
 	elseif inAir then
 		attack = { kind = "slam", step = step, damage = C.slam.damage, dir = dir, windup = C.slam.windup }
-	elseif step >= 4 then
-		attack = { kind = "finisher", step = 4, damage = C.fourthDamage, dir = dir, windup = cls.interval }
+	elseif step >= LAST then
+		attack = { kind = "finisher", step = LAST, damage = C.fourthDamage, dir = dir, windup = cls.interval }
 	else
 		attack = { kind = "strike", step = step, damage = cls.hits[step], dir = dir, windup = if step == 1 then C.firstHitWindup else cls.interval }
-		if step == 3 then
+		if step == LAST - 1 then
 			f.thirdPressAt = pressedAt
 		end
 	end
-	if attack.step == 4 and player and blooms(f, pressedAt) then
+	if attack.step == LAST and player and blooms(f, pressedAt) then
 		attack.bloom = true
 		attack.damage += C.bloom.damage
 		attack.windup = math.min(attack.windup, C.bloom.windup)
@@ -1397,7 +1398,7 @@ resolveAttack = function(f: Fighter, attack: Attack)
 	end
 	local missRecovery = if slam then C.slam.missRecovery elseif kind == "downslam" then C.downslam.missRecovery elseif attack.kind == "dash" then C.dashStrike.missRecovery else C.missRecovery
 	if not target then
-		-- hit nothing. Hits 1 to 3 carry the combo on (D-104); anything else leaves a short opening
+		-- hit nothing. The hits before the last carry the combo on (D-104); anything else leaves a short opening
 		local goesOn = kind == "strike"
 		f.comboStep = if goesOn then attack.step else 0
 		f.comboAt = now
@@ -1410,7 +1411,7 @@ resolveAttack = function(f: Fighter, attack: Attack)
 		return
 	end
 	local bonus = 1 + rarityBonus(f)
-	local fourth = attack.step >= 4
+	local fourth = attack.step >= LAST
 	local spec: HitSpec = {
 		damage = attack.damage * bonus,
 		move = if attack.kind == "strike" then "strike" .. attack.step else attack.kind,
@@ -1811,7 +1812,7 @@ function Combat.Pick(player: Player, pick: string, pedestal: BasePart?)
 		f.picked = "yard"
 		f.class = cls.id
 		f.comboStep = 0
-		Net.Tell(player, string.format("You fight as %s now: %d, %d, %d and a %s.", cls.id, cls.hits[1], cls.hits[2], cls.hits[3], cls.fourthName), "success")
+		Net.Tell(player, string.format("You fight as %s now: %d hits and a %s.", cls.id, #cls.hits, cls.fourthName), "success")
 	elseif string.sub(pick, 1, 4) == "pet:" then
 		local id = string.sub(pick, 5)
 		if id == "next" then
@@ -2481,7 +2482,7 @@ function Combat.Debug(player: Player): { [string]: any }?
 		end
 	end
 	local sinceThird = now - f.thirdPressAt
-	s.bloomReady = f.comboStep == 3 and f.pressAt == f.thirdPressAt and sinceThird >= C.bloom.from and sinceThird <= C.bloom.to
+	s.bloomReady = f.comboStep == LAST - 1 and f.pressAt == f.thirdPressAt and sinceThird >= C.bloom.from and sinceThird <= C.bloom.to
 	s.sinceThirdPress = math.min(sinceThird, 999)
 	s.lastEnding = f.lastEnding
 	s.ragdolled = f.ragdolled
@@ -2524,8 +2525,8 @@ function Combat.SetForTests(player: Player, key: string, value: any): boolean
 		f.petMoveReadyAt, f.breakoutReadyAt, f.busyUntil = 0, 0, 0
 	elseif key == "bloomGap" and (value == nil or type(value) == "number") then
 		f.testGap = value -- the next fourth press counts as arriving this long after the third
-	elseif key == "comboStep" and type(value) == "number" then -- hits already done: 3 = the next is an ending
-		f.comboStep = math.clamp(math.floor(value), 0, 3)
+	elseif key == "comboStep" and type(value) == "number" then -- hits already done: LAST - 1 = the next is an ending
+		f.comboStep = math.clamp(math.floor(value), 0, LAST - 1)
 		f.comboAt = os.clock()
 	elseif key == "wallHits" then -- false: this player's launches pass walls by (no wall damage)
 		f.wallsOff = value == false

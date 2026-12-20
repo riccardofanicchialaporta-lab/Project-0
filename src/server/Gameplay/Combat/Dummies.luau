@@ -1,7 +1,7 @@
 --!strict
 -- Stage 13: the three training dummies of the test yard. They teach the guessing game
 -- (COMBAT_DESIGN 3): Strike beats Slam, Block beats Strike, Slam beats Block.
---   Stand  just stands: practise the four hits
+--   Stand  just stands: practise the combo
 --   Block  always blocks and turns to face you: only a Slam (or six hits) gets through
 --   Swing  swings slowly, a Strike and a Slam in turn: block the Strike, hit first to stop the Slam
 -- A dummy is a fighter like a player (Combat.luau holds its health and state). This module

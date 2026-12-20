@@ -109,7 +109,7 @@ Nothing here happens before Level 5. **The first thief is never a real player.**
 | Choose a fighter | Level 5 | "Who will protect you?" | Sees both pets fight for 5 s, picks one |
 | The shield (Ward) | Right after | "Shield up! Nobody gets in!" | Raises it. A straw thief bumps into it and falls over |
 | Chasing | Right after | "Thief! Catch him!" | The slow straw thief grabs a practice crop. Follow the light, hit him once, the crop flies home |
-| Hitting | Training yard | "Hit, hit, hit, BOOM!" | Four hits on a straw dummy, which flies away |
+| Hitting | Training yard | "Hit, hit, hit, BOOM!" | Six hits on a straw dummy; the last one is the air ball |
 | Launch (D-100) | Training yard, after a combo | "Last hit standing: they fly away!" | Ends a combo standing |
 | Uppercut (D-100) | Training yard, after a combo | "Hold Jump, last hit: up they go!" | Ends a combo holding Jump |
 | Down slam (D-100) | Training yard, after a combo | "Last hit in the air: SMASH!" | Ends a combo in the air |

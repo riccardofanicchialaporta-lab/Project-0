@@ -94,7 +94,7 @@ local LOW_HEALTH = 0.3 -- the bar pulses red from here down
 local COMBO_SECONDS = 2.5 -- a combo number nobody adds to is gone after this
 
 local LESSONS: { [string]: { text: string, action: string } } = {
-	combo = { text = "Hit, hit, hit, BOOM!", action = "Strike" },
+	combo = { text = "Keep hitting: hit 6 is BOOM!", action = "Strike" },
 	block = { text = "Hold to block!", action = "Block" },
 	slam = { text = "He blocks? Jump and hit!", action = "Jump" },
 	breakout = { text = "Roll up fast!", action = "Breakout" },

@@ -1,6 +1,7 @@
 # Nightgarden — Combat Design
 
 **Status:** the official fight design (D-082, updated 2026-12-16 by D-083 to D-086: four-hit combo, four classes inside Guardian and Raider pets, better pets slightly stronger and cooler, an ultimate per fighting pet, and the raid duel). The user asked on 2026-12-16 for the core fighting to be "locked" and really good, inspired by The Strongest Battlegrounds and Chess Battlegrounds.
+- **Changed by D-105 (the user's video, 2026-12-20): the combo has six moves, not four.** Two overhand punches, a high kick, a roundhouse, a jump kick, then the air ball. "Fourth hit" further down always means the last hit, number 6.
 - **Changed by D-100 (user, 2026-12-19):** three ways to end a combo, Full Bloom, Meteor and wall hits. See section 4 and `FIGHT_FEEL_PLAN.md`.
 - **Locked:** sections 1–6, the structure of the fight. Do not change it without the user's approval.
 - **Tunable:** every number. Change numbers during testing and record them.
@@ -12,7 +13,7 @@ This file replaces section B4 of `SUCCESS_PLAN.md`. Principles and history are i
 
 ## 1. The idea in one sentence
 
-**Your pet decides how you fight: a few simple buttons, a four-hit combo, one clear guessing game, and one huge ultimate that belongs to that animal.**
+**Your pet decides how you fight: a few simple buttons, a six-hit combo, one clear guessing game, and one huge ultimate that belongs to that animal.**
 
 Anyone can join a fight on their first day. Getting good takes weeks. A better pet helps a little. Skill decides.
 
@@ -48,16 +49,16 @@ Players fight with **punches and kicks**. Hands and feet glow in the colour of t
 
 | Action | What it does | Starting values |
 |---|---|---|
-| **Combo** | Three quick hits, then a **fourth knockback punch or kick** | Damage by class, section 5. First hit lands 0.2 s after pressing |
-| **Fourth hit, standing** | **Air ball (D-104):** both palms push and a small ball of air flies out. The target is stunned on its feet | 12 damage, reaches 6 studs further than a punch, 0.8 s stun, 5 studs back. With Full Bloom: the old launch, 18 studs, about 5 high |
-| **Punch anywhere** | Click with nobody there, also in the hub: you punch the air and the combo goes on (D-104) | 0.12 s wait after hits 1 to 3 in the air. In the hub it hits nobody |
-| **Fourth hit, Jump held** | Uppercut: straight up. The attacker may follow and hit once in the air (**Meteor**) | 10 damage, 14 studs up, 1.1 s helpless. Meteor 8 damage |
-| **Fourth hit, in the air** | Down slam: into the ground where they stand. Breaks a block | 12 damage, 0.3 s wind-up |
-| **Full Bloom** | Stop after the third hit, wait for the glint on your fist, then press. The same skill as Perfect Pull on the farm. Holding or mashing the button never gives it | 4th press 0.42 to 0.62 s after the 3rd. +3 damage, throws 1.4 times as far, +0.1 Bond |
+| **Combo** | Five quick hits (right overhand, left overhand, high kick, roundhouse, jump kick), then **the sixth: the ending** | Damage by class, section 5. First hit lands 0.2 s after pressing |
+| **Last hit, standing** | **Air ball (D-104):** both palms push and a small ball of air flies out. The target is stunned on its feet | 12 damage, reaches 6 studs further than a punch, 0.8 s stun, 5 studs back. With Full Bloom: the old launch, 18 studs, about 5 high |
+| **Punch anywhere** | Click with nobody there, also in the hub: you punch the air and the combo goes on (D-104) | 0.12 s wait after hits 1 to 5 in the air. In the hub it hits nobody |
+| **Last hit, Jump held** | Uppercut: straight up. The attacker may follow and hit once in the air (**Meteor**) | 10 damage, 14 studs up, 1.1 s helpless. Meteor 8 damage |
+| **Last hit, in the air** | Down slam: into the ground where they stand. Breaks a block | 12 damage, 0.3 s wind-up |
+| **Full Bloom** | Stop after the fifth hit, wait for the glint on your fist, then press. The same skill as Perfect Pull on the farm. Holding or mashing the button never gives it | 6th press 0.42 to 0.62 s after the 5th. +3 damage, throws 1.4 times as far, +0.1 Bond |
 | **Wall hit** | A launched body meets a wall | +4 damage, 0.4 s longer on the ground |
 | **Slam** | Strike while in the air as hit 1, 2 or 3. Knocks the target down where they stand and breaks a block | 12 damage, 0.45 s clear wind-up |
 | **Dash Strike** | Strike during a dodge forward | 10 damage, no follow-up hits |
-| **Block** | Stops hits from the front. Walking is slower | Takes 30% damage. A Slam breaks it at once. Normal hits break it on the **6th**, so one full combo never does. Broken: 1 s stunned |
+| **Block** | Stops hits from the front. Walking is slower | Takes 30% damage. A Slam breaks it at once. Normal hits break it on the **8th**, so one full combo never does. Broken: 1 s stunned |
 | **Perfect Guard** | Block just before a hit lands | 0.2 s window. No damage, attacker staggers 0.6 s |
 | **Dodge** | A quick burst in any direction, on the ground or in the air | 2.5 s cooldown, first 0.15 s cannot be hit |
 | **Double jump, side jump, flips** | Shared movement kit (D-034, D-104). A twice or D twice: the dodge to that side with a side flip, on the ground or in the air. Dodge back: a backflip. No slide any more | Side jump shares the dodge cooldown |
@@ -74,7 +75,7 @@ In the guessing game of section 3, "Strike" means any hit of the combo.
 - Every attack has a visible wind-up and a sound. Nothing hits from off-screen without a warning.
 - Attacking and missing leaves a short opening. Pressing wildly loses to waiting and answering.
 
-**Health:** players **110**. A full four-hit combo does 25–30, so an even fight should last roughly 20–40 s.
+**Health:** players **110**. A full six-hit combo does 30–37, so an even fight should last roughly 20–40 s.
 
 **Pace (changed by D-097, 2026-12-19: walk 32 in safe zones, 16 elsewhere, carrying 10; the text below is the old 50-speed plan):** normal speed is 50, too fast for close fights. After a hit is given or taken, both players ease to **34** and return to 50 three seconds after the last hit. Carrying a stolen or giant crop is 30, so a chaser can always catch up.
 
@@ -92,12 +93,12 @@ One equipped Guardian or Raider is marked as the **Battle Pet**. The first one e
 
 Every Guardian and every Raider belongs to one class. **The class of your Battle Pet sets your fighting style.** The buttons never change, so learning one class teaches them all.
 
-| Class | Style | Three hits + fourth | Time between hits | Reach | Pet health | Special |
+| Class | Style | Five hits + last | Time between hits | Reach | Pet health | Special |
 |---|---|---|---|---|---|---|
-| **Balanced** | Good for beginners | 5, 5, 6 + 12 = 28. Fourth: air ball | 0.25 s | 8 | 90 | Pet move cooldown 13 s |
-| **Fast** | Quick and aggressive | 4, 4, 5 + 12 = 25. Fourth: air ball | 0.20 s | 8 | 70 | Dodge cooldown 2.2 s |
-| **Heavy** | Slow and strong. Holds its ground | 6, 6, 6 + 12 = 30. Fourth: air ball | 0.30 s | 8 | 120 | Block breaks on the 7th hit, not the 6th |
-| **Reach** | Keeps distance with long kicks | 5, 5, 5 + 12 = 27. Fourth: air ball | 0.27 s | 10 | 80 | The third hit pulls the target in a little |
+| **Balanced** | Good for beginners | 4, 4, 4, 5, 5 + 12 = 34. Last: air ball | 0.25 s | 8 | 90 | Pet move cooldown 13 s |
+| **Fast** | Quick and aggressive | 3, 3, 4, 4, 4 + 12 = 30. Last: air ball | 0.20 s | 8 | 70 | Dodge cooldown 2.2 s |
+| **Heavy** | Slow and strong. Holds its ground | 5, 5, 5, 5, 5 + 12 = 37. Last: air ball | 0.30 s | 8 | 120 | Block breaks on the 9th hit, not the 8th |
+| **Reach** | Keeps distance with long kicks | 4, 4, 4, 4, 4 + 12 = 32. Last: air ball | 0.27 s | 10 | 80 | The third hit pulls the target in a little |
 
 - Classes are meant to be equally strong. If one wins clearly more, tune its numbers. Only rarity makes a pet stronger.
 - The class is shown with a word and an icon on the egg board, in the pet list and before every fight.
@@ -114,6 +115,7 @@ Every Guardian and every Raider belongs to one class. **The class of your Battle
 | Legendary | +8% | Its own fourth-hit animation, an entrance before the fight, and an ultimate that turns the whole arena to moonlit night |
 | **Mythic** (D-089) | +10% | Everything above, twice as big, the sky changes during its ultimate, and its own music moment |
 
+- **Since D-105** a whole combo does more (30 to 37) but also takes longer. With a pet, three full combos can be enough to win (it was four). The 2 s helpless limit shortens the stun after a whole combo: measured 0.82 s Fast, 0.70 s Balanced, 0.60 s Reach, 0.45 s Heavy. The numbers in the next point are from before D-105.
 - **Why 8% and not more:** a Legendary Balanced combo does about 30 instead of 28. With the pet's light hit included, **every class needs four full combos to win, at every rarity, Mythic included**. A Mythic Heavy combo with the pet's hit does about 36, so it still needs four. That is why player health is 110. **Since D-100** a combo with both a Full Bloom and a wall hit does 7 more, so a player who lands those can win in three combos. That rewards skill and is the same for every rarity. Recheck this sum whenever damage or health changes.
 - Looks never change timing, reach or the area a move hits. What you see is always fair to read.
 - In a chase or the Wilds, pet level also helps. Rarity and level together never add more than 20%. In duels and the Arena only rarity counts.
@@ -220,7 +222,7 @@ How it is built (Stage 17, D-103): a board at the Arena opens "Find a fight" and
 - Your own action starts on screen at once, within about 0.1 s of pressing. The server confirms the hit.
 - Every hit has: a tiny pause (about 0.05 s), a clear sound, a short flash, a number and a small push. Finishers have more of each. Camera shake is small and can be switched off.
 - Phones and controllers get gentle aim help: turn toward a target within 10 studs and about 35 degrees. PC gets less.
-- Holding Strike continues the combo to the fourth hit, so phones need no fast tapping.
+- Holding Strike continues the combo to the last hit, so phones need no fast tapping.
 - Smooth and stylised. No heavy ragdoll, no realistic physics, no blood.
 - Only health, dodge, pet move and the Bond bar are shown, and only during a fight.
 
@@ -238,7 +240,7 @@ R also opens shop prompts in the hub. Fighting is off there, but check every cla
 
 ## 8. Learning to fight
 
-Every fighting lesson is in **`TUTORIAL.md` section 5**: choosing a fighter, the shield, chasing, the four hits, block, Slam, dodge, pet move, Moonbond, and a full practice 1v1. The first thief a player ever meets is a slow straw one, never a real player. The training yard stands beside the Arena.
+Every fighting lesson is in **`TUTORIAL.md` section 5**: choosing a fighter, the shield, chasing, the six hits, block, Slam, dodge, pet move, Moonbond, and a full practice 1v1. The first thief a player ever meets is a slow straw one, never a real player. The training yard stands beside the Arena.
 
 ## 9. Rules for the builder
 
