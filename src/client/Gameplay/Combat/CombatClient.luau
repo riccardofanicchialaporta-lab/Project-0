@@ -123,7 +123,7 @@ local function moveWait(kind: string): number
 	return 0
 end
 
--- The fighting stance and other clips; nil if the module is missing.
+-- The fighting clips; nil if the module is missing.
 local animsModule: any = nil
 local function anims(): any
 	if animsModule == nil then
@@ -621,10 +621,6 @@ local function refresh()
 	updateInFight(hudOn, nowClock)
 	quietSigns()
 	Hud.Render(view)
-	local A = anims()
-	if A and A.Stance then
-		A.Stance(fighting and not downed and not view.blocking)
-	end
 
 	-- First-time lessons (TUTORIAL.md "Stealing, defending and fighting"); once per session.
 	local guide = tutorialActive

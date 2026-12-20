@@ -1,5 +1,5 @@
 --!strict
--- Brings the straw dummies to life on this screen (D-100): the fighting stance, the raised
+-- Brings the straw dummies to life on this screen (D-100): normal standing, the raised
 -- guard, lying down and getting up. The server only says what a dummy is doing (attributes
 -- "Pose" = "stand" | "air" | "down" and "Blocking"); which clip that is, is decided here.
 -- Being hit and swinging are played by CombatFx, at the moment of the hit.
@@ -31,7 +31,7 @@ local function watch(model: Model, Anims: any)
 		local before = lastPose
 		lastPose = pose
 		if pose ~= "stand" then
-			Anims.StopOn(model, "FightIdle", 0.05)
+			Anims.StopOn(model, "StandIdle", 0.05)
 			Anims.StopOn(model, "Block", 0.05)
 			if pose == "down" and before ~= "down" and not lies then
 				Anims.DownOn(model)
@@ -46,7 +46,7 @@ local function watch(model: Model, Anims: any)
 			return Anims.PlayOn(model, "Block", 0.1)
 		end
 		Anims.StopOn(model, "Block", 0.1)
-		return Anims.PlayOn(model, "FightIdle", 0.2)
+		return Anims.PlayOn(model, "StandIdle", 0.2)
 	end
 
 	bound[model] = {

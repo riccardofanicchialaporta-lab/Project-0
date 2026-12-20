@@ -12,8 +12,9 @@
 | **Designed and approved, not built** | Everything else in `SUCCESS_PLAN.md`, `COMBAT_DESIGN.md`, `PET_CATALOGUE.md` (120 pets) and `TUTORIAL.md` |
 | **ForgeGUI credits spent** | 0 |
 
-**THE SIX FIGHTING MOVES FROM THE USER'S VIDEO (S24, 2026-12-20, D-105).** In Studio (place version 126, **not published**), ready to try in the Training Yard or anywhere by clicking.
+**THE SIX FIGHTING MOVES FROM THE USER'S VIDEO (S24, 2026-12-20, D-105).** In Studio (place version 128, **not published**), ready to try in the Training Yard or anywhere by clicking.
 - **Moves:** right overhand, left overhand, high right kick, left roundhouse, jump kick, air ball that stuns. The combo is now 6 hits, not 4. Full Bloom, uppercut and down slam come on hit 6.
+- **No fighting stance (D-106):** players stand and walk normally in a fight and attack from that. Filmed standing and walking (one player).
 - **Tests (test store):** stage20 41/41; stage13 77/79, the 2 failures were the 2 s helpless limit shortening the stun after the longer combo; both checks now measure that limit and passed when rerun alone (5/5). Two test players: 4,4,4,5,5,12 on a real player, 0.72 s stun, and the other player sees all six moves. Filmed from two sides.
 - **Not tested:** phone, controller, real people online, weak devices. Not rerun: raid duel, Arena, stealing, travel, Stage 14, 16.
 - **To watch:** Heavy's stun after a whole combo is only 0.45 s. Damage numbers are provisional.

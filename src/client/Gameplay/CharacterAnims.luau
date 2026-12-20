@@ -12,7 +12,6 @@
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
 local player = Players.LocalPlayer
 
@@ -44,8 +43,9 @@ local PLAY: { [string]: Info } = {
 	GetUp = { seconds = 0.6, priority = P.Action4 },
 	Victory = { seconds = 1.6, priority = P.Action },
 	Dodge = { seconds = 0.3, priority = P.Action },
-	-- above the normal standing animation, below everything else (it ends when you start to move)
-	FightIdle = { seconds = 1.0, priority = P.Movement, loop = true },
+	-- dummies only: they have no Animate script. Players keep their normal standing and walking in a
+	-- fight, there is no fighting stance (D-106).
+	StandIdle = { seconds = 1.0, priority = P.Idle, loop = true },
 }
 -- These share the numbers above until they have their own.
 PLAY.Finisher_Balanced = PLAY.Finisher
@@ -90,7 +90,6 @@ local frozen: { [Animator]: Frozen } = {}
 local animations: { [string]: Animation } = {}
 local downed = false
 local downToken = 0
-local stanceConnection: RBXScriptConnection? = nil
 
 local function idFor(name: string): string?
 	local holder = ReplicatedStorage:FindFirstChild("NightgardenAnimationIds")
@@ -401,46 +400,6 @@ function Anims.Move(kind: string, air: boolean)
 	end
 end
 
-local function endStance()
-	local c = stanceConnection
-	if c then
-		c:Disconnect()
-		stanceConnection = nil
-	end
-	stop(player.Character, "FightIdle", 0.12)
-end
-
--- The fighting stance: only while standing still in a fight. Call it as often as you like with
--- whether a fight is on. It ends by itself on the frame you start to move.
-function Anims.Stance(on: boolean)
-	local character = player.Character
-	local hum = character and character:FindFirstChildOfClass("Humanoid")
-	-- the Character Controller Library does not fill in FloorMaterial: ask its controller instead
-	local manager = character and character:FindFirstChildOfClass("ControllerManager")
-	local function standing(): boolean
-		if not hum or not hum.Parent or hum.Health <= 0 or (if manager then manager.MovingDirection else hum.MoveDirection).Magnitude > 0.05 then
-			return false
-		end
-		local controller = manager and manager.ActiveController
-		return not manager or (controller ~= nil and controller:IsA("GroundController"))
-	end
-	if not on or downed or limp(character) or not standing() then
-		if stanceConnection then
-			endStance()
-		end
-		return
-	end
-	if stanceConnection or not idFor("FightIdle") then
-		return
-	end
-	play(character, "FightIdle", 0.2)
-	stanceConnection = RunService.PreAnimation:Connect(function()
-		if not standing() then
-			endStance()
-		end
-	end)
-end
-
 -- Loads the clips early, so the first punch of the game is not late.
 function Anims.Preload()
 	task.spawn(function()
@@ -461,10 +420,6 @@ end
 function Anims.Reset()
 	downed = false
 	downToken += 1
-	if stanceConnection then
-		stanceConnection:Disconnect()
-		stanceConnection = nil
-	end
 	-- forget bodies that are gone, in case one left without being destroyed
 	for animator, tracks in pairs(cache) do
 		if not animator:IsDescendantOf(game) then

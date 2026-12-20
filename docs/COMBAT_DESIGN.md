@@ -149,7 +149,7 @@ Expected about once per player in an even fight. The bar empties after 30 s with
 
 ### 5.5 Animations
 
-**Each class (player), 4 sets:** stance, three hits, fourth hit, Slam, Dash Strike, block, Perfect Guard, Breakout.
+**Each class (player), 4 sets:** (no fighting stance, D-106) five hits, last hit, Slam, Dash Strike, block, Perfect Guard, Breakout.
 **Shared by all:** dodge, double jump, flips, getting hit, knocked down, getting up, winning, losing.
 **Each fighting pet:** idle, run, light hit, pet move, growing into the spirit, ultimate, getting hit, resting. Plus one matching player animation for the ultimate, because you perform it together. Legendary pets also get their own entrance and fourth hit.
 **Farm pets:** idle, run and a small farming animation only.

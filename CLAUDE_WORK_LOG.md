@@ -686,3 +686,8 @@ Task: movement and fighting as shown in the user's videos. Branch main, this wor
 - **Not tested:** phone, controller, real people online, weak devices. Not rerun: stage15, stage17, stealing, travel, Stage 14, 16.
 - **Best-possible check:** 1 ✓ (no new sounds, postponed by the user) 2 ✓ 3 ✓ 4 ✓ 5 ✓ 6 (2 test players) 7 (phone and controller not tested) 8 ✓ provisional 9 (no independent review).
 - **Studio:** digest equal (72 scripts), saved as version 126, not published, real saving back on. ForgeGUI credits: 0.
+
+### 2026-12-20T19:39:23+0100 [Europe/Rome] — COMPLETE — No fighting stance (session S24-sixmoves-opus)
+- **Built (D-106):** removed the standing fight clip (`FightIdle`, `Anims.Stance`); dummies use Roblox's own standing clip. Looks only, no server logic changed.
+- **Checked in Studio (one player, test store):** filmed hits from standing and from walking: arms hang normally between hits while in a fight, legs keep stepping during a punch, no errors in the console. Saved combat tests not rerun. Not tested: phone, controller, two players.
+- **Studio:** digest equal (72 scripts), saved as version 128, not published, real saving back on. ForgeGUI credits: 0.

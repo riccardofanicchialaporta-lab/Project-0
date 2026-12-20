@@ -40,7 +40,7 @@ local Ids: { [string]: string } = {
 	Downslam = "rbxassetid://84089532975245",
 	HitLeft = "rbxassetid://85723960056688",
 	HitBody = "rbxassetid://101084259358330",
-	FightIdle = "rbxassetid://108783135851340",
+	StandIdle = "rbxassetid://507766666", -- Roblox's own standing clip, for the straw dummies (D-106)
 }
 
 return Ids
