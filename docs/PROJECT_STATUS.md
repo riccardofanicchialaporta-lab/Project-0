@@ -6,11 +6,18 @@
 
 | | |
 |---|---|
-| **Built** | Stages 1–14 and 16 (one-player tested), map v2.1, **9A** (first five minutes, Perfect Pull, reveals) and **9B** (four crops, Seed Shop panel with stock that changes every 5 minutes, seed bar, day/night, four weather types, Worker favourite crops, all 8 Meadow Egg Workers) |
+| **Built** | Stages 1–16 (one-player tested; Stage 15 with 2 and 3 players), map v2.1, **9A** (first five minutes, Perfect Pull, reveals) and **9B** (four crops, Seed Shop panel with stock that changes every 5 minutes, seed bar, day/night, four weather types, Worker favourite crops, all 8 Meadow Egg Workers) |
 | **Approved** | Stages 1, 3, 4, 5, 6, 7 |
-| **Waiting for the user's approval** | Stages 2, 8, 9, map v2.1, **9A**, **9B**, and (S18) **9C, 9D, 10, 11, 12, 13, 16**, and (S19) **14** |
+| **Waiting for the user's approval** | Stages 2, 8, 9, map v2.1, **9A**, **9B**, and (S18) **9C, 9D, 10, 11, 12, 13, 16**, (S19) **14**, and (S21) **15** |
 | **Designed and approved, not built** | Everything else in `SUCCESS_PLAN.md`, `COMBAT_DESIGN.md`, `PET_CATALOGUE.md` (120 pets) and `TUTORIAL.md` |
 | **ForgeGUI credits spent** | 0 |
+
+**STAGE 15 IS BUILT: THE RAID DUEL (S21, 2026-12-20, D-102).** In Studio (place version 112, **not published**), waiting for the user's approval.
+- **Thief:** 30% slower with a crop, walking (16.8) and running (25.2).
+- **Duel:** the robbed owner gets "Fight 1v1" for 8 s [Y / U, or the buttons]. Both go to a closed ground (three layouts), 3-second countdown, 75 s, then the walls close in. The winner gets the crop. After it: both home, farm safe 5 minutes, a beaten thief cannot steal for 5 minutes, a Raider pet rests 5 minutes. Can be switched off in settings.
+- **Tests (2 and 3 real test players in Studio, test store):** duel test 62/64 (the 2 failures were one mistake in the test; that part, the thief quitting, was then checked separately and passed). Also rerun: combat 74/74, fight feel 34/34, stealing 26/26, travel 15/15, Guardian and old saves 28/28. Guardian win chance by the numbers: 8% at Level 1, 14% at Level 15.
+- **Not tested:** real people over the internet, phone, controller, weak devices, 8 duels at once. Not rerun: Stage 14 pets, moves, ultimates and Stage 16 Harvesters.
+- **Next:** the user tries a duel with Flo, then says which fight fixes come first. Open question: carrying your own Giant crop by hand (see DECISIONS).
 
 **THE FIGHTING IS REBUILT AND THE MOVEMENT IS FIXED (S20, 2026-12-20, D-100 and D-101).** In Studio (place version 103, **not published**), ready for the user to try in the Training Yard beside the Arena.
 - **Fighting:** three combo endings (launch; hold Jump = uppercut with one air hit; in the air = down slam), Full Bloom timing, wall hits, limp bodies, own hits shown at once, hit freeze, camera, new effects, clean fight screen. Lessons in `TUTORIAL.md`.
@@ -18,8 +25,7 @@
 - **Tests (one player, test store):** stage20 34/34, travel and speed 15/15, the combat points the last changes touch rechecked. Before those last changes: stage13 74/74, Stage 14 tests, stealing 26/26. `movement_client.luau` gives 26/35: the other 9 are the test's own tricks that no longer work (see its header); jump, double jump and dash-jump were rechecked with real keys.
 - **Not tested:** 2 players, phone, controller, performance on weak devices.
 - **Later:** fight sounds (postponed by the user), own textures, better pet bodies and ultimates (plan parts D and E).
-- **To decide:** a thief with a crop walks at 10 and owners now run at 36, so thieves are caught easily (suggestion: 15).
-- **Next:** the user tries the fight, then a 2-player test.
+- **Decided (D-102):** a thief is 30% slower. The user has some fight fixes for later and has not listed them yet.
 
 **STAGE 14 IS BUILT (S19, 2026-12-19 night, D-099).** 27 new pets (16 fight), three new eggs, 10 new pet moves, 16 new ultimates, one free fighter at Level 5, and Guardians that fight thieves. A raided owner gets a red card with Defend, Roar and Haste. In Studio (checksums equal, saved, **not published**).
 - **Tests (one player, test store):** pets 60 (4 checks fixed in the test and rechecked by hand), moves 14, ultimates 54, Guardian 23 plus win chance; older tests rerun: stealing 26, combat 74, Harvesters 60, 9C-11 66. Not rerun: movement 35, 9A, 9B, travel.

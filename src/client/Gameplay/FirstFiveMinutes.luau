@@ -27,7 +27,7 @@ local FightScreen = require(script.Parent:WaitForChild("Combat"):WaitForChild("F
 local M = {}
 
 local ctx: any = nil
-local settings = { easyPull = false, lowEffects = false, seenReveal = false }
+local settings = { easyPull = false, lowEffects = false, seenReveal = false, duelOffers = true }
 local tutorial: any = { done = true }
 local tutorialChangedAt = 0 -- later lessons wait a little after the first session ends
 local startedAt = os.clock()
@@ -689,6 +689,7 @@ local function buildSettings()
 	make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, panel)
 	table.insert(refreshers, toggleRow(panel, 1, "easyPull", "Easy pull (no timing, +10%)"))
 	table.insert(refreshers, toggleRow(panel, 2, "lowEffects", "Low effects"))
+	table.insert(refreshers, toggleRow(panel, 3, "duelOffers", "Ask me to fight thieves 1v1"))
 	button.MouseButton1Click:Connect(function()
 		panel.Visible = not panel.Visible
 	end)
@@ -876,6 +877,7 @@ function M.OnState(s: any)
 	local changed = (s.settings.lowEffects == true) ~= settings.lowEffects
 	settings.easyPull = s.settings.easyPull == true
 	settings.lowEffects = s.settings.lowEffects == true
+	settings.duelOffers = s.settings.duelOffers ~= false
 	settings.seenReveal = settings.seenReveal or s.settings.seenReveal == true
 	if type(s.settings.lessons) == "table" then
 		for id, seen in pairs(s.settings.lessons) do

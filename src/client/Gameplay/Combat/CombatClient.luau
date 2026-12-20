@@ -512,6 +512,13 @@ end
 -- The enemy's bar and the combo counter, kept in step with what is known now.
 local function updateEnemy(nowClock: number)
 	local e = enemy
+	-- in a duel there is one enemy, and their bar always shows
+	local foeId = player:GetAttribute("DuelFoe")
+	local foe = if type(foeId) == "number" then Players:GetPlayerByUserId(foeId) else nil
+	if foe then
+		e = { who = foe, model = foe.Character, at = nowClock }
+		enemy = e
+	end
 	if e and (nowClock - e.at > TARGET_SECONDS or not e.who.Parent) then
 		enemy = nil
 		e = nil

@@ -409,7 +409,7 @@ local ok, err = pcall(function()
 	check("rejoin: the Harvester is still out, and waits one turn again", harvestersOut(d) == 1 and table.find(d.pets.equipped, petId("SilverStag")) ~= nil and (hs == nil or hs.state == "idle"), hs and hs.state)
 	hook:Invoke("Save", p)
 	local rec = H:JSONDecode(hook:Invoke("Record", p))
-	check("a new save is written as version 6", rec.schemaVersion == 6 and type(rec.data.settings.lessons) == "table", rec.schemaVersion)
+	check("a new save is written as version 7", rec.schemaVersion == 7 and type(rec.data.settings.lessons) == "table", rec.schemaVersion)
 	local coinsSaved, petsSaved = rec.data.economy.coins, petCount()
 	-- an old (version 4) save: no lessons, and two Harvesters out (must be cleaned to one)
 	rec.lock = nil
@@ -423,7 +423,7 @@ local ok, err = pcall(function()
 	check("two Harvesters out in a save: cleaned to one, both still owned", harvestersOut(d) == 1 and petId("SilverStag") ~= nil and petId("LanternRaccoon") ~= nil, harvestersOut(d))
 	hook:Invoke("Save", p)
 	rec = H:JSONDecode(hook:Invoke("Record", p))
-	check("it is saved again as version 6", rec.schemaVersion == 6, rec.schemaVersion)
+	check("it is saved again as version 7", rec.schemaVersion == 7, rec.schemaVersion)
 	-- a save from before Stage 16 (no Harvesters), and a save with wrong lesson values
 	rec.lock = nil
 	rec.schemaVersion = 4

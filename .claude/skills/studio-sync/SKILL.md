@@ -19,6 +19,7 @@ The repo is the source of truth. Studio gets the same code. Sending whole files 
 - Saved, reusable test scripts are in `tools/tests/`. Run them with `execute_luau` (datamodel named in each file's first line) during a playtest. Add new ones there instead of writing throwaway tests.
 - The test hook is `ServerStorage.GameplayTestHook` (Studio only). `ResetProfile` gives a brand-new player; never touch real player data.
 - Drive real prompts from the **Client** datamodel with `prompt:InputHoldBegin()` / `InputHoldEnd()`: this tests the real path.
+- **Real tests with 2 or 3 players:** from Edit run `task.spawn(function() game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(2, "name") end)` (`UseTestStore` must be true). After about 40 s `list_roblox_studios` shows extra instances with no name: one answers on datamodel `Server`, the others on `Client`. End it with `game:GetService("StudioTestService"):EndTest("done")` on the server. Example: `tools/tests/stage15_duel_2p_server.luau`.
 - Lines starting with `(` after a statement cause Luau "ambiguous syntax" errors: use a local variable instead.
 
 ## Save

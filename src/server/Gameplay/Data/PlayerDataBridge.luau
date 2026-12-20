@@ -71,7 +71,7 @@ export type TutorialData = {
 	harvests: number,
 }
 -- lessons: Glim's later lessons this player has seen (Config.Lessons ids), so each shows once.
-export type SettingsData = { version: number, easyPull: boolean, lowEffects: boolean, seenReveal: boolean, lessons: { [string]: boolean } }
+export type SettingsData = { version: number, easyPull: boolean, lowEffects: boolean, seenReveal: boolean, duelOffers: boolean, lessons: { [string]: boolean } }
 -- Stage 9C. Days are UTC day numbers (Clock.Now() // 86400). Every claim is a flag set in the
 -- same step as the reward, and a profile is only open on one server at a time (session lock),
 -- so nothing can be claimed twice, not even on two servers.
@@ -82,6 +82,7 @@ export type SocialData = {
 	guide: { crops: { [string]: boolean }, pets: { [string]: boolean }, claimed: { [string]: boolean } },
 	stats: { coinsEarned: number, bestCrop: number, recovered: number, stolen: number },
 	perks: { day: number, used: { [string]: boolean } }, -- Level 15 once-a-day perks
+	duels: { day: number, wins: number }, -- Stage 15: prizes for won raid duels today
 }
 export type Profile = {
 	farming: FarmingData,
@@ -312,13 +313,14 @@ local function normalizeTutorial(raw: any): TutorialData
 end
 
 local function normalizeSettings(raw: any): SettingsData
-	local d: SettingsData = { version = 1, easyPull = false, lowEffects = false, seenReveal = false, lessons = {} }
+	local d: SettingsData = { version = 1, easyPull = false, lowEffects = false, seenReveal = false, duelOffers = true, lessons = {} }
 	if type(raw) ~= "table" then
 		return d
 	end
 	d.easyPull = raw.easyPull == true
 	d.lowEffects = raw.lowEffects == true
 	d.seenReveal = raw.seenReveal == true
+	d.duelOffers = raw.duelOffers ~= false
 	if type(raw.lessons) == "table" then
 		for id in pairs(Config.Lessons) do -- known lessons only
 			if raw.lessons[id] == true then
@@ -355,6 +357,7 @@ local function normalizeSocial(raw: any): SocialData
 		guide = { crops = {}, pets = {}, claimed = {} },
 		stats = { coinsEarned = 0, bestCrop = 0, recovered = 0, stolen = 0 },
 		perks = { day = 0, used = {} },
+		duels = { day = 0, wins = 0 },
 	}
 	if type(raw) ~= "table" then
 		return d
@@ -398,6 +401,10 @@ local function normalizeSocial(raw: any): SocialData
 	if type(raw.perks) == "table" then
 		d.perks.day = int(raw.perks.day, 0, 2 ^ 31, 0)
 		d.perks.used = flags(raw.perks.used, function(k) return #k <= 20 end, 20)
+	end
+	if type(raw.duels) == "table" then
+		d.duels.day = int(raw.duels.day, 0, 2 ^ 31, 0)
+		d.duels.wins = int(raw.duels.wins, 0, 1000, 0)
 	end
 	return d
 end

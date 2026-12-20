@@ -36,9 +36,11 @@ local Dummies = require(script.Parent.Dummies)
 local BattlePet = require(script.Parent.BattlePet)
 local PetMoves = require(script.Parent.PetMoves)
 local Guardians = require(script.Parent.Guardians)
+local Duels = require(script.Parent.Duels)
 local Bridge = require(Gameplay.Data.PlayerDataBridge)
 local Pets = require(Gameplay.Pets.Pets)
 local WorkerEffects = require(Gameplay.Pets.WorkerEffects)
+local RaidRest = require(Gameplay.Pets.RaidRest)
 
 local Combat = {}
 
@@ -85,6 +87,7 @@ export type Fighter = {
 	player: Player?,
 	dummy: any?, -- Dummies.Dummy
 	guardian: any?, -- Guardians.Guard (Stage 14)
+	duel: any?, -- Duels.Duel while in a raid duel (Stage 15)
 	class: string,
 	pet: string?, -- the species that fights beside them
 	petId: string?, -- the owned pet behind it; nil for a yard pick
@@ -243,7 +246,7 @@ end
 
 -- Able to start something: standing, not stunned, not beaten.
 local function ready(f: Fighter, now: number): boolean
-	if f.lostUntil > 0 or f.down or now < f.stunUntil then
+	if f.lostUntil > 0 or f.down or now < f.stunUntil or (f.duel and not f.duel.live) then
 		return false
 	end
 	local player = f.player
@@ -272,7 +275,8 @@ local function rarityBonus(f: Fighter): number
 		return 0
 	end
 	-- rarity and pet level together never add more than maxBonus (COMBAT_DESIGN 5)
-	return math.min(C.maxBonus, (C.rarityBonus :: any)[pet.rarity] + C.levelBonus * (f.petLevel - 1))
+	-- in a duel only the rarity counts (5.2)
+	return math.min(C.maxBonus, (C.rarityBonus :: any)[pet.rarity] + (if f.duel then 0 else C.levelBonus * (f.petLevel - 1)))
 end
 
 local rayParams = RaycastParams.new()
@@ -329,12 +333,12 @@ local function syncAttributes(f: Fighter, now: number)
 	local inst = f.inst
 	setAttribute(inst, "Health", math.ceil(f.health))
 	setAttribute(inst, "MaxHealth", f.maxHealth)
-	setAttribute(inst, "InCombat", now - f.lastFightAt < C.hudSeconds)
+	setAttribute(inst, "InCombat", f.duel ~= nil or now - f.lastFightAt < C.hudSeconds)
 	setAttribute(inst, "CombatClass", f.class)
 	setAttribute(inst, "BattlePet", f.pet)
 	setAttribute(inst, "Downed", f.down or f.lostUntil > 0)
 	setAttribute(inst, "Blocking", f.blocking)
-	setAttribute(inst, "Stunned", now < f.stunUntil)
+	setAttribute(inst, "Stunned", now < f.stunUntil or (f.duel ~= nil and f.duel.phase == "intro"))
 	local player = f.player
 	if player then
 		local root = rootOf(f)
@@ -353,7 +357,7 @@ local function stateOf(f: Fighter, now: number): { [string]: any }
 	return {
 		health = f.health,
 		maxHealth = f.maxHealth,
-		inCombat = now - f.lastFightAt < C.hudSeconds,
+		inCombat = f.duel ~= nil or now - f.lastFightAt < C.hudSeconds,
 		blocking = f.blocking,
 		downUntil = if f.lostUntil > 0 then shared(f.lostUntil) elseif f.down then shared(f.downUntil) else 0,
 		immuneUntil = if f.immuneUntil > now then shared(f.immuneUntil) else 0,
@@ -386,7 +390,7 @@ end
 -- crop (Steal asks through Combat.RefreshSpeed), blocking, and standing still while helpless.
 ------------------------------------------------------------------------------------------
 local function wantedSpeed(f: Fighter, now: number): number
-	if f.lostUntil > 0 or f.down or now < f.stunUntil then
+	if f.lostUntil > 0 or f.down or now < f.stunUntil or (f.duel and f.duel.phase == "intro") then
 		return 0
 	end
 	local speed = f.baseSpeed
@@ -400,11 +404,15 @@ local function wantedSpeed(f: Fighter, now: number): number
 			speed = if running then M.sprintSpeed else M.walkSpeed
 		end
 	end
+	local carries = carrying(f)
+	if carries then
+		speed *= Steal.CarryPace(f.player :: Player) -- 30% slower, walking and running (D-102)
+	end
 	if now - f.lastFightAt < C.pace.holdSeconds then
 		speed = math.min(speed, C.pace.fightSpeed)
 	end
-	if carrying(f) then
-		speed = math.min(speed, Steal.CarrySpeed(f.player :: Player))
+	if carries then
+		-- (no pet move makes a carrier faster)
 	elseif now < f.hasteUntil then
 		speed *= f.hasteRatio
 	end
@@ -461,6 +469,9 @@ local function canHit(a: Fighter, t: Fighter, now: number): boolean
 		if not hum or hum.Health <= 0 then
 			return false
 		end
+	end
+	if a.duel or t.duel then
+		return a.duel == t.duel and a.duel.live -- a duel: those two, and nobody from outside (D-084)
 	end
 	if a.guardian or t.guardian then
 		return Guardians.CanFight(a, t) -- a Guardian and a thief on its own farm, nobody else
@@ -929,6 +940,9 @@ function Combat.DealHit(attacker: Fighter?, target: Fighter, spec: HitSpec): str
 		sendFx({ kind = "miss", attacker = aInst, target = target.inst, position = pos, move = "immune" })
 		return "immune"
 	end
+	if (target.duel or (attacker and attacker.duel)) and (not target.duel or not target.duel.live or (attacker and attacker.duel ~= target.duel)) then
+		return "none" -- a move that began before the duel, or is still going on after it
+	end
 	local away = unitFlat(pos - spec.from, unitFlat(-root.CFrame.LookVector, Vector3.zAxis))
 	if not spec.unblockable and PetMoves.Walled(spec.from, pos) then
 		sendFx({ kind = "block", attacker = aInst, target = target.inst, position = pos, damage = 0, move = "Wall" })
@@ -1129,7 +1143,7 @@ local function homeOf(player: Player): CFrame?
 end
 
 local function standUpAfterLoss(f: Fighter, inYard: boolean)
-	if f.lostUntil <= 0 then
+	if f.lostUntil <= 0 or f.duel then
 		return
 	end
 	local now = os.clock()
@@ -1195,10 +1209,15 @@ lose = function(f: Fighter, attacker: Fighter?, now: number)
 	f.bond = 0
 	local root = rootOf(f)
 	local inYard = root ~= nil and Zones.InYard(root.Position)
-	local seconds = if f.dummy then C.dummies.downSeconds else C.loseDownSeconds
+	local duel = f.duel
+	-- in a duel you lie there until Duels has shown the result and sends both home
+	local seconds = if duel then Config.Duel.resultSeconds + 1 elseif f.dummy then C.dummies.downSeconds else C.loseDownSeconds
 	local wholeSeconds = math.ceil(seconds)
 	f.lostUntil = now + seconds
 	sendFx({ kind = "knockdown", attacker = attacker and attacker.inst or nil, target = f.inst, position = root and root.Position or nil, finisher = true, move = "defeat" })
+	if duel then
+		return
+	end
 	local player = f.player
 	if player then
 		if inYard and C.yard.loseStaysInYard then
@@ -1674,7 +1693,7 @@ end
 -- changes outside a fight. A pick at the yard's stand counts while they stay in the yard.
 local function syncPet(f: Fighter, player: Player, now: number)
 	local root = rootOf(f)
-	if f.picked == "test" or not root then
+	if f.picked == "test" or not root or f.duel then
 		return
 	end
 	if f.picked == "yard" then
@@ -1689,7 +1708,9 @@ local function syncPet(f: Fighter, player: Player, now: number)
 	if not profile then
 		return
 	end
-	local id, pet = Pets.BattlePet(profile.pets)
+	local id, pet = Pets.BattlePet(profile.pets, function(petId)
+		return RaidRest.Left(player, petId) > 0 -- Raid Recovery: it stays away, the next fighter comes
+	end)
 	if id == f.petId and (not pet or pet.species == f.pet) then
 		if pet then
 			f.petLevel = pet.level
@@ -1711,7 +1732,7 @@ end
 -- Is the player in a fight? (Then they can't change their Battle Pet.)
 function Combat.Busy(player: Player): boolean
 	local f = fighters[player]
-	return f ~= nil and (os.clock() - f.lastFightAt < C.hudSeconds or f.lostUntil > 0 or f.down or f.pending ~= nil)
+	return f ~= nil and (f.duel ~= nil or os.clock() - f.lastFightAt < C.hudSeconds or f.lostUntil > 0 or f.down or f.pending ~= nil)
 end
 
 -- The fighter stand in the test yard. Test picks are never saved and give no pet.
@@ -1820,7 +1841,9 @@ function Combat.TravelBlock(player: Player): string?
 		return nil
 	end
 	local now = os.clock()
-	if f.down or f.lostUntil > 0 then
+	if f.duel then
+		return "You can't teleport during a duel."
+	elseif f.down or f.lostUntil > 0 then
 		return "You can't teleport while knocked down."
 	elseif now < f.stunUntil then
 		return "You can't teleport while stunned."
@@ -1828,6 +1851,128 @@ function Combat.TravelBlock(player: Player): string?
 		return "You can't teleport during a fight. Wait a few seconds."
 	end
 	return nil
+end
+
+------------------------------------------------------------------------------------------
+-- Stage 15: raid duels (Combat/Duels holds the rules around the fight)
+------------------------------------------------------------------------------------------
+-- Why this player cannot go into a duel with `other` right now, or nil.
+function Combat.DuelBlock(player: Player, other: Player): string?
+	local f = fighters[player]
+	if not f or f.duel then
+		return "You can't start a duel right now."
+	end
+	local now = os.clock()
+	if f.down or f.lostUntil > 0 or now < f.stunUntil then
+		return "Knocked down! Press Fight again in a moment."
+	end
+	for _, t in pairs(fighters) do
+		if t.player and t.player ~= other and t ~= f then
+			-- in a fight with somebody else: no escape through a duel
+			if now - (t.struck[f] or -math.huge) < Config.Travel.fightSeconds or now - (f.struck[t] or -math.huge) < Config.Travel.fightSeconds then
+				return "Somebody is in another fight. Try again in a moment."
+			end
+		end
+	end
+	return nil
+end
+
+-- Whatever was going on is over: standing, free, and no old scores with anybody.
+local function freshen(f: Fighter, now: number)
+	interrupt(f)
+	dropBlock(f, now)
+	f.wantBlock = false
+	f.busyUntil = 0
+	f.down = false
+	f.downUntil = 0
+	f.lostUntil = 0
+	f.stunUntil = 0
+	f.helplessSince, f.helplessUntil = -math.huge, -math.huge
+	f.chainDamage, f.chainHits = 0, 0
+	f.blockHits = 0
+	f.risenBy = nil
+	f.launchId += 1
+	f.guard = nil
+	f.flareUntil, f.slowUntil, f.hasteUntil = 0, 0, 0
+	f.immuneUntil = 0
+	f.bond = 0
+	f.moonbondUntil = 0
+	f.ultimateReady = false
+	f.petMoveReadyAt, f.breakoutReadyAt = 0, 0
+	f.chaserUntil = 0
+	f.target = nil
+	table.clear(f.struck)
+	for _, t in pairs(fighters) do
+		t.struck[f] = nil
+		if t.target == f then
+			t.target = nil
+		end
+	end
+	ragdoll(f, false)
+end
+
+-- Into the duel: full health, rested pet. Returns the health they had before.
+function Combat.EnterDuel(player: Player, duel: any): number
+	local f = fighters[player]
+	if not f then
+		return C.maxHealth
+	end
+	local now = os.clock()
+	local before = f.health
+	freshen(f, now)
+	if f.picked == "yard" then
+		f.picked = nil -- a pick from the test yard's stand does not count here
+		f.petId = ""
+	end
+	f.lastFightAt = -math.huge
+	syncPet(f, player, now)
+	f.duel = duel
+	f.health = f.maxHealth
+	refresh(f)
+	return before
+end
+
+-- Out of it: home, with the lower of the health before and after (D-084: never a free heal).
+function Combat.LeaveDuel(player: Player, before: number, sendHome: boolean)
+	local f = fighters[player]
+	if not f then
+		return
+	end
+	local now = os.clock()
+	local after = if f.lostUntil > 0 then 0 else f.health
+	freshen(f, now)
+	f.duel = nil
+	f.health = math.clamp(math.min(before, math.max(after, C.loseHealth)), 1, f.maxHealth)
+	f.regenAt = now + C.regen.delaySeconds
+	f.lastFightAt = -math.huge
+	if sendHome then
+		local character, to = player.Character, homeOf(player)
+		if character and to then
+			character:PivotTo(to)
+		end
+		f.immuneUntil = now + C.loseSafeSeconds
+		sendFx({ kind = "getup", target = f.inst, move = "defeat" })
+	end
+	refresh(f)
+end
+
+-- Overtime: health runs out for both. Not a hit: no stun and no Bond.
+function Combat.Drain(player: Player, amount: number)
+	local f = fighters[player]
+	if f and f.lostUntil <= 0 and amount > 0 then
+		f.health = math.max(0, f.health - amount)
+		f.dirty = true
+		if f.health <= 0 then
+			lose(f, nil, os.clock())
+		end
+	end
+end
+
+function Combat.Refresh(player: Player)
+	local f = fighters[player]
+	if f then
+		refresh(f)
+	end
 end
 
 function Combat.Fighters(): { [any]: Fighter }
@@ -1896,6 +2041,7 @@ local function newFighter(inst: Instance, player: Player?, dummy: any?, maxHealt
 		player = player,
 		dummy = dummy,
 		guardian = nil,
+		duel = nil,
 		class = "Balanced",
 		pet = nil,
 		petId = nil,
@@ -2027,11 +2173,21 @@ local function bindCharacter(f: Fighter, character: Model)
 	end)
 end
 
+-- By UserId, while this server lives: leaving a fight and coming back is not a free heal.
+local lastHealth: { [number]: { health: number, at: number } } = {}
+
 function Combat.Watch(player: Player)
 	if fighters[player] or player.Parent == nil then
 		return -- already watched, or they left while their data was loading
 	end
 	local f = newFighter(player, player, nil, C.maxHealth)
+	-- health from before a rejoin counts (D-030), healed for the time away
+	local kept = lastHealth[player.UserId]
+	lastHealth[player.UserId] = nil
+	if kept then
+		local away = math.max(0, os.clock() - kept.at - C.regen.delaySeconds)
+		f.health = math.clamp(kept.health + f.maxHealth * C.regen.fractionPerSecond * away, 1, f.maxHealth)
+	end
 	fighters[player] = f
 	f.conn = player.CharacterAdded:Connect(function(character)
 		bindCharacter(f, character)
@@ -2049,6 +2205,9 @@ function Combat.Forget(player: Player)
 		return
 	end
 	fighters[player] = nil
+	if f.health < f.maxHealth then
+		lastHealth[player.UserId] = { health = if f.lostUntil > 0 then C.loseHealth else f.health, at = os.clock() }
+	end
 	if f.conn then
 		f.conn:Disconnect()
 	end
@@ -2065,10 +2224,10 @@ local lastSweep = 0
 local function slowStep(now: number, dt: number)
 	for _, f in pairs(fighters) do
 		-- healing: 4% a second, starting 8 s after the last hit; a dummy is simply whole again
-		if f.health >= f.maxHealth or f.lostUntil > 0 then
+		if f.health >= f.maxHealth or f.lostUntil > 0 or f.duel then -- (nobody heals in a duel)
 			f.healFrom = now -- whole, or out of the fight: nothing to catch up on later
 		end
-		if f.lostUntil <= 0 and f.health < f.maxHealth and now >= f.regenAt then
+		if f.lostUntil <= 0 and not f.duel and f.health < f.maxHealth and now >= f.regenAt then
 			if f.dummy then
 				f.health = f.maxHealth
 				f.dirty = true
@@ -2120,6 +2279,7 @@ local function slowStep(now: number, dt: number)
 	end
 	Dummies.Think(Combat, now)
 	Guardians.Step(Combat, now)
+	Duels.Step(Combat, now, dt)
 	-- forget old "who hit whom" notes, so the lists stay short
 	if now - lastSweep >= 15 then
 		lastSweep = now
@@ -2128,6 +2288,11 @@ local function slowStep(now: number, dt: number)
 				if now - at > 30 or fighters[other.inst] ~= other then
 					f.struck[other] = nil
 				end
+			end
+		end
+		for userId, kept in pairs(lastHealth) do
+			if now - kept.at > 120 then -- healed long ago
+				lastHealth[userId] = nil
 			end
 		end
 	end
@@ -2176,6 +2341,7 @@ function Combat.Start()
 	end
 	Steal.OnTheft = function(stage: string, thief: Player, owner: Player, plotId: number)
 		Guardians.OnTheft(stage, thief, owner, plotId)
+		Duels.OnTheft(stage, thief, owner)
 		local f = fighters[thief]
 		if stage == "taken" and f and WorkerEffects.Perks(thief).raider3 then
 			f.petMoveReadyAt = 0 -- Level 15 Raider choice 3

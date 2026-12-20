@@ -425,7 +425,7 @@ end
 local function tellOwner(raid: Raid, now: number)
 	local names, carrying = {}, false
 	for thief in pairs(raid.thieves) do
-		table.insert(names, thief.DisplayName)
+		table.insert(names, Steal.ShownName(thief))
 		carrying = carrying or Steal.IsCarrying(thief)
 	end
 	table.sort(names)

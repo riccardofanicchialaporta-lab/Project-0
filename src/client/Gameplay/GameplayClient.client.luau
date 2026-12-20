@@ -719,6 +719,7 @@ local function renderPets(s: { [string]: any })
 				"%s:%s:%s:%s:%s:%s:%s:%s",
 				p.id,
 				tostring(p.battle),
+				tostring((tonumber(p.restUntil) or 0) > 0),
 				tostring(p.level),
 				tostring(p.locked),
 				tostring(p.equipped),
@@ -796,6 +797,13 @@ local function renderPets(s: { [string]: any })
 				(pet.crop and pet.crop ~= "") and string.format(" · ♥ %s ×%.1f", pet.crop, Config.WorkerFavoriteMult) or ""
 			),
 		}, top)
+		local rest = math.ceil((tonumber(pet.restUntil) or 0) - workspace:GetServerTimeNow())
+		if rest > 0 then
+			local words = top:FindFirstChildOfClass("TextLabel")
+			if words then
+				words.Text ..= string.format("\n💤 Rests after a failed raid (%d min)", math.ceil(rest / 60))
+			end
+		end
 		local id = pet.id
 		local eq = rowButton(top, pet.equipped and "Unequip" or "Equip", -136, 86, pet.equipped and Color3.fromRGB(110, 70, 60) or Color3.fromRGB(50, 120, 70))
 		eq.MouseButton1Click:Connect(function()
@@ -1306,6 +1314,16 @@ task.spawn(function()
 	end)
 	if not ok then
 		warn("[GameplayClient] Combat did not start: " .. tostring(err))
+	end
+end)
+
+task.spawn(function() -- Stage 15: the raid duel's cards, countdown and result
+	local ok, err = pcall(function()
+		local folder = script.Parent:WaitForChild("Combat", 10) :: Instance
+		(require(folder:WaitForChild("DuelScreen", 10) :: ModuleScript) :: any).Start(preferredInput)
+	end)
+	if not ok then
+		warn("[GameplayClient] The duel screen did not start: " .. tostring(err))
 	end
 end)
 

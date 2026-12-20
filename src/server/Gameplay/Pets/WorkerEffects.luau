@@ -11,6 +11,7 @@
 local Gameplay = script:FindFirstAncestor("Gameplay") :: Instance
 local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Config)
 local Bridge = require(Gameplay.Data.PlayerDataBridge)
+local RaidRest = require(script.Parent.RaidRest)
 
 local WorkerEffects = {}
 
@@ -63,7 +64,7 @@ local function equippedSpecies(player: Player): { any }
 		for _, id in ipairs(profile.pets.equipped) do
 			local pet = profile.pets.owned[id]
 			if pet then
-				table.insert(species, { species = pet.species, level = pet.level, choice = pet.choice })
+				table.insert(species, { id = id, species = pet.species, level = pet.level, choice = pet.choice })
 			end
 		end
 	end
@@ -76,7 +77,7 @@ function WorkerEffects.Perks(player: Player): { [string]: boolean }
 	local out = {}
 	for _, e in ipairs(equippedSpecies(player)) do
 		local def = Config.GetPet(e.species)
-		if def and def.role ~= "Harvester" and e.level >= Config.PetMerge.maxLevel and e.choice > 0 then
+		if def and def.role ~= "Harvester" and e.level >= Config.PetMerge.maxLevel and e.choice > 0 and RaidRest.Left(player, e.id) <= 0 then
 			out[def.effect .. e.choice] = true
 		end
 	end

@@ -122,7 +122,7 @@ Nothing here happens before Level 5. **The first thief is never a real player.**
 | Getting up | First knockdown | "Roll up fast!" | Uses Breakout |
 | The 1v1 | Before the first real offer | "Win the fight, keep the crop!" | A short practice 1v1 against the straw thief, including the closing walls |
 | Stealing | When they first ask to | "Take one. Run home!" | Steals from the straw farmer, carries it back |
-| You can be challenged | Before the first real steal | "They can fight you for it!" | Sees the card in `COMBAT_DESIGN.md` section 6 and confirms |
+| You can be challenged (built, Stage 15) | Before the first real steal | "Steal? They can fight you 1v1!" | Sees the card in `COMBAT_DESIGN.md` section 6 and confirms |
 | You were robbed | First real theft | "You can win it back!" | Sees the two buttons and what each does |
 | Lost a fight | First loss | "You keep all your things!" | Sees that only the one crop is gone, and gets its seed back |
 | Safe places | First time leaving the hub | "Inside is safe." | The safe edge glows green |

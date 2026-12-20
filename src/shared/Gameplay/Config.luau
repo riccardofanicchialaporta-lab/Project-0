@@ -492,6 +492,7 @@ Config.RateLimits = {
 	pullStart = 0.15,
 	tutorial = 0.5,
 	setting = 0.3,
+	duel = 0.3,
 	harvesterBuy = 1,
 	raid = 0.3,
 }
@@ -560,6 +561,9 @@ Config.Lessons = {
 	harvester = { picture = "🧺", words = "It pulls crops for you!" },
 	guardian = { picture = "🐕", words = "It fights thieves at your farm!" },
 	defend = { picture = "🚨", words = "Press Defend! Go fight the thief!" },
+	-- Stage 15. These two are cards of their own (client Combat/DuelScreen), only remembered here.
+	duelRules = { picture = "⚔️", words = "Steal? They can fight you 1v1!" },
+	duelOffer = { picture = "⚔️", words = "Fight 1v1! Winner takes the crop!" },
 } :: { [string]: { picture: string, words: string } }
 
 -- Stage 9C (SUCCESS_PLAN A4, A5, A8, A9). ALL PLACEHOLDERS (D-093).
@@ -647,7 +651,7 @@ Config.Steal = {
 	minLevel = 5, -- nobody below this can steal or be stolen from
 	holdSeconds = 2.5,
 	holdTolerance = 0.25, -- lag allowance on the server's hold check
-	carryWalkSpeed = 10, -- a thief carrying a crop walks at this speed everywhere (user, 2026-12-19)
+	carrySpeedRatio = 0.7, -- a thief carrying a crop is 30% slower, walking and running (user, 2026-12-20, D-102)
 	homeRadius = 40, -- studs from the centre of your farm that count as home
 	strikeRange = 9,
 	wardSeconds = 60,
@@ -659,6 +663,11 @@ Config.Steal = {
 	revengeSeconds = 300, -- the thief's farm is marked for the owner
 	repeatKnockdownSeconds = 600, -- A7: same attacker, same target: credit once per 10 min
 	raiderCarry = 1.05, -- Level 15 Raider choice 1
+	raidRecoverySeconds = 300, -- Stage 15 (D-032): a Raider pet rests this long after its raid failed
+	-- D-007, D-008: with one of these as Battle Pet the alerts say "An unknown raider". (Phantom Fox
+	-- comes with a later egg.) The server log always keeps the real player.
+	hiddenPets = { PhantomFox = true } :: { [string]: boolean },
+	hiddenCooldown = 600,
 	raiderGrabFaster = 0.3, -- Level 15 Raider choice 2 (seconds)
 	guardianHoldLonger = 0.5, -- Level 15 Guardian choice 1 (seconds)
 
@@ -668,8 +677,8 @@ Config.Steal = {
 	-- drop limit (Config.Combat.chase.dropDamage) and each has `snatchChance` to win it at once.
 	guardian = {
 		leash = 70, -- studs from the middle of the farm: it never fights further away
-		speed = 22, -- studs per second while it hunts (a carrying thief walks at 10)
-		windupSpeed = 6,
+		speed = 30, -- studs per second while it hunts (a carrying thief walks at 17 and runs at 25)
+		windupSpeed = 22, -- it keeps running while it bites, or it would never reach a running thief
 		stopAt = 4.5, -- studs from the thief where it stops and bites
 		bite = { damage = 5, windup = 0.55, reach = 9, everySeconds = 2.2 },
 		damagePerLevel = 0.02, -- each pet level above 1
@@ -690,6 +699,38 @@ Config.Steal = {
 	},
 }
 
+-- Stage 15: the raid duel (COMBAT_DESIGN 6, D-084) and what follows a raid. Seconds and studs.
+Config.Duel = {
+	offerSeconds = 8, -- the owner's "Fight 1v1" button
+	graceSeconds = 0.4, -- network delay forgiven after that
+	fadeSeconds = 0.5, -- the screen goes dark, then both are moved
+	settleSeconds = 0.8, -- the ground loads behind the fade
+	countdownSeconds = 3,
+	fightSeconds = 75,
+	closeSeconds = 30, -- overtime: the walls come in
+	drainPerSecond = 3, -- health both lose once the walls stand still
+	resultSeconds = 5,
+	homeSeconds = 1, -- both stand still at home while their devices catch up, then the ground goes
+	longestSeconds = 200, -- no duel lasts longer than this (the farm is protected meanwhile)
+	size = 90,
+	smallSize = 20,
+	sinkShare = 0.2, -- the props are gone after this part of the closing
+	startStuds = 28, -- from the middle
+	wallHeight = 14,
+	wallThickness = 6,
+	guardHeight = 60, -- the invisible wall above the one you see
+	maxAtOnce = 8,
+	origin = Vector3.new(4000, 500, 0), -- far outside the map
+	spacing = 400,
+	pairSeconds = 900, -- the same two players: one duel in this time
+	-- afterwards
+	protectSeconds = 300, -- the owner's farm, win or lose
+	thiefBanSeconds = 300, -- a beaten thief cannot steal
+	rewardShare = 0.10, -- of the crop's value, in Coins, for an owner who wins ...
+	rewardXp = 60, -- ... and Defender XP ...
+	rewardsPerDay = 5, -- ... this many times a day
+}
+
 -- Stage 12 movement (COMBAT_DESIGN 4 and 7). Speeds are studs per second. All placeholders (D-066).
 -- Walking speed depends on where you are (user, 2026-12-19, D-097): fast in safe zones, normal
 -- elsewhere. Combat sets it on the server every step (Combat.wantedSpeed).
@@ -697,7 +738,7 @@ Config.Steal = {
 Config.Movement = {
 	walkSpeed = 24, -- outside safe zones (was 16 until D-101)
 	safeWalkSpeed = 32, -- inside safe zones (the hub, the market)
-	-- Running (D-101): W twice, left stick press, or a fully pushed phone stick. Not with a stolen crop.
+	-- Running (D-101): W twice, left stick press, or a fully pushed phone stick. With a stolen crop 30% slower.
 	sprintSpeed = 36,
 	safeSprintSpeed = 44,
 	sprintTapSeconds = 0.3, -- two taps on W this close together start it

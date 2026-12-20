@@ -59,6 +59,13 @@ Net.CombatState = remote("CombatState")
 --   status = "fighting" | "resting" | "none", health, maxHealth, restUntil, roarReadyAt, hasteReadyAt, defended }.
 -- Client -> server: ("defend" | "roar" | "haste"), only a button name (Guardians.Act checks everything).
 Net.Raid = remote("Raid")
+-- Stage 15, both ways (Combat/Duels). Server -> client (msg), times are workspace:GetServerTimeNow() seconds:
+--   { kind = "rules" }: first steal ever, show the card; it is confirmed with SetSetting("lesson", "duelRules")
+--   { kind = "offer", id, thief (name), crop, untilTime, seconds, first } to the owner; { kind = "offerGone" }
+--   { kind = "start", owner (bool), me, foe = { userId, name, class, pet, rarity }, crop, ground, moveAt, liveAt, overtimeAt, closedAt }
+--   { kind = "result", won, owner, why, crop, coins, xp, pet (a Raider that rests now), backAt }; { kind = "end" }
+-- Client -> server: ("accept" | "decline", offerId). Duels.Act checks everything.
+Net.Duel = remote("Duel")
 -- client -> server
 Net.ToggleFavorite = remote("ToggleFavorite")
 Net.ExpansionAnswer = remote("ExpansionAnswer")

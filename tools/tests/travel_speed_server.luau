@@ -2,7 +2,7 @@
 -- buttons. Teleports go through the hook's "Travel": the same path as the Travel remote.
 -- Checks: 32 in the safe hub, 16 outside, each teleport lands in the right place, the wait
 -- between teleports, refusals (bad name, carrying, fight), no movement put-back after a teleport.
--- NOT covered: the real carry speed of 10 (needs 2 players: a thief and an owner).
+-- NOT covered: the thief speed, 30% slower (stage15_duel_2p_server.luau).
 local Players = game:GetService("Players")
 local ServerStorage = game:GetService("ServerStorage")
 local hook = ServerStorage.GameplayTestHook

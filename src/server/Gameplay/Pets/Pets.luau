@@ -12,6 +12,7 @@ local Social = require(Gameplay.Social.Social)
 local Net = require(Gameplay.Net)
 local Analytics = require(Gameplay.Analytics)
 local Log = require(Gameplay.Log)
+local RaidRest = require(script.Parent.RaidRest)
 
 local Pets = {}
 
@@ -71,11 +72,11 @@ end
 
 -- Stage 14: the pet that fights beside this player, as (pet id, pet, definition). The marked
 -- one if it is out, otherwise the first Guardian or Raider that is out. nil: no fighter out.
-function Pets.BattlePet(pets: Bridge.PetsData): (string?, Bridge.Pet?, Config.PetDef?)
+function Pets.BattlePet(pets: Bridge.PetsData, resting: ((id: string) -> boolean)?): (string?, Bridge.Pet?, Config.PetDef?)
 	local function fighter(id: string): (Bridge.Pet?, Config.PetDef?)
 		local pet = pets.owned[id]
 		local def = pet and Config.GetPet(pet.species)
-		if pet and def and def.class then
+		if pet and def and def.class and not (resting and resting(id)) then
 			return pet, def
 		end
 		return nil, nil
@@ -614,6 +615,7 @@ function Pets.Snapshot(player: Player): { any }
 		local def = Config.GetPet(pet.species) :: Config.PetDef
 		table.insert(list, {
 			battle = id == battle,
+			restUntil = if RaidRest.Left(player, id) > 0 then workspace:GetServerTimeNow() + RaidRest.Left(player, id) else 0, -- Raid Recovery
 			id = id,
 			species = def.id,
 			name = def.name,

@@ -1,5 +1,5 @@
 -- datamodel: Server (during a playtest, one player). Stage 14: the catalogue, the four eggs, the
--- free Level 5 fighter, the Battle Pet, the save (version 6) and bad input.
+-- free Level 5 fighter, the Battle Pet, the save (version 7) and bad input.
 -- It RESETS the test player's data, so it stops unless the in-memory store is on
 -- (ServerStorage attribute UseTestStore = true before the playtest starts).
 local Players = game:GetService("Players")
@@ -186,11 +186,11 @@ local without = hook:Invoke("Effects", p, "Emberroot")
 check("fighters give no farm power, the Worker does", with.yield > 0 and without.yield == 0 and without.growth == 0 and without.sell == 0)
 
 ------------------------------------------------------------------------------------------
--- 6. Saves: version 6, an old version 5 save, and a save with nonsense in it
+-- 6. Saves: version 7, an old version 5 save, and a save with nonsense in it
 ------------------------------------------------------------------------------------------
 hook:Invoke("Save", p)
 local rec = H:JSONDecode(hook:Invoke("Record", p))
-check("a new save is written as version 6", rec.schemaVersion == 6, rec.schemaVersion)
+check("a new save is written as version 7", rec.schemaVersion == 7, rec.schemaVersion)
 local owned, coins = count(rec.data.pets.owned), rec.data.economy.coins
 rec.lock = nil
 rec.schemaVersion = 5

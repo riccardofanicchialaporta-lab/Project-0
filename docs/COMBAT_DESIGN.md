@@ -160,7 +160,7 @@ Expected about once per player in an even fight. The bar empties after 30 s with
 
 1. **A theft is the main reason to fight.** The owner is warned as soon as the thief grabs a crop.
 2. **The owner chooses:** press **Fight** for the raid duel below, or chase the thief on foot. Guardians at home fight the thief either way (D-099).
-3. **The chase.** A beam shows the thief, who must reach their own farm gate. The thief drops the crop when a fourth hit or Slam lands on them, their guard breaks, or they take 30 damage since picking it up. It goes straight home. In the first simple version (Stage 9D) a single hit is enough, and there is no duel yet.
+3. **The chase.** A beam shows the thief, who must reach their own farm gate. The thief drops the crop when a fourth hit or Slam lands on them, their guard breaks, or they take 30 damage since picking it up. It goes straight home. **The thief is 30% slower with a crop, walking and running (D-102).**
 4. While carrying, the thief cannot hit or block. They can dodge (4 s cooldown), jump and use the pet move. Dropping the crop on purpose sends it home and frees their hands.
 5. **Who can be hit:** thieves, people chasing a thief, anyone carrying a stolen or giant crop, people in an Arena match, and people inside the marked Wilds. Nobody else. The hub is always safe.
 6. During a chase, other players may hit the thief but nobody may hit the owner. **During a duel, nobody can help or interfere.**
@@ -206,7 +206,7 @@ Why both the chase and the duel: an owner who is far away or likes fair fights t
 
 Short words, large buttons, pictures before text, and the same layout on phone, PC and controller. Doing nothing never starts a duel.
 
-**Your own giant crop:** if you are knocked down while carrying your own Giant or Colossal crop, the attacker may pick it up and it then counts as stolen. If nobody does within 10 s, it goes back to your bag.
+**Your own giant crop (not built, see the open question in DECISIONS):** if you are knocked down while carrying your own Giant or Colossal crop, the attacker may pick it up and it then counts as stolen. If nobody does within 10 s, it goes back to your bag.
 
 **Arena, Casual 1v1:** best of three rounds, 75 s each, equal full health at the start of every round. Rounds are part of one match, so this does not break the no-free-healing rule: you leave with the health you had at the end. When a round runs out of time, the same overtime as in the raid duel decides it.
 

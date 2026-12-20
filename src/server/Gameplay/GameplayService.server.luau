@@ -31,6 +31,8 @@ local FarmRoles = require(Gameplay.Social.FarmRoles)
 local Steal = require(Gameplay.Stealing.Steal)
 local Combat = require(Gameplay.Combat.Combat)
 local Guardians = require(Gameplay.Combat.Guardians)
+local Duels = require(Gameplay.Combat.Duels)
+local RaidRest = require(Gameplay.Pets.RaidRest)
 local Travel = require(Gameplay.Travel)
 local CharacterAnimations = require(Gameplay.CharacterAnimations)
 local Analytics = require(Gameplay.Analytics)
@@ -504,6 +506,8 @@ Players.PlayerRemoving:Connect(function(player)
 	joined[player] = nil
 	-- Stage 9D: a crop this player carries, and any crop carried away from their farm, goes
 	-- home now, while both players' data is still open (before FarmPlots and Bridge release).
+	-- Stage 15: leaving a duel counts as losing it, so that is decided first.
+	Duels.Forget(Combat, player)
 	Steal.Forget(player)
 	Combat.Forget(player)
 	Travel.Forget(player)
@@ -761,7 +765,7 @@ Net.TutorialAction.OnServerEvent:Connect(function(player, action)
 	end
 end)
 
-local SETTINGS = { easyPull = true, lowEffects = true, seenReveal = true }
+local SETTINGS = { easyPull = true, lowEffects = true, seenReveal = true, duelOffers = true }
 Net.SetSetting.OnServerEvent:Connect(function(player, name, value)
 	if not joined[player] or type(name) ~= "string" then
 		return
@@ -892,6 +896,13 @@ end)
 Net.Raid.OnServerEvent:Connect(function(player, what)
 	if joined[player] and Net.IsText(what, 8) then
 		report(player, Guardians.Act(Combat, player, what))
+	end
+end)
+
+-- Stage 15: the owner's answer to "Fight 1v1". Only a button name and the offer's number are sent.
+Net.Duel.OnServerEvent:Connect(function(player, what, id)
+	if joined[player] and Net.IsText(what, 8) then
+		report(player, Duels.Act(Combat, player, what, id))
 	end
 end)
 
@@ -1091,6 +1102,7 @@ if RunService:IsStudio() then
 		elseif action == "Rejoin" then
 			-- simulate leave + rejoin with the same stored data; `a` = seconds spent offline
 			joined[player] = nil
+			Duels.Forget(Combat, player)
 			Steal.Forget(player) -- carried crops go home before the data is released
 			Combat.Forget(player)
 			Travel.Forget(player)
@@ -1141,6 +1153,32 @@ if RunService:IsStudio() then
 			return Guardians.Act(Combat, player, a)
 		elseif action == "RaidReset" then
 			Guardians.ResetForTests(Combat, player)
+			return true
+		elseif action == "Duel" then
+			return Duels.Debug(player)
+		elseif action == "DuelAct" then -- (what, id)
+			return Duels.Act(Combat, player, a, b)
+		elseif action == "DuelSkip" then -- (seconds): the fight clock jumps forward
+			Duels.SkipForTests(player, a)
+			return true
+		elseif action == "Lesson" then -- (id, seen)
+			local profile = Bridge.GetWritable(player)
+			if profile and Config.Lessons[a] then
+				profile.settings.lessons[a] = if b then true else nil
+			end
+			return profile ~= nil
+		elseif action == "DuelOffers" then -- (on)
+			local profile = Bridge.GetWritable(player)
+			if profile then
+				profile.settings.duelOffers = a == true
+			end
+			return profile ~= nil
+		elseif action == "PetRest" then -- (petId)
+			return RaidRest.Left(player, a)
+		elseif action == "ShownName" then
+			return Steal.ShownName(player)
+		elseif action == "HidePet" then -- (species, on): pretend this pet hides its player's name
+			Config.Steal.hiddenPets[a] = if b then true else nil
 			return true
 		elseif action == "HoldLeft" then -- is a grab of this player still counting?
 			return Steal.IsHoldingForTests(player)
@@ -1296,6 +1334,8 @@ if RunService:IsStudio() then
 			return Steal.PlotInfo(FarmPlots.PlotOf(player))
 		elseif action == "StealReset" then
 			Steal.ResetForTests()
+			Duels.ResetForTests()
+			RaidRest.ResetForTests(player)
 			return true
 		elseif action == "BuyHarvester" then -- (species): the shop's buy, without the distance check
 			return Pets.BuyHarvester(player, a)
@@ -1322,6 +1362,7 @@ if RunService:IsStudio() then
 			return Crops.TryPlant(player, a, b, c, {})
 		elseif action == "ResetProfile" then
 			joined[player] = nil
+			Duels.Forget(Combat, player)
 			Steal.Forget(player)
 			Combat.Forget(player)
 			Travel.Forget(player)

@@ -376,6 +376,8 @@ Use placeholder/native animations. Smooth, stylized, responsive movement is requ
 
 ### Stage 15 — Full crop raids, fights over carried crops, and raid consequences
 
+**Built 2026-12-20 (D-102), waiting for approval.** Left open: carrying your own Giant crop by hand, and the Phantom Fox pet itself.
+
 **Goal:** Connect combat to the Crop Farm economy, growing Stage 9D into full raids. Values: `SUCCESS_PLAN.md` A6 and B3, `COMBAT_DESIGN.md` section 6.
 
 **Build:**

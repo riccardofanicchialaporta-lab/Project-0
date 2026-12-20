@@ -1187,7 +1187,7 @@ local function offerFighter()
 		end
 		return
 	end
-	if fighterAsked or ctx.tutorialActive() then
+	if fighterAsked or ctx.tutorialActive() or player:GetAttribute("FarmRaided") == true then
 		return
 	end
 	if not FightScreen.Calm() then
@@ -1251,7 +1251,9 @@ end
 
 local function refreshRaid()
 	local on = raid.on == true
-	raidCard.Visible = on
+	-- the Fight 1v1 card, and then the duel itself, have the screen (DuelScreen)
+	local choosing = player:GetAttribute("DuelOffer") == true or player:GetAttribute("InDuel") == true
+	raidCard.Visible = on and not choosing
 	if player:GetAttribute("FarmRaided") ~= on then
 		player:SetAttribute("FarmRaided", on) -- on this device only: switches the fight controls on
 	end
@@ -1351,8 +1353,10 @@ local function buildRaid()
 		raidButtons[id] = b
 	end
 	layoutRaid(false)
+	player:GetAttributeChangedSignal("DuelOffer"):Connect(refreshRaid)
+	player:GetAttributeChangedSignal("InDuel"):Connect(refreshRaid)
 	UserInputService.InputBegan:Connect(function(inputObject: InputObject, processed: boolean)
-		if processed or raid.on ~= true then
+		if processed or raid.on ~= true or not raidCard.Visible then
 			return
 		end
 		for id, def in pairs(RAID_KEYS) do
@@ -1367,6 +1371,10 @@ local function buildRaid()
 		end
 		local began = r.on == true and raid.on ~= true
 		raid = r
+		if began and fighterFrame.Visible then
+			closeModal(fighterFrame) -- the raid comes first; the choice is offered again afterwards
+			fighterAsked = false
+		end
 		refreshRaid()
 		if began and type(ctx.lesson) == "function" then
 			ctx.lesson("defend")
@@ -1720,7 +1728,7 @@ local function watchWorld()
 					end
 				end
 				if from == player.UserId then
-					thiefName = p.DisplayName
+					thiefName = if p:GetAttribute("UnknownRaider") then "An unknown raider" else p.DisplayName
 				end
 			end
 		end
