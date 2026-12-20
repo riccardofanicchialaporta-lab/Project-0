@@ -1,9 +1,9 @@
 --!strict
 -- Stage 12 shared movement, server side. The player's device runs its own character (Roblox
--- physics), so it starts double jumps, dodges, slides and dash-jumps itself and tells the server
+-- physics), so it starts double jumps, dodges and dash-jumps itself and tells the server
 -- (remote "Move"). The server decides whether each move counted:
 --   1. Same rules as the device (shared/Gameplay/Abilities/MoveRules): cooldowns, once per air
---      time, no slide / dash-jump while carrying a stolen crop (dodge: 4 s cooldown), nothing while
+--      time, no dash-jump while carrying a stolen crop (dodge: 4 s cooldown), nothing while
 --      knocked down or stunned. A refused move is sent back.
 --   2. Distance check: a player may only cover walk speed x tolerance, plus the reach of moves the
 --      server approved. Going further (speed hack, a move the server refused) puts them back.
@@ -14,7 +14,7 @@
 --      needs an exception here first, or climbers and swimmers are put back as "hover".
 -- For Stage 13: the player attribute "InvulnerableUntil" (workspace:GetServerTimeNow() seconds)
 -- is set by an approved dodge; use Movement.IsInvulnerable(player). The character attribute
--- "MoveFx" ("Dodge:12") tells every device to show the move. Every knockback should call
+-- "MoveFx" ("Dodge:12:L", the way it flips) tells every device to show the move. Every knockback should call
 -- Movement.Allow(player, studs) first (once is enough, also right after a knockdown).
 -- Also here (D-094): the Character Controller Library's Sprint and Crouch stay switched off.
 local Players = game:GetService("Players")
@@ -69,6 +69,7 @@ type PState = {
 local states: { [Player]: PState } = {}
 local remote: RemoteEvent
 
+local FLIPS: { [string]: boolean } = { N = true, F = true, B = true, L = true, R = true }
 local VALID: { [string]: boolean } = {}
 for _, kind in ipairs(Rules.Kinds) do
 	VALID[kind] = true
@@ -255,7 +256,8 @@ local function step(player: Player, s: PState, now: number, dt: number)
 end
 
 -- A device says it started a move. Only the kind is sent; everything else is the server's view.
-local function onRequest(player: Player, kind: any)
+-- flip: which way the body flips, for the other screens. Looks only, one of FLIPS or ignored.
+local function onRequest(player: Player, kind: any, flip: any)
 	local s = states[player]
 	if not s then
 		return
@@ -308,7 +310,7 @@ local function onRequest(player: Player, kind: any)
 		s.budget = math.min(s.budget + extra, cap + S.extraBudget)
 	end
 	s.serial += 1
-	character:SetAttribute("MoveFx", kind .. ":" .. s.serial)
+	character:SetAttribute("MoveFx", kind .. ":" .. s.serial .. (if type(flip) == "string" and FLIPS[flip] then ":" .. flip else ""))
 end
 
 local function disable(abilities: Instance, name: string)

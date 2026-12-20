@@ -57,7 +57,7 @@ local function driveOf(root: BasePart): LinearVelocity
 	return drive
 end
 
--- A dodge, slide or dash-jump is stronger than the lunge.
+-- A dodge or dash-jump is stronger than the lunge.
 local function movingByItself(root: BasePart): boolean
 	local move = root:FindFirstChild("MoveDrive")
 	return move ~= nil and move:IsA("LinearVelocity") and move.Enabled

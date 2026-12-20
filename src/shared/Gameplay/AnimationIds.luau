@@ -33,7 +33,6 @@ local Ids: { [string]: string } = {
 	KnockedDown = "",
 	GetUp = "",
 	Dodge = "",
-	Slide = "",
 	Ultimate = "",
 	-- fight feel (D-100): made 2026-12-19 and published to the game owner's account, so they play
 	-- in live servers too

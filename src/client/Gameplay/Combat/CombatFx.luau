@@ -11,11 +11,13 @@
 -- This file decides WHAT is shown and when. The pieces are made by:
 --   FxShapes (star, ring, crack, moon, sparks, numbers)   FxDebris (splinters, petals, rocks)
 --   FxBody (limb trails, glow, afterimages)               FxFrames (impact frames)
+--   FxAirBall (the ball and the palm push of the last hit)
 --   CombatCamera (kick, shake, push-in)                   CharacterAnims (clips, the hit pause)
 -- Everything comes from fixed pools, and nothing runs per frame between fights.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local AirBall = require(script.Parent:WaitForChild("FxAirBall")) :: any
 local Assets = require(script.Parent:WaitForChild("FxAssets")) :: any
 local Body = require(script.Parent:WaitForChild("FxBody")) :: any
 local Cam = require(script.Parent:WaitForChild("CombatCamera")) :: any
@@ -266,25 +268,24 @@ local function interrupted()
 	interrupts += 1
 	endCue()
 	Predict.Clear()
+	AirBall.Cancel(player.Character)
 end
 
 ----------------------------------------------------------------------------------------------
 -- Wind-ups (your own at once; other fighters' when the server says so)
 ----------------------------------------------------------------------------------------------
-local function limbsFor(move: string, step: number, class: string): { string }
+local function limbsFor(move: string, step: number): { string }
 	if move == "strike" then
 		return { LIMB_OF_STEP[math.clamp(step, 1, 3)] }
 	elseif move == "uppercut" or move == "dash" then
 		return { "rightHand" }
 	elseif move == "slam" or move == "meteor" then
 		return { "rightFoot", "rightHand" }
-	elseif move == "finisher" and (class == "Fast" or class == "Reach") then
-		return { "rightFoot", "rightHand" } -- these two end with a kick
 	end
 	return { "rightHand", "leftHand" }
 end
 
-local function showWindup(who: any, model: Model, move: string, step: number, seconds: number, bloom: boolean)
+local function showWindup(who: any, model: Model, move: string, step: number, seconds: number, bloom: boolean, dir: Vector3?)
 	local root = World.RootOf(model)
 	if not root then
 		return
@@ -305,9 +306,12 @@ local function showWindup(who: any, model: Model, move: string, step: number, se
 		return
 	end
 	local strength = if bloom then 4 elseif heavy then 2.5 else 1
-	for _, key in ipairs(limbsFor(move, step, classOf(who))) do
+	for _, key in ipairs(limbsFor(move, step)) do
 		Body.Glow(model, key, color, seconds, strength * rich)
 		Body.LimbTrail(model, key, color, seconds + 0.08, (if heavy then 1.5 else 1) * (0.8 + 0.3 * rich), if heavy then 0.2 else 0.13)
+	end
+	if move == "finisher" then
+		AirBall.Throw(model, dir, seconds, color, bloom, classOf(who))
 	end
 	if move == "slam" then
 		-- where it will land: the only warning a Slam gives
@@ -407,7 +411,7 @@ local function showEnding(i: Impact, color: Color3, rich: number, point: Vector3
 			Debris.Crater(ground.position, 2.6 * size, ground.color, ground.material, 8 * size, 1.4)
 		end
 	end
-	-- a crescent shows the way the body went (the kicks sweep around, the others cut up or down)
+	-- a crescent shows the way the body went
 	local root = World.RootOf(i.attacker)
 	if root then
 		local here = CFrame.lookAlong(root.Position + Vector3.new(0, 0.5, 0), i.dir)
@@ -415,8 +419,6 @@ local function showEnding(i: Impact, color: Color3, rich: number, point: Vector3
 			Shapes.Arc(here * CFrame.Angles(0, 0, math.rad(90)), 4.5, 1.3, color, math.rad(110), 0.2)
 		elseif fromAbove then
 			Shapes.Arc(here * CFrame.Angles(0, 0, math.rad(-90)), 4.5, 1.3, color, math.rad(110), 0.18)
-		elseif class == "Fast" or class == "Reach" then
-			Shapes.Arc(here * CFrame.Angles(0, 0, math.rad(12)), if class == "Reach" then 6.5 else 5, 1.5, color, math.rad(150), 0.2)
 		end
 	end
 	Assets.Sound(if move == "uppercut" then "uppercut" elseif fromAbove then "downslam" else "finisher", i.at)
@@ -428,6 +430,9 @@ local function showHit(i: Impact, early: boolean)
 	local height = if i.move == "strike" and i.step == 3 then 0 else 0.8
 	local point = i.at - i.dir * 0.9 + Vector3.new(0, height, 0) -- where the fist meets the body
 	Shapes.Flash(i.target, if i.onMe then HURT else WHITE, if i.heavy then 0.14 else 0.07, 0.85)
+	if i.move == "finisher" then
+		AirBall.Burst(i.attacker, point)
+	end
 	if i.heavy then
 		showEnding(i, color, rich, point)
 	else
@@ -443,7 +448,7 @@ local function showHit(i: Impact, early: boolean)
 		end
 		Assets.Sound("hit" .. s, i.at, 1, s - 1)
 	end
-	react(i.target, if i.heavy then "HitBody" else REACTIONS[math.clamp(i.step, 1, 3)], early)
+	react(i.target, if i.move == "finisher" then "Stagger" elseif i.heavy then "HitBody" else REACTIONS[math.clamp(i.step, 1, 3)], early)
 	-- the pause is for everybody who watches; the camera moves only for the two who fight
 	freeze(i, if i.heavy then STOP.ending else STOP.strike)
 	if i.mine or i.onMe then
@@ -461,6 +466,9 @@ end
 
 local function showBlock(i: Impact)
 	local point = i.at - i.dir * 1.4 + Vector3.new(0, 0.6, 0)
+	if i.move == "finisher" then
+		AirBall.Burst(i.attacker, point)
+	end
 	Shapes.Ring(point, -i.dir, GUARD, 1.5, 5, 0.16, 22)
 	Shapes.Sparks(point, -i.dir, GUARD, 9, 34, 0.5, 65)
 	Debris.Needles(point, -i.dir, GUARD, 4, 36, 1.4, 70)
@@ -580,7 +588,7 @@ function Fx.LocalWindup(move: string, comboStep: number, seconds: number?, aim: 
 	local now = os.clock()
 	lastLocalWindup = now
 	lastLocalImpact = now + wait
-	showWindup(player, character, move, comboStep, wait, bloom == true)
+	showWindup(player, character, move, comboStep, wait, bloom == true, aim)
 	local A = anims()
 	if A then
 		A.Attack(move, comboStep, classOf(player), wait)
@@ -679,7 +687,7 @@ local function onWindup(fx: any, attacker: Model?, aRoot: BasePart?, mine: boole
 	elseif A and move ~= "pet" and not Players:GetPlayerFromCharacter(attacker) then
 		A.AttackOn(attacker, move, step, classOf(fx.attacker), seconds) -- dummies have no device of their own
 	end
-	showWindup(fx.attacker, attacker, move, step, seconds, fx.bloom == true)
+	showWindup(fx.attacker, attacker, move, step, seconds, fx.bloom == true, vector(fx.direction))
 
 	-- nothing hits from off-screen without a warning
 	local myRoot = World.RootOf(player.Character)
@@ -723,6 +731,7 @@ end
 
 local function onPerfect(i: Impact)
 	local point = i.at - i.dir * 1.4 + Vector3.new(0, 0.6, 0)
+	AirBall.Burst(i.attacker, point)
 	Shapes.Flash(i.target, GLASS, 0.2, 0.7)
 	Shapes.Star(point, GLASS, 7, 0.14)
 	Shapes.Ring(point, -i.dir, GLASS, 1, 10, 0.26, 24)
@@ -811,6 +820,7 @@ local function onHit(fx: any, i: Impact, damage: number?)
 		Debris.Petals(i.at, UP, color, 4, 18, 80)
 		return
 	end
+	AirBall.Cancel(i.target) -- whatever they were about to throw is stopped
 	local bloom = fx.bloom == true
 	local shown = if i.mine then Predict.Claim(i.target, claimKey(i.move)) else nil
 	if shown ~= "hit" and shown ~= "bloom" then
@@ -823,6 +833,10 @@ local function onHit(fx: any, i: Impact, damage: number?)
 		local size = if bloom then 52 elseif i.heavy then 42 else 24 + 3 * math.clamp(i.step, 0, 3)
 		local shade = if i.onMe then HURT elseif bloom then color elseif i.heavy then GOLD else WHITE
 		Shapes.Number(i.at, tostring(damage), shade, size, if i.heavy then 1 else 0.7)
+	end
+	local stunned = number(fx.stun)
+	if stunned then
+		Shapes.Number(i.at + Vector3.new(0, 1.5, 0), "STUNNED!", GLASS, 26, math.clamp(stunned, 0.3, 2))
 	end
 	if type(fx.launch) == "table" and i.target then
 		fly(i.target, color, fx.launch)
@@ -875,7 +889,8 @@ function Fx.OnServer(fx: any)
 		damage = math.clamp(math.floor(damage + 0.5), 0, 999)
 	end
 	local screenFlash = options.onFlash
-	if mine or onMe then
+	-- (a punch in the air is no fight: it must not open the fight bars)
+	if onMe or (mine and kind ~= "windup" and kind ~= "miss") then
 		event("involved")
 	end
 
@@ -1000,12 +1015,18 @@ function Fx.OnServer(fx: any)
 			event("gotHit")
 		end
 	elseif kind == "miss" and mine then
-		Shapes.Number(at, "miss", Color3.fromRGB(170, 175, 185), 18, 0.5)
+		if player:GetAttribute("InFight") == true then -- punching the air for fun needs no word
+			Shapes.Number(at, "miss", Color3.fromRGB(170, 175, 185), 18, 0.5)
+		end
 		-- my punch hit nothing (not: a pet move, or an ultimate that somebody jumped over)
 		local other = move == "pet" or move == "ultimate" or fx.move == "jumped" or fx.move == "immune"
 		if not other and os.clock() - lastLocalImpact < 0.6 then
-			Predict.Clear()
-			endCue()
+			if move ~= "strike" then
+				Predict.Clear()
+				endCue()
+			elseif step == 3 then
+				endCue() -- hits 1 and 2 at nobody carry the combo on: a cue that runs belongs to a later press
+			end
 			event("missed")
 		end
 	end

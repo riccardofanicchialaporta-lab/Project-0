@@ -13,15 +13,15 @@
 --   Breakout   Q                  B            ROLL UP! button    (only while knocked down)
 --
 -- The ending of a combo (D-100) is chosen with the fourth press:
---   standing             finisher: they fly back
+--   standing             finisher: both palms push a ball of air that stuns them (D-104)
 --   Jump HELD            uppercut: they go up (sent as "strikeUp"), also when you have left the ground
 --   in the air, Jump let go   downslam: into the ground
 -- A fourth press inside the Full Bloom window is a Full Bloom. A held button repeats faster than
 -- that window, so it never blooms by itself: let go after the third hit and press on the glint.
 --
 -- No clashes:
---   * Three input contexts. "Strike" is on only where a hit can count (a fight, the yard, a
---     thief nearby). "Fight" (Block, Pet move, Moonbond) is on only in a fight or the yard, so
+--   * Three input contexts. "Strike" is on everywhere (D-104): with nobody there it is a punch in
+--     the air. In the hub it hits nobody. Menus, buttons and cards keep their clicks. "Fight" (Block, Pet move, Moonbond) is on only in a fight or the yard, so
 --     in the hub R stays with the shop prompts and F, G do nothing. "Downed" (Breakout) is on
 --     only while the player's Downed attribute is true.
 --   * Q and controller B belong to the movement Dodge (MovementInput, context priority 500,
@@ -53,6 +53,8 @@ export type Options = {
 	bloomTo: number, -- ... up to this
 	lungeStuds: number, -- a strike carries you at most this far ...
 	lungeStop: number, -- ... and never closer than this
+	mayStep: () -> boolean, -- the small step of a punch at nobody: only where fighting goes on
+	whiff: number, -- hits 1 to 3 at nobody: this little wait, and the combo goes on
 	reach: () -> number,
 	risen: () -> BasePart?, -- somebody my uppercut sent up, who may be hit once more (Meteor)
 	comboReset: number, -- a longer pause starts the combo again at the first hit
@@ -363,12 +365,12 @@ local function strikeOnce(first: boolean): boolean
 	else
 		comboStep = 0 -- a Slam, Dash Strike or Meteor ends the combo
 	end
-	freeAt = landsAt + (if move == "strike" then 0 else options.recovery(move, false))
+	freeAt = landsAt + (if move ~= "strike" then options.recovery(move, false) elseif target then 0 else options.whiff)
 	if move == "strike" and step == 3 then
 		thirdPress = now
 	end
 	if aim then
-		Lunge.Go(aim, target, if target then options.lungeStuds else SMALL_STEP, options.lungeStop, not facingLocked())
+		Lunge.Go(aim, target, if target then options.lungeStuds elseif options.mayStep() then SMALL_STEP else 0, options.lungeStop, not facingLocked())
 	end
 	options.onStrike(move, step, seconds, aim, bloom)
 	return true
@@ -648,8 +650,15 @@ local function restart(waitSeconds: number)
 	freeAt = os.clock() + waitSeconds
 end
 
--- My strike hit nothing: the combo starts again after a short opening.
+-- My attack hit nothing. Hits 1 to 3 carry the combo on after a very short wait; after anything
+-- else the combo starts again, with a short opening.
 function Input.Missed()
+	if lastMove == "strike" then
+		if os.clock() >= landsAt then -- (else the next punch is already on its way)
+			freeAt = math.max(freeAt, landsAt + options.whiff)
+		end
+		return
+	end
 	restart(math.max(0, options.recovery(lastMove, true) - player:GetNetworkPing()))
 end
 

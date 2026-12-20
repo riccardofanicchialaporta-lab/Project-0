@@ -87,6 +87,16 @@ local function watch(d)
 	function rec.first(name, on, after) for _, e in ipairs(rec.ev) do if e.name == name and e.on == on and e.t >= (after or 0) then return e end end end
 	return rec
 end
+-- The last hit pushes the dummy a few studs (D-104): step after it, as a player's lunge would.
+local function follow(d)
+	local me, it = p.Character:GetPivot().Position, d.Root.Position
+	local to = (it - me) * Vector3.new(1, 0, 1)
+	if to.Magnitude > 6.5 then
+		local pos = me + to.Unit * (to.Magnitude - 5)
+		p.Character:PivotTo(CFrame.lookAt(pos, Vector3.new(it.X, pos.Y, it.Z)))
+		aim = to.Unit
+	end
+end
 -- Presses Strike 10 times a second until the dummy has lost health `n` times (or time is up).
 local function strikeUntil(rec, n, seconds, each)
 	local t, nextPress = os.clock(), 0
@@ -110,15 +120,16 @@ for _, id in ipairs(C.classOrder) do
 	place(stand, 5)
 	local rec = watch(stand)
 	strikeUntil(rec, 4, 4)
-	task.wait(0.25)
+	local listed = rec.list()
+	task.wait(0.5)
+	local stunnedLater = stand:GetAttribute("Stunned") == true -- a normal hit's 0.35 s would be over
 	rec.stop()
 	local want = string.format("%d,%d,%d,%d", cls.hits[1], cls.hits[2], cls.hits[3], C.fourthDamage)
-	check(id .. " combo damage is " .. want, rec.list() == want, rec.list())
-	if #rec.drops == 4 then
+	check(id .. " combo damage is " .. want, listed == want, listed)
+	if #rec.drops >= 4 then
 		local gap = (rec.drops[3].t - rec.drops[1].t) / 2
 		check(id .. " time between hits is about " .. cls.interval .. " s", near(gap, cls.interval, 0.06), f2(gap))
-		local down = rec.first("Downed", true)
-		check(id .. " fourth hit knocks the dummy down", down ~= nil and down.drops == 4, down and down.drops)
+		check(id .. " last hit stuns on the feet, no knockdown", stunnedLater and rec.first("Downed", true) == nil, stunnedLater)
 	end
 end
 set("class", "Balanced")
@@ -294,6 +305,7 @@ do
 	local rec = watch(stand)
 	local chain, most, seen, lastT, reachedAt = 0, 0, 0, nil, nil
 	strikeUntil(rec, 99, 12, function()
+		follow(stand)
 		while seen < #rec.drops do
 			seen += 1
 			local x = rec.drops[seen]
@@ -327,6 +339,7 @@ place(stand, 5)
 do
 	local rec = watch(stand)
 	local gripAt, gripOk
+	set("bloomGap", 0.5) -- a Full Bloom ending still knocks down
 	strikeUntil(rec, 4, 4)
 	local down = rec.first("Downed", true)
 	if down then
@@ -493,7 +506,7 @@ do
 end
 
 ------------------------------------------------------------------------------------------
--- 8. The hub is safe: no Strike, no pet move
+-- 8. The hub is safe: punches hit nobody (D-104: they are only for show), no pet move
 ------------------------------------------------------------------------------------------
 set("health", C.maxHealth)
 set("pet", "GravelHound")
@@ -513,7 +526,32 @@ do
 		local ground = workspace:Raycast(Vector3.new(hub.Position.X, 300, hub.Position.Z), Vector3.new(0, -600, 0))
 		p.Character:PivotTo(CFrame.new(hub.Position.X, (ground and ground.Position.Y or hub.Position.Y) + 5, hub.Position.Z))
 		task.wait(1)
-		check("in the hub a Strike is refused (" .. hub.Name .. ")", act("strike") == false)
+		set("foughtAgo", 60)
+		set("comboStep", 0)
+		task.wait(0.3)
+		check("in the hub the player is marked safe", p:GetAttribute("CombatSafe") == true)
+		check("in the hub a Strike starts (" .. hub.Name .. ")", act("strike") == true)
+		local most = 0
+		for _ = 1, 3 do
+			local want = most + 1
+			local t = os.clock()
+			repeat
+				task.wait()
+				if state().comboStep == want and not state().busy then break end
+			until os.clock() - t > 1.2
+			most = math.max(most, state().comboStep)
+			if want < 3 then act("strike") end
+		end
+		check("punching the air carries the combo on to step 3", most == 3, most)
+		local fourth = act("strike")
+		task.wait(0.1)
+		local before = state().comboStep
+		task.wait(0.5)
+		check("the fourth air punch is the last hit: the combo is over", fourth and before == 3 and state().comboStep == 0, before .. " then " .. state().comboStep)
+		check("air punches are no fight", p:GetAttribute("InCombat") == false and state().health == C.maxHealth)
+		check("air punches do not slow you down", p.Character.Humanoid.WalkSpeed >= Config.Movement.safeWalkSpeed - 0.5, p.Character.Humanoid.WalkSpeed)
+		act("strike")
+		task.wait(0.05)
 		check("in the hub a pet move is refused", act("petMove") == false)
 		set("bond", 1)
 		act("moonbond")

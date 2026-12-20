@@ -49,7 +49,8 @@ Players fight with **punches and kicks**. Hands and feet glow in the colour of t
 | Action | What it does | Starting values |
 |---|---|---|
 | **Combo** | Three quick hits, then a **fourth knockback punch or kick** | Damage by class, section 5. First hit lands 0.2 s after pressing |
-| **Fourth hit, standing** | Launch: the target flies back, tumbles and skids | 12 damage, 18 studs, about 5 studs high |
+| **Fourth hit, standing** | **Air ball (D-104):** both palms push and a small ball of air flies out. The target is stunned on its feet | 12 damage, reaches 6 studs further than a punch, 0.8 s stun, 5 studs back. With Full Bloom: the old launch, 18 studs, about 5 high |
+| **Punch anywhere** | Click with nobody there, also in the hub: you punch the air and the combo goes on (D-104) | 0.12 s wait after hits 1 to 3 in the air. In the hub it hits nobody |
 | **Fourth hit, Jump held** | Uppercut: straight up. The attacker may follow and hit once in the air (**Meteor**) | 10 damage, 14 studs up, 1.1 s helpless. Meteor 8 damage |
 | **Fourth hit, in the air** | Down slam: into the ground where they stand. Breaks a block | 12 damage, 0.3 s wind-up |
 | **Full Bloom** | Stop after the third hit, wait for the glint on your fist, then press. The same skill as Perfect Pull on the farm. Holding or mashing the button never gives it | 4th press 0.42 to 0.62 s after the 3rd. +3 damage, throws 1.4 times as far, +0.1 Bond |
@@ -59,7 +60,7 @@ Players fight with **punches and kicks**. Hands and feet glow in the colour of t
 | **Block** | Stops hits from the front. Walking is slower | Takes 30% damage. A Slam breaks it at once. Normal hits break it on the **6th**, so one full combo never does. Broken: 1 s stunned |
 | **Perfect Guard** | Block just before a hit lands | 0.2 s window. No damage, attacker staggers 0.6 s |
 | **Dodge** | A quick burst in any direction, on the ground or in the air | 2.5 s cooldown, first 0.15 s cannot be hit |
-| **Double jump, slide, flips** | Shared movement kit (D-034). Flips are looks only | Slide 0.7 s, 2 s cooldown |
+| **Double jump, side jump, flips** | Shared movement kit (D-034, D-104). A twice or D twice: the dodge to that side with a side flip, on the ground or in the air. Dodge back: a backflip. No slide any more | Side jump shares the dodge cooldown |
 | **Pet move** | Your Battle Pet uses its special move | 15 s cooldown |
 | **Breakout** | Press Dodge while knocked down to spring up safely | 20 s recharge, 0.5 s cannot be hit |
 | **Moonbond and the ultimate** | The big moment, when the bond is full | Section 5 |
@@ -93,10 +94,10 @@ Every Guardian and every Raider belongs to one class. **The class of your Battle
 
 | Class | Style | Three hits + fourth | Time between hits | Reach | Pet health | Special |
 |---|---|---|---|---|---|---|
-| **Balanced** | Good for beginners | 5, 5, 6 + 12 = 28. Fourth: rising palm punch | 0.25 s | 8 | 90 | Pet move cooldown 13 s |
-| **Fast** | Quick and aggressive | 4, 4, 5 + 12 = 25. Fourth: spinning kick | 0.20 s | 8 | 70 | Dodge cooldown 2.2 s |
-| **Heavy** | Slow and strong. Holds its ground | 6, 6, 6 + 12 = 30. Fourth: two-handed shove punch | 0.30 s | 8 | 120 | Block breaks on the 7th hit, not the 6th |
-| **Reach** | Keeps distance with long kicks | 5, 5, 5 + 12 = 27. Fourth: wide sweeping kick | 0.27 s | 10 | 80 | The third hit pulls the target in a little |
+| **Balanced** | Good for beginners | 5, 5, 6 + 12 = 28. Fourth: air ball | 0.25 s | 8 | 90 | Pet move cooldown 13 s |
+| **Fast** | Quick and aggressive | 4, 4, 5 + 12 = 25. Fourth: air ball | 0.20 s | 8 | 70 | Dodge cooldown 2.2 s |
+| **Heavy** | Slow and strong. Holds its ground | 6, 6, 6 + 12 = 30. Fourth: air ball | 0.30 s | 8 | 120 | Block breaks on the 7th hit, not the 6th |
+| **Reach** | Keeps distance with long kicks | 5, 5, 5 + 12 = 27. Fourth: air ball | 0.27 s | 10 | 80 | The third hit pulls the target in a little |
 
 - Classes are meant to be equally strong. If one wins clearly more, tune its numbers. Only rarity makes a pet stronger.
 - The class is shown with a word and an icon on the egg board, in the pet list and before every fight.
@@ -147,7 +148,7 @@ Expected about once per player in an even fight. The bar empties after 30 s with
 ### 5.5 Animations
 
 **Each class (player), 4 sets:** stance, three hits, fourth hit, Slam, Dash Strike, block, Perfect Guard, Breakout.
-**Shared by all:** dodge, double jump, flips, slide, getting hit, knocked down, getting up, winning, losing.
+**Shared by all:** dodge, double jump, flips, getting hit, knocked down, getting up, winning, losing.
 **Each fighting pet:** idle, run, light hit, pet move, growing into the spirit, ultimate, getting hit, resting. Plus one matching player animation for the ultimate, because you perform it together. Legendary pets also get their own entrance and fourth hit.
 **Farm pets:** idle, run and a small farming animation only.
 
@@ -229,7 +230,7 @@ How it is built (Stage 17, D-103): a board at the Arena opens "Find a fight" and
 | Block | F | Button | LB |
 | Dodge / Breakout | Q | Button | B |
 | Jump | Space | Standard jump button | A |
-| Slide | Ctrl or C (D-097) | Appears while running | Press right stick |
+| Side jump | A twice / D twice (D-104) | Dash button while steering sideways | B while steering sideways |
 | Pet move | R | Button | Y |
 | Moonbond, then ultimate | G | Appears when full | D-pad up |
 

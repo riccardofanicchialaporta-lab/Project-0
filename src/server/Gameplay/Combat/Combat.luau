@@ -61,6 +61,7 @@ type Attack = {
 	reach: number?, -- dummies; players use their class
 	flare: boolean?, -- Flare: a block does not stop this one
 	bloom: boolean?, -- Full Bloom: the fourth press came at the right moment
+	flown: boolean?, -- the air ball has already flown to a target beyond punch reach
 }
 
 -- How a hit throws the body (HitSpec.launch), and the same worked out for one target.
@@ -343,6 +344,7 @@ local function syncAttributes(f: Fighter, now: number)
 	local player = f.player
 	if player then
 		local root = rootOf(f)
+		setAttribute(inst, "CombatSafe", if root and not f.duel and Zones.IsSafe(root.Position) then true else nil) -- punches hit nobody here
 		local zone = root and Zones.Of(root.Position) or ""
 		setAttribute(inst, "CombatZone", if zone == "yard" or zone == "wilds" then zone else nil)
 		local cls = C.classes[f.class]
@@ -914,6 +916,7 @@ export type HitSpec = {
 	noStagger: boolean?, -- a Perfect Guard does not stagger the attacker (things that run in)
 	big: boolean?, -- finisher feedback on the client
 	launch: Launch?, -- how the body flies, together with knockdown
+	launchBeaten: boolean?, -- ... only when this hit wins the fight (the air ball stuns otherwise)
 	downSeconds: number?, -- longer or shorter on the ground than C.getUpSeconds
 	bloom: boolean?,
 	meteor: boolean?, -- for a target the attacker's own uppercut sent up, and nobody else
@@ -1035,13 +1038,16 @@ function Combat.DealHit(attacker: Fighter?, target: Fighter, spec: HitSpec): str
 			deal(extra.damage, extra.move, false)
 		end
 		local beaten = target.health <= 0
-		if spec.launch and not blocked and (beaten or (not released and helplessRoom(target, now) >= 0.05)) then
+		if spec.launch and not blocked and (beaten or (not spec.launchBeaten and not released and helplessRoom(target, now) >= 0.05)) then
 			flight = planFlight(target, root, away, spec.launch, if spec.bloom then C.bloom.knockback else 1, attacker == nil or not attacker.wallsOff)
 		end
 		for i, fx in ipairs(shown) do
 			fx.combo = target.chainHits
 			if i == 1 then
 				fx.bloom = spec.bloom
+				if spec.launchBeaten and not beaten and not released and not blocked then
+					fx.stun = spec.stun
+				end
 				if flight then
 					fx.launch = { dir = flight.dir, studs = flight.studs, up = flight.up, kind = flight.kind, rise = flight.rise, seconds = flight.air, wallAt = flight.wallAt }
 				end
@@ -1237,7 +1243,8 @@ end
 -- Strike: the combo, the Slam and the Dash Strike
 ------------------------------------------------------------------------------------------
 -- risen = true: only somebody this fighter's own uppercut sent up (Meteor).
-local function findTarget(f: Fighter, root: BasePart, dir: Vector3, reach: number, coneDegrees: number, vertical: number, now: number, risen: boolean?): Fighter?
+-- ballFrom: an air ball (D-104). Beyond this distance it only hits close to its line; map walls stop it.
+local function findTarget(f: Fighter, root: BasePart, dir: Vector3, reach: number, coneDegrees: number, vertical: number, now: number, risen: boolean?, ballFrom: number?): Fighter?
 	local pos = root.Position
 	local cosCone = math.cos(math.rad(coneDegrees))
 	local mySpeed = flat(root.AssemblyLinearVelocity).Magnitude
@@ -1255,7 +1262,18 @@ local function findTarget(f: Fighter, root: BasePart, dir: Vector3, reach: numbe
 			local stretch = math.min(C.hit.lagStudsMax, speed * C.hit.lagSeconds)
 			if distance <= reach + stretch and distance < bestDistance and math.abs(delta.Y) <= vertical then
 				if (distance <= C.hit.closeRange or across.Unit:Dot(dir) >= cosCone) and canHit(f, t, now) then
-					best, bestDistance = t, distance
+					local clear = true
+					if ballFrom then
+						if distance > ballFrom and (across - dir * across:Dot(dir)).Magnitude > C.airBall.radius then
+							clear = false
+						elseif distance > C.hit.closeRange then
+							aimAtMap()
+							clear = workspace:Raycast(pos, delta, mapParams) == nil
+						end
+					end
+					if clear then
+						best, bestDistance = t, distance
+					end
 				end
 			end
 		end
@@ -1295,6 +1313,7 @@ local function startAttack(f: Fighter, aim: Vector3?, now: number, pressedAt: nu
 	local step = f.comboStep + 1
 	local player = f.player
 	local attack: Attack
+	local safe = player ~= nil and not f.duel and Zones.IsSafe(root.Position) -- the hub: only for show, hits nobody
 	local inAir = airborne(f, 1.5)
 	if inAir and findTarget(f, root, dir, cls.reach, C.hit.coneDegrees, C.hit.slamVerticalReach, now, true) then
 		attack = { kind = "meteor", step = 1, damage = C.meteor.damage, dir = dir, windup = C.meteor.windup }
@@ -1325,7 +1344,7 @@ local function startAttack(f: Fighter, aim: Vector3?, now: number, pressedAt: nu
 		-- punching the air is not a way to run faster.
 		Movement.Allow(player, C.lunge.studs + 1)
 	end
-	if now < f.flareUntil then
+	if now < f.flareUntil and not safe then
 		-- Flare: this hit cannot be blocked, so everybody sees it coming a little longer
 		attack.flare = true
 		attack.windup += 0.2
@@ -1357,14 +1376,37 @@ resolveAttack = function(f: Fighter, attack: Attack)
 	local slam = kind == "slam"
 	local meteor = kind == "meteor"
 	local fromAbove = slam or meteor or kind == "downslam"
-	local target = findTarget(f, root, attack.dir, attack.reach or cls.reach, C.hit.coneDegrees, if fromAbove then C.hit.slamVerticalReach else C.hit.verticalReach, now, meteor)
+	local ball = kind == "finisher"
+	local punchReach = attack.reach or cls.reach
+	local target = findTarget(f, root, attack.dir, if ball then punchReach + C.airBall.reach else punchReach, C.hit.coneDegrees, if fromAbove then C.hit.slamVerticalReach else C.hit.verticalReach, now, meteor, if ball then punchReach else nil)
+	local targetRoot = if ball and target and not attack.flown then rootOf(target) else nil
+	if targetRoot then
+		local late = (flat(targetRoot.Position - root.Position).Magnitude - punchReach) / C.airBall.speed
+		if late > 0.01 then
+			-- beyond punch reach: the ball needs a moment to get there, and they may still dodge it
+			attack.flown = true
+			f.pending = attack
+			f.busyUntil = now + late
+			after(late, function()
+				if f.pending == attack then
+					resolveAttack(f, attack)
+				end
+			end)
+			return
+		end
+	end
 	local missRecovery = if slam then C.slam.missRecovery elseif kind == "downslam" then C.downslam.missRecovery elseif attack.kind == "dash" then C.dashStrike.missRecovery else C.missRecovery
 	if not target then
-		-- hit nothing: a short opening
-		f.comboStep = 0
-		f.busyUntil = now + missRecovery
+		-- hit nothing. Hits 1 to 3 carry the combo on (D-104); anything else leaves a short opening
+		local goesOn = kind == "strike"
+		f.comboStep = if goesOn then attack.step else 0
+		f.comboAt = now
+		f.busyUntil = now + (if goesOn then C.whiffRecovery else missRecovery)
 		f.dirty = true
-		sendFx({ kind = "miss", attacker = f.inst, position = root.Position, move = attack.kind })
+		sendFx({ kind = "miss", attacker = f.inst, position = root.Position, move = if goesOn then "strike" .. attack.step else kind })
+		after(f.busyUntil - now + 0.001, function()
+			settle(f, os.clock()) -- a press that came a moment early
+		end)
 		return
 	end
 	local bonus = 1 + rarityBonus(f)
@@ -1380,9 +1422,15 @@ resolveAttack = function(f: Fighter, attack: Attack)
 		spec.stun = C.hitStunSeconds
 		spec.push = if attack.step == 3 and cls.thirdHitPull then -C.hit.pullSpeed else C.hit.pushSpeed
 	elseif attack.kind == "finisher" then
-		spec.knockdown = true
 		spec.launch = { kind = "back", studs = C.fourthKnockback, up = C.fourthUp }
 		spec.big = true
+		if attack.bloom then
+			spec.knockdown = true
+		else -- the air ball: stunned on their feet (D-104). Helpless time counts toward the same limit
+			spec.launchBeaten = true
+			spec.stun = C.airBall.stunSeconds
+			spec.knockback = C.airBall.pushStuds
+		end
 	elseif kind == "uppercut" then
 		spec.knockdown = true
 		spec.downSeconds = C.uppercut.downSeconds
@@ -1456,10 +1504,7 @@ local function tryStrike(f: Fighter, aim: Vector3?, now: number, up: boolean): b
 	if not ready(f, now) or f.blocking or carrying(f) then
 		return false
 	end
-	local root = rootOf(f) :: BasePart
-	if f.player and Zones.IsSafe(root.Position) then
-		return false -- no fighting in the hub
-	end
+	-- (in the hub too: there canHit lets it hit nobody, so it is only for show)
 	if f.pending or now < f.busyUntil then
 		-- pressed a moment early (or the button is held): remember it for when the hit before is done
 		if f.pending or f.busyUntil - now <= C.rate.bufferSeconds then

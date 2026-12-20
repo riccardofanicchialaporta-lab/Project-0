@@ -606,7 +606,7 @@ petButton.MouseButton1Click:Connect(function()
 	togglePanel(petPanel)
 end)
 -- Keyboard shortcuts. None of these keys is used by movement or by combat
--- (F, Q, R, G, Space; slide is C or Ctrl; W twice runs; Shift is shift lock).
+-- (F, Q, R, G, Space; W twice runs, A or D twice jumps aside; Shift is shift lock).
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed then
 		return
@@ -1263,7 +1263,7 @@ FightScreen.Slide(column, UDim2.new(0, -420, 0.48, 0), true)
 FightScreen.Slide(fxLayer, UDim2.new(0, 245, 0.6, 0)) -- server lines stay readable, at the left edge
 FightScreen.Init({ gui = gui, sidePanels = sidePanels })
 
--- Stage 12 movement (double jump, dodge, slide, dash-jump) and Stage 13 combat (controls, HUD,
+-- Stage 12 movement (double jump, dodge, side jump, dash-jump) and Stage 13 combat (controls, HUD,
 -- effects). Both are optional: if one is missing or fails, the rest of the HUD keeps working.
 local CombatClient: any = nil
 task.spawn(function()

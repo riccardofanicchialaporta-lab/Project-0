@@ -776,20 +776,21 @@ Config.Movement = {
 	doubleJump = { height = 8, perAir = 1, minGap = 0.3 }, -- once per time in the air
 	-- Dodge (the player sees "Dash"): a burst in any direction. Sideways and back it is a small flip, hopUp high. In the air it is the air dash / side jump (once per air time).
 	-- cooldown: Combat may set a player's own (attribute "DodgeCooldown"); carrying a crop: at least carryCooldown.
-	dodge = { speed = 80, seconds = 0.2, hopUp = 30, cooldown = 2.5, carryCooldown = 4, perAir = 1, invulnerableSeconds = 0.15 },
-	-- Slide: only while running on the ground; starts fast and eases off.
-	slide = { startSpeed = 72, endSpeed = 40, seconds = 0.7, cooldown = 2, minSpeedRatio = 0.8 },
-	-- Dash-jump: press Jump during a ground dodge or a slide for a long forward leap.
+	dodge = { speed = 80, seconds = 0.2, hopUp = 42, cooldown = 2.5, carryCooldown = 4, perAir = 1, invulnerableSeconds = 0.15 },
+	sideTapSeconds = 0.28, -- two taps on A (or D) this close together: the dodge to that side (D-104)
+	-- Dash-jump: press Jump during a ground dodge for a long forward leap.
 	dashJump = { speed = 72, seconds = 0.35, chainGrace = 0.1 },
 	exitSpeed = 14, -- flat speed kept after a move when no direction is held
-	flipSeconds = 0.4, -- looks only
+	-- Looks only (D-104, client MoveLooks). leanDegrees: at full running speed, the way you go;
+	-- bankPerTurn: seconds of turning speed that become lean, at most bankDegrees.
+	looks = { flipSeconds = 0.5, leanDegrees = 13, bankDegrees = 24, bankPerTurn = 0.075, leanEase = 11, seeStuds = 160 },
 	trailSeconds = 0.35, -- looks only
-	touchButtonSize = 64, -- pixels; the phone Dodge and Slide buttons
+	touchButtonSize = 64, -- pixels; the phone Dash button
 	server = {
 		enforce = true, -- false: only log, never put a player back
 		cooldownSlack = 0.25, -- seconds forgiven for network delay
 		requestsPerSecond = 8, -- move requests above this are dropped
-		groundMemory = 0.35, -- seconds a player still counts as "on the ground" for slide and dash-jump
+		groundMemory = 0.35, -- seconds a player still counts as "on the ground" for a dash-jump
 		groundReach = 1.2, -- studs below the feet that still count as ground
 		speedTolerance = 1.15, -- allowed flat speed = walk speed x this
 		budgetSeconds = 1.0, -- how much allowed distance can be saved up (covers a short network stall)
@@ -889,7 +890,7 @@ Config.Combat = {
 
 	firstHitWindup = 0.2, -- the first hit lands this long after pressing
 	fourthDamage = 12,
-	fourthKnockback = 18, -- studs the fourth hit (the finisher) sends the target back
+	fourthKnockback = 18, -- studs a Full Bloom last hit (or one that wins the fight) sends the target back
 	fourthUp = 45, -- ... and its upward speed (about 5 studs high)
 	petHitDamage = 3, -- the Battle Pet's light hit on each fourth hit
 	spiritStrikeDamage = 4, -- during Moonbond, after each fourth hit
@@ -911,8 +912,14 @@ Config.Combat = {
 	lunge = { studs = 5, stopAt = 4 },
 	dashStrike = { damage = 10, windup = 0.2, recovery = 0.45, missRecovery = 0.5, forwardDot = 0.3 },
 	comboResetSeconds = 0.9, -- a longer pause starts the combo again at the first hit
+	-- airBall: the last hit standing (D-104). Both palms push and a ball of air flies out: it reaches
+	-- `reach` studs further than a punch, and stuns on their feet. radius: how far beside the line it
+	-- still hits beyond punch reach. speed, size, bloomSize (studs), lead (leaves the hands this long
+	-- before the hit lands): also used for the looks.
+	airBall = { reach = 6, radius = 3.5, stunSeconds = 0.8, pushStuds = 5, speed = 70, size = 1.8, bloomSize = 3, lead = 0.08 },
 	finisherRecovery = 0.45, -- the attacker cannot act this long after a fourth hit
-	missRecovery = 0.4, -- the opening after hitting nothing
+	whiffRecovery = 0.12, -- hits 1 to 3 at nobody: this little wait, and the combo goes on
+	missRecovery = 0.4, -- the opening after any other attack that hits nothing
 	hitStunSeconds = 0.35, -- a normal hit stops the target this long (and cancels its attack)
 	getUpSeconds = 1, -- a knocked-down player gets up by themselves
 	hitDowned = false, -- a player lying down cannot be hit
@@ -961,10 +968,10 @@ Config.Combat = {
 
 	classOrder = { "Balanced", "Fast", "Heavy", "Reach" },
 	classes = {
-		Balanced = { id = "Balanced", hits = { 5, 5, 6 }, interval = 0.25, reach = 8, petHealth = 90, petMoveCooldown = 13, fourthName = "rising palm punch" },
-		Fast = { id = "Fast", hits = { 4, 4, 5 }, interval = 0.20, reach = 8, petHealth = 70, dodgeCooldown = 2.2, fourthName = "spinning kick" },
-		Heavy = { id = "Heavy", hits = { 6, 6, 6 }, interval = 0.30, reach = 8, petHealth = 120, blockBreakHits = 7, fourthName = "two-handed shove punch" },
-		Reach = { id = "Reach", hits = { 5, 5, 5 }, interval = 0.27, reach = 10, petHealth = 80, thirdHitPull = true, fourthName = "wide sweeping kick" },
+		Balanced = { id = "Balanced", hits = { 5, 5, 6 }, interval = 0.25, reach = 8, petHealth = 90, petMoveCooldown = 13, fourthName = "ball of air" },
+		Fast = { id = "Fast", hits = { 4, 4, 5 }, interval = 0.20, reach = 8, petHealth = 70, dodgeCooldown = 2.2, fourthName = "ball of air" },
+		Heavy = { id = "Heavy", hits = { 6, 6, 6 }, interval = 0.30, reach = 8, petHealth = 120, blockBreakHits = 7, fourthName = "ball of air" },
+		Reach = { id = "Reach", hits = { 5, 5, 5 }, interval = 0.27, reach = 10, petHealth = 80, thirdHitPull = true, fourthName = "ball of air" },
 	} :: { [string]: CombatClass },
 	-- The two test fighters of Stage 13 (picked at the yard's fighter stand, never saved or owned).
 	-- Fighters the test yard's stand offers one by one; the "Try another pet" stand shows all.
@@ -1068,7 +1075,7 @@ Config.Combat = {
 		bounceStuds = 1.2, -- the small bounce where a launched dummy lands
 		rootLies = true, -- a fallen dummy's Root lies down (so it also works without any animation)
 		list = {
-			{ id = "Stand", name = "Straw Dummy", hint = "Hit me: 4 hits", hints = { "Hit me 4 times: I fly!", "Hit 4 with Jump held: UP!", "I am up? Jump and hit!", "Hit 4 in the air: CRASH!", "Wait for the glint, then hit!" } },
+			{ id = "Stand", name = "Straw Dummy", hint = "Hit me: 4 hits", hints = { "Hit me 4 times: AIR BALL!", "Hit 4 with Jump held: UP!", "I am up? Jump and hit!", "Hit 4 in the air: CRASH!", "Wait for the glint, then hit!" } },
 			{ id = "Block", name = "Blocking Dummy", hint = "I block. Jump and hit!" },
 			{ id = "Swing", name = "Swinging Dummy", hint = "I swing slowly" },
 		} :: { { id: string, name: string, hint: string, hints: { string }? } },

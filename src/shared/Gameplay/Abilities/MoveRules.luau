@@ -1,5 +1,5 @@
 --!strict
--- Stage 12 movement rules: double jump, dodge (ground burst or air dash), slide and dash-jump.
+-- Stage 12 movement rules: double jump, dodge (ground burst or air dash) and dash-jump.
 -- The player's device and the server both run THESE rules. The device starts a move at once
 -- (so it feels instant); the server runs the same check to decide if the move counted.
 -- A fair device is never refused; a changed one is refused and put back (server Movement.luau).
@@ -12,13 +12,13 @@ export type State = {
 	last: { [string]: number }, -- when each move was last used
 	airJumps: number, -- double jumps since the last landing
 	airDodges: number, -- air dashes since the last landing
-	chainUntil: number, -- a dash-jump may start until this time (after a ground dodge or a slide)
+	chainUntil: number, -- a dash-jump may start until this time (after a ground dodge)
 }
 
 export type Context = {
 	grounded: boolean,
-	carrying: boolean, -- carrying a stolen crop: no slide or dash-jump, dodge every 4 s (COMBAT_DESIGN 6.4)
-	downed: boolean?, -- knocked down (Stage 13): no dodge, slide or dash-jump; Q / B is Breakout
+	carrying: boolean, -- carrying a stolen crop: no dash-jump, dodge every 4 s (COMBAT_DESIGN 6.4)
+	downed: boolean?, -- knocked down (Stage 13): no dodge or dash-jump; Q / B is Breakout
 	stunned: boolean?, -- stunned by a hit (Stage 13): the same
 	dodgeCooldown: number?, -- the player's own dodge cooldown (Rules.DodgeCooldown), nil: Config
 	speed: number, -- flat speed right now
@@ -27,7 +27,7 @@ export type Context = {
 	lenient: boolean?, -- server only: it sees positions late, so "in the air" is not insisted on
 }
 
-Rules.Kinds = { "DoubleJump", "Dodge", "Slide", "DashJump" }
+Rules.Kinds = { "DoubleJump", "Dodge", "DashJump" }
 
 function Rules.New(): State
 	return { last = {}, airJumps = 0, airDodges = 0, chainUntil = -math.huge }
@@ -52,8 +52,6 @@ function Rules.Wait(s: State, kind: string, now: number, ctx: Context?): number
 		if ctx and ctx.carrying then
 			seconds = math.max(seconds, M.dodge.carryCooldown) -- COMBAT_DESIGN 6.4: 4 s while carrying
 		end
-	elseif kind == "Slide" then
-		seconds = M.slide.cooldown
 	elseif kind == "DoubleJump" then
 		seconds = M.doubleJump.minGap
 	end
@@ -61,8 +59,8 @@ function Rules.Wait(s: State, kind: string, now: number, ctx: Context?): number
 end
 
 -- May `kind` start now? Returns ok, or false with a reason
--- ("cooldown" | "used" | "ground" | "air" | "slow" | "window" | "carrying" | "downed" |
--- "stunned") and seconds to wait. A carrier may dodge (longer cooldown) but not slide or dash-jump.
+-- ("cooldown" | "used" | "ground" | "air" | "window" | "carrying" | "downed" |
+-- "stunned") and seconds to wait. A carrier may dodge (longer cooldown) but not dash-jump.
 function Rules.Check(s: State, kind: string, now: number, ctx: Context): (boolean, string?, number?)
 	local M = Config.Movement
 	local slack = ctx.slack or 0
@@ -82,14 +80,6 @@ function Rules.Check(s: State, kind: string, now: number, ctx: Context): (boolea
 	elseif kind == "Dodge" then
 		if not ctx.grounded and s.airDodges >= M.dodge.perAir then
 			return false, "used"
-		end
-	elseif kind == "Slide" then
-		if not ctx.grounded then
-			return false, "air"
-		end
-		local need = ctx.walkSpeed * M.slide.minSpeedRatio * (if ctx.lenient then 0.5 else 1)
-		if ctx.speed < need then
-			return false, "slow"
 		end
 	elseif kind == "DashJump" then
 		if not ctx.grounded then
@@ -120,10 +110,8 @@ function Rules.Commit(s: State, kind: string, now: number, ctx: Context)
 		else
 			s.airDodges += 1
 		end
-	elseif kind == "Slide" then
-		s.chainUntil = now + M.slide.seconds + M.dashJump.chainGrace
 	elseif kind == "DashJump" then
-		s.chainUntil = -math.huge -- one dash-jump per dodge or slide
+		s.chainUntil = -math.huge -- one dash-jump per dodge
 	end
 end
 
@@ -144,8 +132,6 @@ function Rules.Reach(kind: string): (number, number)
 	local M = Config.Movement
 	if kind == "Dodge" then
 		return M.dodge.speed * M.dodge.seconds, M.dodge.seconds
-	elseif kind == "Slide" then
-		return (M.slide.startSpeed + M.slide.endSpeed) / 2 * M.slide.seconds, M.slide.seconds
 	elseif kind == "DashJump" then
 		return M.dashJump.speed * M.dashJump.seconds, M.dashJump.seconds
 	end

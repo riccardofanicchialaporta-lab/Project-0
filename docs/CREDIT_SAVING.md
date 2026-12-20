@@ -9,7 +9,7 @@ Both collaborators are on limited Claude plans. Follow this on every task, witho
 
 ## While working
 - **Batch the work.** Do a whole agreed piece in one go; don't stop for confirmations already given.
-- **Studio: send only changes.** Skill `.claude/skills/studio-sync`: `python3 tools/studio_patch.py --max 30000` makes a patch with only the changed lines; run each part in the Edit datamodel; check with `tools/tests/checksums.luau` against `python3 tools/sync_gameplay_to_studio.py --checksums`. Tiny fixes: `multi_edit`.
+- **Studio: send only changes.** Skill `.claude/skills/studio-sync`: `python3 tools/studio_patch.py --lines` makes a patch with only the changed lines; run each part in the Edit datamodel; check with `tools/tests/checksums.luau` against `python3 tools/sync_gameplay_to_studio.py --checksums`. Tiny fixes: `multi_edit`.
 - **Reuse saved tests** in `tools/tests/` (`stage9a_server.luau`, `stage9b_server.luau`, …). Add one per new stage instead of rewriting tests each time.
 - **No subagents** unless they clearly save work; Haiku for simple lookups.
 - **Short replies** in plain words. No long recaps.

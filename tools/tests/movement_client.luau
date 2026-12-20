@@ -5,7 +5,7 @@
 -- Carry test: first run on the SERVER
 --     local p = game.Players:GetPlayers()[1]  p:SetAttribute("CarryingFrom", 1)
 --     p.Character.Humanoid.WalkSpeed = 30
--- then run this file: it checks that slide and dash-jump are refused, that the dodge has the
+-- then run this file: it checks that the dash-jump is refused, that the dodge has the
 -- carry cooldown, and that forcing a dash or a blink puts the player back. Afterwards clear
 -- both on the server (nil, 50).
 -- The checks from 14 on need a helper on the SERVER first (it lives only in the playtest);
@@ -29,6 +29,7 @@
 -- longer makes the character jump (check jump, double jump, dash-jump and respawn with real keys),
 -- and Combat now sets WalkSpeed, Stunned and DodgeCooldown itself, so the helper's values for them
 -- are overwritten (checks 15 to 18). Start where the walk speed is the same all around (not a hub edge).
+-- 2026-12-20 (D-104): the slide checks were taken out with the slide; this version has NOT been run yet.
 -- Numbers expected come from Config.Movement, so the test follows tuning changes.
 local Players = game:GetService("Players")
 local Run = game:GetService("RunService")
@@ -187,9 +188,6 @@ local walk = hum.WalkSpeed
 local function tapDodge()
 	tap("Dodge")
 end
-local function tapSlide()
-	tap("Slide")
-end
 -- Turn the character toward the side with the most room (a standing dodge goes where it faces).
 local function face()
 	local free = run(true)
@@ -230,7 +228,6 @@ if player:GetAttribute("CarryingFrom") ~= nil then
 	task.wait(1)
 	local carryCooldown = math.max(Rules.DodgeCooldown(player) or M.dodge.cooldown, M.dodge.carryCooldown)
 	local burst = M.dodge.speed * M.dodge.seconds
-	check("carry: server refuses slide", reasonOf(askServer("Slide")) == "carrying", "server said " .. reasonOf(refused[#refused]))
 	check("carry: server refuses dash-jump", reasonOf(askServer("DashJump")) == "carrying", "server said " .. reasonOf(refused[#refused]))
 	face()
 	local before = shown("Dodge")
@@ -278,11 +275,11 @@ do
 	Rules.Landed(s)
 	local okLanded = Rules.Check(s, "Dodge", 100, air)
 	check("rules: one air dash per air time", not okAgain and why == "used" and okLanded == true, "second air dash: " .. tostring(why) .. "; after landing: " .. tostring(okLanded))
-	local c1, c2, c3 = Rules.Check(s, "Dodge", 200, carrying), Rules.Check(s, "Slide", 200, carrying), Rules.Check(s, "DoubleJump", 200, { grounded = false, carrying = true, speed = 0, walkSpeed = walk })
+	local c1, c3 = Rules.Check(s, "Dodge", 200, carrying), Rules.Check(s, "DoubleJump", 200, { grounded = false, carrying = true, speed = 0, walkSpeed = walk })
 	local c4, why4 = Rules.Check(s, "DashJump", 200, carrying)
-	check("rules: carrying blocks slide and dash-jump, not dodge or double jump", c1 == true and not c2 and c3 == true and not c4 and why4 == "carrying", string.format("dodge %s, slide %s, double jump %s, dash-jump %s", tostring(c1), tostring(c2), tostring(c3), tostring(c4)))
+	check("rules: carrying blocks the dash-jump, not dodge or double jump", c1 == true and c3 == true and not c4 and why4 == "carrying", string.format("dodge %s, slide %s, double jump %s, dash-jump %s", tostring(c1), tostring(c2), tostring(c3), tostring(c4)))
 	local _, whyStun = Rules.Check(s, "Dodge", 200, { grounded = true, carrying = false, stunned = true, speed = walk, walkSpeed = walk })
-	local _, whyDown = Rules.Check(s, "Slide", 200, { grounded = true, carrying = false, downed = true, speed = walk, walkSpeed = walk })
+	local _, whyDown = Rules.Check(s, "Dodge", 200, { grounded = true, carrying = false, downed = true, speed = walk, walkSpeed = walk })
 	check("rules: no moves while stunned or knocked down", whyStun == "stunned" and whyDown == "downed", tostring(whyStun) .. ", " .. tostring(whyDown))
 	local r = Rules.New()
 	local fast = { grounded = true, carrying = false, speed = walk, walkSpeed = walk, dodgeCooldown = 2.2 }
@@ -292,7 +289,7 @@ do
 	local early, late = Rules.Check(r, "Dodge", M.dodge.carryCooldown - 0.2, carrier), Rules.Check(r, "Dodge", M.dodge.carryCooldown + 0.1, carrier)
 	check("rules: own dodge cooldown, and the carry cooldown on top", own == true and not normal and not early and late == true, string.format("2.3 s after a dodge: own 2.2 s cooldown %s, normal %s; carrier at %.1f s %s, at %.1f s %s", tostring(own), tostring(normal), M.dodge.carryCooldown - 0.2, tostring(early), M.dodge.carryCooldown + 0.1, tostring(late)))
 	local _, whyJump = Rules.Check(s, "DashJump", 300, ground)
-	check("rules: no dash-jump without a dodge or slide", whyJump == "window", tostring(whyJump))
+	check("rules: no dash-jump without a dodge", whyJump == "window", tostring(whyJump))
 end
 
 task.wait(0.5)
@@ -335,23 +332,9 @@ local _, _, again = sample(0.3, { { 0, tapDodge } }) -- again at once: on cooldo
 local cooling = askServer("Dodge")
 check("dodge cooldown", again < 2 and shown("Dodge") == dodgesBefore + 1 and reasonOf(cooling) == "cooldown", string.format("second press moved %.1f studs; server said %s, %.1f s left (cooldown %.1f s)", again, reasonOf(cooling), cooling and cooling.wait or -1, M.dodge.cooldown))
 
--- 5. slide: only while running
-local slidesBefore = shown("Slide")
-tap("Slide")
-sample(0.3)
-check("slide needs a run-up", shown("Slide") == slidesBefore, "standing still: slides approved " .. (shown("Slide") - slidesBefore))
-run(true)
-sample(0.8)
-local slidePeak, _, slideDist = sample(M.slide.seconds, { { 0, tapSlide } })
-local afterSlide = sample(0.5)
-local slideReach = (M.slide.startSpeed + M.slide.endSpeed) / 2 * M.slide.seconds
-check("slide", shown("Slide") == slidesBefore + 1 and math.abs(slidePeak - M.slide.startSpeed) <= 4 and math.abs(slideDist - slideReach) <= 6, string.format("%.1f studs in %.1f s (expected %.0f), top speed %.1f", slideDist, M.slide.seconds, slideReach, slidePeak))
-check("slide ends at normal speed", afterSlide <= walk + 1.5, string.format("top speed in the half second after: %.1f", afterSlide))
-tap("Slide")
-sample(0.2)
-local slideCooling = askServer("Slide")
-check("slide cooldown", shown("Slide") == slidesBefore + 1 and reasonOf(slideCooling) == "cooldown", string.format("server said %s, %.1f s left (cooldown %.1f s)", reasonOf(slideCooling), slideCooling and slideCooling.wait or -1, M.slide.cooldown))
-run(false)
+-- 5. sliding is gone (D-104): a device that still asks for it gets nothing
+askServer("Slide")
+check("no slide any more", shown("Slide") == 0 and not table.find(Rules.Kinds, "Slide"), "slides approved " .. shown("Slide"))
 
 -- 6. dodge again after its cooldown
 sample(0.6)
@@ -362,12 +345,14 @@ local _, _, dodge2 = sample(M.dodge.seconds, { { 0, tapDodge } })
 check("dodge ready again after the cooldown", math.abs(dodge2 - reach) <= 4 and shown("Dodge") == dodgesBefore + 2, string.format("%.1f studs", dodge2))
 sample(0.6)
 
--- 7. dash-jump: Jump during a slide
-task.wait(M.slide.cooldown)
+-- 7. dash-jump: Jump during a ground dodge
+task.wait(M.dodge.cooldown)
 run(true)
 sample(0.8)
-task.spawn(tapSlide)
-task.wait(0.25)
+dodgeAt = os.clock()
+dodgesBefore += 1 -- this one is extra for the checks below
+task.spawn(tapDodge)
+task.wait(0.1)
 local leapPeak, leapTop, leapDist = sample(0.54, { { 0, jump } }) -- 0.54 s: one normal jump's time in the air
 sample(1)
 run(false)
@@ -384,18 +369,6 @@ task.wait(0.3)
 local _, airTop, airDist, airLow = sample(M.dodge.seconds, { { 0, tapDodge } })
 check("air dash", shown("Dodge") == dodgesBefore + 3 and math.abs(airDist - reach) <= 4 and airTop - airLow < 1.5, string.format("%.1f studs sideways, height changed %.1f", airDist, airTop - airLow))
 sample(1.5)
-
--- 9. carrying (this device's own check; the server's check is the carry test above)
-task.wait(M.slide.cooldown)
-run(true)
-sample(0.8)
-player:SetAttribute("CarryingFrom", 1)
-local carrySlides = shown("Slide")
-local carryPeak = sample(0.4, { { 0, tapSlide } })
-player:SetAttribute("CarryingFrom", nil)
-run(false)
-sample(0.6)
-check("carrying: Slide key does nothing", shown("Slide") == carrySlides and carryPeak <= walk + 1.5, string.format("top speed %.1f while running with a crop", carryPeak))
 
 -- 10. still 50, Sprint and Crouch still off, nobody was put back
 run(true)
@@ -530,15 +503,15 @@ do
 	check("knockback after a knockdown is not put back", backs1 >= 1 and backs2 == 0 and moved > 10, string.format("walk speed 0: a 20-stud push nobody allowed was put back %d time(s); a push after Movement.Allow(14) moved %.1f studs and was put back %d time(s) (server had %.1f + %.1f studs for it)", backs1, moved, backs2, granted and granted.budget or -1, granted and granted.allow or -1))
 end
 
--- 17. stunned: no dodge, slide or dash-jump
+-- 17. stunned: no dodge or dash-jump
 task.wait(M.dodge.cooldown)
 do
 	helper:InvokeServer("attr", "Stunned", true)
 	task.wait(0.3)
-	local a1, a2, a3 = reasonOf(askServer("Dodge")), reasonOf(askServer("Slide")), reasonOf(askServer("DashJump"))
+	local a1, a3 = reasonOf(askServer("Dodge")), reasonOf(askServer("DashJump"))
 	local _, _, moved = sample(0.4, { { 0, tapDodge } })
 	helper:InvokeServer("attr", "Stunned", nil)
-	check("stunned: no dodge, slide or dash-jump", a1 == "stunned" and a2 == "stunned" and a3 == "stunned" and moved < 2, string.format("server said %s, %s, %s; the Dodge key moved %.1f studs", a1, a2, a3, moved))
+	check("stunned: no dodge or dash-jump", a1 == "stunned" and a3 == "stunned" and moved < 2, string.format("server said %s, %s; the Dodge key moved %.1f studs", a1, a3, moved))
 end
 
 -- 18. the player's own dodge cooldown (attribute "DodgeCooldown", set by Combat)

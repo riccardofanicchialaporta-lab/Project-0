@@ -10,12 +10,12 @@
 --
 -- Layout follows UserInputService.PreferredInput (given by the caller), never TouchEnabled:
 --   Keyboard / controller: bars and a row of move slots at the bottom centre (D-098):
---   Hit, Dodge, Slide, Block, Pet, Moon. A used move's slot darkens from the top and counts
+--   Hit, Dodge, Block, Pet, Moon. A used move's slot darkens from the top and counts
 --   down; the dark part shrinks as the move gets ready, and the slot pops when it is.
 --   Phone: small bars at the bottom centre and round buttons on the right, placed around
---   Roblox's jump button (J) and the movement buttons (Dodge left of J, Slide above Dodge):
+--   Roblox's jump button (J) and the movement button (Dodge left of J):
 --       Block  64 px  right above J
---       HIT    96 px  above Block
+--       HIT    96 px  above Block (shown everywhere: you can always punch, D-104)
 --       PET    64 px  left of HIT
 --       MOON   64 px  above PET (only when the Bond bar is full)
 -- Lessons (TUTORIAL.md, D-088): at most 7 words, the key or button shown with them, each
@@ -48,7 +48,7 @@ export type Target = {
 export type Combo = { hits: number, damage: number, at: number? }
 export type View = {
 	show: boolean, -- bars and fight buttons (a fight, or the yard)
-	strike: boolean, -- the phone HIT button (also for a thief nearby)
+	strike: boolean, -- the phone HIT button (everywhere)
 	thiefNear: boolean,
 	carrying: boolean,
 	health: number,
@@ -59,7 +59,6 @@ export type View = {
 	moonLeft: number, -- seconds of spirit left
 	ultimateReady: boolean,
 	dodgeWait: number, -- seconds until the dodge is ready
-	slideWait: number?, -- seconds until the slide is ready
 	petWait: number,
 	hasPet: boolean,
 	blocking: boolean,
@@ -89,7 +88,7 @@ local SMALL = 64 -- phone button size (same as the movement buttons)
 local BIG = 96 -- the phone HIT button
 local SLOT = 60 -- keyboard/controller move slot, pixels
 local SLOT_GAP = 6
-local ROW_WIDTH = 6 * SLOT + 5 * SLOT_GAP
+local ROW_WIDTH = 5 * SLOT + 4 * SLOT_GAP
 local LESSON_SECONDS = 4
 local LOW_HEALTH = 0.3 -- the bar pulses red from here down
 local COMBO_SECONDS = 2.5 -- a combo number nobody adds to is gone after this
@@ -101,7 +100,7 @@ local LESSONS: { [string]: { text: string, action: string } } = {
 	breakout = { text = "Roll up fast!", action = "Breakout" },
 	moonbond = { text = "Your pet is ready. GO BIG!", action = "Moonbond" },
 	-- D-100: the three endings and the Full Bloom
-	endStand = { text = "Last hit standing: they fly away!", action = "Strike" },
+	endStand = { text = "Last hit standing: air ball, they freeze!", action = "Strike" },
 	endJump = { text = "Hold Jump, last hit: up they go!", action = "Jump" },
 	endAir = { text = "Last hit in the air: SMASH!", action = "Jump" },
 	bloom = { text = "Wait for the glint, then hit!", action = "Strike" },
@@ -110,8 +109,8 @@ local LESSONS: { [string]: { text: string, action: string } } = {
 local YARD_LESSONS = { "endStand", "endJump", "endAir", "bloom" }
 -- What to press, shown as a small key picture next to the words (phones also light up the button).
 local KEYS: { [string]: { [string]: string } } = {
-	KeyboardAndMouse = { Strike = "Click", Block = "F", Jump = "Space", Breakout = "Q", Moonbond = "G", PetMove = "R", Dodge = "Q", Slide = "C" },
-	Gamepad = { Strike = "RT", Block = "LB", Jump = "A", Breakout = "B", Moonbond = "Pad up", PetMove = "Y", Dodge = "B", Slide = "R3" },
+	KeyboardAndMouse = { Strike = "Click", Block = "F", Jump = "Space", Breakout = "Q", Moonbond = "G", PetMove = "R", Dodge = "Q" },
+	Gamepad = { Strike = "RT", Block = "LB", Jump = "A", Breakout = "B", Moonbond = "Pad up", PetMove = "Y", Dodge = "B" },
 	Touch = { Strike = "HIT", Block = "BLOCK", Jump = "JUMP", Moonbond = "MOON", PetMove = "PET" },
 }
 
@@ -382,12 +381,6 @@ local function drawIcon(box: Frame, kind: string): Frame?
 			shape(box, 10 + i * 11, 11, 14, 5, MOON, 2, 45)
 			shape(box, 10 + i * 11, 20, 14, 5, MOON, 2, -45)
 		end
-	elseif kind == "Slide" then -- a low body with speed lines
-		shape(box, 25, 12, 9, 9, MOON, 5)
-		shape(box, 16, 20, 22, 7, MOON, 4, -14)
-		shape(box, 7, 12, 9, 3, RIM, 2)
-		shape(box, 5, 27, 9, 3, RIM, 2)
-		shape(box, 18, 28, 12, 3, RIM, 2)
 	elseif kind == "Block" then -- a shield
 		shape(box, 16, 10, 24, 14, MOON, 3)
 		shape(box, 16, 17, 17, 17, MOON, 3, 45)
@@ -483,10 +476,9 @@ local function buildOwnBars(screen: ScreenGui)
 	}, chipRow)
 	chips.Strike = makeChip("Strike", "Hit", 1)
 	chips.Dodge = makeChip("Dodge", "Dash", 2)
-	chips.Slide = makeChip("Slide", "Slide", 3)
-	chips.Block = makeChip("Block", "Block", 4)
-	chips.PetMove = makeChip("PetMove", "Pet", 5)
-	chips.Moonbond = makeChip("Moonbond", "Moon", 6)
+	chips.Block = makeChip("Block", "Block", 3)
+	chips.PetMove = makeChip("PetMove", "Pet", 4)
+	chips.Moonbond = makeChip("Moonbond", "Moon", 5)
 	strikeSweep = makeSweep(chips.Strike.frame, UDim.new(0, 12))
 
 	shakeButton = make("TextButton", {
@@ -1306,7 +1298,6 @@ function Hud.Render(v: View)
 		buttons.block.BackgroundTransparency = if v.blocking then 0 else 0.2
 	else
 		setChip(chips.Dodge, v.dodgeWait)
-		setChip(chips.Slide, v.slideWait or 0)
 		chips.PetMove.holder.Visible = v.hasPet
 		setChip(chips.PetMove, v.petWait)
 		setChipColor(chips.Block, if v.blocking then BLOCKING else SLOT_COLOR)

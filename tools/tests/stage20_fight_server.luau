@@ -1,5 +1,5 @@
 -- datamodel: Server (during a playtest, one player). The fight feel rules (D-100): the three
--- endings, Meteor, Full Bloom timing, wall hits, straw bodies, limits. Takes about 1.5 minutes.
+-- endings, the air ball (D-104), Meteor, Full Bloom timing, wall hits, straw bodies, limits. Takes about 1.5 minutes.
 -- Needs ServerStorage.UseTestStore = true. Not covered: player against player, looks, lunge feel.
 local hook = game:GetService("ServerStorage").GameplayTestHook
 if game:GetService("ServerStorage"):GetAttribute("UseTestStore") ~= true then return "STOPPED: real save" end
@@ -56,11 +56,11 @@ local function ending(action, dir, up, gap, walls)
 	task.wait(if up then 0.05 else 0.5)
 	set("comboStep", 3)
 	if gap then set("bloomGap", gap) end
-	local r = { drops = {}, top = 0, far = 0, poses = {}, down = nil, up = nil }
+	local r = { drops = {}, top = 0, far = 0, poses = {}, down = nil, up = nil, stun = nil, free = nil }
 	local last = hp()
 	local t0 = os.clock()
 	r.started = act(action)
-	while os.clock() - t0 < 2.8 and not r.up do -- done as soon as the dummy is on its feet
+	while os.clock() - t0 < 2.8 and not r.up and not (r.free and not r.down) do -- done as soon as the dummy is free again
 		local h = hp()
 		if h < last then table.insert(r.drops, last - h) r.hitAt = r.hitAt or os.clock() - t0 end
 		last = h
@@ -71,10 +71,14 @@ local function ending(action, dir, up, gap, walls)
 		local isDown = d:GetAttribute("Downed") == true
 		if isDown and not r.down then r.down = os.clock() end
 		if r.down and not isDown then r.up = os.clock() end
+		local isStunned = d:GetAttribute("Stunned") == true
+		if isStunned and not r.stun then r.stun = os.clock() end
+		if r.stun and not isStunned and not r.free then r.free = os.clock() end
 		task.wait()
 	end
 	r.list = table.concat(r.drops, ",")
 	r.seconds = r.down and r.up and r.up - r.down
+	r.stunned = r.stun and r.free and r.free - r.stun
 	r.last = state().lastEnding
 	return r
 end
@@ -100,11 +104,36 @@ table.insert(out, "NOTE free room behind the dummy: " .. f2(best))
 
 -- the three endings
 local r = ending("strike", open)
-check("launch: 12 damage", r.list == tostring(C.fourthDamage), r.list)
-check("launch: flies back and leaves the ground", r.far > 5 and r.top > 3, "far " .. f2(r.far) .. " top " .. f2(r.top))
-check("launch: goes through the air and down poses", r.poses.air == true and r.poses.down == true)
-check("launch: down about 1 s", r.seconds and math.abs(r.seconds - C.getUpSeconds) < 0.15, f2(r.seconds))
-check("launch: named finisher", r.last == "finisher", r.last)
+check("air ball: 12 damage", r.list == tostring(C.fourthDamage), r.list)
+check("air ball: stuns about 0.8 s", r.stunned and math.abs(r.stunned - C.airBall.stunSeconds) < 0.15, f2(r.stunned))
+check("air ball: on its feet, never down or in the air", r.down == nil and not r.poses.air and not r.poses.down)
+check("air ball: a small push only", r.far > 2 and r.far < C.airBall.pushStuds + 1.5 and r.top < 1.5, "far " .. f2(r.far) .. " top " .. f2(r.top))
+check("air ball: named finisher", r.last == "finisher", r.last)
+-- how far it reaches: `dist` studs away, `off` degrees beside the line
+local function ballFrom(dist, off)
+	settle()
+	set("wallHits", false)
+	local target = Vector3.new(home.X, info.door.Y, home.Z)
+	local pos = target + open * dist
+	local straight = -open
+	aim = CFrame.Angles(0, math.rad(off or 0), 0):VectorToWorldSpace(straight)
+	p.Character:PivotTo(CFrame.lookAt(pos, pos + aim))
+	task.wait(0.5)
+	set("comboStep", 3)
+	local h = hp()
+	act("strike")
+	waitFor(0.8, function() return hp() < h end)
+	return h - hp()
+end
+local punch = C.classes.Balanced.reach
+if best > punch + C.airBall.reach + 4 then
+	set("comboStep", 0)
+	check("air ball: hits beyond punch reach", ballFrom(punch + C.airBall.reach - 1.5) == C.fourthDamage)
+	check("air ball: not beyond its own reach", ballFrom(punch + C.airBall.reach + 2) == 0)
+	check("air ball: not beside its line", ballFrom(punch + C.airBall.reach - 2, 25) == 0)
+else
+	check("enough room in the yard to test the air ball's reach", false, f2(best))
+end
 
 r = ending("strikeUp", open)
 check("uppercut: 10 damage", r.list == tostring(C.uppercut.damage), r.list)
@@ -119,6 +148,9 @@ check("down slam: named", r.last == "downslam", r.last)
 -- Full Bloom
 r = ending("strike", open, nil, 0.5)
 check("bloom: 15 damage", r.list == tostring(C.fourthDamage + C.bloom.damage), r.list)
+check("bloom: still flies back and leaves the ground", r.far > 5 and r.top > 3, "far " .. f2(r.far) .. " top " .. f2(r.top))
+check("bloom: goes through the air and down poses", r.poses.air == true and r.poses.down == true)
+check("bloom: down about 1 s", r.seconds and math.abs(r.seconds - C.getUpSeconds) < 0.15, f2(r.seconds))
 check("bloom: named", r.last == "finisher+bloom", r.last)
 check("bloom: quicker wind-up", r.hitAt and r.hitAt < C.bloom.windup + 0.1, f2(r.hitAt))
 for _, gap in ipairs({ 0.3, 0.8 }) do
@@ -151,7 +183,8 @@ for _, every in ipairs({ 0.05, 0.12, 0.2 }) do
 	place(open)
 	task.wait(0.5)
 	local t = os.clock()
-	while os.clock() - t < 2 and not d:GetAttribute("Downed") do act("strike") task.wait(every) end
+	local whole = hp()
+	while os.clock() - t < 2 and whole - hp() < 5 + 5 + 6 + C.fourthDamage do act("strike") task.wait(every) end
 	check("mashing every " .. every .. " s never blooms", state().lastEnding == "finisher", state().lastEnding)
 end
 
@@ -189,13 +222,43 @@ do
 		if room < near and room > 3 then near, dir = room, v end
 	end
 	if dir then
-		r = ending("strike", dir, nil, nil, true)
-		check("wall hit: 12, then 4 more", r.list == "12,4", r.list .. " (wall at " .. f2(near) .. ")")
+		r = ending("strike", dir, nil, 0.5, true) -- a Full Bloom: only that launches now
+		check("wall hit: 15, then 4 more", r.list == "15,4", r.list .. " (wall at " .. f2(near) .. ")")
 		check("wall hit: 0.4 s longer on the ground", r.seconds and r.seconds > C.getUpSeconds + 0.2 and r.seconds < C.fairness.maxHelplessSeconds + 0.1, f2(r.seconds))
 		check("wall hit: stops before the wall", r.far < near, f2(r.far))
 	else
 		check("a wall near the Straw Dummy", false)
 	end
+end
+
+-- no endless stun: strikes without a pause, always close, and how long the dummy is helpless in a row
+do
+	settle()
+	set("wallHits", false)
+	set("comboStep", 0)
+	local runStart, freeAt, longest = nil, -math.huge, 0
+	local t, nextPress = os.clock(), 0
+	while os.clock() - t < 7 and hp() > 12 do
+		local now = os.clock()
+		local it = d.Root.Position
+		local me = p.Character:GetPivot().Position
+		local to = (it - me) * Vector3.new(1, 0, 1)
+		if to.Magnitude > 6.5 or to.Magnitude < 1 then
+			local pos = Vector3.new(it.X, info.door.Y, it.Z) - open * 4.5
+			p.Character:PivotTo(CFrame.lookAt(pos, pos + open))
+			aim = open
+		else
+			aim = to.Unit
+		end
+		if now >= nextPress then act("strike") nextPress = now + 0.1 end
+		if d:GetAttribute("Stunned") or d:GetAttribute("Downed") then
+			if not runStart or now - freeAt > C.fairness.helplessGapSeconds then runStart = now end
+			freeAt = now
+			longest = math.max(longest, now - runStart)
+		end
+		task.wait()
+	end
+	check("strikes without a pause never hold it longer than 2 s in a row", longest > 0.8 and longest <= C.fairness.maxHelplessSeconds + 0.15, f2(longest))
 end
 
 -- bad input

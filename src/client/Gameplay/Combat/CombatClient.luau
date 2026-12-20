@@ -13,7 +13,8 @@
 -- nothing, and the rest of the game keeps working (Panels keeps its own "hit the thief").
 --
 -- Where controls are live (checked about 10 times a second while fighting, else 2 to 3):
---   Strike:                 in a fight, in the test yard, in the Wilds, or with a thief nearby
+--   Strike:                 everywhere (D-104), not while carrying a crop outside a fight. In the hub
+--                           it hits nobody (attribute "CombatSafe")
 --   Block, Pet move, Moon:  in a fight, in the test yard or in the Wilds
 --   Breakout:               only while knocked down
 --   The bars show in a fight and in the yard only.
@@ -49,6 +50,7 @@ local started = false
 local ready = false
 local active = false -- something combat-related is on screen: check often
 local wasHud = false
+local stepping = false -- a punch at nobody takes a small step: only where fighting goes on
 local recentUntil = 0 -- os.clock: an effect that involved me keeps the controls live this long
 local dodgeReadyAt = 0 -- server time
 local thiefNear: (() -> boolean)? = nil
@@ -92,7 +94,6 @@ local view: any = {
 	moonLeft = 0,
 	ultimateReady = false,
 	dodgeWait = 0,
-	slideWait = 0,
 	petWait = 0,
 	hasPet = false,
 	blocking = false,
@@ -103,7 +104,7 @@ local view: any = {
 	bloomOpen = false,
 }
 
--- The movement system's own cooldowns (dodge, slide) for the fight bar; 0 if it is missing.
+-- The movement system's own cooldown (dodge) for the fight bar; 0 if it is missing.
 local movement: any = nil
 local function moveWait(kind: string): number
 	if not movement then
@@ -313,6 +314,9 @@ end
 -- Who could be hit right now, standing (aim help and lunge only).
 local function targets(): { BasePart }
 	local out: { BasePart } = {}
+	if player:GetAttribute("CombatSafe") == true then
+		return out -- nobody can be hit in the hub: no turning and no lunge toward them
+	end
 	for _, t in ipairs(around(16)) do
 		if t.who:GetAttribute("Downed") ~= true then
 			table.insert(out, t.root)
@@ -342,6 +346,9 @@ end
 
 local function predictable(): { Fx.Target }
 	local out: { Fx.Target } = {}
+	if player:GetAttribute("CombatSafe") == true then
+		return out
+	end
 	for _, t in ipairs(around(22)) do
 		if mayHit(t) then
 			table.insert(out, t)
@@ -587,7 +594,8 @@ local function refresh()
 	local raided = player:GetAttribute("FarmRaided") == true
 	local hudOn = fighting or yard or guardianNear
 	local fightControls = fighting or yard or wilds or guardianNear or raided
-	local strikeOn = fightControls or near
+	local strikeOn = fightControls or near or not carrying -- punch anywhere (D-104)
+	stepping = fightControls or near
 
 	Input.SetMode(strikeOn and not downed, fightControls and not downed, downed)
 
@@ -604,7 +612,6 @@ local function refresh()
 	view.moonReady = not moonActive and state.bond >= 0.999
 	view.ultimateReady = state.ultimateReady
 	view.dodgeWait = math.max(0, dodgeReadyAt - now, moveWait("Dodge"))
-	view.slideWait = moveWait("Slide")
 	view.petWait = math.max(0, state.petMoveReadyAt - now)
 	view.hasPet = hasPet()
 	view.blocking = state.blocking or player:GetAttribute("Blocking") == true or Input.IsBlocking()
@@ -634,7 +641,7 @@ local function refresh()
 		Hud.Lesson("breakout", true)
 	end
 	wasHud = hudOn
-	active = strikeOn or downed
+	active = fightControls or near or downed
 end
 
 local function refreshSafely()
@@ -859,6 +866,10 @@ local function begin(ctx: any, combat: RemoteEvent, fxRemote: Instance?, stateRe
 			local class = C.classes and C.classes[state.class]
 			return num(class and class.reach, 8)
 		end,
+		mayStep = function(): boolean
+			return stepping and player:GetAttribute("CombatSafe") ~= true
+		end,
+		whiff = num(C.whiffRecovery, 0.12),
 		risen = risenTarget,
 		comboReset = num(C.comboResetSeconds, 0.9),
 		aimDegrees = if type(C.hit) == "table" then num(C.hit.aimHelpDegrees, 35) else 35,

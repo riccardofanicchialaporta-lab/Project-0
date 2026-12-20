@@ -44,7 +44,6 @@ local PLAY: { [string]: Info } = {
 	GetUp = { seconds = 0.6, priority = P.Action4 },
 	Victory = { seconds = 1.6, priority = P.Action },
 	Dodge = { seconds = 0.3, priority = P.Action },
-	Slide = { seconds = 0.7, priority = P.Action },
 	-- above the normal standing animation, below everything else (it ends when you start to move)
 	FightIdle = { seconds = 1.0, priority = P.Movement, loop = true },
 }
@@ -388,12 +387,12 @@ function Anims.Up()
 	Anims.Play("GetUp", 0.1)
 end
 
--- A movement move started: "Dodge" (on the ground) | "Slide". Flips keep their spin.
+-- A movement move started: "Dodge" (on the ground). Flips keep their spin.
 function Anims.Move(kind: string, air: boolean)
 	if downed or air then
 		return
 	end
-	if kind == "Dodge" or kind == "Slide" then
+	if kind == "Dodge" then
 		Anims.Play(kind, 0.05)
 	end
 end

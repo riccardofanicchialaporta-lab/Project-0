@@ -666,3 +666,15 @@ Task: Stage 17, Casual 1v1 Arena (user: "in the mean time work on the next stage
 - **Not tested:** two courts at once (4 players), real people online, phone, controller, weak devices. Not rerun: stage13, stage20, stage9d_steal, travel_speed, Stage 14 and 16 tests, although Combat.luau changed a little.
 - **Best-possible check:** 1 ✓ (no own sounds) 2 ✓ 3 ✓ 4 ✓ 5 ✓ 6 (3 test players; not two courts at once) 7 (phone and controller not tested) 8 ✓ 9 (no independent review). Open gaps: no straw opponent on an empty server, no win milestones.
 - **Studio:** digest equal (68 scripts), saved as version 119, not published, real saving back on. ForgeGUI credits: 0.
+
+## 2026-12-20T18:12:40+0100 [Europe/Rome] — START — S23-videofeel-opus
+
+Task: movement and fighting as shown in the user's videos. Branch main, this working tree. (Entry written at the end; the row in ACTIVE_WORK too.)
+
+### 2026-12-20T18:46:48+0100 [Europe/Rome] — COMPLETE — Movement and punches from videos (session S23-videofeel-opus)
+- **Built (D-104):** client `BodyPose.luau` (poses in code, no animation ids), `MoveLooks.luau` (lean, rings, streaks, jump poses, flips for every player), `Combat/FxAirBall.luau`; A/D double tap side jump; slide removed everywhere; punch anywhere; air combo; air ball last hit with 0.8 s stun. `tools/studio_patch.py --lines` sends only line numbers and new text. The fighting half was written by one Opus helper and reviewed by the main session.
+- **Found by testing and fixed:** other players did not see the double jump tuck and the side flips (finished animations with no weight counted as an attack; the flip direction was guessed from a speed that had not arrived). The flip direction now goes through the server as one checked letter, looks only.
+- **Tests in Studio (in-memory store):** stage20 41/41, stage13 79/79, stage15_duel 58/58 (2 players; the third-player part was not run), air ball on a player: 12 damage, 0.82 s stun three times, hits at 12.5 studs, not at 18. A first run of that check gave 2 failures: the test stood on the dummy, and one stun was measured as 1.07 s (not seen again in three repeats). Two players: tuck, side flip left and right, backflip seen by the other. Own screen filmed. Server refused nothing, nobody was put back.
+- **Not tested:** phone, controller, real people online, weak devices. Not rerun: stage17, stage9d_steal, travel_speed, Stage 14, 16. `movement_client.luau` changed but not run.
+- **Best-possible check:** 1 ✓ (no sounds, postponed by the user) 2 ✓ 3 ✓ 4 ✓ 5 ✓ 6 (2 test players) 7 (phone and controller not tested) 8 ✓ 9 (no independent review). Open gaps: the user's punch clip (18.06) was missing, hits 1 to 3 look as before.
+- **Studio:** digest equal (71 scripts), saved as version 123, not published, real saving back on. ForgeGUI credits: 0.

@@ -12,6 +12,14 @@
 | **Designed and approved, not built** | Everything else in `SUCCESS_PLAN.md`, `COMBAT_DESIGN.md`, `PET_CATALOGUE.md` (120 pets) and `TUTORIAL.md` |
 | **ForgeGUI credits spent** | 0 |
 
+**MOVEMENT AND PUNCHES FROM THE USER'S VIDEOS (S23, 2026-12-20, D-104).** In Studio (place version 123, **not published**), ready to try.
+- **Movement:** running leans into the way you go; jump with ring, foot streaks and raised arms; double jump from the user's own clip (arms up, knees wide) with rings of air; A twice / D twice = side flip on the ground and in the air; dash back = backflip; forward dash as before; sliding removed.
+- **Fighting:** click punches everywhere, also with nobody there (in the hub it hits nobody); the last hit pushes both palms, an air ball flies out and stuns 0.8 s. Full Bloom keeps the big launch.
+- **Tests (test store):** stage20 41/41, stage13 79/79 (one player); raid duel 58/58 and the air ball on a real player (2 test players); another player sees the tuck, both side flips and the backflip.
+- **Not tested:** phone, controller, real people online, weak devices. Not rerun: stage17 Arena, stage9d stealing, stage14, stage16. `movement_client.luau` was updated (no slide) but not run.
+- **Open:** the user's clip of the punches (18.06) was missing, so hits 1 to 3 look as before. The walk, run and punch clips still play only in Studio until they are published for the game's owner; the new poses do not need that.
+- **Next:** the user sends the punch clip and tries it; then approves Stages 15 and 17, then Stage 22.
+
 **STAGE 17 IS BUILT: THE ARENA, CASUAL 1v1 (S22, 2026-12-20, D-103).** In Studio (place version 119, **not published**), waiting for the user's approval.
 - **How it works:** board at the Arena: Find a fight, or challenge a player there (Level 5+). Both say yes, best of three on one of two courts on the Arena floor; others can watch. Rematch or Leave, then back to where you were. Nothing to lose, no rating, small prizes.
 - **Tests (3 test players in Studio, test store):** stage17_arena 53/53; raid duel test again 65/65; old saves (version 7, nonsense values) fine; board, challenge, win card, waiting bar and the Y key checked live on the screens.
