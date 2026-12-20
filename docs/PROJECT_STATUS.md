@@ -12,7 +12,7 @@
 | **Designed and approved, not built** | Everything else in `SUCCESS_PLAN.md`, `COMBAT_DESIGN.md`, `PET_CATALOGUE.md` (120 pets) and `TUTORIAL.md` |
 | **ForgeGUI credits spent** | 0 |
 
-**THE FIGHTING IS REBUILT AND THE MOVEMENT IS FIXED (S20, 2026-12-20, D-100 and D-101).** In Studio (place version 104, **not published**), ready for the user to try in the Training Yard beside the Arena.
+**THE FIGHTING IS REBUILT AND THE MOVEMENT IS FIXED (S20, 2026-12-20, D-100 and D-101).** In Studio (place version 103, **not published**), ready for the user to try in the Training Yard beside the Arena.
 - **Fighting:** three combo endings (launch; hold Jump = uppercut with one air hit; in the air = down slam), Full Bloom timing, wall hits, limp bodies, own hits shown at once, hit freeze, camera, new effects, clean fight screen. Lessons in `TUTORIAL.md`.
 - **Movement:** walk 24 (32 in safe zones), run with W twice (36 / 44), Dash on Q any way you hold, key guide on screen, no more falling on your back.
 - **Tests (one player, test store):** stage20 34/34, travel and speed 15/15, the combat points the last changes touch rechecked. Before those last changes: stage13 74/74, Stage 14 tests, stealing 26/26. `movement_client.luau` gives 26/35: the other 9 are the test's own tricks that no longer work (see its header); jump, double jump and dash-jump were rechecked with real keys.
