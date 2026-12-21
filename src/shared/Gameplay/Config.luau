@@ -1126,17 +1126,12 @@ Config.Travel = {
 -- Stage 24B (D-114): codes, the weekly Harvest Moon and the Robux shop. PROVISIONAL numbers.
 ------------------------------------------------------------------------------------------
 -- Codes (SUCCESS_PLAN A5.9): small Coin or seed gifts only. Never pets, luck or shop items.
--- A code is typed in any case and with spaces around it; the key here is upper case.
--- expires: Unix time (UTC) after which the code stops working.
+-- The codes themselves are server-only (server/Gameplay/Social/CodeList.luau), so players
+-- cannot read them from the game files. Only the limits are shared.
 export type CodeDef = { coins: number?, seeds: { [string]: number }?, expires: number }
 Config.Codes = {
 	maxLength = 20, -- longer texts are refused before any lookup
 	maxSaved = 200, -- used codes kept in a save (oldest codes have long expired)
-	list = {
-		-- 2027-07-01 00:00 UTC = 1814400000
-		MOONRISE = { coins = 500, expires = 1814400000 },
-		FIRSTSEEDS = { seeds = { Duskgrain = 5, Thornberry = 3 }, expires = 1814400000 },
-	} :: { [string]: CodeDef },
 }
 
 -- Harvest Moon (SUCCESS_PLAN A5.8): every weekend, twice, for different time zones. The same

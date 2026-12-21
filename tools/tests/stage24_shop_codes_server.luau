@@ -320,6 +320,59 @@ local logLines = hook:Invoke("Log", p, 400) or {}
 local analyticsErrors = 0
 for _, line in ipairs(logLines) do if string.find(tostring(line), "Analytics", 1, true) and string.find(tostring(line), "failed", 1, true) then analyticsErrors += 1 end end
 check("no analytics call failed (pcall'd; Studio does not record them)", analyticsErrors == 0, #spy .. " calls seen")
+------------------------------------------------------------------------------------------
+-- 10. Review fixes (D-114): saves one at a time, nothing after the last save, paid picks kept,
+--     codes server-only
+------------------------------------------------------------------------------------------
+d = reset()
+hook:Invoke("SetCoins", p, 111)
+hook:Invoke("Save", p)
+hook:Invoke("MockSlow", p, 1)
+hook:Invoke("SaveAsync", p) -- a slow save of 111 starts
+task.wait(0.2)
+hook:Invoke("SetCoins", p, 222)
+local t0 = os.clock()
+local savedOk = hook:Invoke("Save", p) -- must wait for the slow one, then write 222
+local waited = os.clock() - t0
+task.wait(1.2)
+rec = H:JSONDecode(hook:Invoke("Record", p))
+check("two saves at once: the newer data is the one kept", savedOk == true and rec.data.economy.coins == 222 and waited > 0.6, ("coins %s, waited %.2f s"):format(tostring(rec.data.economy.coins), waited))
+
+hook:Invoke("SetLevel", p, 50, false)
+shop("SetId", "FighterRare", RARE)
+shop("Pending", "FighterRare", "ShellguardCrab")
+check("the last save (as at shutdown) works", hook:Invoke("ReleaseForTests", p) == true)
+local petsBefore = countSpecies(data(), "ShellguardCrab")
+check("after the last save: a receipt is NOT granted", receipt("T-20", RARE) == "NotProcessedYet")
+d = data()
+check("... nothing given, nothing recorded", countSpecies(d, "ShellguardCrab") == petsBefore and d.store.receipts["T-20"] == nil and (d.store.credits.FighterRare or 0) == 0)
+check("after the last save: saving again is refused", hook:Invoke("Save", p) == false)
+check("after the last save: the data cannot change", hook:Invoke("SetCoins", p, 5) == false)
+check("after the last save: a code gives nothing", code(redeem("MOONRISE")) ~= "redeemed")
+
+rec = H:JSONDecode(hook:Invoke("Record", p))
+rec.lock = nil
+rec.data.store.credits = { FighterRare = 100 }
+rec.data.store.pending = nil -- (the choice made before the last save would be used first)
+d = reset(H:JSONEncode(rec))
+shop("SetId", "FighterRare", RARE)
+check("a paid pick over 100 is kept, not dropped", receipt("T-21", RARE) == "PurchaseGranted" and data().store.credits.FighterRare == 101, data().store.credits.FighterRare)
+hook:Invoke("Save", p)
+hook:Invoke("Rejoin", p)
+check("... and still 101 after a rejoin", data().store.credits.FighterRare == 101, data().store.credits.FighterRare)
+
+shop("FailSave", true)
+check("save fails: not granted yet", receipt("T-22", RARE) == "NotProcessedYet")
+shop("FailSave", false)
+hook:Invoke("Rejoin", p) -- leaving saves it; the unsaved mark is forgotten
+check("after leaving and coming back: granted once, no second pick", receipt("T-22", RARE) == "PurchaseGranted" and data().store.credits.FighterRare == 102, data().store.credits.FighterRare)
+
+local leaked = Config.Codes.list ~= nil
+for _, inst in ipairs(game:GetService("ReplicatedStorage"):GetDescendants()) do
+	if inst:IsA("LuaSourceContainer") and string.find(inst.Source, "MOONRISE", 1, true) then leaked = true end
+end
+check("the codes are not in any file players receive", not leaked)
+
 hook:Invoke("Spy", p, false)
 shop("ResetIds")
 

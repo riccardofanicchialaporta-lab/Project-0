@@ -59,8 +59,9 @@ local function rebuildIds()
 end
 rebuildIds()
 
--- PurchaseIds granted on this server whose save has not worked yet
-local unsaved: { [string]: boolean } = {}
+-- PurchaseIds granted on this server whose save has not worked yet -> the buyer's UserId
+-- (cleared when that player leaves: their final save decides, and Roblox asks again on rejoin)
+local unsaved: { [string]: number } = {}
 local failSaveForTests = false
 
 local function save(player: Player): boolean
@@ -152,9 +153,12 @@ local function processReceipt(info: { [string]: any }): (boolean, string)
 	if not player then
 		return false, "player not here"
 	end
+	if Bridge.IsClosing() then
+		return false, "server closing" -- the last save may already be done; the next server grants it
+	end
 	local profile = Bridge.GetWritable(player)
 	if not profile then
-		return false, "data not loaded"
+		return false, "data not loaded (or already saved for the last time)"
 	end
 	local pid = tostring(info.PurchaseId or "")
 	if #pid == 0 or #pid > 64 then
@@ -189,11 +193,15 @@ local function processReceipt(info: { [string]: any }): (boolean, string)
 		end
 	end
 	if not species then
-		store.credits[key] = math.min((store.credits[key] or 0) + 1, 100)
+		-- a paid pick is never dropped (no cap here; the save keeps up to 10,000)
+		store.credits[key] = (store.credits[key] or 0) + 1
+		if store.credits[key] > 100 then
+			Log.Warn("Shop", "u%d: %d unused %s picks", player.UserId, store.credits[key], key)
+		end
 	end
+	unsaved[pid] = player.UserId -- set before the receipt, so a recorded receipt is never taken as saved
 	store.receipts[pid] = Clock.Now()
 	trimReceipts(store)
-	unsaved[pid] = true
 	Bridge.MarkDirty(player)
 	Net.MarkStateDirty(player)
 
@@ -226,6 +234,15 @@ function Shop.ProcessReceipt(info: { [string]: any }): Enum.ProductPurchaseDecis
 		Log.Info("Shop", "receipt %s not processed yet: %s", tostring(info.PurchaseId), tostring(why))
 	end
 	return decision(granted :: boolean)
+end
+
+-- The player left: forget their unsaved purchase ids (Roblox asks again when they rejoin).
+function Shop.Forget(player: Player)
+	for pid, userId in pairs(unsaved) do
+		if userId == player.UserId then
+			unsaved[pid] = nil
+		end
+	end
 end
 
 ------------------------------------------------------------------------------------------

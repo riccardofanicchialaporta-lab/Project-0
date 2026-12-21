@@ -561,7 +561,7 @@ local function normalizeStore(raw: any): StoreData
 	if type(raw.credits) == "table" then
 		for key, n in pairs(raw.credits) do
 			if type(key) == "string" and Config.Shop.products[key] then
-				local v = int(n, 0, 100, 0)
+				local v = int(n, 0, 10000, 0) -- paid picks are never dropped (D-114)
 				if v > 0 then
 					d.credits[key] = v
 				end
@@ -618,10 +618,11 @@ function Bridge.Get(player: Player): Profile?
 	return p and (p.data :: any) or nil
 end
 
--- The profile, but only if it may be changed (loaded and not read-only).
+-- The profile, but only if it may be changed (loaded, not read-only, and not yet released:
+-- after the final save nothing more would be written, so nothing may change).
 function Bridge.GetWritable(player: Player): Profile?
 	local p = ProfileStore.Get(player)
-	if p and not p.readOnly then
+	if p and not p.readOnly and not p.released then
 		return p.data :: any
 	end
 	return nil
@@ -638,6 +639,11 @@ end
 
 function Bridge.Save(player: Player): boolean
 	return ProfileStore.Save(player)
+end
+
+-- The server is shutting down: purchases wait for the next server.
+function Bridge.IsClosing(): boolean
+	return ProfileStore.IsClosing()
 end
 
 -- Final save and session-lock release (player left).

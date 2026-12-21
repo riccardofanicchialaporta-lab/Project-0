@@ -1,6 +1,6 @@
 --!strict
 -- Stage 24B (SUCCESS_PLAN A5.9, D-114): codes. A player types a code; the server decides.
--- Small Coin or seed gifts only (Config.Codes). Each code works once per player, until its
+-- Small Coin or seed gifts only (Social/CodeList.luau, server only). Each code works once per player, until its
 -- expiry date. The check, the gift and the "used" mark happen in one step with no yields, so
 -- spamming or two requests at once can never give a code twice. Used codes are saved
 -- (profile.store.codes), so rejoining or another server cannot repeat one either.
@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 
 local Gameplay = script:FindFirstAncestor("Gameplay") :: Instance
 local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Config)
+local CodeList = require(script.Parent.CodeList) -- server only (D-114 review)
 local Bridge = require(Gameplay.Data.PlayerDataBridge)
 local Clock = require(Gameplay.Data.Clock)
 local Net = require(Gameplay.Net)
@@ -54,7 +55,7 @@ function Codes.Redeem(player: Player, text: any): Result
 	if not profile then
 		return fail("not_ready", "Your data isn't loaded, so codes are paused. Try rejoining.")
 	end
-	local def = Config.Codes.list[name] or testCodes[name]
+	local def = CodeList[name] or testCodes[name]
 	if not def then
 		return fail("bad_code", "That code doesn't work. Check the spelling.")
 	end

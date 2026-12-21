@@ -553,6 +553,7 @@ Players.PlayerRemoving:Connect(function(player)
 	Tutorial.Forget(player)
 	Analytics.Forget(player)
 	moonSeen[player] = nil
+	Shop.Forget(player)
 	lastRescue[player] = nil
 	Net.Forget(player)
 	markEveryoneDirty()
@@ -1241,6 +1242,7 @@ if RunService:IsStudio() then
 			Harvesters.Forget(player)
 			FarmPlots.Release(player)
 			Expansion.Forget(player)
+			Shop.Forget(player)
 			Bridge.Release(player)
 			if type(a) == "number" then
 				Clock.AdvanceForTests(a)
@@ -1442,6 +1444,18 @@ if RunService:IsStudio() then
 			return Bridge.Save(player)
 		elseif action == "IsReadOnly" then
 			return Bridge.IsReadOnly(player)
+		elseif action == "ReleaseForTests" then -- the shutdown save, while the player stays (D-114 fix)
+			return ProfileStore.ReleaseForTests(player)
+		elseif action == "MockSlow" then -- (seconds): the next in-memory save runs late
+			local mock = ProfileStore.MockForTests()
+			if mock and type(a) == "number" then
+				mock.SlowNext(a)
+				return true
+			end
+			return false
+		elseif action == "SaveAsync" then -- a save started without waiting for it
+			task.spawn(Bridge.Save, player)
+			return true
 		elseif action == "Record" then
 			local mock = ProfileStore.MockForTests()
 			return mock and HttpService:JSONEncode(mock.Peek(ProfileStore.KeyFor(player.UserId))) or nil

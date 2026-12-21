@@ -43,6 +43,7 @@ export type Profile = {
 	dirty: boolean,
 	lost: boolean,
 	released: boolean,
+	saving: boolean?, -- a save of this profile is in flight (one at a time)
 }
 
 local Store = {}
@@ -50,6 +51,7 @@ Store.SessionId = HttpService:GenerateGUID(false)
 Store.KickOnLostSession = true -- the test suite turns this off so the test player stays
 Store.BeforeSave = nil :: ((Player, { [string]: any }) -> ())?
 Store.BeforeShutdown = nil :: (() -> ())? -- runs first on shutdown, before the last saves (Steal returns carried crops)
+local closing = false -- the server is shutting down (BindToClose started)
 Store.LockRetrySeconds = LOCK_RETRY_SECONDS -- shortened by tests
 
 local profiles: { [Player]: Profile } = {}
@@ -233,16 +235,13 @@ function Store.MarkDirty(player: Player)
 	end
 end
 
--- Saves the player's data; with `release`, also gives up the session lock.
--- Returns true when the data is safely written.
-function Store.Save(player: Player, release: boolean?): boolean
-	local p = profiles[player]
-	if not p or p.readOnly or p.lost then
-		return false
-	end
-	if p.released then
-		return true -- already saved and unlocked (server shutdown); saving again would be refused
-	end
+-- True once the server has started shutting down.
+function Store.IsClosing(): boolean
+	return closing
+end
+
+-- One save, already holding this profile's save slot.
+local function saveNow(player: Player, p: Profile, release: boolean?): boolean
 	if Store.BeforeSave then
 		Store.BeforeSave(player, p.data)
 	end
@@ -286,6 +285,33 @@ function Store.Save(player: Player, release: boolean?): boolean
 	return true
 end
 
+-- Saves the player's data; with `release`, also gives up the session lock.
+-- Returns true only when THIS call safely wrote the current data.
+-- One save per profile at a time: a save asked for while another is in flight waits for it,
+-- then writes the data as it is then (so an older snapshot can never land after a newer one).
+-- After the release (player left, or the shutdown save) nothing more is written: false.
+function Store.Save(player: Player, release: boolean?): boolean
+	local p = profiles[player]
+	if not p then
+		return false
+	end
+	while p.saving do
+		task.wait()
+	end
+	if p.readOnly or p.lost or p.released then
+		return false
+	end
+	p.saving = true
+	local ok, result = pcall(saveNow, player, p, release)
+	p.saving = false
+	if not ok then
+		p.dirty = true
+		Log.Warn("Data", "u%d: save errored: %s", p.userId, tostring(result))
+		return false
+	end
+	return result :: boolean
+end
+
 -- Final save and lock release when the player leaves. Retries a few times.
 function Store.Release(player: Player)
 	local p = profiles[player]
@@ -295,7 +321,7 @@ function Store.Release(player: Player)
 	pendingRelease[p.userId] = true
 	if not p.readOnly then
 		for attempt = 1, 3 do
-			if Store.Save(player, true) or p.lost then
+			if Store.Save(player, true) or p.lost or p.released then
 				break
 			end
 			task.wait(attempt)
@@ -306,6 +332,15 @@ function Store.Release(player: Player)
 	end
 	profiles[player] = nil
 	pendingRelease[p.userId] = nil
+end
+
+-- Studio only: give up the session lock now, like the shutdown save, while the player stays
+-- (the test suite checks that nothing can be granted or saved after it).
+function Store.ReleaseForTests(player: Player): boolean
+	if not RunService:IsStudio() then
+		return false
+	end
+	return Store.Save(player, true)
 end
 
 -- Studio in-memory mode only: forget a test player's saved record entirely.
@@ -343,6 +378,7 @@ task.spawn(function()
 end)
 
 game:BindToClose(function()
+	closing = true -- from now on purchases wait (ProcessReceipt says "not yet")
 	if Store.BeforeShutdown then
 		pcall(Store.BeforeShutdown :: () -> ())
 	end

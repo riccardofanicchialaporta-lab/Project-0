@@ -28,6 +28,11 @@ All prices are B9's starting prices (PROVISIONAL, D-114). Keep the names short a
 
 **Never create:** anything that sells Coins, random eggs, luck, theft, protection, Bond speed, rating or trait cards (B9, D-073, D-086).
 
+## Two safety rules (from the security review)
+
+1. **Create the items "off sale" first if the Dashboard allows it.** Paste the ids into `Config.Shop`, sync, test, and publish the game. Only then put the items on sale. Before the new version is live, the running servers do not know the ids, so a purchase there would wait unpaid (Roblox keeps asking until a server with the ids grants it).
+2. **Keep the 10 pet products off the experience's Store tab** (the "show in Store" or similar option, if there is one: off). A pet product needs a pick inside the game first. Bought from outside the game, the player gets a "pick" of that rarity and must choose the pet in the Shop later. The fifth pet slot pass can be shown on the Store tab.
+
 ## Steps
 
 1. `git pull --ff-only`, add a row in `docs/ACTIVE_WORK.md` and a START line in `CLAUDE_WORK_LOG.md` as usual.

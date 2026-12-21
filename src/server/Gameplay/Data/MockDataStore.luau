@@ -7,6 +7,7 @@ local Mock = {}
 
 local data: { [string]: any } = {}
 local failNext = 0
+local slowNext = 0
 
 local function deepCopy(t: any): any
 	if type(t) ~= "table" then
@@ -34,6 +35,11 @@ end
 
 function Mock:UpdateAsync(key: string, transform: (any) -> any): any
 	maybeFail()
+	if slowNext > 0 then -- a slow request: the transform runs late (tests of saves that overlap)
+		local wait = slowNext
+		slowNext = 0
+		task.wait(wait)
+	end
 	local new = transform(deepCopy(data[key]))
 	if new ~= nil then
 		data[key] = deepCopy(new)
@@ -50,6 +56,9 @@ function Mock.Poke(key: string, value: any)
 end
 function Mock.FailNext(n: number)
 	failNext = n
+end
+function Mock.SlowNext(seconds: number)
+	slowNext = seconds
 end
 
 return Mock
