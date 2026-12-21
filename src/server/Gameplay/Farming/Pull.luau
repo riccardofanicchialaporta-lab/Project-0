@@ -9,6 +9,7 @@ local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Conf
 local Bridge = require(Gameplay.Data.PlayerDataBridge)
 local Net = require(Gameplay.Net)
 local Progression = require(Gameplay.Progression.Progression)
+local Traits = require(Gameplay.Progression.Traits)
 local FarmPlots = require(Gameplay.Farming.FarmPlots)
 local Crops = require(Gameplay.Farming.Crops)
 local Social = require(Gameplay.Social.Social)
@@ -55,16 +56,25 @@ local function liveTug(plotId: number, tileIndex: number): Tug?
 	return tug
 end
 
--- Pure: what a hold of `held` seconds is worth. Returns (perfect, bonus share, new streak).
-function Pull.Judge(held: number, easy: boolean, currentStreak: number): (boolean, number, number)
+-- Pure (Stage 22): the glow from..to for a player whose Steady Pull trait makes it `widen`
+-- (a fraction of its width) wider, half on each side.
+function Pull.Window(widen: number?): (number, number)
 	local P = Config.Pull
+	local extra = (P.perfectTo - P.perfectFrom) * math.clamp(widen or 0, 0, 1) / 2
+	return P.perfectFrom - extra, P.perfectTo + extra
+end
+
+-- Pure: what a hold of `held` seconds is worth. Returns (perfect, bonus share, new streak).
+function Pull.Judge(held: number, easy: boolean, currentStreak: number, widen: number?): (boolean, number, number)
+	local P = Config.Pull
+	local from, to = Pull.Window(widen)
 	if easy then
 		if held >= P.easyMinHold then
 			return false, P.easyBonus, currentStreak
 		end
 		return false, 0, currentStreak
 	end
-	if held >= P.perfectFrom - P.lagTolerance and held <= P.perfectTo + P.lagTolerance then
+	if held >= from - P.lagTolerance and held <= to + P.lagTolerance then
 		local s = currentStreak + 1
 		return true, math.min(P.perfectBonus + (s - 1) * P.streakStep, P.maxBonus), s
 	end
@@ -104,7 +114,7 @@ function Pull.Release(player: Player, plotId: any, tileIndex: any): Result?
 	end
 	local profile = Bridge.Get(player)
 	local easy = profile ~= nil and profile.settings.easyPull
-	local perfect, bonus, newStreak = Pull.Judge(held, easy, streak[player] or 0)
+	local perfect, bonus, newStreak = Pull.Judge(held, easy, streak[player] or 0, Traits.Value(player, "SteadyPull"))
 	if player == owner then
 		streak[player] = newStreak
 	end

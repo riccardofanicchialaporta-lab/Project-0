@@ -2,7 +2,8 @@
 -- Stages 9C, 9D, 10 and 11 client: the Daily panel (gift + three tasks), the Field Guide,
 -- the leaderboards, the Farm panel (helpers: invite, remove, accept or decline), the
 -- "while you were away" card, the Ward button, the Strike button, the Level 15 pet choice,
--- the red beam to a thief who carries your crop, and the revenge marker.
+-- the red beam to a thief who carries your crop, and the revenge marker. Stage 22: the Level
+-- panel (what the next Level opens, the trait-card choice, owned traits and the reset).
 -- Display only: every claim, invite, Ward, hit, merge and choice is decided by the server,
 -- and every refusal text comes from the server (Notice remote). Placeholder UI (no ForgeGUI).
 -- Layout follows UserInputService.PreferredInput (keyboard + mouse, gamepad or touch).
@@ -756,6 +757,141 @@ local function renderFarm()
 end
 
 ------------------------------------------------------------------------------------------
+-- Stage 22: the Level panel. Shows the Level, what the next Level opens, the three trait cards
+-- the server dealt (if any), the traits owned and the reset. Display only: the server keeps the
+-- offer, checks the pick and takes the Coins.
+------------------------------------------------------------------------------------------
+local levelPanel: Frame
+local levelList: ScrollingFrame
+local levelButton: TextButton
+local levelSignature = ""
+local resetFrame: Frame
+local resetText: TextLabel
+local resetYes: TextButton
+local resetNo: TextButton
+
+local function traitValue(def: any, rank: number): string
+	local v = def.ranks[math.clamp(rank, 1, #def.ranks)]
+	if def.unit == "%" then
+		return string.format("+%d%%", math.floor(v * 100 + 0.5))
+	elseif def.unit == "-s" then
+		return string.format("-%s s", tostring(v))
+	end
+	return string.format("+%s s", tostring(v))
+end
+
+local function rankOf(id: string): number
+	local t = state.traits
+	if type(t) == "table" and type(t.owned) == "table" then
+		for _, o in ipairs(t.owned) do
+			if o.id == id then
+				return tonumber(o.rank) or 0
+			end
+		end
+	end
+	return 0
+end
+
+local function renderLevel()
+	local t = state.traits
+	local nu = state.nextUnlock
+	local parts = { tostring(state.level), tostring(state.xp) }
+	if type(t) == "table" then
+		table.insert(parts, tostring(t.resetPrice))
+		table.insert(parts, tostring(t.nextMilestone))
+		if type(t.offer) == "table" then
+			table.insert(parts, tostring(t.offer.level) .. ":" .. table.concat(t.offer.choices or {}, ","))
+		end
+		for _, o in ipairs(t.owned or {}) do
+			table.insert(parts, tostring(o.id) .. tostring(o.rank))
+		end
+	end
+	local signature = table.concat(parts, "|")
+	if signature == levelSignature then
+		return
+	end
+	levelSignature = signature
+	ctx.clearList(levelList)
+	local level = tonumber(state.level) or 1
+	ctx.note(levelList, 1, string.format("Level %d", level), GOLD, true)
+	if state.maxLevel then
+		ctx.note(levelList, 2, "Top Level reached!", GOLD)
+	else
+		local need = math.max(1, tonumber(state.xpToNext) or 1)
+		ctx.note(levelList, 2, string.format("XP: %s / %s", ctx.commas(tonumber(state.xp) or 0), ctx.commas(need)), SOFT)
+		progressBar(levelList, 3, (tonumber(state.xp) or 0) / need, GOLD)
+	end
+	-- the trait cards first: they are the one thing to do here
+	local order = 10
+	if type(t) == "table" and type(t.offer) == "table" then
+		ctx.note(levelList, order, string.format("🃏 Pick a power! (Level %d card)", tonumber(t.offer.level) or 0), GOLD, true)
+		for i, id in ipairs(t.offer.choices or {}) do
+			local def = Config.TraitCards.traits[id]
+			if def then
+				local rank = rankOf(id)
+				local label = string.format("%s %s%s\n%s: %s", def.picture, def.name, rank > 0 and string.format(" (rank %d to %d)", rank, rank + 1) or " (new)", def.says, traitValue(def, rank + 1))
+				actionRow(levelList, order + i, label, "Pick", GREEN, function()
+					fire("Trait", "pick", i)
+				end)
+			end
+		end
+		order += 5
+	end
+	-- what the next Level opens
+	if type(nu) == "table" and type(nu.items) == "table" then
+		ctx.note(levelList, order, string.format("Next: Level %d opens", tonumber(nu.level) or 0), GOLD, true)
+		for i, u in ipairs(nu.items) do
+			ctx.note(levelList, order + i, string.format("%s %s%s", tostring(u.picture), tostring(u.text), u.soon and " (later)" or ""), u.soon and SOFT or WHITE)
+		end
+		order += 10
+	end
+	-- traits owned
+	ctx.note(levelList, order, "Your traits", GOLD, true)
+	local owned = type(t) == "table" and t.owned or {}
+	if #owned == 0 then
+		local first = Config.TraitCards.milestones[1]
+		ctx.note(levelList, order + 1, if type(t) == "table" and type(t.offer) == "table" then "None yet. Pick your first card above." else string.format("None yet. Your first card comes at Level %d.", first), SOFT)
+	end
+	for i, o in ipairs(owned) do
+		local def = Config.TraitCards.traits[o.id]
+		if def then
+			ctx.note(levelList, order + i, string.format("%s %s, rank %d of %d: %s", def.picture, def.name, o.rank, Config.TraitCards.maxRank, traitValue(def, o.rank)), WHITE)
+		end
+	end
+	order += 20
+	if type(t) == "table" and t.nextMilestone then
+		ctx.note(levelList, order, string.format("Next trait card: Level %d.", t.nextMilestone), SOFT)
+	end
+	if #owned > 0 and type(t) == "table" then
+		local price = tonumber(t.resetPrice) or 0
+		actionRow(levelList, order + 1, price > 0 and string.format("Reset all traits: %s Coins", ctx.commas(price)) or "Reset all traits: free once", "Reset", RED, function()
+			resetText.Text = price > 0 and string.format("Take back all your traits and pick again? It costs %s Coins.", ctx.commas(price))
+				or "Take back all your traits and pick again? Your first reset is free."
+			openModal(resetFrame, resetNo)
+		end)
+	end
+	ctx.note(levelList, order + 2, "Traits never count in a 1v1 duel or the Arena.", SOFT)
+end
+
+local function levelHot(): boolean
+	local t = state.traits
+	return type(t) == "table" and type(t.offer) == "table"
+end
+
+local function buildReset()
+	resetFrame, resetText, resetYes, resetNo = modal("TraitReset", 170, 40)
+	resetYes.Text = "Reset"
+	resetNo.Text = "Keep"
+	resetYes.Activated:Connect(function()
+		closeModal(resetFrame)
+		fire("Trait", "reset")
+	end)
+	resetNo.Activated:Connect(function()
+		closeModal(resetFrame)
+	end)
+end
+
+------------------------------------------------------------------------------------------
 -- Opening the four side panels by name
 ------------------------------------------------------------------------------------------
 local function panelByName(name: string): (Frame?, (() -> ())?)
@@ -767,6 +903,8 @@ local function panelByName(name: string): (Frame?, (() -> ())?)
 		return farmPanel, renderFarm
 	elseif name == "Top" then
 		return topsPanel, renderTops
+	elseif name == "Level" then
+		return levelPanel, renderLevel
 	end
 	return nil, nil
 end
@@ -1799,9 +1937,12 @@ local function refreshMenu()
 	local keys = input() == "KeyboardAndMouse"
 	-- one thing at a time: these four wait until the first-five-minutes guide is over
 	local show = not ctx.tutorialActive()
-	for _, b in ipairs({ dailyButton, guideButton, farmButton, topsButton }) do
+	for _, b in ipairs({ dailyButton, guideButton, farmButton, topsButton, levelButton }) do
 		b.Visible = show
 	end
+	local levelOn = levelHot()
+	levelButton.Text = (levelOn and "Level: pick a card!" or string.format("Level %d", tonumber(state.level) or 1)) .. (keys and " [K]" or "")
+	levelButton.BackgroundColor3 = levelOn and AMBER or Color3.fromRGB(110, 90, 40)
 	local dailyHot, guideHot = dailyClaimable(), guideClaimable()
 	dailyButton.Text = (dailyHot and "Daily: claim!" or "Daily") .. (keys and " [T]" or "")
 	dailyButton.BackgroundColor3 = dailyHot and AMBER or Color3.fromRGB(60, 80, 110)
@@ -1812,7 +1953,7 @@ local function refreshMenu()
 end
 
 local function renderVisible()
-	for _, name in ipairs({ "Daily", "Guide", "Farm", "Top" }) do
+	for _, name in ipairs({ "Daily", "Guide", "Farm", "Top", "Level" }) do
 		local frame, render = panelByName(name)
 		if frame and render and frame.Visible then
 			render()
@@ -1849,10 +1990,15 @@ function M.Init(c: any)
 	guidePanel, guideList = ctx.sidePanel("FieldGuide", "Field Guide", Color3.fromRGB(20, 34, 28), 360)
 	farmPanel, farmList = ctx.sidePanel("FarmHelpers", "Helpers on your farm", Color3.fromRGB(20, 28, 38), 360)
 	topsPanel, topsList = ctx.sidePanel("Leaderboards", "Leaderboards", Color3.fromRGB(30, 24, 38), 360)
+	levelPanel, levelList = ctx.sidePanel("LevelPanel", "Level and traits", Color3.fromRGB(38, 32, 18), 400)
 	dailyButton = ctx.hudButton("Daily", Color3.fromRGB(60, 80, 110))
 	guideButton = ctx.hudButton("Guide", Color3.fromRGB(60, 100, 90))
 	farmButton = ctx.hudButton("Helpers", Color3.fromRGB(70, 80, 120))
 	topsButton = ctx.hudButton("Top", Color3.fromRGB(100, 70, 110))
+	levelButton = ctx.hudButton("Level", Color3.fromRGB(110, 90, 40))
+	levelButton.Activated:Connect(function()
+		M.Toggle("Level")
+	end)
 	dailyButton.Activated:Connect(function()
 		M.Toggle("Daily")
 	end)
@@ -1873,6 +2019,7 @@ function M.Init(c: any)
 	buildChoice()
 	buildFighterChoice()
 	buildRaid()
+	buildReset()
 	FightScreen.OnChange(function()
 		showStrike()
 		refreshRaid()

@@ -15,6 +15,7 @@ export type CropDef = {
 	harvestQuantity: number, -- units per harvest (before boosts)
 	sproutColor: Color3,
 	matureColor: Color3,
+	nightOnly: boolean?, -- Stage 22: ripens only at night (Voidbloom); a crop due by day waits for dark
 }
 
 Config.Crops = {
@@ -67,9 +68,59 @@ Config.Crops = {
 		sproutColor = Color3.fromRGB(80, 110, 110),
 		matureColor = Color3.fromRGB(60, 140, 230),
 	} :: CropDef,
+	-- Stage 22 (SUCCESS_PLAN B1): the last four launch crops.
+	Moonpepper = {
+		id = "Moonpepper",
+		displayName = "Moonpepper",
+		category = "Basic",
+		level = 15,
+		seedPrice = 2000,
+		growSeconds = 1500,
+		sellPrice = 2375,
+		harvestQuantity = 2,
+		sproutColor = Color3.fromRGB(90, 110, 90),
+		matureColor = Color3.fromRGB(235, 235, 255),
+	} :: CropDef,
+	Glassmelon = {
+		id = "Glassmelon",
+		displayName = "Glassmelon",
+		category = "Basic",
+		level = 20,
+		seedPrice = 6000,
+		growSeconds = 2400,
+		sellPrice = 6600,
+		harvestQuantity = 2,
+		sproutColor = Color3.fromRGB(90, 140, 130),
+		matureColor = Color3.fromRGB(150, 235, 220),
+	} :: CropDef,
+	Wyrmvine = {
+		id = "Wyrmvine",
+		displayName = "Wyrmvine",
+		category = "Basic",
+		level = 28,
+		seedPrice = 20000,
+		growSeconds = 3600,
+		sellPrice = 19000,
+		harvestQuantity = 2,
+		sproutColor = Color3.fromRGB(70, 100, 60),
+		matureColor = Color3.fromRGB(60, 190, 110),
+	} :: CropDef,
+	Voidbloom = {
+		id = "Voidbloom",
+		displayName = "Voidbloom",
+		category = "Basic",
+		level = 35,
+		seedPrice = 60000,
+		growSeconds = 5400,
+		sellPrice = 52500,
+		harvestQuantity = 2,
+		sproutColor = Color3.fromRGB(60, 50, 90),
+		matureColor = Color3.fromRGB(120, 40, 200),
+		nightOnly = true,
+	} :: CropDef,
 } :: { [string]: CropDef }
 -- Shop and seed-bar order (cheapest first).
-Config.CropOrder = { "Emberroot", "Duskgrain", "Thornberry", "Stormgourd" }
+Config.CropOrder = { "Emberroot", "Duskgrain", "Thornberry", "Stormgourd", "Moonpepper", "Glassmelon", "Wyrmvine", "Voidbloom" }
 
 -- Seed Shop stock (A5.5): changes every windowSeconds, per player (nobody can buy it all).
 -- chance = how often the seed is in stock; amount = seeds on sale when it is (nil = no limit).
@@ -81,6 +132,11 @@ Config.ShopStock = {
 		Duskgrain = { chance = 0.8, min = 6, max = 12 },
 		Thornberry = { chance = 0.5, min = 3, max = 6 },
 		Stormgourd = { chance = 0.25, min = 1, max = 3 },
+		-- Stage 22, PROVISIONAL (D-110): the big crops are often in stock, but only a few seeds.
+		Moonpepper = { chance = 0.3, min = 1, max = 3 },
+		Glassmelon = { chance = 0.25, min = 1, max = 2 },
+		Wyrmvine = { chance = 0.2, min = 1, max = 2 },
+		Voidbloom = { chance = 0.15, min = 1, max = 2 },
 	},
 }
 
@@ -360,8 +416,85 @@ for _, def in ipairs({
 	fighter("HarborSeal", "Harbor Seal", "Guardian", "Epic", "Balanced", "Stomp", "BreakerRoll", Color3.fromRGB(130, 145, 165)),
 	fighter("StormtideGull", "Stormtide Gull", "Raider", "Epic", "Fast", "Flare", "SkybreakerDive", Color3.fromRGB(205, 220, 240)),
 	-- Lagoon Koi: its extra crop is always Large or bigger (bigExtra in Config.BigExtraPets).
-	-- Its favourite crop (Moonpepper) comes with the Storm Egg update; until then it has none.
-	worker("LagoonKoi", "Lagoon Koi", "Legendary", "yield", 0.40, "", Color3.fromRGB(255, 130, 70)),
+	worker("LagoonKoi", "Lagoon Koi", "Legendary", "yield", 0.40, "Moonpepper", Color3.fromRGB(255, 130, 70)),
+	-- Stage 22: the eight last eggs (PET_CATALOGUE.md section 5, generated from its tables).
+	-- Colours are placeholders. The Legendary and Mythic specials (section 2) are not built yet.
+	-- Storm Egg
+	worker("StaticLamb", "Static Lamb", "Uncommon", "sell", 0.07, "Stormgourd", Color3.fromRGB(135, 204, 110)),
+	fighter("HailHound", "Hail Hound", "Guardian", "Uncommon", "Fast", "Snare", "HailstonePack", Color3.fromRGB(120, 153, 78)),
+	worker("ThunderDonkey", "Thunder Donkey", "Rare", "yield", 0.30, "Stormgourd", Color3.fromRGB(219, 202, 142)),
+	fighter("SquallJackal", "Squall Jackal", "Raider", "Rare", "Heavy", "Slip", "WhirlwindPull", Color3.fromRGB(216, 167, 93)),
+	fighter("CloudYak", "Cloud Yak", "Guardian", "Rare", "Heavy", "Stomp", "Cloudstampede", Color3.fromRGB(219, 131, 134)),
+	worker("RainCrane", "Rain Crane", "Epic", "growth", 0.17, "Moonpepper", Color3.fromRGB(74, 145, 89)),
+	fighter("VoltclawBear", "Voltclaw Bear", "Raider", "Epic", "Heavy", "Upheaval", "ChainLightningClaws", Color3.fromRGB(179, 122, 211)),
+	fighter("StormhornRam", "Stormhorn Ram", "Guardian", "Legendary", "Reach", "Ram", "ThunderCharge", Color3.fromRGB(214, 134, 183)),
+	fighter("PhantomFox", "Phantom Fox", "Raider", "Mythic", "Reach", "Fade", "SpiritHunt", Color3.fromRGB(127, 224, 142)),
+	-- Frost Egg
+	worker("SnowdriftHare", "Snowdrift Hare", "Uncommon", "size", 0.20, "Moonpepper", Color3.fromRGB(81, 136, 140)),
+	fighter("FrostjawWolf", "Frostjaw Wolf", "Guardian", "Uncommon", "Balanced", "Grip", "WinterHowl", Color3.fromRGB(131, 160, 96)),
+	worker("RimeGoose", "Rime Goose", "Rare", "sell", 0.08, "Moonpepper", Color3.fromRGB(86, 181, 163)),
+	fighter("GlacierWalrus", "Glacier Walrus", "Guardian", "Rare", "Reach", "Wall", "IceshelfBreak", Color3.fromRGB(161, 191, 101)),
+	fighter("SleetMarten", "Sleet Marten", "Raider", "Rare", "Fast", "Fade", "BlizzardCopies", Color3.fromRGB(154, 92, 168)),
+	worker("HoarfrostOx", "Hoarfrost Ox", "Epic", "yield", 0.35, "Glassmelon", Color3.fromRGB(89, 209, 191)),
+	fighter("SnowveilLeopard", "Snowveil Leopard", "Raider", "Epic", "Balanced", "Slip", "WhiteSilence", Color3.fromRGB(193, 120, 169)),
+	worker("AuroraReindeer", "Aurora Reindeer", "Legendary", "growth", 0.20, "Glassmelon", Color3.fromRGB(75, 160, 82)),
+	fighter("PermafrostMammoth", "Permafrost Mammoth", "Guardian", "Mythic", "Reach", "Ram", "AgeOfIce", Color3.fromRGB(136, 209, 129)),
+	-- Cinder Egg
+	worker("CoalPiglet", "Coal Piglet", "Uncommon", "mutation", 0.42, "Moonpepper", Color3.fromRGB(96, 140, 60)),
+	fighter("FlameStoat", "Flame Stoat", "Raider", "Uncommon", "Fast", "TwinLeap", "WildfireChase", Color3.fromRGB(145, 147, 87)),
+	worker("SunflareQuail", "Sunflare Quail", "Rare", "sell", 0.08, "Glassmelon", Color3.fromRGB(133, 96, 158)),
+	fighter("SlagbackArmadillo", "Slagback Armadillo", "Guardian", "Rare", "Reach", "Shelter", "MoltenRoll", Color3.fromRGB(150, 80, 211)),
+	fighter("BrandBull", "Brand Bull", "Raider", "Rare", "Heavy", "Upheaval", "RedStampede", Color3.fromRGB(142, 141, 67)),
+	worker("KilnBeetle", "Kiln Beetle", "Epic", "mutation", 0.60, "Glassmelon", Color3.fromRGB(175, 137, 221)),
+	fighter("SmokePanther", "Smoke Panther", "Raider", "Epic", "Balanced", "Fade", "SmokeAndClaw", Color3.fromRGB(145, 61, 97)),
+	fighter("FurnaceLion", "Furnace Lion", "Guardian", "Legendary", "Balanced", "Screech", "KingsBlaze", Color3.fromRGB(105, 170, 87)),
+	worker("AshbornPhoenix", "Ashborn Phoenix", "Mythic", "growth", 0.24, "Wyrmvine", Color3.fromRGB(214, 155, 83)),
+	-- Hollow Egg
+	fighter("EchoBat", "Echo Bat", "Raider", "Uncommon", "Heavy", "Flare", "EchoStorm", Color3.fromRGB(76, 155, 100)),
+	worker("GloomSalamander", "Gloom Salamander", "Uncommon", "size", 0.20, "Glassmelon", Color3.fromRGB(62, 101, 153)),
+	fighter("BonehornElk", "Bonehorn Elk", "Guardian", "Rare", "Reach", "Ram", "AntlerFall", Color3.fromRGB(83, 170, 162)),
+	worker("TombScarab", "Tomb Scarab", "Rare", "sell", 0.08, "Wyrmvine", Color3.fromRGB(114, 113, 198)),
+	fighter("GraveRaven", "Grave Raven", "Raider", "Rare", "Reach", "AshStep", "BlackFeatherRain", Color3.fromRGB(82, 178, 143)),
+	fighter("StalagmiteLizard", "Stalagmite Lizard", "Guardian", "Epic", "Heavy", "Wall", "SpiresBelow", Color3.fromRGB(115, 117, 221)),
+	fighter("SilkwingMantis", "Silkwing Mantis", "Guardian", "Epic", "Fast", "Snare", "MidnightWeb", Color3.fromRGB(186, 117, 121)),
+	worker("GlowcapOpossum", "Glowcap Opossum", "Legendary", "mutation", 0.70, "Voidbloom", Color3.fromRGB(98, 91, 160)),
+	fighter("NightmareStallion", "Nightmare Stallion", "Raider", "Mythic", "Heavy", "Mark", "RideOfShadows", Color3.fromRGB(142, 58, 76)),
+	-- Crystal Egg
+	fighter("OpalChameleon", "Opal Chameleon", "Raider", "Rare", "Balanced", "Fade", "PrismBeam", Color3.fromRGB(83, 88, 188)),
+	fighter("GeodePangolin", "Geode Pangolin", "Guardian", "Rare", "Fast", "Shelter", "GeodeBurst", Color3.fromRGB(142, 52, 106)),
+	worker("SapphirePeacock", "Sapphire Peacock", "Rare", "size", 0.24, "Wyrmvine", Color3.fromRGB(147, 117, 196)),
+	fighter("ShardhornRhino", "Shardhorn Rhino", "Guardian", "Epic", "Reach", "Ram", "ShardStorm", Color3.fromRGB(69, 134, 158)),
+	worker("GlimmerFirefly", "Glimmer Firefly", "Epic", "mutation", 0.60, "Wyrmvine", Color3.fromRGB(196, 132, 100)),
+	fighter("MirrorwingFalcon", "Mirrorwing Falcon", "Guardian", "Epic", "Fast", "Screech", "HallOfMirrors", Color3.fromRGB(181, 90, 138)),
+	fighter("DiamondbackCobra", "Diamondback Cobra", "Raider", "Legendary", "Reach", "Lash", "DiamondCoil", Color3.fromRGB(108, 171, 178)),
+	worker("PrismUnicorn", "Prism Unicorn", "Mythic", "sell", 0.15, "Voidbloom", Color3.fromRGB(69, 165, 157)),
+	-- Ruin Egg
+	worker("RelicIbis", "Relic Ibis", "Rare", "growth", 0.14, "Wyrmvine", Color3.fromRGB(95, 84, 168)),
+	fighter("DuneFennec", "Dune Fennec", "Raider", "Rare", "Fast", "TwinLeap", "Sandstorm", Color3.fromRGB(71, 170, 109)),
+	fighter("IdolBaboon", "Idol Baboon", "Raider", "Rare", "Balanced", "Mark", "TempleDrums", Color3.fromRGB(140, 76, 153)),
+	worker("RuneBuffalo", "Rune Buffalo", "Epic", "yield", 0.35, "Wyrmvine", Color3.fromRGB(198, 71, 150)),
+	fighter("ObeliskCrocodile", "Obelisk Crocodile", "Guardian", "Epic", "Heavy", "Wall", "JawsOfTheDeep", Color3.fromRGB(140, 58, 98)),
+	worker("OracleCat", "Oracle Cat", "Epic", "sell", 0.10, "Voidbloom", Color3.fromRGB(224, 130, 221)),
+	fighter("DuneScorpion", "Dune Scorpion", "Raider", "Legendary", "Reach", "Lash", "DesertSting", Color3.fromRGB(178, 74, 176)),
+	fighter("SphinxLioness", "Sphinx Lioness", "Guardian", "Mythic", "Balanced", "Grip", "RiddleOfLight", Color3.fromRGB(186, 111, 129)),
+	-- Eclipse Egg
+	worker("UmbraGoose", "Umbra Goose", "Rare", "yield", 0.30, "Voidbloom", Color3.fromRGB(106, 196, 88)),
+	fighter("SunspotCheetah", "Sunspot Cheetah", "Raider", "Rare", "Fast", "Slip", "SolarFlurry", Color3.fromRGB(178, 211, 95)),
+	fighter("CoronaHawk", "Corona Hawk", "Guardian", "Rare", "Fast", "Screech", "RingOfFire", Color3.fromRGB(219, 190, 140)),
+	worker("PenumbraDeer", "Penumbra Deer", "Epic", "growth", 0.17, "Voidbloom", Color3.fromRGB(74, 91, 142)),
+	fighter("DarksideGorilla", "Darkside Gorilla", "Raider", "Epic", "Heavy", "Upheaval", "Blackout", Color3.fromRGB(54, 81, 150)),
+	worker("StarfallDove", "Starfall Dove", "Epic", "size", 0.28, "Voidbloom", Color3.fromRGB(214, 126, 176)),
+	fighter("DawnshieldElephant", "Dawnshield Elephant", "Guardian", "Legendary", "Heavy", "Shelter", "FirstLight", Color3.fromRGB(178, 175, 91)),
+	fighter("EclipseWolf", "Eclipse Wolf", "Raider", "Mythic", "Balanced", "Mark", "TotalEclipse", Color3.fromRGB(79, 60, 158)),
+	-- Moonfall Egg
+	fighter("MoonwatchMastiff", "Moonwatch Mastiff", "Guardian", "Rare", "Balanced", "Snare", "MoonlitPack", Color3.fromRGB(63, 145, 122)),
+	fighter("CometJackrabbit", "Comet Jackrabbit", "Raider", "Rare", "Heavy", "TwinLeap", "MoonfallKick", Color3.fromRGB(130, 165, 101)),
+	fighter("CrescentStork", "Crescent Stork", "Guardian", "Rare", "Fast", "Stomp", "CrescentSweep", Color3.fromRGB(204, 105, 102)),
+	worker("MoonbeamCow", "Moonbeam Cow", "Epic", "growth", 0.17, "Wyrmvine", Color3.fromRGB(70, 163, 132)),
+	worker("NebulaAlpaca", "Nebula Alpaca", "Epic", "sell", 0.10, "Wyrmvine", Color3.fromRGB(122, 175, 75)),
+	fighter("MoonshadeTiger", "Moonshade Tiger", "Raider", "Legendary", "Balanced", "Mark", "LunarPasses", Color3.fromRGB(112, 146, 178)),
+	fighter("StarhideBear", "Starhide Bear", "Guardian", "Mythic", "Balanced", "Stomp", "ConstellationCage", Color3.fromRGB(193, 85, 188)),
+	worker("MoonmotherMoth", "Moonmother Moth", "Mythic", "mutation", 0.85, "Voidbloom", Color3.fromRGB(100, 170, 104)),
 }) do
 	Config.Pets[def.id] = def
 end
@@ -435,17 +568,26 @@ Config.Eggs = {
 } :: { [string]: EggDef }
 -- Stage 14: three more eggs. Nine pets each, always with these chances, in this order.
 local NINE = { 22, 18, 15, 13, 11, 9, 6, 4, 2 }
-local function egg(id: string, name: string, price: number, level: number, pets: { string })
+local function egg(id: string, name: string, price: number, level: number, pets: { string }, weights: { number }?)
 	local odds = {}
 	for i, pet in ipairs(pets) do
-		odds[i] = { pet = pet, weight = NINE[i] }
+		odds[i] = { pet = pet, weight = (weights or NINE)[i] }
 	end
 	Config.Eggs[id] = { id = id, name = name, price = price, level = level, odds = odds }
 end
 egg("DuskEgg", "Dusk Egg", 2500, 8, { "TwilightToad", "BurrHedgehog", "SootWeasel", "CandleCat", "ShadeFerret", "CopperGoat", "ThornbackBoar", "NightHeron", "EmbercrestRooster" })
 egg("ThicketEgg", "Thicket Egg", 5000, 12, { "TwigSquirrel", "BarkBadger", "FernFawn", "BriarViper", "MushroomHog", "RootbackTortoise", "HollowWoodpecker", "NightwatchOwl", "WildcrownLynx" })
 egg("TideEgg", "Tide Egg", 9000, 15, { "DewFrog", "BrookOtter", "PearlSwan", "ShellguardCrab", "MistNewt", "RiptideEel", "HarborSeal", "StormtideGull", "LagoonKoi" })
-Config.EggOrder = { "MeadowEgg", "DuskEgg", "ThicketEgg", "TideEgg" }
+-- Stage 22: Storm to Moonfall, with the odds of PET_CATALOGUE.md section 1.
+egg("StormEgg", "Storm Egg", 15000, 18, { "StaticLamb", "HailHound", "ThunderDonkey", "SquallJackal", "CloudYak", "RainCrane", "VoltclawBear", "StormhornRam", "PhantomFox" }, { 22, 18, 15, 13, 11, 9, 7, 4, 1 })
+egg("FrostEgg", "Frost Egg", 25000, 21, { "SnowdriftHare", "FrostjawWolf", "RimeGoose", "GlacierWalrus", "SleetMarten", "HoarfrostOx", "SnowveilLeopard", "AuroraReindeer", "PermafrostMammoth" }, { 22, 18, 15, 13, 11, 9, 7, 4, 1 })
+egg("CinderEgg", "Cinder Egg", 40000, 24, { "CoalPiglet", "FlameStoat", "SunflareQuail", "SlagbackArmadillo", "BrandBull", "KilnBeetle", "SmokePanther", "FurnaceLion", "AshbornPhoenix" }, { 22, 18, 15, 13, 11, 9, 7, 4, 1 })
+egg("HollowEgg", "Hollow Egg", 65000, 27, { "EchoBat", "GloomSalamander", "BonehornElk", "TombScarab", "GraveRaven", "StalagmiteLizard", "SilkwingMantis", "GlowcapOpossum", "NightmareStallion" }, { 22, 18, 15, 13, 11, 9, 7, 4, 1 })
+egg("CrystalEgg", "Crystal Egg", 100000, 30, { "OpalChameleon", "GeodePangolin", "SapphirePeacock", "ShardhornRhino", "GlimmerFirefly", "MirrorwingFalcon", "DiamondbackCobra", "PrismUnicorn" }, { 24, 20, 17, 14, 11, 8, 5, 1 })
+egg("RuinEgg", "Ruin Egg", 160000, 33, { "RelicIbis", "DuneFennec", "IdolBaboon", "RuneBuffalo", "ObeliskCrocodile", "OracleCat", "DuneScorpion", "SphinxLioness" }, { 24, 20, 17, 14, 11, 8, 5, 1 })
+egg("EclipseEgg", "Eclipse Egg", 250000, 36, { "UmbraGoose", "SunspotCheetah", "CoronaHawk", "PenumbraDeer", "DarksideGorilla", "StarfallDove", "DawnshieldElephant", "EclipseWolf" }, { 24, 20, 17, 14, 11, 8, 5, 1 })
+egg("MoonfallEgg", "Moonfall Egg", 400000, 40, { "MoonwatchMastiff", "CometJackrabbit", "CrescentStork", "MoonbeamCow", "NebulaAlpaca", "MoonshadeTiger", "StarhideBear", "MoonmotherMoth" }, { 25, 21, 18, 14, 11, 9, 1, 1 })
+Config.EggOrder = { "MeadowEgg", "DuskEgg", "ThicketEgg", "TideEgg", "StormEgg", "FrostEgg", "CinderEgg", "HollowEgg", "CrystalEgg", "RuinEgg", "EclipseEgg", "MoonfallEgg" }
 Config.FirstEgg = "MeadowEgg"
 
 -- Pet slots (D-073): every player can have 4 pets out at once, shared by all roles
@@ -454,11 +596,37 @@ Config.FirstEgg = "MeadowEgg"
 -- swapped freely at any time; there is no equip cooldown.
 Config.PetSlots = 4
 Config.PetSlotsMax = 5
-Config.MaxPets = 100
+Config.MaxPets = 300 -- Stage 22: 120 kinds and their copies (PET_CATALOGUE.md section 6)
 
 -- Stage 2 catalogue placeholders for later stages (kept empty on purpose).
 Config.Animals = {} -- Stage 20
-Config.TraitCards = {} -- Stage 22
+-- Stage 22 (SUCCESS_PLAN B6): trait cards. At each milestone level the server offers three
+-- traits; the player keeps one. At least one new trait while any is left, at most two upgrades
+-- of owned ones. Each trait has three ranks; `ranks` is the effect at rank 1, 2 and 3.
+-- Fairness (COMBAT_DESIGN 6, "Strength"): no trait counts inside a raid duel or the Arena.
+-- Never sold for Robux. One free reset, then resetCoins.
+export type TraitDef = { id: string, name: string, picture: string, says: string, ranks: { number }, unit: string }
+Config.TraitCards = {
+	milestones = { 10, 20, 30, 40, 50 },
+	maxRank = 3,
+	resetCoins = 10000,
+	freeResets = 1,
+	order = { "QuickFeet", "StrongBack", "GreenHands", "SteadyPull", "FairPrice", "LongWard", "LoyalGuard", "LightFingers", "SecondWind", "PetBond" },
+	traits = {
+		QuickFeet = { id = "QuickFeet", name = "Quick Feet", picture = "👟", says = "Walk faster outside fights", ranks = { 0.03, 0.05, 0.07 }, unit = "%" },
+		StrongBack = { id = "StrongBack", name = "Strong Back", picture = "🎒", says = "Faster while carrying a crop", ranks = { 0.04, 0.07, 0.10 }, unit = "%" },
+		GreenHands = { id = "GreenHands", name = "Green Hands", picture = "🌱", says = "Your crops grow faster", ranks = { 0.03, 0.05, 0.08 }, unit = "%" },
+		SteadyPull = { id = "SteadyPull", name = "Steady Pull", picture = "✨", says = "Wider Perfect Pull glow", ranks = { 0.10, 0.15, 0.20 }, unit = "%" },
+		FairPrice = { id = "FairPrice", name = "Fair Price", picture = "💰", says = "Crops sell for more", ranks = { 0.02, 0.04, 0.06 }, unit = "%" },
+		LongWard = { id = "LongWard", name = "Long Ward", picture = "🛡️", says = "Your Ward lasts longer", ranks = { 5, 10, 15 }, unit = "s" },
+		LoyalGuard = { id = "LoyalGuard", name = "Loyal Guard", picture = "🐕", says = "Your Guardian rests less", ranks = { 1, 2, 3 }, unit = "-s" },
+		LightFingers = { id = "LightFingers", name = "Light Fingers", picture = "🤏", says = "Steal faster", ranks = { 0.2, 0.3, 0.5 }, unit = "-s" },
+		SecondWind = { id = "SecondWind", name = "Second Wind", picture = "💨", says = "Healing starts sooner", ranks = { 1, 2, 3 }, unit = "-s" },
+		PetBond = { id = "PetBond", name = "Pet Bond", picture = "💞", says = "Pet move ready sooner", ranks = { 1, 2, 3 }, unit = "-s" },
+	} :: { [string]: TraitDef },
+	minStealHold = 1.5, -- seconds: no mix of powers makes a steal shorter than this
+}
+
 Config.Items = {} -- consumables, later
 
 -- Seed shop: amounts a player can buy per prompt use.
@@ -496,6 +664,7 @@ Config.RateLimits = {
 	arena = 0.2,
 	harvesterBuy = 1,
 	raid = 0.3,
+	trait = 0.5, -- Stage 22: pick or reset a trait card
 }
 
 -- Stage 9A: Perfect Pull (SUCCESS_PLAN A2). Hold to pull; let go inside the glow.
@@ -566,6 +735,10 @@ Config.Lessons = {
 	duelRules = { picture = "⚔️", words = "Steal? They can fight you 1v1!" },
 	duelOffer = { picture = "⚔️", words = "Fight 1v1! Winner takes the crop!" },
 	arena = { picture = "🏟️", words = "Fight for fun. Lose nothing!" }, -- Stage 17
+	-- Stage 22 (TUTORIAL.md section 5)
+	levels = { picture = "⭐", words = "You grew! New things open!" },
+	traits = { picture = "🃏", words = "Pick a power!" },
+	locked = { picture = "🔒", words = "Locked! Reach its Level first." },
 } :: { [string]: { picture: string, words: string } }
 
 -- Stage 9C (SUCCESS_PLAN A4, A5, A8, A9). ALL PLACEHOLDERS (D-093).
@@ -878,6 +1051,12 @@ export type CombatUltimate = {
 	radius: number?,
 	range: number?, -- how far away the aimed spot may be
 	avoid: string, -- how to avoid it, for the player
+	-- Stage 22 kinds
+	lead: number?, -- Swarm: seconds a spot shows before it lands
+	gapDegrees: number?, -- Cage: width of the safe gap
+	coneDegrees: number?, -- Howl
+	safeRadius: number?, -- Eclipse: the spot of light
+	safeDistance: number?,
 }
 Config.Combat = {
 	maxHealth = 110,
@@ -999,6 +1178,11 @@ Config.Combat = {
 		Slip = { id = "Slip", name = "Slip", kind = "slip", windup = 0, range = 18, coneDegrees = 80, distance = 5, says = "You dash behind the enemy" },
 		TwinLeap = { id = "TwinLeap", name = "Twin Leap", kind = "leap", windup = 0, seconds = 2, speedRatio = 1.3, says = "Refills your dodge and speeds you up" },
 		Flare = { id = "Flare", name = "Flare", kind = "buff", windup = 0, seconds = 4, says = "Your next hit cannot be blocked" },
+		-- Stage 22: the moves of the last eight eggs (PET_CATALOGUE.md section 3). PROVISIONAL numbers.
+		Snare = { id = "Snare", name = "Snare", kind = "trap", windup = 0.2, distance = 6, radius = 4, seconds = 6, holdSeconds = 1, says = "Leaves a trap that holds for 1 s" },
+		Fade = { id = "Fade", name = "Fade", kind = "fade", windup = 0, seconds = 1.5, says = "Hard to see for 1.5 s. You can still be hit" },
+		Upheaval = { id = "Upheaval", name = "Upheaval", kind = "upheaval", windup = 0.2, range = 18, coneDegrees = 60, seconds = 0.6, radius = 4, damage = 4, says = "The ground trips the enemy after 0.6 s" },
+		Mark = { id = "Mark", name = "Mark", kind = "mark", windup = 0, seconds = 6, damage = 5, says = "Your next last hit does +5" },
 	} :: { [string]: CombatMove },
 	ultimates = {
 		-- Pack: three run in side by side. Avoid: jump, or stand between two.
@@ -1035,6 +1219,7 @@ Config.Combat = {
 		ThicketFlurry = { id = "ThicketFlurry", name = "Thicket Flurry", kind = "Flurry", damage = 25, windup = 0.7, speed = 0, distance = 0, lanes = {}, laneHalfWidth = 0, jumpAvoids = false, blockRatio = 0, knockdown = true, show = 1.2, beats = 6, gap = 0.2, beatDamage = { 2, 2, 2, 2, 2, 15 }, range = 12, avoid = "Block the first slash" },
 	} :: { [string]: CombatUltimate },
 	jumpClearStuds = 3, -- feet this far above the ground count as "jumped over it"
+	markBonus = 5, -- Stage 22: Mark adds this to the next last hit of the combo
 
 	-- The chase (COMBAT_DESIGN 6.3 to 6.5).
 	chase = {
@@ -1087,6 +1272,90 @@ Config.Combat = {
 		swing = { everySeconds = 3, windup = 0.9, strikeDamage = 6, slamDamage = 10, reach = 9, pattern = { "strike", "slam" } },
 	},
 }
+
+-- Stage 22: the ultimates of the last eight eggs. Each copies the numbers of one model per kind
+-- (so every kind keeps the same timing, damage and way out) with its own id and name. Six kinds
+-- are new here: Swarm, Cage, Beam, Howl, Eruption, Eclipse (PET_CATALOGUE.md section 3).
+-- PROVISIONAL numbers. The Legendary and Mythic surprises are not built yet.
+do
+	local U = Config.Combat.ultimates
+	local function base(kind: string, extra: { [string]: any }): CombatUltimate
+		local t: { [string]: any } = { kind = kind, damage = 25, speed = 0, distance = 0, lanes = {}, laneHalfWidth = 0, jumpAvoids = false, blockRatio = 0.3, knockdown = true }
+		for k, v in pairs(extra) do
+			t[k] = v
+		end
+		return t :: any
+	end
+	local model: { [string]: CombatUltimate } = {
+		Pack = U.PackOfStone, Wave = U.MurderOfCrows, Charge = U.CopperAvalanche, Line = U.Moonspear,
+		Passes = U.CinderDash, Rebound = U.BreakerRoll, Copies = U.NineShadows, Crash = U.Timberfall,
+		Dive = U.SilentDive, Rain = U.ThousandQuills, Ring = U.TidalPincers, Quake = U.Rootquake,
+		Pull = U.Undertow, Flurry = U.ThicketFlurry,
+		-- Swarm: small ones hunt you; each spot shows only `lead` s before it lands.
+		Swarm = base("Swarm", { windup = 0.8, knockdown = false, show = 1.4, beats = 5, gap = 0.3, lead = 0.35, beatDamage = { 5, 5, 5, 5, 5 }, radius = 4, range = 40, avoid = "Dodge at the last moment" }),
+		-- Cage: lights ring you, then burst. One gap in the ring is safe.
+		Cage = base("Cage", { windup = 1.2, show = 0.6, radius = 9, gapDegrees = 50, range = 34, avoid = "Escape through the gap" }),
+		-- Beam: a long, slow beam along the ground.
+		Beam = base("Beam", { windup = 0.9, speed = 50, distance = 42, lanes = { 0 }, laneHalfWidth = 2.5, show = 0.9, avoid = "Get out of its line" }),
+		-- Howl: a cone of sound in front.
+		Howl = base("Howl", { windup = 0.9, show = 0.4, radius = 24, coneDegrees = 45, avoid = "Get to its side or behind it" }),
+		-- Eruption: three cracks, then fire. Between the cracks is safe.
+		Eruption = base("Eruption", { windup = 1, speed = 90, distance = 40, lanes = { -7, 0, 7 }, laneHalfWidth = 2, show = 0.5, avoid = "Stand between the cracks" }),
+		-- Eclipse: all dark around it except one spot of light.
+		Eclipse = base("Eclipse", { windup = 1.4, show = 0.5, radius = 30, safeRadius = 6, safeDistance = 12, avoid = "Reach the light" }),
+	}
+	local function ult(id: string, name: string, kind: string)
+		local t = table.clone(model[kind] :: any)
+		t.id, t.name = id, name
+		U[id] = t
+	end
+	for _, row in ipairs({
+		{ "HailstonePack", "Hailstone Pack", "Pack"},
+		{ "WhirlwindPull", "Whirlwind Pull", "Pull"},
+		{ "Cloudstampede", "Cloudstampede", "Rebound"},
+		{ "ChainLightningClaws", "Chain Lightning Claws", "Flurry"},
+		{ "ThunderCharge", "Thunder Charge", "Charge"},
+		{ "SpiritHunt", "Spirit Hunt", "Passes"},
+		{ "WinterHowl", "Winter Howl", "Howl"},
+		{ "IceshelfBreak", "Iceshelf Break", "Quake"},
+		{ "BlizzardCopies", "Blizzard Copies", "Copies"},
+		{ "WhiteSilence", "White Silence", "Dive"},
+		{ "AgeOfIce", "Age of Ice", "Line"},
+		{ "WildfireChase", "Wildfire Chase", "Swarm"},
+		{ "MoltenRoll", "Molten Roll", "Rebound"},
+		{ "RedStampede", "Red Stampede", "Eruption"},
+		{ "SmokeAndClaw", "Smoke and Claw", "Swarm"},
+		{ "KingsBlaze", "King's Blaze", "Howl"},
+		{ "EchoStorm", "Echo Storm", "Howl"},
+		{ "AntlerFall", "Antler Fall", "Rain"},
+		{ "BlackFeatherRain", "Black Feather Rain", "Rain"},
+		{ "SpiresBelow", "Spires Below", "Line"},
+		{ "MidnightWeb", "Midnight Web", "Cage"},
+		{ "RideOfShadows", "Ride of Shadows", "Wave"},
+		{ "PrismBeam", "Prism Beam", "Beam"},
+		{ "GeodeBurst", "Geode Burst", "Ring"},
+		{ "ShardStorm", "Shard Storm", "Eruption"},
+		{ "HallOfMirrors", "Hall of Mirrors", "Copies"},
+		{ "DiamondCoil", "Diamond Coil", "Cage"},
+		{ "Sandstorm", "Sandstorm", "Swarm"},
+		{ "TempleDrums", "Temple Drums", "Quake"},
+		{ "JawsOfTheDeep", "Jaws of the Deep", "Crash"},
+		{ "DesertSting", "Desert Sting", "Eruption"},
+		{ "RiddleOfLight", "Riddle of Light", "Beam"},
+		{ "SolarFlurry", "Solar Flurry", "Flurry"},
+		{ "RingOfFire", "Ring of Fire", "Ring"},
+		{ "Blackout", "Blackout", "Eclipse"},
+		{ "FirstLight", "First Light", "Eclipse"},
+		{ "TotalEclipse", "Total Eclipse", "Eclipse"},
+		{ "MoonlitPack", "Moonlit Pack", "Pack"},
+		{ "MoonfallKick", "Moonfall Kick", "Crash"},
+		{ "CrescentSweep", "Crescent Sweep", "Beam"},
+		{ "LunarPasses", "Lunar Passes", "Passes"},
+		{ "ConstellationCage", "Constellation Cage", "Cage"},
+	}) do
+		ult(row[1], row[2], row[3])
+	end
+end
 
 -- The fighting pets, taken from Config.Pets, so a pet's class, move and ultimate stand in one place.
 for _, eggId in ipairs(Config.EggOrder) do
@@ -1179,6 +1448,48 @@ function Config.DescribeReward(reward: Reward): string
 		table.insert(parts, reward.note)
 	end
 	return table.concat(parts, ", ")
+end
+
+-- Stage 22 (SUCCESS_PLAN B6, "What each Player Level opens"): what the Level panel shows. The
+-- real gates are the crop, egg, Harvester, expansion and steal levels themselves; this list
+-- only names them. `soon` = comes in an update (Animal Farm, D-079), shown but never opened.
+export type LevelUnlock = { level: number, picture: string, text: string, soon: boolean? }
+Config.LevelUnlocks = {} :: { LevelUnlock }
+do
+	local list = Config.LevelUnlocks
+	local function add(level: number, picture: string, text: string, soon: boolean?)
+		table.insert(list, { level = level, picture = picture, text = text, soon = soon })
+	end
+	for _, id in ipairs(Config.CropOrder) do
+		local c = Config.Crops[id]
+		if c.level > 1 then
+			add(c.level, "🌱", c.displayName .. " seeds" .. (if c.nightOnly then " (ripens at night)" else ""))
+		end
+	end
+	for _, id in ipairs(Config.EggOrder) do
+		local e = Config.Eggs[id]
+		if e.level > 1 then
+			add(e.level, "🥚", e.name)
+		end
+	end
+	for rarity, price in pairs(Config.HarvesterPrices) do
+		add(price.level, "🧺", rarity .. " Harvesters")
+	end
+	for _, level in ipairs(Config.TraitCards.milestones) do
+		add(level, "🃏", "Pick a trait card")
+	end
+	for _, t in ipairs(Config.Expansion) do
+		add(t.level, "🧱", string.format("%s (%d Coins)", t.name, t.coins))
+	end
+	add(Config.Steal.minLevel, "🏃", "Stealing ripe crops (and being stolen from)")
+	add(Config.FreeFighter.level, "🐕", "One free fighting pet")
+	add(25, "🐄", "Animal Farm (coming in an update)", true)
+	table.sort(list, function(a, b)
+		if a.level ~= b.level then
+			return a.level < b.level
+		end
+		return a.text < b.text
+	end)
 end
 
 return Config

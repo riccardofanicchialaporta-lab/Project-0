@@ -41,6 +41,13 @@ export type ProgressionData = {
 	xp: number,
 	rewardsGrantedThrough: number,
 	welcomeBoost: { granted: boolean, remaining: number },
+	-- Stage 22: trait cards. traits: id -> rank (1-3). traitPicks: milestone levels already
+	-- chosen. traitOffer: the three cards the server dealt for the next open milestone (saved, so
+	-- rejoining never deals new ones). traitResets: resets used (the first is free).
+	traits: { [string]: number },
+	traitPicks: { number },
+	traitOffer: { level: number, choices: { string } }?,
+	traitResets: number,
 }
 -- choice: the permanent Level 15 choice (1-3), 0 = not chosen (Stage 10)
 export type Pet = { species: string, level: number, locked: boolean, obtainedAt: number, choice: number }
@@ -211,8 +218,17 @@ local function normalizeEconomy(raw: any): EconomyData
 end
 
 local function normalizeProgression(raw: any): ProgressionData
-	local d: ProgressionData =
-		{ version = 1, level = 1, xp = 0, rewardsGrantedThrough = 1, welcomeBoost = { granted = false, remaining = 0 } }
+	local d: ProgressionData = {
+		version = 1,
+		level = 1,
+		xp = 0,
+		rewardsGrantedThrough = 1,
+		welcomeBoost = { granted = false, remaining = 0 },
+		traits = {},
+		traitPicks = {},
+		traitOffer = nil,
+		traitResets = 0,
+	}
 	if type(raw) ~= "table" then
 		return d
 	end
@@ -223,6 +239,43 @@ local function normalizeProgression(raw: any): ProgressionData
 		d.welcomeBoost.granted = raw.welcomeBoost.granted == true
 		d.welcomeBoost.remaining = int(raw.welcomeBoost.remaining, 0, Config.WelcomeBoost.seconds, 0)
 	end
+	-- Stage 22: only known traits and milestones survive, ranks 1-3, never more picks than
+	-- milestones reached, never more ranks in all than picks.
+	local T = Config.TraitCards
+	local picks: { number } = {}
+	if type(raw.traitPicks) == "table" then
+		for _, level in ipairs(T.milestones) do
+			if level <= d.level and table.find(raw.traitPicks, level) then
+				table.insert(picks, level)
+			end
+		end
+	end
+	d.traitPicks = picks
+	local budget = #picks
+	if type(raw.traits) == "table" then
+		for _, id in ipairs(T.order) do
+			local rank = int(raw.traits[id], 0, T.maxRank, 0)
+			rank = math.min(rank, budget)
+			if rank > 0 then
+				d.traits[id] = rank
+				budget -= rank
+			end
+		end
+	end
+	local offer = raw.traitOffer
+	if type(offer) == "table" and type(offer.choices) == "table" and table.find(T.milestones, offer.level) and offer.level <= d.level and not table.find(picks, offer.level) then
+		local choices = {}
+		for i = 1, 3 do
+			local id = offer.choices[i]
+			if type(id) == "string" and T.traits[id] and not table.find(choices, id) then
+				table.insert(choices, id)
+			end
+		end
+		if #choices > 0 then
+			d.traitOffer = { level = offer.level, choices = choices }
+		end
+	end
+	d.traitResets = int(raw.traitResets, 0, 1e6, 0)
 	return d
 end
 

@@ -136,6 +136,7 @@ Nothing here happens before Level 5. **The first thief is never a real player.**
 | Double jump, dash, side jump | When each is first useful | "Jump again in the air!" and similar | Crosses one small gap or fence |
 | Levels | First level up | "You grew! New things open!" | Sees one picture of what opened |
 | Abilities (traits) | Level 10 | "Pick a power!" | Sees three pictures, picks one |
+| Locked things | Level 3, with something still locked | "Locked! Reach its Level first." | Sees the next Level and what it opens (Level panel, K) |
 | Field Guide | 5th new find | "Collect them all!" | Opens the book, claims the first reward |
 | Daily gift | Second day | "A gift every day!" | Opens it |
 | Daily tasks | After the gift | "Three small jobs. Nice prizes!" | Sees three pictures with bars |

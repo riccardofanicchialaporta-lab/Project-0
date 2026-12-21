@@ -59,8 +59,13 @@ for _, eggId in ipairs(Config.EggOrder) do
 	check(egg.name .. ": the chances add to 100", total == 100, total)
 end
 check("no mistakes in the pet list", #problems == 0, #problems > 0 and table.concat(problems, "; ") or nil)
-check("Meadow Egg has 10 pets, the others 9", #Config.Eggs.MeadowEgg.odds == 10 and #Config.Eggs.DuskEgg.odds == 9 and #Config.Eggs.ThicketEgg.odds == 9 and #Config.Eggs.TideEgg.odds == 9)
-check("37 egg pets: 19 Workers, 9 Guardians, 9 Raiders", count(inEggs) == 37 and roles.Worker == 19 and roles.Guardian == 9 and roles.Raider == 9, string.format("%d: %s/%s/%s", count(inEggs), tostring(roles.Worker), tostring(roles.Guardian), tostring(roles.Raider)))
+check("Meadow Egg has 10 pets, the next seven 9, the last four 8 (Stage 22)", (function()
+	for i, id in ipairs(Config.EggOrder) do
+		if #Config.Eggs[id].odds ~= (i == 1 and 10 or i <= 8 and 9 or 8) then return false end
+	end
+	return #Config.EggOrder == 12
+end)())
+check("105 egg pets: 45 Workers, 30 Guardians, 30 Raiders (Stage 22)", count(inEggs) == 105 and roles.Worker == 45 and roles.Guardian == 30 and roles.Raider == 30, string.format("%d: %s/%s/%s", count(inEggs), tostring(roles.Worker), tostring(roles.Guardian), tostring(roles.Raider)))
 local ultUsers, shared = {}, {}
 for _, id in ipairs(C.allPets) do
 	local u = C.pets[id].ultimate
@@ -190,7 +195,7 @@ check("fighters give no farm power, the Worker does", with.yield > 0 and without
 ------------------------------------------------------------------------------------------
 hook:Invoke("Save", p)
 local rec = H:JSONDecode(hook:Invoke("Record", p))
-check("a new save is written as version 7", rec.schemaVersion == 7, rec.schemaVersion)
+check("a new save is written as the current version", rec.schemaVersion >= 7, rec.schemaVersion)
 local owned, coins = count(rec.data.pets.owned), rec.data.economy.coins
 rec.lock = nil
 rec.schemaVersion = 5

@@ -4,10 +4,12 @@
 -- an effect block that exists needs no new code here.
 --   pet move blocks   hold (Grip), retreat (Ash Step), guard (Brace, Shelter), barrier (Wall),
 --                     shockwave (Stomp), ram (Ram), interrupt (Screech), pull (Lash),
---                     slip (Slip), leap (Twin Leap), buff (Flare)
+--                     slip (Slip), leap (Twin Leap), buff (Flare); Stage 22: trap (Snare),
+--                     fade (Fade), upheaval (Upheaval), mark (Mark)
 --   ultimate kinds    sweeps (things run forward in lanes): Pack, Wave, Charge, Line, Passes,
 --                     Rebound, Copies. Marked spots (a warning, then a burst): Crash, Dive, Rain,
---                     Ring, Quake, Pull. Close by: Flurry.
+--                     Ring, Quake, Pull. Close by: Flurry. Stage 22: Swarm (Rain with a short
+--                     warning), Beam and Eruption (sweeps), Cage, Howl, Eclipse.
 -- Every hit goes through Combat.DealHit, so the fairness limits, blocks, dodges and the
 -- who-can-be-hit rule apply here exactly as for a punch.
 -- The grey parts made here are placeholders with the right TIMING; art comes later.
@@ -425,6 +427,117 @@ BLOCKS.buff = function(core: any, f: any, move: Config.CombatMove, _dir: Vector3
 	end)
 end
 
+-- Stage 22. Snare: a trap on the ground in front. The first enemy who steps in is held.
+BLOCKS.trap = function(core: any, f: any, move: Config.CombatMove, dir: Vector3)
+	local root: BasePart? = core.Root(f)
+	if not root then
+		return
+	end
+	local at = feet(root) + dir * (move.distance or 6)
+	local radius = move.radius or 4
+	local untilAt = os.clock() + (move.windup or 0) + (move.seconds or 6)
+	core.Fx({ kind = "petMove", attacker = f.inst, position = at, move = move.id, duration = move.seconds })
+	local trap = marker(at, radius, Color3.fromRGB(200, 170, 90), (move.windup or 0) + (move.seconds or 6))
+	trap.Transparency = 0.35
+	local armedAt = os.clock() + (move.windup or 0)
+	table.insert(running, function(now: number): boolean
+		if now >= untilAt or not here(core, f) or not trap.Parent then
+			trap:Destroy()
+			return true
+		end
+		if now < armedAt then
+			return false
+		end
+		for _, t in pairs(core.Fighters()) do
+			local tRoot: BasePart? = if t ~= f then core.Root(t) else nil
+			if tRoot then
+				local rel = tRoot.Position - at
+				if Vector3.new(rel.X, 0, rel.Z).Magnitude <= radius and math.abs(rel.Y) <= 6 and core.CanHit(f, t, now) then
+					local result = core.DealHit(f, t, { damage = 0, move = move.id, from = at, stun = move.holdSeconds or 1, ignoreBlock = true })
+					if result == "hit" then
+						core.AddBond(f, C.bond.petMove)
+						core.Fx({ kind = "petMove", attacker = f.inst, target = t.inst, position = tRoot.Position, move = move.id, duration = move.holdSeconds or 1 })
+					end
+					trap:Destroy()
+					return true
+				end
+			end
+		end
+		return false
+	end)
+end
+
+-- Fade: hard to see for a moment (almost see-through for everybody). Hits still land.
+BLOCKS.fade = function(core: any, f: any, move: Config.CombatMove, _dir: Vector3)
+	local root: BasePart? = core.Root(f)
+	local body = root and root.Parent
+	if not root or not body then
+		return
+	end
+	local seconds = move.seconds or 1.5
+	if core.Threatened(f) then
+		core.AddBond(f, C.bond.petMove)
+	end
+	core.Fx({ kind = "petMove", attacker = f.inst, position = root.Position, move = move.id, duration = seconds })
+	local was: { [BasePart]: number } = {}
+	for _, part in ipairs(body:GetDescendants()) do
+		if part:IsA("BasePart") and part.Transparency < 0.9 then
+			was[part] = part.Transparency
+			part.Transparency = 0.85
+		end
+	end
+	core.After(seconds, function()
+		for part, t in pairs(was) do
+			if part.Parent then
+				part.Transparency = t
+			end
+		end
+	end)
+end
+
+-- Upheaval: the ground under the enemy in front cracks, then trips them.
+BLOCKS.upheaval = function(core: any, f: any, move: Config.CombatMove, dir: Vector3)
+	local root: BasePart? = core.Root(f)
+	if not root then
+		return
+	end
+	core.Fx({ kind = "windup", attacker = f.inst, position = root.Position, move = move.id, direction = dir, duration = move.windup })
+	core.After(move.windup, function()
+		local from: BasePart? = core.Root(f)
+		if not from or not here(core, f) then
+			return
+		end
+		local target = core.FindTarget(f, dir, move.range or 18, move.coneDegrees or 60)
+		local tRoot: BasePart? = target and core.Root(target)
+		if not target or not tRoot then
+			core.Fx({ kind = "miss", attacker = f.inst, position = from.Position, move = move.id })
+			return
+		end
+		local spot = feet(tRoot)
+		local delay = move.seconds or 0.6
+		marker(spot, move.radius or 4, Color3.fromRGB(255, 120, 60), delay)
+		core.After(delay, function()
+			if here(core, f) then
+				core.Fx({ kind = "petMove", attacker = f.inst, position = spot, move = move.id })
+				if burst(core, f, spot, { damage = move.damage or 4, move = move.id, radius = move.radius or 4, knockdown = true, big = false }) > 0 then
+					core.AddBond(f, C.bond.petMove)
+				end
+			end
+		end)
+	end)
+end
+
+-- Mark: the next last hit of the combo does more (Combat adds Config.Combat.markBonus).
+BLOCKS.mark = function(core: any, f: any, move: Config.CombatMove, _dir: Vector3)
+	local root: BasePart? = core.Root(f)
+	if not root then
+		return
+	end
+	local seconds = move.seconds or 6
+	f.markUntil = os.clock() + seconds
+	core.Fx({ kind = "petMove", attacker = f.inst, position = root.Position, move = move.id, duration = seconds })
+end
+
 function PetMoves.Run(core: any, f: any, move: Config.CombatMove, dir: Vector3)
 	local block = BLOCKS[move.kind]
 	if block then
@@ -587,7 +700,7 @@ end
 -- Rain: each spot is marked where the enemy stands at that moment, and lands 0.5 s later.
 KINDS.Rain = function(core, f, ult, root, dir)
 	local target, first = aimedAt(core, f, root, dir, ult.range or 40)
-	local lead = 0.5
+	local lead = ult.lead or 0.5
 	for i = 1, ult.beats or 5 do
 		core.After(ult.windup - lead + (i - 1) * (ult.gap or 0.4), function()
 			if not here(core, f) then
@@ -741,6 +854,100 @@ KINDS.Flurry = function(core, f, ult, _root, dir)
 			end
 		end)
 	end
+end
+
+-- Stage 22 kinds ------------------------------------------------------------------------
+-- Swarm: like Rain, but each spot shows only a short moment before it lands.
+KINDS.Swarm = KINDS.Rain
+-- Beam and Eruption run forward like the other sweeps (Eruption in three lanes, with safe gaps).
+KINDS.Beam, KINDS.Eruption = oneSweep, oneSweep
+
+-- Cage: lights ring the enemy, then burst. Anyone inside is hit, except in the gap.
+KINDS.Cage = function(core, f, ult, root, dir)
+	local _, centre = aimedAt(core, f, root, dir, ult.range or 34)
+	local radius = ult.radius or 9
+	local gapAngle = math.random() * 2 * math.pi
+	local gapHalf = math.rad((ult.gapDegrees or 50) / 2)
+	local gapWay = Vector3.new(math.cos(gapAngle), 0, math.sin(gapAngle))
+	for i = 0, 11 do
+		local a = i / 12 * 2 * math.pi
+		local way = Vector3.new(math.cos(a), 0, math.sin(a))
+		if math.acos(math.clamp(way:Dot(gapWay), -1, 1)) > gapHalf then
+			marker(centre + way * radius, 1.2, Color3.fromRGB(255, 230, 120), ult.windup + 0.2).Transparency = 0.2
+		end
+	end
+	marker(centre + gapWay * radius, 2.5, Color3.fromRGB(120, 255, 140), ult.windup).Transparency = 0.4
+	core.After(ult.windup, function()
+		if not here(core, f) then
+			return
+		end
+		shown(core, f, ult, centre)
+		local now = os.clock()
+		for _, t in pairs(core.Fighters()) do
+			local tRoot: BasePart? = if t ~= f then core.Root(t) else nil
+			if tRoot then
+				local rel = (tRoot.Position - centre) * Vector3.new(1, 0, 1)
+				local inGap = rel.Magnitude > radius * 0.45 and math.acos(math.clamp(rel.Unit:Dot(gapWay), -1, 1)) <= gapHalf
+				if rel.Magnitude <= radius and not inGap and math.abs(tRoot.Position.Y - centre.Y) <= 12 and core.CanHit(f, t, now) then
+					core.DealHit(f, t, { damage = ult.damage * (1 + core.RarityBonus(f)), move = "ult:" .. ult.id, from = centre, knockdown = ult.knockdown, blockRatio = ult.blockRatio, noStagger = true, big = true })
+				end
+			end
+		end
+	end)
+end
+
+-- Howl: a cone of sound in front of the pet's owner. To its side or behind is safe.
+KINDS.Howl = function(core, f, ult, root, dir)
+	local from = feet(root)
+	local half = math.rad(ult.coneDegrees or 45)
+	for step = 1, 4 do
+		marker(from + dir * step * (ult.radius or 24) / 4, step * 2, Color3.fromRGB(255, 160, 90), ult.windup).Transparency = 0.7
+	end
+	core.After(ult.windup, function()
+		local r: BasePart? = core.Root(f)
+		if not r or not here(core, f) then
+			return
+		end
+		shown(core, f, ult, r.Position + dir * 6)
+		local now = os.clock()
+		for _, t in pairs(core.Fighters()) do
+			local tRoot: BasePart? = if t ~= f then core.Root(t) else nil
+			if tRoot then
+				local rel = (tRoot.Position - r.Position) * Vector3.new(1, 0, 1)
+				local inside = rel.Magnitude <= (ult.radius or 24) and (rel.Magnitude < 2 or math.acos(math.clamp(rel.Unit:Dot(dir), -1, 1)) <= half)
+				if inside and math.abs(tRoot.Position.Y - r.Position.Y) <= 12 and core.CanHit(f, t, now) then
+					core.DealHit(f, t, { damage = ult.damage * (1 + core.RarityBonus(f)), move = "ult:" .. ult.id, from = r.Position, knockdown = ult.knockdown, blockRatio = ult.blockRatio, noStagger = true, big = true })
+				end
+			end
+		end
+	end)
+end
+
+-- Eclipse: everything around goes dark except one spot of light beside the owner.
+KINDS.Eclipse = function(core, f, ult, root, dir)
+	local centre = feet(root)
+	local side = dir:Cross(Vector3.yAxis) * (if math.random() < 0.5 then 1 else -1)
+	local safe = centre + side * (ult.safeDistance or 12)
+	local safeRadius = ult.safeRadius or 6
+	marker(centre, ult.radius or 30, Color3.fromRGB(20, 15, 35), ult.windup).Transparency = 0.6
+	marker(safe, safeRadius, Color3.fromRGB(255, 240, 170), ult.windup + 0.2).Transparency = 0.1
+	core.After(ult.windup, function()
+		if not here(core, f) then
+			return
+		end
+		shown(core, f, ult, centre)
+		local now = os.clock()
+		for _, t in pairs(core.Fighters()) do
+			local tRoot: BasePart? = if t ~= f then core.Root(t) else nil
+			if tRoot then
+				local away = ((tRoot.Position - centre) * Vector3.new(1, 0, 1)).Magnitude
+				local lit = ((tRoot.Position - safe) * Vector3.new(1, 0, 1)).Magnitude <= safeRadius
+				if away <= (ult.radius or 30) and not lit and math.abs(tRoot.Position.Y - centre.Y) <= 12 and core.CanHit(f, t, now) then
+					core.DealHit(f, t, { damage = ult.damage * (1 + core.RarityBonus(f)), move = "ult:" .. ult.id, from = centre, knockdown = ult.knockdown, blockRatio = ult.blockRatio, noStagger = true, big = true })
+				end
+			end
+		end
+	end)
 end
 
 function PetMoves.Ultimate(core: any, f: any, ult: Config.CombatUltimate, dir: Vector3)

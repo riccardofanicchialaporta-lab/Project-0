@@ -11,6 +11,7 @@ local Bridge = require(Gameplay.Data.PlayerDataBridge)
 local Clock = require(Gameplay.Data.Clock)
 local Net = require(Gameplay.Net)
 local Progression = require(Gameplay.Progression.Progression)
+local Traits = require(Gameplay.Progression.Traits)
 local Economy = require(Gameplay.Economy.Economy)
 local FarmPlots = require(Gameplay.Farming.FarmPlots)
 local WorkerEffects = require(Gameplay.Pets.WorkerEffects)
@@ -104,13 +105,14 @@ local function pickMutation(): string
 	return Config.Mutations[1].id
 end
 
--- Grow time for a crop planted now, after the Welcome Boost and Worker growth bonus.
-function Crops.GrowSeconds(crop: Config.CropDef, boosted: boolean, growthBonus: number): number
+-- Grow time for a crop planted now, after the Welcome Boost, the Worker growth bonus and the
+-- Green Hands trait (Stage 22; a fraction, multiplies with the Workers, not added to their cap).
+function Crops.GrowSeconds(crop: Config.CropDef, boosted: boolean, growthBonus: number, traitBonus: number?): number
 	local seconds = crop.growSeconds
 	if boosted then
 		seconds /= Config.WelcomeBoost.growthSpeed
 	end
-	return math.max(1, math.floor(seconds / (1 + growthBonus)))
+	return math.max(1, math.floor(seconds / (1 + growthBonus) / (1 + (traitBonus or 0))))
 end
 
 -- Growth state of a saved tile at server time `now`.
@@ -142,7 +144,7 @@ local function labelFor(tile: Bridge.Tile, crop: Config.CropDef, stage: string, 
 		return (tile.fav and "♥ " or "") .. crop.displayName .. suffix .. " — Ready!"
 	end
 	local left = math.max(0, tile.readyAt - now)
-	return string.format("%s%s — %s, %d:%02d", tile.fav and "♥ " or "", crop.displayName, stage, left // 60, left % 60)
+	return string.format("%s%s — %s, %d:%02d%s", tile.fav and "♥ " or "", crop.displayName, stage, left // 60, left % 60, if crop.nightOnly then " (ripens at night)" else "")
 end
 
 -- Draws one saved tile (or clears it) on the owner's lot.
@@ -305,7 +307,7 @@ function Crops.TryPlant(player: Player, plotId: any, tileIndex: any, cropId: any
 	-- apply (no yields above, so this cannot interleave with another request)
 	local now = Clock.Now()
 	local effects = WorkerEffects.For(player, crop.id) -- decided now and saved with the crop
-	local growSeconds = Crops.GrowSeconds(crop, Progression.IsBoostActive(player), effects.growth)
+	local growSeconds = Crops.GrowSeconds(crop, Progression.IsBoostActive(player), effects.growth, Traits.Value(player, "GreenHands"))
 	local override = Crops.PlantSecondsOverride and Crops.PlantSecondsOverride(player)
 	if override then
 		growSeconds = math.min(growSeconds, override)
@@ -358,6 +360,7 @@ end
 -- Night and weather (Stage 9B, A5.2-4). Called every tick for ONLINE players only, so crops
 -- of offline owners never get these effects. Changes only chances and speed, never harm.
 local rainCarry: { [Player]: number } = {}
+local NIGHT_WAIT_LEAD = 5 -- seconds before ripening that a night-only crop is checked (ticks are 1 s)
 
 function Crops.ApplyWorld(player: Player, world: World.State, dt: number)
 	local profile = Bridge.GetWritable(player)
@@ -392,6 +395,12 @@ function Crops.ApplyWorld(player: Player, world: World.State, dt: number)
 		if now < tile.readyAt then
 			if rainSeconds > 0 then
 				tile.readyAt = math.max(now, tile.readyAt - rainSeconds)
+				changed = true
+			end
+			-- Stage 22: Voidbloom ripens only at night. One due by day waits for the dark.
+			local def = Config.Crops[tile.crop]
+			if def and def.nightOnly and not world.night and tile.readyAt - now <= NIGHT_WAIT_LEAD and world.phaseEnds > tile.readyAt then
+				tile.readyAt = world.phaseEnds
 				changed = true
 			end
 			local bonus = 1 + WorkerEffects.For(player, tile.crop).mutation

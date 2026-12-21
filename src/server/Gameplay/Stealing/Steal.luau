@@ -24,6 +24,7 @@ local WorkerEffects = require(Gameplay.Pets.WorkerEffects)
 local Pets = require(Gameplay.Pets.Pets)
 local RaidRest = require(Gameplay.Pets.RaidRest)
 local Progression = require(Gameplay.Progression.Progression)
+local Traits = require(Gameplay.Progression.Traits)
 local Analytics = require(Gameplay.Analytics)
 local Log = require(Gameplay.Log)
 
@@ -145,7 +146,13 @@ function Steal.CarryPace(player: Player): number
 end
 
 local function paceOf(thief: Player): number
-	return S.carrySpeedRatio * (if WorkerEffects.Perks(thief).raider1 then S.raiderCarry else 1)
+	-- Stage 22: the Strong Back trait makes a carrier a little faster (never in a duel: no carry there)
+	return S.carrySpeedRatio * (if WorkerEffects.Perks(thief).raider1 then S.raiderCarry else 1) * (1 + Traits.Value(thief, "StrongBack"))
+end
+
+-- The pace a carry by this thief would have (tests and the Level panel).
+function Steal.CarryPaceFor(thief: Player): number
+	return paceOf(thief)
 end
 
 -- "Giant Moonlit Emberroot": the crop this player carries, for messages.
@@ -254,6 +261,12 @@ function Steal.IsProtected(plotId: number): boolean
 	return plotState(plotId).protectedUntil > os.clock()
 end
 
+-- Seconds a thief's own powers take off a grab: Level 15 Raider choice 2 and the Light Fingers
+-- trait (Stage 22). A grab never gets shorter than Config.TraitCards.minStealHold this way.
+function Steal.GrabFaster(thief: Player): number
+	return (if WorkerEffects.Perks(thief).raider2 then S.raiderGrabFaster else 0) + Traits.Value(thief, "LightFingers")
+end
+
 -- Seconds of hold the steal needs. Level 15 powers of the owner's pets make it longer (size 2:
 -- Giant crops +1 s; Guardian 1: +0.5 s), one of the thief's shorter (Raider 2: -0.3 s).
 function Steal.HoldSeconds(owner: Player, size: string, thief: Player?): number
@@ -265,8 +278,11 @@ function Steal.HoldSeconds(owner: Player, size: string, thief: Player?): number
 	if perks.guardian1 then
 		hold += S.guardianHoldLonger
 	end
-	if thief and WorkerEffects.Perks(thief).raider2 then
-		hold -= S.raiderGrabFaster
+	if thief then
+		local faster = Steal.GrabFaster(thief)
+		if faster > 0 then
+			hold = math.max(math.min(hold, Config.TraitCards.minStealHold), hold - faster)
+		end
 	end
 	return hold
 end
@@ -694,17 +710,18 @@ function Steal.RaiseWard(actor: Player): Result
 		local w = math.ceil(st.wardReadyAt - now)
 		return fail("charging", string.format("The Ward is recharging: %d:%02d.", w // 60, w % 60))
 	end
-	st.wardUntil = now + S.wardSeconds
+	local wardSeconds = S.wardSeconds + Traits.Value(owner, "LongWard") -- Stage 22: the owner's trait
+	st.wardUntil = now + wardSeconds
 	st.wardReadyAt = st.wardUntil + S.wardRechargeSeconds
 	local lot = FarmPlots.GetLot(plotId)
 	if lot then
-		lot:SetAttribute("WardUntil", workspace:GetServerTimeNow() + S.wardSeconds)
+		lot:SetAttribute("WardUntil", workspace:GetServerTimeNow() + wardSeconds)
 	end
 	Net.MarkStateDirty(owner)
 	if owner ~= actor then
 		Net.Tell(owner, actor.DisplayName .. " raised your Ward.", "success")
 	end
-	return { ok = true, code = "ward", message = string.format("Ward up for %d seconds. Nobody can enter your crops.", S.wardSeconds) }
+	return { ok = true, code = "ward", message = string.format("Ward up for %d seconds. Nobody can enter your crops.", wardSeconds) }
 end
 
 -- Level 15 size power: this owner's Giant crops take 1 s longer to steal, so their Steal

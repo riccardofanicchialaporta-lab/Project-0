@@ -7,6 +7,7 @@ local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Conf
 local Bridge = require(Gameplay.Data.PlayerDataBridge)
 local Net = require(Gameplay.Net)
 local Progression = require(Gameplay.Progression.Progression)
+local Traits = require(Gameplay.Progression.Traits)
 local WorkerEffects = require(Gameplay.Pets.WorkerEffects)
 local Clock = require(Gameplay.Data.Clock)
 local Social = require(Gameplay.Social.Social)
@@ -37,10 +38,12 @@ function Economy.AddCrop(player: Player, crop: string, size: string, mutation: s
 	return true
 end
 
--- The Welcome Boost and the friend boost (A8: +10% per friend in the server, up to +30%).
+-- The Welcome Boost, the friend boost (A8: +10% per friend in the server, up to +30%) and the
+-- Fair Price trait (Stage 22).
 local function saleBoost(player: Player): number
-	return (Progression.IsBoostActive(player) and Config.WelcomeBoost.sellIncome or 1) * (1 + Social.FriendBoost(player))
+	return (Progression.IsBoostActive(player) and Config.WelcomeBoost.sellIncome or 1) * (1 + Social.FriendBoost(player)) * (1 + Traits.Value(player, "FairPrice"))
 end
+Economy.SaleBoost = saleBoost -- Stage 22: for tests
 
 -- Coins for `count` units of one stack at the Market (not rounded): the unit value with the
 -- Worker sell power for that crop and the Level 15 sale powers, times the boosts.

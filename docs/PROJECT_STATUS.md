@@ -12,6 +12,12 @@
 | **Designed and approved, not built** | Everything else in `SUCCESS_PLAN.md`, `COMBAT_DESIGN.md`, `PET_CATALOGUE.md` (120 pets) and `TUTORIAL.md` |
 | **ForgeGUI credits spent** | 0 |
 
+**STAGE 22 BUILT (S26, 2026-12-21, D-110).** In Studio (**not published**), waiting for the user's approval.
+- **What:** trait cards at Levels 10, 20, 30, 40, 50 (three cards, pick one, 3 ranks, 10 traits; first reset free, then 10,000 Coins); all 8 launch crops (Moonpepper L15, Glassmelon L20, Wyrmvine L28, Voidbloom L35, ripens only at night); all 12 eggs and all 120 pets; a Level panel (K) with the next Level's unlocks, the cards, owned traits and the reset; lessons for levels, traits and locked things; save version 9.
+- **Tests (test store, one player):** new stage22_progression 108/108; stage14_ultimates 160/160 (all 60 fighters); stage14_pets 76/76; stage16_harvester 60/60; travel_speed 15/15; stage9a 15/15; stage13_combat 78/79 (the one failure is in the 2 s helpless limit, not touched by Stage 22). A real click on a card picked it through the remote. Studio digest equal (74 scripts), place version 146.
+- **Not built yet:** the Legendary and Mythic pet surprises and special Worker powers; the "New seed!" lesson. **Not tested:** 2 players, phone, controller.
+- **Next:** the user tries the Level panel and approves Stage 22 (or changes the D-110 choices). Then Stage 23.
+
 **DONE 2026-12-21 (Flo's task):** the 16 animation clips are published from Riccardo's account and their ids are in the game (`docs/PUBLISH_ANIMATIONS_TASK.md`). They now play in live servers too. Walking now uses our own clips too (D-109): the new movement's walk graph gets our Idle/Walk/Run/Jump/Climb/Swim ids.
 
 **NEW MOVE SET FROM THE USER'S OWN FILMED MOVES (S25, 2026-12-21, D-108).** In Studio (**not published**).

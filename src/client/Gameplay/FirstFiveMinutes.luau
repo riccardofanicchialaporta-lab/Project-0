@@ -60,6 +60,7 @@ end
 -- Perfect Pull ring (SUCCESS_PLAN A2)
 ------------------------------------------------------------------------------------------
 local P = Config.Pull
+local pullFrom, pullTo = P.perfectFrom, P.perfectTo -- Stage 22: the server widens it (Steady Pull)
 local pullsSeen = 0
 local holding: { prompt: ProximityPrompt, tile: BasePart, t0: number, gui: BillboardGui }? = nil
 
@@ -143,7 +144,7 @@ RunService.RenderStepped:Connect(function()
 	if ring and glow then
 		local scale = math.max(0.2, 1 - 0.5 * t / P.ringSeconds)
 		ring.Size = UDim2.fromScale(scale, scale)
-		local inside = t >= P.perfectFrom and t <= P.perfectTo
+		local inside = t >= pullFrom and t <= pullTo
 		local stroke = glow:FindFirstChild("S") :: UIStroke
 		stroke.Transparency = inside and 0 or 0.55
 		stroke.Thickness = inside and 12 or 7
@@ -834,6 +835,18 @@ local function checkLessons(s: any)
 	if (tonumber(s.level) or 0) >= Config.Steal.minLevel then
 		M.Lesson("ward")
 	end
+	-- Stage 22 (TUTORIAL.md section 5): the first level up, the first locked thing to aim for,
+	-- and the first trait card.
+	local level = tonumber(s.level) or 0
+	if level >= 2 then
+		M.Lesson("levels")
+	end
+	if level >= 3 and type(s.nextUnlock) == "table" then
+		M.Lesson("locked")
+	end
+	if type(s.traits) == "table" and type(s.traits.offer) == "table" then
+		M.Lesson("traits")
+	end
 	if type(s.pets) == "table" then
 		for _, pet in ipairs(s.pets) do
 			local m = pet.merge
@@ -868,6 +881,10 @@ end
 
 -- Called with every state push from the server.
 function M.OnState(s: any)
+	local w = s.pullWindow
+	if type(w) == "table" and type(w[1]) == "number" and type(w[2]) == "number" and w[1] < w[2] then
+		pullFrom, pullTo = w[1], w[2]
+	end
 	if type(s.tutorial) == "table" and (s.tutorial.done ~= tutorial.done or s.tutorial.text ~= tutorial.text or s.tutorial.target ~= tutorial.target) then
 		showTutorial(s.tutorial)
 	end

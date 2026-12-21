@@ -23,6 +23,7 @@ local Bridge = require(Gameplay.Data.PlayerDataBridge)
 local FarmPlots = require(Gameplay.Farming.FarmPlots)
 local Pets = require(Gameplay.Pets.Pets)
 local Steal = require(Gameplay.Stealing.Steal)
+local Traits = require(Gameplay.Progression.Traits)
 local Log = require(Gameplay.Log)
 local BattlePet = require(script.Parent.BattlePet)
 
@@ -237,6 +238,16 @@ local function callGuard(core: any, raid: Raid, now: number)
 end
 
 -- Combat.DealHit took its last health.
+-- How long a beaten Guardian rests: Level 15 choice 2 halves it, and the owner's Loyal Guard
+-- trait (Stage 22) takes off 1 to 3 seconds.
+function Guardians.RestSeconds(owner: Player, pet: any): number
+	local rest = G.restSeconds
+	if pet and pet.level >= Config.PetMerge.maxLevel and pet.choice == 2 then
+		rest /= 2
+	end
+	return math.max(1, rest - Traits.Value(owner, "LoyalGuard"))
+end
+
 function Guardians.Beaten(core: any, f: any, by: Player?)
 	local guard: Guard = f.guardian
 	local raid: Raid = guard.raid
@@ -246,10 +257,7 @@ function Guardians.Beaten(core: any, f: any, by: Player?)
 	local now = os.clock()
 	local profile = Bridge.Get(raid.owner)
 	local pet = profile and profile.pets.owned[guard.petId]
-	local rest = G.restSeconds
-	if pet and pet.level >= Config.PetMerge.maxLevel and pet.choice == 2 then
-		rest /= 2
-	end
+	local rest = Guardians.RestSeconds(raid.owner, pet)
 	local mine = rests[raid.owner] or {}
 	rests[raid.owner] = mine
 	mine[guard.petId] = now + rest

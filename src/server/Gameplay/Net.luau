@@ -95,6 +95,8 @@ Net.Strike = remote("Strike") -- () the same as Combat("strike"): kept from Stag
 -- (action: "strike" | "strikeUp" (Strike with Jump held) | "blockStart" | "blockEnd" | "petMove" | "moonbond" | "breakout", aim: Vector3?)
 -- Only a button press and the direction the player faces. The server decides everything else.
 Net.Combat = remote("Combat")
+-- Stage 22: ("pick", index 1-3) a trait card from the offer the server saved, or ("reset")
+Net.Trait = remote("Trait")
 
 -- Argument checks for remote handlers: a client can send anything at all.
 -- A whole number between lo and hi (rejects NaN, infinity, fractions and other types).

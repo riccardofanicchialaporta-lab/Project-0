@@ -15,6 +15,7 @@ local Clock = require(Gameplay.Data.Clock)
 local Net = require(Gameplay.Net)
 local Movement = require(Gameplay.Movement)
 local Progression = require(Gameplay.Progression.Progression)
+local Traits = require(Gameplay.Progression.Traits)
 local Economy = require(Gameplay.Economy.Economy)
 local FarmPlots = require(Gameplay.Farming.FarmPlots)
 local Crops = require(Gameplay.Farming.Crops)
@@ -297,6 +298,14 @@ local function snapshot(player: Player): { [string]: any }?
 		-- Stage 16
 		harvester = Harvesters.Status(player),
 		bagCount = Harvesters.BagCount(profile),
+		-- Stage 22: trait cards, what the next Level opens, and powers the client shows
+		traits = Traits.Snapshot(player),
+		nextUnlock = (function()
+			local at, list = Progression.NextUnlocks(p.level)
+			return at and { level = at, items = list } or nil
+		end)(),
+		pullWindow = { Pull.Window(Traits.Value(player, "SteadyPull")) },
+		grabFaster = Steal.GrabFaster(player),
 	}
 end
 
@@ -872,6 +881,19 @@ Net.RoleAnswer.OnServerEvent:Connect(function(player, id, accept)
 	report(player, FarmRoles.Answer(player, id, accept))
 end)
 
+-- Stage 22: trait cards. ("pick", 1-3): a card of the offer the server saved; ("reset").
+-- Traits checks the number, the offer, the rate limit and the Coins.
+Net.Trait.OnServerEvent:Connect(function(player, action, index)
+	if not joined[player] or not Net.IsText(action, 8) then
+		return
+	end
+	if action == "pick" then
+		report(player, Traits.Pick(player, index))
+	elseif action == "reset" then
+		report(player, Traits.Reset(player))
+	end
+end)
+
 Net.Ward.OnServerEvent:Connect(function(player)
 	if joined[player] then
 		report(player, Steal.RaiseWard(player))
@@ -1035,7 +1057,7 @@ if RunService:IsStudio() then
 	end
 	local h = Instance.new("BindableFunction")
 	h.Name = "GameplayTestHook"
-	h.OnInvoke = function(action: string, player: Player?, a: any, b: any, c: any): any
+	h.OnInvoke = function(action: string, player: Player?, a: any, b: any, c: any, d: any): any
 		if action == "Persistent" then
 			return Bridge.IsPersistent()
 		elseif action == "AdvanceClock" then
@@ -1080,7 +1102,7 @@ if RunService:IsStudio() then
 		elseif action == "ToggleFavorite" then
 			return Economy.ToggleFavorite(player, a)
 		elseif action == "AddXp" then
-			return Progression.AddXp(player, a, "test")
+			return Progression.AddXp(player, a, if b == "harvest" then "harvest" else "test") -- b = "harvest": counts in the per-minute limit
 		elseif action == "RequestOffer" then
 			local r = Expansion.RequestOffer(player)
 			return r
@@ -1222,8 +1244,67 @@ if RunService:IsStudio() then
 				profile.progression.level = math.clamp(math.floor(a), 1, Config.MaxLevel)
 				profile.progression.rewardsGrantedThrough = math.max(profile.progression.rewardsGrantedThrough, profile.progression.level)
 				Net.MarkStateDirty(player)
+				if b ~= false and player then
+					Traits.Ensure(player :: Player) -- b = false: leave the trait cards alone
+				end
 			end
 			return profile and profile.progression.level
+		-- Stage 22 trait cards (the same paths as the remote)
+		elseif action == "Traits" then
+			return Traits.Snapshot(player :: Player)
+		elseif action == "TraitPick" then
+			return Traits.Pick(player :: Player, a)
+		elseif action == "TraitReset" then
+			return Traits.Reset(player :: Player)
+		elseif action == "TraitDeal" then -- (owned, seed): the pure dealing rule
+			local r = Random.new(tonumber(b) or 1)
+			return Traits.Deal(type(a) == "table" and a or {}, function(n: number): number
+				return r:NextInteger(1, n)
+			end)
+		elseif action == "TraitValue" then
+			return Traits.Value(player, a)
+		elseif action == "SetTraits" then -- (traits, picks): test only
+			local profile = Bridge.GetWritable(player :: Player)
+			if profile and type(a) == "table" and type(b) == "table" then
+				profile.progression.traits = a
+				profile.progression.traitPicks = b
+				profile.progression.traitOffer = nil
+				Net.MarkStateDirty(player :: Player)
+			end
+			return true
+		elseif action == "WardSeconds" then
+			return Config.Steal.wardSeconds + Traits.Value(player, "LongWard")
+		elseif action == "CarryPace" then
+			return Steal.CarryPaceFor(player :: Player)
+		elseif action == "GrowSecondsT" then -- (crop): with the player's Green Hands
+			local crop = Config.GetCrop(a) or Config.Crops[Config.FirstCrop]
+			return Crops.GrowSeconds(crop, false, 0, Traits.Value(player, "GreenHands"))
+		elseif action == "SaleBoost" then
+			return Economy.SaleBoost(player :: Player)
+		elseif action == "PullWindow" then
+			return { Pull.Window(Traits.Value(player, "SteadyPull")) }
+		elseif action == "PlayerSpeed" then
+			local hum = player and player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			return hum and hum.WalkSpeed
+		elseif action == "TraitTimes" then -- healing delay and pet move cooldown (needs a character)
+			return Combat.TraitTimes(player :: Player)
+		elseif action == "GuardRest" then
+			return Guardians.RestSeconds(player :: Player, nil)
+		elseif action == "SetTileReadyIn" then -- (tile, seconds)
+			local profile = Bridge.GetWritable(player :: Player)
+			local t = profile and profile.farming.tiles[tostring(a)]
+			if t and type(b) == "number" then
+				t.readyAt = Clock.Now() + b
+				return t.readyAt
+			end
+			return nil
+		elseif action == "TileReadyAt" then
+			local profile = Bridge.Get(player :: Player)
+			local t = profile and profile.farming.tiles[tostring(a)]
+			return t and t.readyAt
+		elseif action == "ApplyWorldNow" then -- (dt)
+			Crops.ApplyWorld(player :: Player, World.Now(), tonumber(a) or 1)
+			return true
 		elseif action == "PlantSeed" then
 			local profile = Bridge.GetWritable(player)
 			if profile and Config.GetCrop(a) then
@@ -1274,7 +1355,7 @@ if RunService:IsStudio() then
 		elseif action == "PullRelease" then
 			return Pull.Release(player, a, b)
 		elseif action == "Judge" then
-			return { Pull.Judge(a, b == true, c or 0) }
+			return { Pull.Judge(a, b == true, c or 0, d) }
 		elseif action == "Tutorial" then
 			return HttpService:JSONEncode(Bridge.Get(player).tutorial)
 		elseif action == "TraderSell" then

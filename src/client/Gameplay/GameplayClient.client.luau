@@ -234,8 +234,10 @@ local function myLot(): Instance?
 	return nil
 end
 
-local grabFast = false -- an equipped Level 15 Raider with choice 2 (set on every state update)
-local function grabFaster(): boolean
+-- seconds the player's own powers take off a grab: Level 15 Raider choice 2 and the Light
+-- Fingers trait (Stage 22). The server sends it with every state update and checks the real time.
+local grabFast = 0
+local function grabFaster(): number
 	return grabFast
 end
 
@@ -299,13 +301,13 @@ local function refreshPrompts()
 				if stealPrompt then
 					stealPrompt.Enabled = canSteal and unlocked and ready and not tug
 					-- Level 15 Raider choice 2: you grab faster (the server checks the real time)
-					if stealPrompt.Enabled and grabFaster() then
+					if stealPrompt.Enabled and grabFaster() > 0 then
 						local normal = stealPrompt:GetAttribute("NormalHold")
 						if type(normal) ~= "number" or stealPrompt.HoldDuration > normal then
 							normal = stealPrompt.HoldDuration
 							stealPrompt:SetAttribute("NormalHold", normal)
 						end
-						stealPrompt.HoldDuration = normal - Config.Steal.raiderGrabFaster + 0.05
+						stealPrompt.HoldDuration = math.max(math.min(normal, Config.TraitCards.minStealHold), normal - grabFaster()) + 0.05
 					end
 				end
 			end
@@ -624,6 +626,8 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		Panels.Toggle("Farm")
 	elseif key == Enum.KeyCode.L then
 		Panels.Toggle("Top")
+	elseif key == Enum.KeyCode.K then
+		Panels.Toggle("Level") -- Stage 22
 	elseif key == Enum.KeyCode.V then
 		Panels.Ward()
 	end
@@ -1463,10 +1467,7 @@ StateRemote.OnClientEvent:Connect(function(s)
 	end
 	lastState = s
 	myLevel = tonumber(s.level) or 0
-	grabFast = false
-	for _, pet in ipairs(s.pets or {}) do
-		grabFast = grabFast or (pet.role == "Raider" and pet.equipped == true and pet.choice == 2)
-	end
+	grabFast = math.clamp(tonumber(s.grabFaster) or 0, 0, 2)
 	FirstFiveMinutes.OnState(s)
 	FarmWorld.OnState(s)
 	goalLabel.Text = nextStep(s)
@@ -1485,7 +1486,17 @@ StateRemote.OnClientEvent:Connect(function(s)
 		barFill.Size = UDim2.new(math.clamp(s.xp / math.max(1, s.xpToNext), 0, 1), 0, 1, 0)
 	end
 	rewardLabel.Visible = s.nextRewardLevel ~= nil
-	rewardLabel.Text = s.nextRewardLevel and string.format("Next reward at Level %d: %s", s.nextRewardLevel, s.nextRewardText or "") or ""
+	-- Stage 22: the next goal, from the list of what each Level opens (the reward when nothing opens)
+	local nu = s.nextUnlock
+	if type(nu) == "table" and type(nu.items) == "table" and #nu.items > 0 then
+		local names = {}
+		for _, u in ipairs(nu.items) do
+			table.insert(names, tostring(u.text))
+		end
+		rewardLabel.Text = string.format("Next at Level %d: %s", tonumber(nu.level) or 0, table.concat(names, ", "))
+	else
+		rewardLabel.Text = s.nextRewardLevel and string.format("Next reward at Level %d: %s", s.nextRewardLevel, s.nextRewardText or "") or ""
+	end
 	local boost = s.boostRemaining or 0
 	boostLabel.Visible = boost > 0
 	if boost > 0 then

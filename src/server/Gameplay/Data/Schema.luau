@@ -13,7 +13,7 @@
 -- normalizers in PlayerDataBridge, which rebuild them from known fields only.
 local Schema = {}
 
-Schema.Version = 8
+Schema.Version = 9
 
 function Schema.NewData(now: number): { [string]: any }
 	return { meta = { createdAt = now } }
@@ -97,6 +97,16 @@ Schema.Migrations = {
 	[7] = function(data: { [string]: any }): { [string]: any }
 		if type(data.social) == "table" then
 			data.social.arena = { day = 0, paid = 0, wins = 0 }
+		end
+		return data
+	end,
+	-- v8 -> v9 (Stage 22): trait cards. Nobody has any yet: an old player who is already past a
+	-- milestone (Level 10, 20, ...) is offered those cards after loading, one at a time.
+	[8] = function(data: { [string]: any }): { [string]: any }
+		if type(data.progression) == "table" then
+			data.progression.traits = {}
+			data.progression.traitPicks = {}
+			data.progression.traitResets = 0
 		end
 		return data
 	end,

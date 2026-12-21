@@ -42,6 +42,7 @@ local Bridge = require(Gameplay.Data.PlayerDataBridge)
 local Pets = require(Gameplay.Pets.Pets)
 local WorkerEffects = require(Gameplay.Pets.WorkerEffects)
 local RaidRest = require(Gameplay.Pets.RaidRest)
+local Traits = require(Gameplay.Progression.Traits)
 
 local Combat = {}
 
@@ -416,6 +417,8 @@ local function wantedSpeed(f: Fighter, now: number): number
 	end
 	if now - f.lastFightAt < C.pace.holdSeconds then
 		speed = math.min(speed, C.pace.fightSpeed)
+	elseif f.player and not carries and not f.duel then
+		speed *= 1 + Traits.Value(f.player, "QuickFeet") -- Stage 22: only outside fights
 	end
 	if carries then
 		-- (no pet move makes a carrier faster)
@@ -703,14 +706,26 @@ local function addBond(f: Fighter, amount: number)
 	end
 end
 
+-- Seconds before healing starts. Stage 22: the Second Wind trait makes it shorter, never in a
+-- raid duel or the Arena (nobody heals there anyway).
+local function regenDelay(f: Fighter): number
+	if f.dummy then
+		return C.dummies.restSeconds
+	end
+	if f.player and not f.duel then
+		return math.max(1, C.regen.delaySeconds - Traits.Value(f.player, "SecondWind"))
+	end
+	return C.regen.delaySeconds
+end
+
 -- Both are in a fight now: pace, healing delay, who hit whom.
 local function engage(attacker: Fighter?, target: Fighter, now: number)
 	target.lastFightAt = now
-	target.regenAt = now + (if target.dummy then C.dummies.restSeconds else C.regen.delaySeconds)
+	target.regenAt = now + regenDelay(target)
 	target.dirty = true
 	if attacker then
 		attacker.lastFightAt = now
-		attacker.regenAt = math.max(attacker.regenAt, now + (if attacker.dummy then C.dummies.restSeconds else C.regen.delaySeconds))
+		attacker.regenAt = math.max(attacker.regenAt, now + regenDelay(attacker))
 		attacker.struck[target] = now
 		attacker.target = target
 		attacker.targetAt = now
@@ -1355,6 +1370,11 @@ local function startAttack(f: Fighter, aim: Vector3?, now: number, pressedAt: nu
 		f.flareUntil = 0
 		sendFx({ kind = "petMove", attacker = f.inst, position = root.Position, move = "Flare" })
 	end
+	local marked: any = f
+	if attack.step == LAST and type(marked.markUntil) == "number" and now < marked.markUntil and not safe then
+		attack.damage += C.markBonus -- Stage 22: the Mark pet move
+		marked.markUntil = nil
+	end
 	f.pending = attack
 	f.busyUntil = now + attack.windup
 	f.comboAt = now + attack.windup
@@ -1579,6 +1599,23 @@ local function facing(f: Fighter, aim: Vector3?): Vector3
 	return look
 end
 
+-- Seconds until the pet move is ready again. Stage 22: the Pet Bond trait makes it shorter,
+-- never in a raid duel or the Arena.
+local function petMoveCooldown(f: Fighter): number
+	local cls = C.classes[f.class]
+	local cooldown = cls and cls.petMoveCooldown or C.petMoveCooldown
+	if f.player and not f.duel then
+		cooldown = math.max(1, cooldown - Traits.Value(f.player, "PetBond"))
+	end
+	return cooldown
+end
+
+-- Studio tests (Stage 22): this player's healing delay and pet move cooldown right now.
+function Combat.TraitTimes(player: Player): { regen: number, petMove: number }?
+	local f = fighters[player]
+	return if f then { regen = regenDelay(f), petMove = petMoveCooldown(f) } else nil
+end
+
 local function tryPetMove(f: Fighter, aim: Vector3?, now: number): boolean
 	local pet = f.pet and C.pets[f.pet]
 	if not pet or not ready(f, now) or f.pending or now < f.petMoveReadyAt then
@@ -1589,8 +1626,7 @@ local function tryPetMove(f: Fighter, aim: Vector3?, now: number): boolean
 		return false
 	end
 	local move = C.petMoves[pet.move]
-	local cls = C.classes[f.class]
-	f.petMoveReadyAt = now + (cls.petMoveCooldown or C.petMoveCooldown)
+	f.petMoveReadyAt = now + petMoveCooldown(f)
 	f.dirty = true
 	PetMoves.Run(Combat, f, move, facing(f, aim))
 	return true

@@ -6,6 +6,7 @@ local Gameplay = script:FindFirstAncestor("Gameplay") :: Instance
 local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Config)
 local Bridge = require(Gameplay.Data.PlayerDataBridge)
 local Net = require(Gameplay.Net)
+local Traits = require(script.Parent.Traits)
 
 local Progression = {}
 
@@ -31,6 +32,7 @@ function Progression.OnJoin(player: Player, _isNew: boolean)
 		Bridge.MarkDirty(player)
 		Net.Tell(player, "Welcome Boost! For 10 minutes of play: 2x crop growth, 2x XP, +50% harvests and sales.")
 	end
+	Traits.Ensure(player) -- Stage 22: an old player past a milestone gets those cards now
 end
 
 -- Counts the boost down by real seconds while the player is online (so it pauses offline).
@@ -147,11 +149,40 @@ function Progression.AddXp(player: Player, base: number, reason: string): number
 		if #granted > 0 then
 			msg ..= " Rewards: " .. table.concat(granted, "; ")
 		end
+		local opened = Progression.OpenedAt(p.level - levelsGained, p.level)
+		if #opened > 0 then
+			msg ..= " New: " .. table.concat(opened, ", ") .. "."
+		end
 		Net.Tell(player, msg)
+		Traits.Ensure(player) -- Stage 22: a trait card at Levels 10, 20, 30, 40, 50
 	end
 	Bridge.MarkDirty(player)
 	Net.MarkStateDirty(player)
 	return amount
+end
+
+-- Stage 22: what opened between two levels (after `from`, up to and including `to`).
+function Progression.OpenedAt(from: number, to: number): { string }
+	local out = {}
+	for _, u in ipairs(Config.LevelUnlocks) do
+		if u.level > from and u.level <= to then
+			table.insert(out, u.text)
+		end
+	end
+	return out
+end
+
+-- Stage 22: the next Level that opens something, and what it opens.
+function Progression.NextUnlocks(level: number): (number?, { Config.LevelUnlock })
+	local at: number? = nil
+	local list = {}
+	for _, u in ipairs(Config.LevelUnlocks) do
+		if u.level > level and (at == nil or u.level == at) then
+			at = u.level
+			table.insert(list, u)
+		end
+	end
+	return at, list
 end
 
 function Progression.Forget(player: Player)
