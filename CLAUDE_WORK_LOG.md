@@ -712,3 +712,8 @@ Task: movement and fighting as shown in the user's videos. Branch main, this wor
 - **Tests (Studio, in-memory store, one player):** 15/15 fight checks on the new timing; next combo after the air ball waits 1.00-1.02 s, stun 0.80-0.82 s, all four classes (0.65 and 0.75 recovery failed first: the quicker first hit landed during the stun). Filmed from the side; no console errors.
 - **Not tested:** 2 players, phone, controller; full stage13/stage20 files not rerun. No independent review.
 - **Studio:** digest equal (73 scripts), saved, not published, real saving back on. MCP access is now Full access (user's choice). ForgeGUI credits: 0.
+
+## 2026-12-21T03:48:06+0100 [Europe/Rome] COMPLETE: task note for Riccardo's Claude (Flo's session)
+- **Why:** the 22 AI clips (D-098) were published on Flo's account, so they fail in Riccardo's live game.
+- **Checked (reading code only):** after D-101/D-104/D-105/D-108, 16 clips are still played: Idle, Walk, Run, Jump, Climb, Swim, SwimIdle, Block, PerfectGuard, GetHit, KnockedDown, GetUp, Dodge, Slam, DashStrike, Ultimate. Not needed: Punch1-3, Finisher, Fall, Slide.
+- **Done:** new `docs/PUBLISH_ANIMATIONS_TASK.md` with the steps; pointer at the top of `PROJECT_STATUS.md`. No code or Studio changes. ForgeGUI credits 0.

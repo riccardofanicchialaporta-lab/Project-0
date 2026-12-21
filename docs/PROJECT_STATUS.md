@@ -12,6 +12,8 @@
 | **Designed and approved, not built** | Everything else in `SUCCESS_PLAN.md`, `COMBAT_DESIGN.md`, `PET_CATALOGUE.md` (120 pets) and `TUTORIAL.md` |
 | **ForgeGUI credits spent** | 0 |
 
+**OPEN TASK FOR RICCARDO'S CLAUDE (2026-12-21, from Flo):** publish 16 animation clips from Riccardo's account so they play in the live game. Follow `docs/PUBLISH_ANIMATIONS_TASK.md`.
+
 **NEW MOVE SET FROM THE USER'S OWN FILMED MOVES (S25, 2026-12-21, D-108).** In Studio (**not published**).
 - **Moves:** left jab, right cross, left hook, low right body shot, left palm strike, then the air ball. About 0.3 s per hit, a whole combo about 1.8 s. Smaller effects on ordinary hits.
 - **How:** Roblox's video-to-animation tool refused the clips (its upload-folder permission never took effect, even after approving the folder and restarting Studio), so the poses were built in code following the user's videos.
