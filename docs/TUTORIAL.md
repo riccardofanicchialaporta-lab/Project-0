@@ -139,9 +139,9 @@ Nothing here happens before Level 5. **The first thief is never a real player.**
 | Double jump, dash, side jump | When each is first useful | "Jump again in the air!" and similar | Crosses one small gap or fence |
 | Levels | First level up | "You grew! New things open!" | Sees one picture of what opened |
 | Abilities (traits) | Level 10 | "Pick a power!" | Sees three pictures, picks one |
-| Locked things | Level 3, with something still locked | "Locked! Reach its Level first." | Sees the next Level and what it opens (Level panel, K) |
-| Field Guide | 5th new find | "Collect them all!" | Opens the book, claims the first reward |
-| Daily gift | Second day | "A gift every day!" | Opens it |
+| Locked things | Level 3, with something still locked | "Locked! Reach its Level first." | Sees the next Level and what it opens (the "Lv" button at the top left glows; key K) |
+| Field Guide | 5th new find | "Collect them all!" | The More button glows; opens the book there, claims the first reward |
+| Daily gift | Second day | "A gift every day!" | The More button glows and shows a dot; opens the gift there |
 | Daily tasks | After the gift | "Three small jobs. Nice prizes!" | Sees three pictures with bars |
 | Friends | A friend joins | "Together you earn more!" | Sees the bonus appear |
 | Helpers | First invite | "They can help on your farm!" | Picks what the friend may do, shown as pictures |
@@ -149,7 +149,8 @@ Nothing here happens before Level 5. **The first thief is never a real player.**
 | Leaderboards | First look | "See the best farmers!" | Finds their own place |
 | Harvest Moon | First one | "Big party tonight!" | Follows the path |
 | Codes | First look in settings | "Got a code? Put it here!" | Optional |
-| Settings | First opened | Pictures for sound, shaking, easy pull and duel offers | Optional |
+| Top menu (D-113, built) | Right after the first five minutes | "Your buttons are up here!" (👆) | The top-left row glows once. Every menu button lives there |
+| Settings (D-113, built) | First opened (More, then ⚙️) | "Make the game feel right for you!" (⚙️) | Sees one picture per setting: sound, music, easy pull, camera shake, fewer flashes, low effects, bigger text, key guide, 1v1 offers, farm invites |
 
 Updates such as Ranked, the Animal Farm and team fights bring their own lessons in the same style.
 
@@ -158,7 +159,8 @@ Updates such as Ranked, the Animal Farm and team fights bring their own lessons 
 - **One at a time.** If several are due, they wait in line. At least 60 seconds pass between two lessons, except the Level 5 set and the training yard, which are short chains the player can leave and continue later.
 - Never during a fight, a chase or another lesson.
 - Any lesson can be closed. It comes back once, later. After that it stays in the Help book.
-- **Help book:** a "?" button that is always in the same corner. It shows every lesson as a picture, and any can be played again. Locked ones show when they open.
+- **Help book:** a "?" Help button, always in the More list of the top-left menu (D-113). It shows every lesson as a picture, and any can be played again with "Show". Locked ones show when they open. It also says that Ranked and the Animal Farm come in an update.
+- **Lessons point at their button (D-113):** when a lesson is about a menu button, that tile glows for a few seconds. A tile inside More makes the More button glow. A lesson card never opens on top of an open menu panel.
 - The next-step line and the path of light stay on until Level 10, then can be switched off.
 - Straw thieves, practice crops and practice fights never give or take anything real, apart from one small first-time reward each.
 
@@ -181,6 +183,8 @@ At least **10 people, and at least 4 who have never played Roblox**, including o
 | First crop pulled within 30 s, first pet within 2 min 30 s | 8 of 10 |
 | Explain the game in one sentence afterwards | 9 of 10 |
 | **With the text hidden**, finish the first five minutes | 7 of 10 |
+
+**Status (2026-12-21, Stage 24A):** this test with real people has **not been done yet**. The new top-left menu, the Help book and the Settings lessons were checked only by scripts and screenshots.
 | After the Level 5 lessons, say what happens if you win or lose the 1v1 | 9 of 10 |
 | Say "I felt lost" at any point | At most 1 |
 

@@ -224,6 +224,21 @@ local function refreshShop()
 	end
 end
 
+-- Stage 24A: one panel at a time. Opening a menu panel closes the Seed Shop.
+function M.CloseShop()
+	if panel and panel.Visible then
+		panel.Visible = false
+		local selected = GuiService.SelectedObject
+		if selected and selected:IsDescendantOf(panel) then
+			GuiService.SelectedObject = nil
+		end
+	end
+end
+
+function M.ShopOpen(): boolean
+	return panel ~= nil and panel.Visible
+end
+
 function M.OpenShop()
 	if not panel then
 		return
@@ -387,8 +402,8 @@ end
 local function buildWorldHud()
 	pill = make("TextLabel", {
 		Name = "WorldPill",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 8),
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 8), -- top right: the top left is the menu (Stage 24A)
 		Size = UDim2.new(0, 0, 0, 34),
 		AutomaticSize = Enum.AutomaticSize.X,
 		Text = "",

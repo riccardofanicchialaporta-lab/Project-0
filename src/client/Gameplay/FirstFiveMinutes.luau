@@ -1,7 +1,7 @@
 --!strict
 -- Stage 9A client: the Perfect Pull ring, the first-five-minutes guide (Glim the firefly,
 -- an arrow, a path of light, at most 7 words at a time), the egg reveal, the mutation burst,
--- server messages, and two settings (Easy pull, Low effects).
+-- server messages. It reads the Easy pull, Low effects and Fewer flashes settings.
 -- Display only: the server times every pull and decides every step and gift.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,6 +23,7 @@ local RevealRemote = Remotes:WaitForChild("Reveal") :: RemoteEvent
 local SetSetting = Remotes:WaitForChild("SetSetting") :: RemoteEvent
 local PetHatched = Remotes:WaitForChild("PetHatched") :: RemoteEvent
 local FightScreen = require(script.Parent:WaitForChild("Combat"):WaitForChild("FightScreen"))
+local ClientSettings = require(script.Parent:WaitForChild("ClientSettings"))
 
 local M = {}
 
@@ -481,6 +482,7 @@ end
 
 -- A rainbow sweep on a frame (Disco steps, Rainbow flows). Stops when the frame goes.
 local function cycleColors(frame: GuiObject, disco: boolean)
+	disco = disco and not ClientSettings.Get("reduceFlashing") -- fast colour flicker is a flash too
 	local g = make("UIGradient", {
 		Color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 80, 80)),
@@ -722,7 +724,7 @@ local function reveal(info: any): number
 		end
 		------------------------------------------------------------------ (iii) the burst
 		local burstColor = vColor or color
-		local flash = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = if tier >= 3 then Color3.new(1, 1, 1) else burstColor, BackgroundTransparency = if low then 0.6 else 0.05, ZIndex = 23 }, overlay)
+		local flash = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = if tier >= 3 then Color3.new(1, 1, 1) else burstColor, BackgroundTransparency = if low or ClientSettings.Get("reduceFlashing") then 0.75 else 0.05, ZIndex = 23 }, overlay)
 		TweenService:Create(flash, TweenInfo.new(if tier >= 3 then 1.1 else 0.6), { BackgroundTransparency = 1 }):Play()
 		egg.Visible = false
 		sound("rbxasset://sounds/action_get_up.mp3", 1.35, 0.6)
@@ -944,55 +946,9 @@ RevealRemote.OnClientEvent:Connect(function(msg)
 	end)
 end)
 
-------------------------------------------------------------------------------------------
--- Settings: Easy pull (no timing, flat +10%) and Low effects (for weak phones)
-------------------------------------------------------------------------------------------
+-- Settings moved to the Settings panel (MenuPanels, Stage 24A). This module still reads
+-- easyPull, lowEffects and reduceFlashing from each state.
 local refreshers: { () -> () } = {}
-local function toggleRow(parent: Instance, order: number, name: string, label: string): () -> ()
-	local b = make("TextButton", {
-		LayoutOrder = order,
-		Size = UDim2.new(1, 0, 0, 44),
-		BackgroundColor3 = Color3.fromRGB(50, 60, 75),
-		TextColor3 = Color3.new(1, 1, 1),
-		Font = Enum.Font.GothamBold,
-		TextSize = 15,
-		Text = "",
-	}, parent)
-	ctx.corner(b, 8)
-	local function refresh()
-		local on = (settings :: any)[name] == true
-		b.Text = string.format("%s: %s", label, on and "ON" or "OFF")
-		b.BackgroundColor3 = on and Color3.fromRGB(50, 120, 70) or Color3.fromRGB(50, 60, 75)
-	end
-	refresh()
-	b.MouseButton1Click:Connect(function()
-		(settings :: any)[name] = not (settings :: any)[name]
-		refresh()
-		SetSetting:FireServer(name, (settings :: any)[name])
-	end)
-	return refresh
-end
-
-local function buildSettings()
-	local button = make("TextButton", {
-		LayoutOrder = 3,
-		Size = UDim2.new(1, 0, 0, 36),
-		BackgroundColor3 = Color3.fromRGB(45, 50, 62),
-		TextColor3 = Color3.fromRGB(220, 225, 235),
-		Font = Enum.Font.GothamBold,
-		TextSize = 14,
-		Text = "⚙ Settings",
-	}, ctx.column)
-	ctx.corner(button, 8)
-	local panel = make("Frame", { Name = "Settings", LayoutOrder = 4, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Visible = false }, ctx.column)
-	make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, panel)
-	table.insert(refreshers, toggleRow(panel, 1, "easyPull", "Easy pull (no timing, +10%)"))
-	table.insert(refreshers, toggleRow(panel, 2, "lowEffects", "Low effects"))
-	table.insert(refreshers, toggleRow(panel, 3, "duelOffers", "Ask me to fight 1v1"))
-	button.MouseButton1Click:Connect(function()
-		panel.Visible = not panel.Visible
-	end)
-end
 
 ------------------------------------------------------------------------------------------
 -- API used by the main client script
@@ -1000,7 +956,6 @@ end
 function M.Init(context: any)
 	ctx = context
 	buildGuide()
-	buildSettings()
 	task.spawn(watchTiles)
 end
 
@@ -1020,10 +975,13 @@ local lessonQuietUntil = 0
 -- Returns false when a fight cut it off before it could be read: then it counts as not seen.
 local function showLesson(id: string): boolean
 	local def = Config.Lessons[id]
+	if ctx.onLesson then
+		ctx.onLesson(id) -- Stage 24A: the menu tile for this lesson glows
+	end
 	local card = make("Frame", {
 		Name = "Lesson",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 56),
+		Position = UDim2.new(0.5, 0, 0, 80), -- under the top-left menu row (Stage 24A)
 		Size = UDim2.new(0, 430, 0, 96),
 		BackgroundColor3 = Color3.fromRGB(20, 26, 34),
 		BackgroundTransparency = 0.12,
@@ -1074,6 +1032,9 @@ local function quietFor(id: string): boolean
 	if id == "defend" then
 		return not FightScreen.Fighting()
 	end
+	if ctx.menuOpen and ctx.menuOpen() then
+		return false -- Stage 24A: never on top of an open menu panel
+	end
 	return FightScreen.Calm()
 end
 
@@ -1112,6 +1073,25 @@ function M.Lesson(id: string)
 	end
 	lessonsSeen[id] = true
 	table.insert(lessonQueue, id)
+	pumpLessons()
+end
+
+-- nil while the server has not said which lessons were seen; then true if `id` is still new.
+function M.LessonPending(id: string): boolean?
+	if not lessonsKnown then
+		return nil
+	end
+	return lessonsSeen[id] ~= true
+end
+
+-- The Help book (Stage 24A): shows a lesson again, even one already seen, as soon as it is quiet.
+function M.Replay(id: string)
+	if not ctx or not Config.Lessons or not Config.Lessons[id] then
+		return
+	end
+	lessonsSeen[id] = true
+	table.insert(lessonQueue, 1, id)
+	lessonQuietUntil = 0
 	pumpLessons()
 end
 

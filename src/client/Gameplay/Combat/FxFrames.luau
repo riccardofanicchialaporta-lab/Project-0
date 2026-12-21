@@ -2,12 +2,13 @@
 -- Impact frames (D-100): for a Full Bloom the whole picture turns stark for two blinks, first
 -- bright with dark fighters, then dark with bright fighters.
 -- Safety: switched off together with the camera shake and when the device asks for reduced
--- motion, and never again within MIN_GAP, so there are never more than 3 flashes in a second.
+-- motion or "Fewer flashes" is on (Stage 24A), and never again within MIN_GAP, so there are never more than 3 flashes in a second.
 local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 
 local World = require(script.Parent:WaitForChild("FxWorld")) :: any
+local ClientSettings = require(script.Parent.Parent:WaitForChild("ClientSettings"))
 
 local FxFrames = {}
 
@@ -67,7 +68,7 @@ end
 
 function FxFrames.Play(a: Model?, b: Model?, color: Color3)
 	local now = os.clock()
-	if not enabled or GuiService.ReducedMotionEnabled or now - lastAt < MIN_GAP then
+	if not enabled or GuiService.ReducedMotionEnabled or ClientSettings.Get("reduceFlashing") or now - lastAt < MIN_GAP then
 		return
 	end
 	lastAt = now

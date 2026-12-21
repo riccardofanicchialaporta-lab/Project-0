@@ -79,7 +79,22 @@ export type TutorialData = {
 	harvests: number,
 }
 -- lessons: Glim's later lessons this player has seen (Config.Lessons ids), so each shows once.
-export type SettingsData = { version: number, easyPull: boolean, lowEffects: boolean, seenReveal: boolean, duelOffers: boolean, lessons: { [string]: boolean } }
+export type SettingsData = {
+	version: number,
+	easyPull: boolean,
+	lowEffects: boolean,
+	seenReveal: boolean,
+	duelOffers: boolean,
+	-- Stage 24A (D-113): missing in older saves, so cleaning fills in the defaults (no migration)
+	farmInvites: boolean,
+	keyGuide: boolean,
+	cameraShake: boolean,
+	reduceFlashing: boolean,
+	largeText: boolean,
+	soundVolume: number,
+	musicVolume: number,
+	lessons: { [string]: boolean },
+}
 -- Stage 9C. Days are UTC day numbers (Clock.Now() // 86400). Every claim is a flag set in the
 -- same step as the reward, and a profile is only open on one server at a time (session lock),
 -- so nothing can be claimed twice, not even on two servers.
@@ -377,7 +392,21 @@ local function normalizeTutorial(raw: any): TutorialData
 end
 
 local function normalizeSettings(raw: any): SettingsData
-	local d: SettingsData = { version = 1, easyPull = false, lowEffects = false, seenReveal = false, duelOffers = true, lessons = {} }
+	local d: SettingsData = {
+		version = 1,
+		easyPull = false,
+		lowEffects = false,
+		seenReveal = false,
+		duelOffers = true,
+		farmInvites = true,
+		keyGuide = true,
+		cameraShake = true,
+		reduceFlashing = false,
+		largeText = false,
+		soundVolume = Config.SettingsDefaultVolume.sound,
+		musicVolume = Config.SettingsDefaultVolume.music,
+		lessons = {},
+	}
 	if type(raw) ~= "table" then
 		return d
 	end
@@ -385,6 +414,13 @@ local function normalizeSettings(raw: any): SettingsData
 	d.lowEffects = raw.lowEffects == true
 	d.seenReveal = raw.seenReveal == true
 	d.duelOffers = raw.duelOffers ~= false
+	d.farmInvites = raw.farmInvites ~= false
+	d.keyGuide = raw.keyGuide ~= false
+	d.cameraShake = raw.cameraShake ~= false
+	d.reduceFlashing = raw.reduceFlashing == true
+	d.largeText = raw.largeText == true
+	d.soundVolume = int(raw.soundVolume, 0, Config.SettingsVolumeMax, d.soundVolume)
+	d.musicVolume = int(raw.musicVolume, 0, Config.SettingsVolumeMax, d.musicVolume)
 	if type(raw.lessons) == "table" then
 		for id in pairs(Config.Lessons) do -- known lessons only
 			if raw.lessons[id] == true then

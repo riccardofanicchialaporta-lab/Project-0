@@ -459,6 +459,13 @@ function ArenaScreen.Start(context: any)
 end
 
 -- For tests (read only).
+-- Stage 24A: one panel at a time; a menu panel opening closes the board.
+function ArenaScreen.Close()
+	if board then
+		closeBoard()
+	end
+end
+
 function ArenaScreen.Debug(): any
 	return { board = board and board.Visible, pill = pill and pill.Visible, found = found ~= nil, main = mainButton and mainButton.Text, status = statusText and statusText.Text }
 end

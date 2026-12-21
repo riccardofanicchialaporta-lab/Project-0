@@ -7,9 +7,11 @@
 -- (own farm, farms where the player is a Helper or Manager, and farms that can be stolen from).
 -- The Stage 9C-11 panels (Daily, Field Guide, leaderboards, helpers, Ward, Strike) are in Panels.
 -- Display only: every action is decided by the server. Placeholder UI (no ForgeGUI).
--- Sized for touch (44 px buttons), keyboard (C crops, P pets, T daily, B guide, H helpers,
--- L leaderboards, V Ward) and gamepad (dialog focus). The device in use comes from
--- UserInputService.PreferredInput and can change while playing.
+-- Sized for touch (44 px buttons), keyboard (I crops, P pets, T daily, B guide, H helpers,
+-- L leaderboards, K Level, V Ward) and gamepad (dialog focus, D-pad up opens the menu). The
+-- device in use comes from UserInputService.PreferredInput and can change while playing.
+-- Stage 24A (D-113): the buttons live in a small menu in the top-left corner (TopMenu); the
+-- left column keeps only what is used every minute (next step, Coins, seeds, Level).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
@@ -33,6 +35,9 @@ local FirstFiveMinutes = require(script.Parent:WaitForChild("FirstFiveMinutes"))
 local FarmWorld = require(script.Parent:WaitForChild("FarmWorld"))
 local FightScreen = require(script.Parent:WaitForChild("Combat"):WaitForChild("FightScreen"))
 local RagdollClient = require(script.Parent:WaitForChild("RagdollClient"))
+local ClientSettings = require(script.Parent:WaitForChild("ClientSettings"))
+local TopMenu = require(script.Parent:WaitForChild("TopMenu"))
+local MenuPanels = require(script.Parent:WaitForChild("MenuPanels"))
 -- Panels is new (Stages 9C-11). If it is missing or fails to load, the rest of the HUD (the
 -- core loop) still runs: a stand-in with the same functions does nothing.
 local Panels: any = nil
@@ -110,12 +115,21 @@ local uiScale = make("UIScale", { Scale = 1 }, gui)
 local function updateScale()
 	local camera = workspace.CurrentCamera
 	local vy = camera and camera.ViewportSize.Y or 720
-	uiScale.Scale = vy < 500 and 0.82 or (vy > 1300 and 1.2 or 1) -- small phones / big screens
+	local base = vy < 500 and 0.82 or (vy > 1300 and 1.2 or 1) -- small phones / big screens
+	uiScale.Scale = base * (if ClientSettings.Get("largeText") then ClientSettings.LargeTextScale else 1)
 end
 updateScale()
 if workspace.CurrentCamera then
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
 end
+ClientSettings.Changed:Connect(function(name)
+	if name == "largeText" then
+		updateScale()
+	end
+end)
+TopMenu.Init(gui, function(): string
+	return preferredInput()
+end)
 
 ------------------------------------------------------------------------------------------
 -- Sounds and floating feedback
@@ -437,94 +451,70 @@ local workerLabel = line(7, 13)
 workerLabel.TextColor3 = Color3.fromRGB(255, 200, 140)
 local expansionLabel = line(8, 13)
 
--- Menu: a grid of buttons, three in a row (Crops, Pets and the four Panels buttons), and
--- under it the Ward button that Panels adds.
+-- Menu: under the column only the context buttons that Panels adds (Ward). Every other
+-- button is a tile of the top-left menu (TopMenu, Stage 24A).
 local menu = make("Frame", { Name = "Menu", LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, column)
 make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, menu)
-local buttonRow = make("Frame", { Name = "Buttons", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, BUTTON_H), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, menu)
-make("UIGridLayout", {
-	CellSize = UDim2.new(1 / 3, -5, 0, BUTTON_H),
-	CellPadding = UDim2.new(0, 6, 0, 6),
-	FillDirectionMaxCells = 3,
-	SortOrder = Enum.SortOrder.LayoutOrder,
-}, buttonRow)
-local hudButtons = 0
-local function hudButton(text: string, color: Color3): TextButton
-	hudButtons += 1
-	local b = make("TextButton", {
-		LayoutOrder = hudButtons,
-		BackgroundColor3 = color,
-		TextColor3 = Color3.new(1, 1, 1),
-		Font = Enum.Font.GothamBold,
-		TextSize = 14,
-		TextWrapped = true,
-		Text = text,
-	}, buttonRow)
-	corner(b, 8)
-	return b
+-- Panels adds its tiles with this (Daily, Field Guide, Friends, Top players, Level).
+local function topButton(def: any): TextButton
+	return TopMenu.Add(def)
 end
-local invButton = hudButton("Crops", Color3.fromRGB(60, 90, 60))
-local petButton = hudButton("Pets", Color3.fromRGB(110, 70, 120))
 
--- Teleport buttons (D-097): the server decides if the trip is allowed and says why not.
+-- Teleport tiles (D-097, now in the top-left menu; Arena added in Stage 24A): the server
+-- decides if the trip is allowed and says why not.
 local TravelRemote = Remotes:WaitForChild("Travel") :: RemoteEvent
-local travelRow = make("Frame", { Name = "Travel", LayoutOrder = 5, Size = UDim2.new(1, 0, 0, BUTTON_H), BackgroundTransparency = 1 }, menu)
-make("UIGridLayout", {
-	CellSize = UDim2.new(1 / 3, -5, 0, BUTTON_H),
-	CellPadding = UDim2.new(0, 6, 0, 6),
-	FillDirectionMaxCells = 3,
-	SortOrder = Enum.SortOrder.LayoutOrder,
-}, travelRow)
 local travelReadyAt = 0
-for i, place in ipairs({
-	{ id = "farm", text = "🏡 My Farm", color = Color3.fromRGB(70, 110, 60) },
-	{ id = "spawn", text = "⛲ Spawn", color = Color3.fromRGB(70, 90, 130) },
-	{ id = "market", text = "💰 Market", color = Color3.fromRGB(140, 110, 40) },
-}) do
-	local b = make("TextButton", {
-		Name = "Travel_" .. place.id,
-		LayoutOrder = i,
-		BackgroundColor3 = place.color,
-		TextColor3 = Color3.new(1, 1, 1),
-		Font = Enum.Font.GothamBold,
-		TextSize = 14,
-		TextWrapped = true,
-		Text = place.text,
-	}, travelRow)
-	corner(b, 8)
-	b.MouseButton1Click:Connect(function()
-		TravelRemote:FireServer(place.id)
-		if os.clock() >= travelReadyAt then
-			travelReadyAt = os.clock() + Config.Travel.cooldownSeconds -- looks only; the server keeps the real wait
-		end
-	end)
+local TRAVEL = {
+	{ id = "farm", icon = "🏡", label = "Farm", tip = "Go to my farm", order = 1 },
+	{ id = "spawn", icon = "⛲", label = "Spawn", tip = "Go to the plaza", order = 2 },
+	{ id = "market", icon = "💰", label = "Market", tip = "Go sell crops", order = 3 },
+	{ id = "arena", icon = "🏟️", label = "Arena", tip = "Go fight for fun", order = 4 },
+}
+for _, place in ipairs(TRAVEL) do
+	TopMenu.Add({
+		id = place.id,
+		icon = place.icon,
+		label = place.label,
+		tip = place.tip,
+		order = place.order,
+		onClick = function()
+			TravelRemote:FireServer(place.id)
+			if os.clock() >= travelReadyAt then
+				travelReadyAt = os.clock() + Config.Travel.cooldownSeconds -- looks only; the server keeps the real wait
+			end
+		end,
+	})
 end
 task.spawn(function()
-	while travelRow.Parent do
+	local wasWaiting = nil
+	while gui.Parent do
 		local waiting = os.clock() < travelReadyAt
-		for _, b in ipairs(travelRow:GetChildren()) do
-			if b:IsA("TextButton") then
-				b.BackgroundTransparency = if waiting then 0.5 else 0
+		if waiting ~= wasWaiting then
+			wasWaiting = waiting
+			for _, place in ipairs(TRAVEL) do
+				TopMenu.SetDim(place.id, waiting)
 			end
 		end
 		task.wait(0.25)
 	end
 end)
 
--- Side panels open to the right of the column, each with a close button. Only one is open.
+-- Side panels open under the top-left menu, right of the column, each with a close button.
+-- Only one is open. Tall panels shrink to fit small screens (and scroll).
+local PANEL_TOP = 76 -- just under the top-left menu row
 local sidePanels: { Frame } = {}
 local function sidePanel(name: string, title: string, color: Color3, height: number?): (Frame, ScrollingFrame)
 	local frame = make("Frame", {
 		Name = name,
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 312, 0.48, 0),
-		Size = UDim2.new(0, 340, 0, height or 300),
+		Position = UDim2.new(0, 312, 0, PANEL_TOP),
+		Size = UDim2.new(0, 340, 1, -(PANEL_TOP + 12)),
 		BackgroundColor3 = color,
 		BackgroundTransparency = 0.12,
 		Visible = false,
 		Active = true, -- a click on the panel is not a punch (Stage 13: the mouse strikes)
 	}, gui)
 	table.insert(sidePanels, frame)
+	make("UISizeConstraint", { MaxSize = Vector2.new(340, height or 300) }, frame)
 	corner(frame, 8)
 	make("TextLabel", {
 		Position = UDim2.new(0, 12, 0, 0),
@@ -548,7 +538,7 @@ local function sidePanel(name: string, title: string, color: Color3, height: num
 		Text = "X",
 	}, frame)
 	corner(close, 8)
-	close.MouseButton1Click:Connect(function()
+	close.Activated:Connect(function()
 		frame.Visible = false
 		local selected = GuiService.SelectedObject
 		if selected and selected:IsDescendantOf(frame) then
@@ -574,7 +564,12 @@ local petPanel, petList = sidePanel("PetCollection", "Your pets", Color3.fromRGB
 local eggPanel, eggList = sidePanel("EggShop", "Pet eggs", Color3.fromRGB(20, 30, 36), 420) -- Stage 14
 local harvPanel, harvList = sidePanel("HarvesterShop", "Harvester pets", Color3.fromRGB(34, 28, 16), 420)
 
+-- The Arena board (Combat/ArenaScreen) once it has started: closed when a menu panel opens.
+local arenaScreen: any = nil
+
 -- Shows or hides one side panel and closes the others. `open` nil = switch.
+-- Stage 24A: one panel at a time on the whole screen, so opening one also closes the More
+-- list, the Seed Shop and the Arena board.
 local function togglePanel(which: Frame?, open: boolean?)
 	local show = false
 	if which then
@@ -582,6 +577,13 @@ local function togglePanel(which: Frame?, open: boolean?)
 	end
 	for _, p in ipairs(sidePanels) do
 		p.Visible = p == which and show
+	end
+	if show then
+		TopMenu.ToggleMore(false)
+		FarmWorld.CloseShop()
+		if arenaScreen and arenaScreen.Close then
+			pcall(arenaScreen.Close)
+		end
 	end
 	if preferredInput() == "Gamepad" then
 		-- put the controller's selection on the open panel (or take it off a closed one)
@@ -601,19 +603,61 @@ local function togglePanel(which: Frame?, open: boolean?)
 		end
 	end
 end
-invButton.MouseButton1Click:Connect(function()
+TopMenu.Add({ id = "bag", icon = "🎒", label = "Bag", tip = "My crops", key = Enum.KeyCode.I, order = 5, onClick = function()
 	togglePanel(invPanel)
-end)
-petButton.MouseButton1Click:Connect(function()
+end })
+TopMenu.Add({ id = "pets", icon = "🐾", label = "Pets", tip = "My pets", key = Enum.KeyCode.P, order = 6, onClick = function()
 	togglePanel(petPanel)
+end })
+TopMenu.OnOpenMore(function()
+	togglePanel(nil) -- the More list is a panel too: one thing open at a time
 end)
+
+-- Closes whatever is open, the newest first. Returns true if something was closed.
+local function closeTop(): boolean
+	if TopMenu.MoreOpen() then
+		TopMenu.ToggleMore(false)
+		return true
+	end
+	for _, p in ipairs(sidePanels) do
+		if p.Visible then
+			togglePanel(nil)
+			return true
+		end
+	end
+	if FarmWorld.ShopOpen() then
+		FarmWorld.CloseShop()
+		return true
+	end
+	return false
+end
 -- Keyboard shortcuts. None of these keys is used by movement or by combat
 -- (F, Q, R, G, Space; W twice runs, A or D twice jumps aside; Shift is shift lock).
-UserInputService.InputBegan:Connect(function(input, processed)
+local function onInput(key: Enum.KeyCode, inputType: Enum.UserInputType, processed: boolean)
+	-- Stage 24A: close a panel with Esc (Roblox also opens its own menu on Esc), with B on a
+	-- controller while the selection is in our menus, or with a click or tap on the world.
+	if key == Enum.KeyCode.Escape then
+		closeTop()
+		return
+	end
+	if key == Enum.KeyCode.ButtonB then
+		local selected = GuiService.SelectedObject
+		if selected and selected:IsDescendantOf(gui) then
+			closeTop()
+		end
+		return
+	end
 	if processed then
 		return
 	end
-	local key = input.KeyCode
+	if inputType == Enum.UserInputType.MouseButton1 then
+		closeTop() -- a click outside the panel (on the world) closes it
+		return
+	end
+	if key == Enum.KeyCode.DPadUp and not FightScreen.Fighting() then
+		TopMenu.Focus() -- controller: jump to the top-left menu
+		return
+	end
 	if key == Enum.KeyCode.I then
 		togglePanel(invPanel)
 	elseif key == Enum.KeyCode.P then
@@ -631,6 +675,38 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	elseif key == Enum.KeyCode.V then
 		Panels.Ward()
 	end
+end
+UserInputService.InputBegan:Connect(function(input, processed)
+	onInput(input.KeyCode, input.UserInputType, processed)
+end)
+-- Studio only: lets tools/tests/stage24_ui_client.luau press tiles and keys through the same
+-- functions as real input (scripts cannot click or press keys themselves).
+if game:GetService("RunService"):IsStudio() then
+	local hook = Instance.new("BindableFunction")
+	hook.Name = "NG_UITest"
+	hook.OnInvoke = function(what: string, a: any): any
+		if what == "press" then
+			return TopMenu.Press(a)
+		elseif what == "key" then
+			onInput((Enum.KeyCode :: any)[a], Enum.UserInputType.Keyboard, false)
+		elseif what == "pad" then -- a controller button, with the selection on tile `b` (or none)
+			onInput((Enum.KeyCode :: any)[a], Enum.UserInputType.Gamepad1, false)
+		elseif what == "click" then -- a click on the world
+			onInput(Enum.KeyCode.Unknown, Enum.UserInputType.MouseButton1, false)
+		elseif what == "select" then
+			GuiService.SelectedObject = TopMenu.Button(a)
+		elseif what == "selected" then
+			local sel = GuiService.SelectedObject
+			return sel and sel.Name
+		end
+		return true
+	end
+	hook.Parent = gui
+end
+UserInputService.TouchTap:Connect(function(_, processed)
+	if not processed then
+		closeTop() -- a tap outside the panel (on the world) closes it; a camera drag does not
+	end
 end)
 OpenPanelRemote.OnClientEvent:Connect(function(which)
 	if which == "Shop" then
@@ -644,6 +720,7 @@ OpenPanelRemote.OnClientEvent:Connect(function(which)
 		togglePanel(harvPanel, true)
 	elseif which == "Arena" then
 		togglePanel(nil) -- the board is a card of its own (Combat/ArenaScreen)
+		TopMenu.ToggleMore(false)
 	end
 end)
 
@@ -716,7 +793,8 @@ local lastPetSignature = ""
 local function renderPets(s: { [string]: any })
 	local coins = s.coins or 0
 	local harvesterState = type(s.harvester) == "table" and tostring(s.harvester.state) or "-"
-	local parts = { tostring(s.equippedCount), tostring(s.petSlots), tostring(s.maxPets), harvesterState, tostring(s.fighterOffer) }
+	local workers = table.concat(s.workerEffects or {}, ", ")
+	local parts = { tostring(s.equippedCount), tostring(s.petSlots), tostring(s.maxPets), harvesterState, tostring(s.fighterOffer), workers }
 	for _, p in ipairs(s.pets or {}) do
 		local m = type(p.merge) == "table" and p.merge or nil
 		table.insert(
@@ -744,6 +822,8 @@ local function renderPets(s: { [string]: any })
 	lastPetSignature = signature
 	clearList(petList)
 	note(petList, 0, string.format("Equipped %d / %d · swap any pet at any time", s.equippedCount or 0, s.petSlots or 0), Color3.fromRGB(230, 210, 255), true)
+	-- Stage 24A: what the helping pets do now (was a line in the left column)
+	note(petList, 0, workers ~= "" and ("Helping now: " .. workers) or "No pet is helping yet. Tap Equip.", Color3.fromRGB(255, 200, 140))
 	if s.fighterOffer then
 		local offer = make("Frame", { LayoutOrder = 0, Size = UDim2.new(1, 0, 0, BUTTON_H), BackgroundTransparency = 1 }, petList)
 		local b = make("TextButton", {
@@ -1270,6 +1350,25 @@ FirstFiveMinutes.Init({
 	floatText = floatText,
 	myLot = myLot,
 	rarityColor = rarityColor,
+	-- Stage 24A: lessons about a menu button make that tile glow (a tile in More lights More)
+	onLesson = function(id: string)
+		local tile = ({ daily = "daily", guide = "guide", levels = "level", locked = "level", traits = "level", settings = "settings", helper = "farmcrew", crew = "farmcrew", arena = "arena" })[id]
+		if tile then
+			TopMenu.GlowOne(tile, 6)
+		end
+	end,
+	-- Stage 24A: a lesson card waits while a menu panel or the More list is open
+	menuOpen = function(): boolean
+		if TopMenu.MoreOpen() then
+			return true
+		end
+		for _, panel in ipairs(sidePanels) do
+			if panel.Visible then
+				return true
+			end
+		end
+		return false
+	end,
 })
 FarmWorld.Init({
 	gui = gui,
@@ -1278,6 +1377,43 @@ FarmWorld.Init({
 	commas = commas,
 	tutorialActive = FirstFiveMinutes.TutorialActive,
 })
+-- Stage 24A: the night and weather pill (FarmWorld) sits top right. It lives in a holder whose
+-- right padding keeps it clear of the phone's big HIT button, and on a narrow screen it wraps
+-- onto two lines instead of running into the top-left menu.
+do
+	local pill = gui:FindFirstChild("WorldPill")
+	if pill and pill:IsA("TextLabel") then
+		local holder = make("Frame", { Name = "WorldPillHolder", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, gui)
+		local pad = make("UIPadding", {}, holder)
+		pill.Parent = holder
+		pill.TextWrapped = true
+		pill.AutomaticSize = Enum.AutomaticSize.XY
+		local limit = make("UISizeConstraint", {}, pill)
+		local function fit()
+			local scale = math.max(0.01, uiScale.Scale)
+			local reserved = 0
+			local combat = player.PlayerGui:FindFirstChild("CombatHUD")
+			local hit = combat and combat:FindFirstChild("Strike")
+			if hit and hit:IsA("GuiObject") and hit.Visible and hit.AbsolutePosition.Y < 140 then
+				reserved = math.max(0, gui.AbsoluteSize.X - hit.AbsolutePosition.X) / scale
+			end
+			pad.PaddingRight = UDim.new(0, reserved)
+			local row = TopMenu.Frames()
+			local free = gui.AbsoluteSize.X / scale - reserved - (row.Position.X.Offset + row.AbsoluteSize.X / scale) - 30
+			limit.MaxSize = Vector2.new(math.max(140, free), math.huge)
+		end
+		fit()
+		gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+		uiScale:GetPropertyChangedSignal("Scale"):Connect(fit)
+		TopMenu.Frames():GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+		UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+			task.delay(0.5, fit) -- the HIT button shows or hides with the device
+		end)
+		task.delay(3, fit) -- the fight HUD starts a little later
+		FightScreen.Slide(pill, UDim2.new(0.5, 0, 0, -180)) -- FightScreen.Init only finds it in the HUD itself
+	end
+end
+
 -- If Panels fails to start, the rest of the HUD keeps working.
 do
 	local ok, err = pcall(Panels.Init, {
@@ -1291,7 +1427,8 @@ do
 		clearList = clearList,
 		sidePanel = sidePanel,
 		togglePanel = togglePanel,
-		hudButton = hudButton,
+		topButton = topButton,
+		topMenu = TopMenu,
 		preferredInput = preferredInput,
 		tutorialActive = FirstFiveMinutes.TutorialActive,
 		lesson = FirstFiveMinutes.Lesson,
@@ -1302,8 +1439,41 @@ do
 	end
 end
 
+-- Stage 24A: Settings and the Help book (MenuPanels), in the More list of the top-left menu.
+do
+	local ok, err = pcall(MenuPanels.Init, {
+		make = make,
+		corner = corner,
+		note = note,
+		clearList = clearList,
+		sidePanel = sidePanel,
+		togglePanel = togglePanel,
+		lesson = FirstFiveMinutes.Lesson,
+		replay = FirstFiveMinutes.Replay,
+	})
+	if not ok then
+		warn("[GameplayClient] MenuPanels.Init failed: " .. tostring(err))
+	end
+	TopMenu.Add({ id = "settings", icon = "⚙️", label = "Settings", tip = "Settings", more = true, order = 50, onClick = function()
+		MenuPanels.Toggle("Settings")
+	end })
+	TopMenu.Add({ id = "help", icon = "❓", label = "Help", tip = "See lessons again", more = true, order = 60, onClick = function()
+		MenuPanels.Toggle("Help")
+	end })
+end
+
 -- D-100: during a fight the farm HUD slides away and popups wait (Combat/FightScreen).
 FightScreen.Slide(column, UDim2.new(0, -420, 0.48, 0), true)
+do -- the top-left menu goes up and away too (D-100, Stage 24A)
+	local row, more = TopMenu.Frames()
+	FightScreen.Slide(row, UDim2.new(0, 10, 0, -160), true)
+	FightScreen.Slide(more, UDim2.new(0, 10, 0, -600))
+	FightScreen.OnChange(function(fighting: boolean)
+		if fighting then
+			TopMenu.ToggleMore(false)
+		end
+	end)
+end
 FightScreen.Slide(fxLayer, UDim2.new(0, 245, 0.6, 0)) -- server lines stay readable, at the left edge
 FightScreen.Init({ gui = gui, sidePanels = sidePanels })
 
@@ -1366,7 +1536,8 @@ end)
 task.spawn(function() -- Stage 17: the Arena board, the waiting line and "opponent found"
 	local ok, err = pcall(function()
 		local folder = script.Parent:WaitForChild("Combat", 10) :: Instance
-		(require(folder:WaitForChild("ArenaScreen", 10) :: ModuleScript) :: any).Start({
+		arenaScreen = require(folder:WaitForChild("ArenaScreen", 10) :: ModuleScript) :: any
+		arenaScreen.Start({
 			preferredInput = preferredInput,
 			tutorialActive = FirstFiveMinutes.TutorialActive,
 			lesson = FirstFiveMinutes.Lesson,
@@ -1461,12 +1632,15 @@ local cachedExpansionPrompts: { ProximityPrompt } = {}
 -- State updates: HUD text plus floating feedback for what changed
 ------------------------------------------------------------------------------------------
 local lastState: { [string]: any }? = nil
+local menuTaught = false
 local function refreshMenuText(s: { [string]: any })
 	local keys = preferredInput() == "KeyboardAndMouse"
 	-- with a Harvester out the bag has a limit for it (Stage 16), so show how full it is
 	local limit = type(s.harvester) == "table" and Config.Harvester and tonumber(Config.Harvester.bagLimit) or nil
-	invButton.Text = string.format("Crops (%d%s)%s", sum(s.inventory, "count"), limit and ("/" .. limit) or "", keys and " [I]" or "")
-	petButton.Text = string.format("Pets (%d)%s", #(s.pets or {}), keys and " [P]" or "")
+	local _ = keys -- the key shows on the tile's corner (TopMenu)
+	TopMenu.SetCaption("bag", string.format("Bag %d%s", sum(s.inventory, "count"), limit and ("/" .. limit) or ""))
+	TopMenu.SetCaption("pets", string.format("Pets %d", #(s.pets or {})))
+	TopMenu.OnInput()
 end
 local function feedback(prev: { [string]: any }, s: { [string]: any })
 	local dCoins = (s.coins or 0) - (prev.coins or 0)
@@ -1507,6 +1681,7 @@ StateRemote.OnClientEvent:Connect(function(s)
 	end
 	lastState = s
 	myLevel = tonumber(s.level) or 0
+	ClientSettings.FromState(s.settings)
 	grabFast = math.clamp(tonumber(s.grabFaster) or 0, 0, 2)
 	FirstFiveMinutes.OnState(s)
 	FarmWorld.OnState(s)
@@ -1544,10 +1719,12 @@ StateRemote.OnClientEvent:Connect(function(s)
 	end
 	local effects = s.workerEffects or {}
 	workerLabel.Text = #effects > 0 and ("Worker pets: " .. table.concat(effects, ", ")) or "Worker pets: none equipped"
+	local expansionReady = false
 	local farm = s.farm or {}
 	local exp = s.nextExpansion
 	if exp then
 		local ready = s.level >= exp.level and (s.coins or 0) >= exp.coins
+		expansionReady = ready
 		expansionLabel.Text = string.format("Next farm expansion: Level %d · %s Coins (%d → %d tiles)", exp.level, commas(exp.coins), farm.unlocked or 0, (farm.unlocked or 0) + exp.addedTiles)
 		expansionLabel.TextColor3 = ready and Color3.fromRGB(140, 255, 160) or Color3.fromRGB(190, 195, 210)
 	else
@@ -1561,14 +1738,31 @@ StateRemote.OnClientEvent:Connect(function(s)
 		prompt.ObjectText = exp and string.format("Next: Level %d · %s Coins", exp.level, commas(exp.coins)) or "Fully expanded"
 	end
 	refreshMenuText(s)
-	if FirstFiveMinutes.TutorialActive() then
+	-- Stage 24A: the left column keeps what is used every minute. Worker pets are listed in
+	-- the Pets panel; the next expansion shows here only once it can be bought.
+	workerLabel.Visible = false
+	local tutorialOn = FirstFiveMinutes.TutorialActive()
+	if tutorialOn then
 		-- one thing at a time (TUTORIAL.md section 3): only Coins, seeds and Level stay
 		for _, label in ipairs({ rewardLabel, boostLabel, workerLabel, expansionLabel }) do
 			label.Visible = false
 		end
 	else
-		workerLabel.Visible = true
-		expansionLabel.Visible = true
+		expansionLabel.Visible = expansionReady
+	end
+	-- New players see only the tiles for things they have met (TUTORIAL.md section 3, rule 4).
+	for _, id in ipairs({ "farm", "spawn", "market", "arena", "help" }) do
+		TopMenu.SetShown(id, not tutorialOn)
+	end
+	local pending = FirstFiveMinutes.LessonPending("topMenu")
+	if not tutorialOn and not menuTaught and pending ~= nil then
+		menuTaught = true
+		if pending then
+			FirstFiveMinutes.Lesson("topMenu") -- "Your buttons are up here!" (once, saved)
+			task.delay(1, function()
+				TopMenu.Glow(6)
+			end)
+		end
 	end
 	renderInventory(s.inventory or {})
 	renderPets(s)

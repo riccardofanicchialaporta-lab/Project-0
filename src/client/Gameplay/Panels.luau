@@ -2080,22 +2080,18 @@ local function refreshMenu()
 	if not dailyButton then
 		return
 	end
-	local keys = input() == "KeyboardAndMouse"
-	-- one thing at a time: these four wait until the first-five-minutes guide is over
+	local menu = ctx.topMenu
+	-- one thing at a time: these wait until the first-five-minutes guide is over
 	local show = not ctx.tutorialActive()
-	for _, b in ipairs({ dailyButton, guideButton, farmButton, topsButton, levelButton }) do
-		b.Visible = show
+	for _, id in ipairs({ "daily", "guide", "farmcrew", "top", "level" }) do
+		menu.SetShown(id, show)
 	end
 	local levelOn = levelHot()
-	levelButton.Text = (levelOn and "Level: pick a card!" or string.format("Level %d", tonumber(state.level) or 1)) .. (keys and " [K]" or "")
-	levelButton.BackgroundColor3 = levelOn and AMBER or Color3.fromRGB(110, 90, 40)
+	menu.SetCaption("level", string.format("Lv %d", tonumber(state.level) or 1))
+	menu.SetHot("level", levelOn, if levelOn then "Pick a power card!" else nil)
 	local dailyHot, guideHot = dailyClaimable(), guideClaimable()
-	dailyButton.Text = (dailyHot and "Daily: claim!" or "Daily") .. (keys and " [T]" or "")
-	dailyButton.BackgroundColor3 = dailyHot and AMBER or Color3.fromRGB(60, 80, 110)
-	guideButton.Text = (guideHot and "Guide: claim!" or "Guide") .. (keys and " [B]" or "")
-	guideButton.BackgroundColor3 = guideHot and AMBER or Color3.fromRGB(60, 100, 90)
-	farmButton.Text = "Helpers" .. (keys and " [H]" or "")
-	topsButton.Text = "Top" .. (keys and " [L]" or "")
+	menu.SetHot("daily", dailyHot, if dailyHot then "Claim your gift!" else nil)
+	menu.SetHot("guide", guideHot, if guideHot then "Claim a reward!" else nil)
 end
 
 local function renderVisible()
@@ -2143,29 +2139,25 @@ function M.Init(c: any)
 	end)
 	dailyPanel, dailyList = ctx.sidePanel("Daily", "Daily gift and jobs", Color3.fromRGB(34, 30, 20), 360)
 	guidePanel, guideList = ctx.sidePanel("FieldGuide", "Field Guide", Color3.fromRGB(20, 34, 28), 360)
-	farmPanel, farmList = ctx.sidePanel("FarmHelpers", "Helpers on your farm", Color3.fromRGB(20, 28, 38), 360)
+	farmPanel, farmList = ctx.sidePanel("FarmHelpers", "Friends on your farm", Color3.fromRGB(20, 28, 38), 360)
 	topsPanel, topsList = ctx.sidePanel("Leaderboards", "Leaderboards", Color3.fromRGB(30, 24, 38), 360)
 	levelPanel, levelList = ctx.sidePanel("LevelPanel", "Level and traits", Color3.fromRGB(38, 32, 18), 400)
-	dailyButton = ctx.hudButton("Daily", Color3.fromRGB(60, 80, 110))
-	guideButton = ctx.hudButton("Guide", Color3.fromRGB(60, 100, 90))
-	farmButton = ctx.hudButton("Helpers", Color3.fromRGB(70, 80, 120))
-	topsButton = ctx.hudButton("Top", Color3.fromRGB(100, 70, 110))
-	levelButton = ctx.hudButton("Level", Color3.fromRGB(110, 90, 40))
-	levelButton.Activated:Connect(function()
+	-- Stage 24A (D-113): tiles of the top-left menu. Level is in the row; the rest in "More".
+	levelButton = ctx.topButton({ id = "level", icon = "⭐", label = "Level", tip = "Level and powers", key = Enum.KeyCode.K, order = 7, onClick = function()
 		M.Toggle("Level")
-	end)
-	dailyButton.Activated:Connect(function()
+	end })
+	dailyButton = ctx.topButton({ id = "daily", icon = "🎁", label = "Daily gift", tip = "Daily gift and jobs", key = Enum.KeyCode.T, more = true, order = 10, onClick = function()
 		M.Toggle("Daily")
-	end)
-	guideButton.Activated:Connect(function()
+	end })
+	guideButton = ctx.topButton({ id = "guide", icon = "📖", label = "Field Guide", tip = "Field Guide", key = Enum.KeyCode.B, more = true, order = 20, onClick = function()
 		M.Toggle("Guide")
-	end)
-	farmButton.Activated:Connect(function()
+	end })
+	farmButton = ctx.topButton({ id = "farmcrew", icon = "🤝", label = "Friends", tip = "Friends on my farm", key = Enum.KeyCode.H, more = true, order = 30, onClick = function()
 		M.Toggle("Farm")
-	end)
-	topsButton.Activated:Connect(function()
+	end })
+	topsButton = ctx.topButton({ id = "top", icon = "🏆", label = "Top players", tip = "Best farmers", key = Enum.KeyCode.L, more = true, order = 40, onClick = function()
 		M.Toggle("Top")
-	end)
+	end })
 	buildWard()
 	buildStrike()
 	buildAlert()

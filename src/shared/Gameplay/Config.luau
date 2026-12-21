@@ -855,6 +855,9 @@ Config.Lessons = {
 	-- Stage 23 (D-112)
 	crew = { picture = "🌱", words = "Plant and pull for your friend!" },
 	blockInvites = { picture = "🚫", words = "Don't want invites? Tap Block." },
+	-- Stage 24A (D-113)
+	topMenu = { picture = "👆", words = "Your buttons are up here!" },
+	settings = { picture = "⚙️", words = "Make the game feel right for you!" },
 } :: { [string]: { picture: string, words: string } }
 
 -- Stage 9C (SUCCESS_PLAN A4, A5, A8, A9). ALL PLACEHOLDERS (D-093).
@@ -1101,6 +1104,10 @@ Config.Movement = {
 
 -- Teleport buttons (user, 2026-12-19, D-097): to your farm, the spawn plaza or the market.
 -- The server refuses while carrying a stolen crop, knocked down or stunned, or soon after a fight.
+-- Stage 24A (D-113): Settings panel volumes are whole numbers from 0 to this.
+Config.SettingsVolumeMax = 10
+Config.SettingsDefaultVolume = { sound = 8, music = 5 }
+
 Config.Travel = {
 	cooldownSeconds = 10, -- between two teleports
 	fightSeconds = 5, -- no teleport this long after hitting or being hit

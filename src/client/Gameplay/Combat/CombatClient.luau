@@ -32,6 +32,7 @@ local Config = require(Gameplay:WaitForChild("Config")) :: any
 local Fx = require(script.Parent:WaitForChild("CombatFx"))
 local Hud = require(script.Parent:WaitForChild("CombatHud"))
 local Input = require(script.Parent:WaitForChild("CombatInput"))
+local ClientSettings = require(script.Parent.Parent:WaitForChild("ClientSettings"))
 
 local C: any = Config.Combat or {}
 local M: any = Config.Movement or {}
@@ -849,10 +850,21 @@ local function begin(ctx: any, combat: RemoteEvent, fxRemote: Instance?, stateRe
 		preferredInput = function(): string
 			return preferredInput()
 		end,
-		shakeOn = true,
-		onShake = Fx.SetShake,
+		-- Stage 24A: the switch is the "Camera shake" setting, saved by the server
+		shakeOn = ClientSettings.Get("cameraShake") ~= false,
+		onShake = function(on: boolean)
+			ClientSettings.Set("cameraShake", on)
+		end,
 		moonSeconds = if type(C.moonbond) == "table" then num(C.moonbond.seconds, 8) else 8,
 	})
+
+	Fx.SetShake(ClientSettings.Get("cameraShake") ~= false)
+	ClientSettings.Changed:Connect(function(name, value)
+		if name == "cameraShake" then
+			Fx.SetShake(value == true)
+			Hud.SetShake(value == true)
+		end
+	end)
 
 	local inputOk = Input.Init({
 		combat = combat,

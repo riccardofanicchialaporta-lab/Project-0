@@ -28,6 +28,7 @@ local player = Players.LocalPlayer
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gameplay"):WaitForChild("Config")) :: any
 local C: any = Config.Combat or {}
 local FightScreen = require(script.Parent:WaitForChild("FightScreen"))
+local ClientSettings = require(script.Parent.Parent:WaitForChild("ClientSettings"))
 
 local Hud = {}
 
@@ -903,9 +904,20 @@ function Hud.Warn(position: Vector3, seconds: number)
 	end)
 end
 
+-- The shake switch shows the saved setting (Stage 24A).
+function Hud.SetShake(on: boolean)
+	shakeOn = on
+	if shakeButton then
+		setText(shakeButton, if shakeOn then "Shake\non" else "Shake\noff")
+	end
+end
+
 function Hud.Flash(color: Color3, strength: number)
 	if not gui then
 		return
+	end
+	if ClientSettings.Get("reduceFlashing") then
+		strength *= 0.3 -- "Fewer flashes": a soft tint, never a white-out
 	end
 	flashFrame.BackgroundColor3 = color
 	flashFrame.BackgroundTransparency = 1 - math.clamp(strength, 0, 0.6)

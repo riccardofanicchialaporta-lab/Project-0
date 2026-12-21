@@ -12,6 +12,12 @@
 | **Designed and approved, not built** | Everything else in `SUCCESS_PLAN.md`, `COMBAT_DESIGN.md`, `PET_CATALOGUE.md` (120 pets) and `TUTORIAL.md` |
 | **ForgeGUI credits spent** | 0 |
 
+**STAGE 24 PART A BUILT (S26 helper, 2026-12-21, D-113).** In Studio (**not published**), place version 159. Part B (codes, Harvest Moon, analytics, Robux shop) is not built yet.
+- **What:** a compact menu row at the top left: Farm, Spawn, Market, Arena (teleports), Bag, Pets, Lv and More. More holds Daily gift, Field Guide, Friends, Top players, Settings and Help. It hides during fights. One panel at a time; close with X, Esc, B, a tap on the world or the tile again. New Settings panel (sound, music placeholder, easy pull, camera shake, fewer flashes, low effects, bigger text, key guide, 1v1 offers, farm invites), saved on the server (save stays version 10). New Help book with every lesson and "Show". Smaller key guide. Night and weather line at the top right. Lessons make their menu tile glow.
+- **Tests:** new stage24_ui_client 91/91 (PC); layout at iPhone 7, Galaxy A06, 1280x720 and 1920x1080 42/42 each; new stage24_settings_server 16/16; farm invites off with 3 test players 5/5; stage23_friends (3 players) 72/72; stage22_progression 108/108; hatch_variants 39/39; movement_client 16/17 plus 7 skipped (the dash-jump fail is the known test issue).
+- **Not tested:** a real phone, a real controller, real players (TUTORIAL section 8), music (the game has none yet).
+- **Next:** the user looks at the new menu and approves D-113 (or changes the provisional choices). Then Stage 24 part B.
+
 **STAGE 23 BUILT (S26, 2026-12-21, D-112).** In Studio (**not published**), waiting for the user's approval.
 - **What:** friends on your farm. Owner plus up to 4 Helpers (Managers count too). Helpers plant with the owner's seeds and pulls go to the owner's bag. They cannot spend, sell, hatch, merge, invite or steal there. Managers can also invite and remove. New: Block invites, send away for 10 min and let back, leave a farm, a "What happened" list, invites that run out, owner leaving tells helpers. Farm panel redone with pictures. Two lessons.
 - **Also fixed (D-111 gaps):** the free fighter offer waits for a hatch show; a Harvester's first wait uses its variant boost.

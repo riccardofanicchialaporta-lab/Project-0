@@ -2,11 +2,13 @@
 -- The movement keys, always on screen outside a fight (user, 2026-12-19, D-101: "the binds aren't
 -- very clear"). Lower right corner; it shows the keys of the device in use and is hidden on a
 -- phone, where the buttons name themselves. In a fight the fight bar shows the keys instead.
+-- Stage 24A: smaller, and it can be switched off in Settings ("Key guide on screen").
 -- Start it once from GameplayClient:  require(script.Parent:WaitForChild("KeyGuide")).Start()
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 
 local FightScreen = require(script.Parent:WaitForChild("Combat"):WaitForChild("FightScreen"))
+local ClientSettings = require(script.Parent:WaitForChild("ClientSettings"))
 
 local KeyGuide = {}
 
@@ -17,8 +19,8 @@ local ROWS = {
 	{ what = "Side flip", keyboard = "A A / D D", gamepad = "" },
 	{ what = "Lock camera", keyboard = "Shift", gamepad = "" },
 }
-local ROW_HEIGHT = 24
-local WIDTH = 200
+local ROW_HEIGHT = 20
+local WIDTH = 170
 
 function KeyGuide.Start()
 	local gui = Instance.new("ScreenGui")
@@ -49,24 +51,24 @@ function KeyGuide.Start()
 		key.Name = "Key"
 		key.AnchorPoint = Vector2.new(1, 0)
 		key.Position = UDim2.fromScale(1, 0)
-		key.Size = UDim2.fromOffset(74, ROW_HEIGHT)
+		key.Size = UDim2.fromOffset(64, ROW_HEIGHT)
 		key.BackgroundColor3 = Color3.fromRGB(240, 242, 255)
 		key.BackgroundTransparency = 0.1
 		key.TextColor3 = Color3.fromRGB(24, 26, 46)
 		key.Font = Enum.Font.GothamBold
-		key.TextSize = 14
+		key.TextSize = 12
 		key.Parent = row
 		local corner = Instance.new("UICorner")
 		corner.CornerRadius = UDim.new(0, 6)
 		corner.Parent = key
 		local what = Instance.new("TextLabel")
 		what.Name = "What"
-		what.Size = UDim2.new(1, -82, 1, 0)
+		what.Size = UDim2.new(1, -70, 1, 0)
 		what.BackgroundTransparency = 1
 		what.TextColor3 = Color3.new(1, 1, 1)
 		what.TextStrokeTransparency = 0.5
 		what.Font = Enum.Font.GothamMedium
-		what.TextSize = 14
+		what.TextSize = 12
 		what.TextXAlignment = Enum.TextXAlignment.Right
 		what.Text = def.what
 		what.Parent = row
@@ -83,9 +85,14 @@ function KeyGuide.Start()
 			shown += if text ~= "" then 1 else 0
 		end
 		list.Size = UDim2.fromOffset(WIDTH, shown * (ROW_HEIGHT + 4))
-		gui.Enabled = input ~= Enum.PreferredInput.Touch
+		gui.Enabled = input ~= Enum.PreferredInput.Touch and ClientSettings.Get("keyGuide") ~= false
 	end
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refresh)
+	ClientSettings.Changed:Connect(function(name)
+		if name == "keyGuide" then
+			refresh()
+		end
+	end)
 	refresh()
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	FightScreen.Slide(list, UDim2.new(1, WIDTH + 40, 1, -12))

@@ -79,8 +79,22 @@ local function marketSpot(from: Vector3): CFrame?
 	return CFrame.lookAt(stand, Vector3.new(c.X, stand.Y, c.Z))
 end
 
+-- Stage 24A: in front of the Arena board, facing it. The prompt spot (made by Arena.luau) hangs
+-- 2 studs on the board's front side (-X), so the player stands a few studs further that way.
+local function arenaSpot(): CFrame?
+	local m = map()
+	local district = m and m:FindFirstChild("ArenaDistrict")
+	local spot = district and district:FindFirstChild("ArenaPromptSpot")
+	if not spot or not spot:IsA("BasePart") then
+		return nil
+	end
+	local p = spot.Position
+	local stand = p + Vector3.new(-6, 0, 0)
+	return CFrame.lookAt(stand, Vector3.new(p.X, stand.Y, p.Z))
+end
+
 function Travel.Go(player: Player, where: string): Result
-	if where ~= "farm" and where ~= "spawn" and where ~= "market" then
+	if where ~= "farm" and where ~= "spawn" and where ~= "market" and where ~= "arena" then
 		return fail("bad_place", "")
 	end
 	local character = player.Character
@@ -109,6 +123,8 @@ function Travel.Go(player: Player, where: string): Result
 		end
 	elseif where == "spawn" then
 		spot = spawnSpot()
+	elseif where == "arena" then
+		spot = arenaSpot()
 	else
 		spot = marketSpot(root.Position)
 	end

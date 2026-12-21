@@ -14,6 +14,7 @@ local TweenService = game:GetService("TweenService")
 
 local Assets = require(script.Parent:WaitForChild("FxAssets")) :: any
 local World = require(script.Parent:WaitForChild("FxWorld")) :: any
+local ClientSettings = require(script.Parent.Parent:WaitForChild("ClientSettings"))
 
 local FxShapes = {}
 
@@ -728,7 +729,8 @@ function FxShapes.Flash(model: Model?, color: Color3, seconds: number, strength:
 	local h = slot.highlight
 	h.Adornee = model
 	h.FillColor = color
-	h.FillTransparency = 1 - (strength or 0.8)
+	-- "Fewer flashes" (Stage 24A): hit glints are much softer
+	h.FillTransparency = 1 - (strength or 0.8) * (if ClientSettings.Get("reduceFlashing") then 0.35 else 1)
 	h.Enabled = true
 	tween(h, seconds, { FillTransparency = 1 }, nil, Enum.EasingDirection.In)
 	task.delay(seconds, function()

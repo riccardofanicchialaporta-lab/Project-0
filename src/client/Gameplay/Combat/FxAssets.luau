@@ -132,6 +132,7 @@ local function poolFor(name: string, parent: BasePart): SoundPool?
 		s.Name = name
 		s.SoundId = def.ids[(i - 1) % #def.ids + 1]
 		s.Volume = def.volume
+		s.SoundGroup = game:GetService("SoundService"):FindFirstChild("NG_Effects") :: SoundGroup? -- Settings volume (Stage 24A)
 		s.RollOffMode = Enum.RollOffMode.InverseTapered
 		s.RollOffMinDistance = 12
 		s.RollOffMaxDistance = 110

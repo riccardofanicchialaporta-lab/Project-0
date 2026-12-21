@@ -778,7 +778,23 @@ Net.TutorialAction.OnServerEvent:Connect(function(player, action)
 	end
 end)
 
-local SETTINGS = { easyPull = true, lowEffects = true, seenReveal = true, duelOffers = true }
+local SETTINGS = { -- on/off settings
+	easyPull = true,
+	lowEffects = true,
+	seenReveal = true,
+	duelOffers = true,
+	-- Stage 24A (D-113): the Settings panel
+	farmInvites = true,
+	keyGuide = true,
+	cameraShake = true,
+	reduceFlashing = true,
+	largeText = true,
+}
+-- Stage 24A: whole numbers from 0 to Config.SettingsVolumeMax
+local VOLUMES = { soundVolume = true, musicVolume = true }
+local function volumeOk(name: string, value: any): boolean
+	return VOLUMES[name] == true and type(value) == "number" and value == value and value >= 0 and value <= Config.SettingsVolumeMax and math.floor(value) == value
+end
 Net.SetSetting.OnServerEvent:Connect(function(player, name, value)
 	if not joined[player] or type(name) ~= "string" then
 		return
@@ -786,7 +802,7 @@ Net.SetSetting.OnServerEvent:Connect(function(player, name, value)
 	local seed = name == "plantSeed" and Config.GetCrop(value)
 	-- ("lesson", id): the player has seen one of Glim's later lessons (it can only be set)
 	local lesson = name == "lesson" and type(value) == "string" and #value <= 24 and Config.Lessons[value] ~= nil
-	if not seed and not lesson and not (SETTINGS[name] and type(value) == "boolean") then
+	if not seed and not lesson and not (SETTINGS[name] and type(value) == "boolean") and not volumeOk(name, value) then
 		return
 	end
 	if not Net.Allow(player, "setting") then
@@ -1269,6 +1285,14 @@ if RunService:IsStudio() then
 				profile.settings.duelOffers = a == true
 			end
 			return profile ~= nil
+		elseif action == "Setting" then -- Stage 24A: (name, value), checked like the remote; returns the saved value
+			local profile = Bridge.GetWritable(player)
+			if profile and ((SETTINGS[a] and type(b) == "boolean") or volumeOk(a, b)) then
+				(profile.settings :: any)[a] = b
+				Bridge.MarkDirty(player)
+				Net.MarkStateDirty(player)
+			end
+			return profile and (profile.settings :: any)[a]
 		elseif action == "PetRest" then -- (petId)
 			return RaidRest.Left(player, a)
 		elseif action == "ShownName" then

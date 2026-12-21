@@ -228,6 +228,10 @@ function FarmRoles.Invite(actor: Player, targetUserId: any, role: any, ownerUser
 	if not roomFor(profile.farming.roles, key, role) then
 		return fail("full", fullMessage(role))
 	end
+	local theirs = Bridge.Get(target)
+	if theirs and theirs.settings.farmInvites == false then -- Stage 24A: "Farm invites" is off in Settings
+		return fail("blocked", target.DisplayName .. " isn't taking farm invites right now.")
+	end
 	local theirBlocks = blocked[target]
 	if theirBlocks and (theirBlocks[owner.UserId] or theirBlocks[actor.UserId]) then
 		return fail("blocked", target.DisplayName .. " isn't taking invites from this farm.")
