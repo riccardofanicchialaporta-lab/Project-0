@@ -12,7 +12,7 @@
 | **Designed and approved, not built** | Everything else in `SUCCESS_PLAN.md`, `COMBAT_DESIGN.md`, `PET_CATALOGUE.md` (120 pets) and `TUTORIAL.md` |
 | **ForgeGUI credits spent** | 0 |
 
-**OPEN TASK FOR RICCARDO'S CLAUDE (2026-12-21, from Flo):** publish 16 animation clips from Riccardo's account so they play in the live game. Follow `docs/PUBLISH_ANIMATIONS_TASK.md`.
+**DONE 2026-12-21 (Flo's task):** the 16 animation clips are published from Riccardo's account and their ids are in the game (`docs/PUBLISH_ANIMATIONS_TASK.md`). They now play in live servers too. Open question for the user: with Classic Movement (D-094) walking and jumping use Roblox's own walk set, not our Walk/Run/Jump clips.
 
 **NEW MOVE SET FROM THE USER'S OWN FILMED MOVES (S25, 2026-12-21, D-108).** In Studio (**not published**).
 - **Moves:** left jab, right cross, left hook, low right body shot, left palm strike, then the air ball. About 0.3 s per hit, a whole combo about 1.8 s. Smaller effects on ordinary hits.
@@ -41,7 +41,7 @@
 - **Fighting:** click punches everywhere, also with nobody there (in the hub it hits nobody); the last hit pushes both palms, an air ball flies out and stuns 0.8 s. Full Bloom keeps the big launch.
 - **Tests (test store):** stage20 41/41, stage13 79/79 (one player); raid duel 58/58 and the air ball on a real player (2 test players); another player sees the tuck, both side flips and the backflip.
 - **Not tested:** phone, controller, real people online, weak devices. Not rerun: stage17 Arena, stage9d stealing, stage14, stage16. `movement_client.luau` was updated (no slide) but not run.
-- **Open:** the walk, run and punch clips still play only in Studio until they are published for the game's owner; the new poses do not need that.
+- Done 2026-12-21: the 16 clips are published for the game's owner (Punch1-3, Finisher are not used and stay unpublished).
 
 **STAGE 17 IS BUILT: THE ARENA, CASUAL 1v1 (S22, 2026-12-20, D-103).** In Studio (place version 119, **not published**), waiting for the user's approval.
 - **How it works:** board at the Arena: Find a fight, or challenge a player there (Level 5+). Both say yes, best of three on one of two courts on the Arena floor; others can watch. Rematch or Leave, then back to where you were. Nothing to lose, no rating, small prizes.

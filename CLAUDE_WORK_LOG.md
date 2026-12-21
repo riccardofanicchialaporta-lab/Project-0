@@ -717,3 +717,12 @@ Task: movement and fighting as shown in the user's videos. Branch main, this wor
 - **Why:** the 22 AI clips (D-098) were published on Flo's account, so they fail in Riccardo's live game.
 - **Checked (reading code only):** after D-101/D-104/D-105/D-108, 16 clips are still played: Idle, Walk, Run, Jump, Climb, Swim, SwimIdle, Block, PerfectGuard, GetHit, KnockedDown, GetUp, Dodge, Slam, DashStrike, Ultimate. Not needed: Punch1-3, Finisher, Fall, Slide.
 - **Done:** new `docs/PUBLISH_ANIMATIONS_TASK.md` with the steps; pointer at the top of `PROJECT_STATUS.md`. No code or Studio changes. ForgeGUI credits 0.
+
+## 2026-12-21T03:20+0100 [Europe/Rome] START / 2026-12-21T04:05+0100 COMPLETE: publish 16 animation clips (Flo's task note), Riccardo's Claude (main session)
+- Published Idle, Walk, Run, Jump, Climb, Swim, SwimIdle, Block, PerfectGuard, GetHit, KnockedDown, GetUp, Dodge, Slam, DashStrike, Ultimate from the owner's account (Studio: Save to Roblox, title "Nightgarden <name>", creator Me), by full-screen control with the user's OK.
+- Every id checked with MarketplaceService:GetProductInfo: name matches, type 24 (Animation), creator = owner's account.
+- `src/shared/Gameplay/AnimationIds.luau`: 16 ids filled, header comment updated. Synced as a line patch; digest 73 1524258234 equal in repo and Studio.
+- Playtest (UseTestStore on, one player): all 16 load (lengths 0.97-5.53 s), no "Requester does not have permission" lines, client Animate holds the new ids, KnockedDown and GetUp seen playing when the swing dummy hit the player, W + Space moved and jumped the player (speed up to 60).
+- Finding: with Classic Movement (D-094) the playing walk track is Roblox's ClassicLocomotionGraphR15, so our Walk/Run/Jump clips are not what shows while walking. Not changed; asked the user.
+- Not tested: two players, phone, controller; Block/Dodge/Slam/DashStrike/Ultimate seen only as loading, not as playing.
+- UseTestStore back to nil, place saved (not published). ForgeGUI credits: 0.

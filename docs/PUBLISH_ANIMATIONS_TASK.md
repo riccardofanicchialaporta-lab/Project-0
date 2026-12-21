@@ -1,4 +1,6 @@
-# Task for Riccardo's Claude: publish 16 animation clips (open, 2026-12-21)
+# Task for Riccardo's Claude: publish 16 animation clips (**DONE**, 2026-12-21)
+
+**Done 2026-12-21 04:00 by Riccardo's Claude:** all 16 published from Riccardo's account as "Nightgarden <name>" (each checked: type Animation, creator = the owner's account), ids in `src/shared/Gameplay/AnimationIds.luau`, synced to Studio (digest 73 1524258234), playtest: all 16 load, no permission errors, KnockedDown and GetUp seen playing in a fight, the Animate script holds the new ids. Note: with Classic Movement (D-094) walking/jumping are drawn by Roblox's own walk set, so our Walk/Run/Jump clips are not what players see while walking.
 
 **Why:** Roblox plays an animation only in a game owned by the same account (or group) that published it. Flo made our 22 AI clips on his own account (D-098), so in the live game they fail with "Requester does not have permission for Asset" and players see Roblox's default animations. Riccardo owns the game, so the clips must be published from **Riccardo's account**. In Studio they only work through a Studio-only preview (`server/Gameplay/CharacterAnimations.luau` registers the saved clip when an id is "").
 
