@@ -36,7 +36,7 @@ Net.Tutorial = remote("Tutorial") -- (state: {step, id, text, hint, target, done
 Net.PullResult = remote("PullResult") -- ({perfect, streak, bonusCoins, tug, tugPulls})
 Net.Reveal = remote("Reveal") -- ({kind = "message", text}) to everyone
 Net.Knockback = remote("Knockback") -- (velocity: Vector3) pushes the receiving player's own character
-Net.RoleInvite = remote("RoleInvite") -- ({ id: string, from: string, role: string }) to the invited player (Stage 11)
+Net.RoleInvite = remote("RoleInvite") -- ({ id: string, from: string, by: string?, role: string, seconds: number } or { id, gone = true }) to the invited player (Stages 11, 23)
 Net.Comeback = remote("Comeback") -- (card) the "while you were away" card, once on join (Social.ReturnCard)
 Net.Leaders = remote("Leaders") -- (Social.Tops()) on join and after every leaderboard refresh
 -- Stage 13 combat (server/Gameplay/Combat). Times are workspace:GetServerTimeNow() seconds.
@@ -87,8 +87,8 @@ Net.TutorialAction = remote("TutorialAction") -- ("skip")
 Net.SetSetting = remote("SetSetting") -- (name: "easyPull" | "lowEffects" | "seenReveal", value: boolean), ("plantSeed", cropId) or ("lesson", lessonId)
 Net.BuySeeds = remote("BuySeeds") -- (cropId: string, amount: number), only near the Seed Shop
 Net.Claim = remote("Claim") -- (kind: "daily" | "task" | "guide", id: string?)
-Net.RoleAction = remote("RoleAction") -- (action: "invite" | "revoke", targetUserId: number, role: string?)
-Net.RoleAnswer = remote("RoleAnswer") -- (id: string, accept: boolean)
+Net.RoleAction = remote("RoleAction") -- (action: "invite" | "revoke" | "kick" | "letback" | "quit", targetUserId: number, role: string?, ownerUserId: number?) Stage 23: ownerUserId = a farm the sender manages
+Net.RoleAnswer = remote("RoleAnswer") -- (id: string, accept: boolean | "block")
 Net.Ward = remote("Ward") -- () raise the Ward of my farm (or the farm I manage)
 Net.Travel = remote("Travel") -- (where: "farm" | "spawn" | "market") the teleport buttons
 Net.Strike = remote("Strike") -- () the same as Combat("strike"): kept from Stage 9D

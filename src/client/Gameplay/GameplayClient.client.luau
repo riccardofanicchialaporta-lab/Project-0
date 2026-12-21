@@ -1295,6 +1295,7 @@ do
 		preferredInput = preferredInput,
 		tutorialActive = FirstFiveMinutes.TutorialActive,
 		lesson = FirstFiveMinutes.Lesson,
+		revealing = FirstFiveMinutes.Revealing,
 	})
 	if not ok then
 		warn("[GameplayClient] Panels.Init failed: " .. tostring(err))

@@ -607,10 +607,11 @@ local farmButton: TextButton
 local farmSignature = ""
 
 local ROLE_ORDER = { "Visitor", "Helper", "Manager" }
+local ROLE_ICON = { Visitor = "👀", Helper = "🌱", Manager = "🛡️" }
 local ROLE_CAN = {
 	Visitor = "may stay on the farm while its Ward is up",
 	Helper = "may plant and pull crops there. The crops go to the owner",
-	Manager = "may plant, pull crops and raise the Ward there",
+	Manager = "may plant, pull crops, raise the Ward and invite Helpers there",
 }
 
 -- Farms where the server gave this player a role: "3:Helper,5:Visitor" -> { [3] = "Helper" }.
@@ -648,7 +649,9 @@ local function lotOwnerName(plotId: number): string
 	return owner and owner.DisplayName or ("Farm " .. plotId)
 end
 
-local function inviteRow(order: number, other: Player, currentRole: string?)
+-- One player row: the role buttons (pictures first) and "Send away". `ownerUserId` is nil for
+-- my own farm, or the farm I manage (a Manager may only pick Visitor or Helper there).
+local function inviteRow(order: number, other: Player, currentRole: string?, ownerUserId: number?)
 	local row = make("Frame", { LayoutOrder = order, Size = UDim2.new(1, 0, 0, BUTTON_H + 34), BackgroundColor3 = ROW, BackgroundTransparency = 0.3 }, farmList)
 	ctx.corner(row, 8)
 	make("TextLabel", {
@@ -660,40 +663,77 @@ local function inviteRow(order: number, other: Player, currentRole: string?)
 		TextSize = 14,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
-		Text = currentRole and string.format("%s is your %s. Change to:", other.DisplayName, currentRole) or string.format("Invite %s as:", other.DisplayName),
+		Text = currentRole and string.format("%s is a %s. Change to:", other.DisplayName, currentRole) or string.format("Invite %s as:", other.DisplayName),
 	}, row)
 	local userId = other.UserId
-	for i, role in ipairs(ROLE_ORDER) do
+	local choices = ownerUserId and { "Visitor", "Helper" } or ROLE_ORDER
+	if ownerUserId and currentRole == "Manager" then
+		choices = {} -- only the owner changes a Manager
+	end
+	local columns = #choices + 1
+	for i, role in ipairs(choices) do
 		local b = make("TextButton", {
-			Position = UDim2.new((i - 1) / 3, 4, 0, 28),
-			Size = UDim2.new(1 / 3, -8, 0, BUTTON_H),
+			Position = UDim2.new((i - 1) / columns, 3, 0, 28),
+			Size = UDim2.new(1 / columns, -6, 0, BUTTON_H),
 			BackgroundColor3 = currentRole == role and AMBER or BLUE,
 			TextColor3 = WHITE,
 			Font = Enum.Font.GothamBold,
-			TextSize = 14,
-			Text = (currentRole == role and "✔ " or "") .. role,
+			TextSize = 13,
+			TextWrapped = true,
+			Text = (currentRole == role and "✔ " or ROLE_ICON[role] .. " ") .. role,
 		}, row)
 		ctx.corner(b, 8)
 		b.Activated:Connect(function()
-			fire("RoleAction", "invite", userId, role)
+			fire("RoleAction", "invite", userId, role, ownerUserId)
 			if ctx.lesson then
 				ctx.lesson("helper") -- Glim, the first time: "They can help on your farm!"
 			end
 		end)
 	end
+	if ownerUserId == nil or currentRole ~= "Manager" then
+		local away = make("TextButton", {
+			Position = UDim2.new((columns - 1) / columns, 3, 0, 28),
+			Size = UDim2.new(1 / columns, -6, 0, BUTTON_H),
+			BackgroundColor3 = RED,
+			TextColor3 = WHITE,
+			Font = Enum.Font.GothamBold,
+			TextSize = 13,
+			TextWrapped = true,
+			Text = "🚪 Send away",
+		}, row)
+		ctx.corner(away, 8)
+		away.Activated:Connect(function()
+			fire("RoleAction", "kick", userId, nil, ownerUserId)
+		end)
+	end
+end
+
+local function agoText(at: any): string
+	local seconds = math.max(0, os.time() - (tonumber(at) or os.time()))
+	if seconds < 60 then
+		return "now"
+	elseif seconds < 3600 then
+		return string.format("%d min ago", seconds // 60)
+	end
+	return string.format("%d h ago", seconds // 3600)
+end
+
+local function validRoles(list: any): { any }
+	local out: { any } = {}
+	for _, r in ipairs(type(list) == "table" and list or {}) do
+		if type(r) == "table" and type(r.userId) == "number" then
+			table.insert(out, r)
+		end
+	end
+	table.sort(out, function(a, b)
+		return a.userId < b.userId
+	end)
+	return out
 end
 
 local function renderFarm()
 	local snapshot = type(state.roles) == "table" and state.roles or {}
-	local roles: { any } = {}
-	for _, r in ipairs(type(snapshot.roles) == "table" and snapshot.roles or {}) do
-		if type(r) == "table" and type(r.userId) == "number" then
-			table.insert(roles, r)
-		end
-	end
-	table.sort(roles, function(a, b)
-		return a.userId < b.userId
-	end)
+	local roles = validRoles(snapshot.roles)
 	local others: { Player } = {}
 	for _, p in ipairs(Players:GetPlayers()) do
 		if p ~= player then
@@ -703,7 +743,10 @@ local function renderFarm()
 	table.sort(others, function(a, b)
 		return a.UserId < b.UserId
 	end)
-	local parts = { tostring(state.plotId), tostring(player:GetAttribute("FarmRoles")) }
+	local away = type(snapshot.away) == "table" and snapshot.away or {}
+	local log = type(snapshot.log) == "table" and snapshot.log or {}
+	local helping = type(snapshot.helping) == "table" and snapshot.helping or {}
+	local parts = { tostring(state.plotId), tostring(player:GetAttribute("FarmRoles")), tostring(snapshot.helpers) }
 	local roleOf: { [number]: string } = {}
 	for _, r in ipairs(roles) do
 		roleOf[r.userId] = tostring(r.role)
@@ -712,46 +755,102 @@ local function renderFarm()
 	for _, p in ipairs(others) do
 		table.insert(parts, tostring(p.UserId))
 	end
+	for _, a in ipairs(away) do
+		table.insert(parts, string.format("away%s:%d", tostring(a.userId), math.ceil((tonumber(a.seconds) or 0) / 60)))
+	end
+	for _, line in ipairs(log) do
+		table.insert(parts, tostring(line.text) .. agoText(line.at))
+	end
+	for _, h in ipairs(helping) do
+		table.insert(parts, string.format("h%s:%s:%s", tostring(h.ownerId), tostring(h.role), tostring(h.helpers)))
+		for _, r in ipairs(validRoles(h.roles)) do
+			table.insert(parts, string.format("%d:%s:%s", r.userId, tostring(r.role), tostring(r.online)))
+		end
+	end
 	local signature = table.concat(parts, "|")
 	if signature == farmSignature then
 		return
 	end
 	farmSignature = signature
 	ctx.clearList(farmList)
-	ctx.note(farmList, 1, "They can help on your farm!", GOLD, true)
-	ctx.note(farmList, 2, "Visitor: may stay when your Ward is up.\nHelper: also plants with your seeds and pulls crops into your bag.\nManager: also raises your Ward.\nOnly you can spend your Coins, sell, buy or change pets.", SOFT)
+	ctx.note(farmList, 1, "🤝 They can help on your farm!", GOLD, true)
+	ctx.note(farmList, 2, "👀 Visitor: may stay when your Ward is up.\n🌱 Helper: also plants with your seeds and pulls crops into your bag.\n🛡️ Manager: also raises your Ward and invites Helpers.\nOnly you can spend your Coins, sell, buy, hatch or change pets.", SOFT)
 	if state.plotId == nil then
 		ctx.note(farmList, 3, "You need a farm on this server to invite helpers.", WHITE)
 	else
-		ctx.note(farmList, 10, string.format("On your farm (%d)", #roles), WHITE, true)
+		local maxHelpers = tonumber(snapshot.maxHelpers) or 4
+		ctx.note(farmList, 10, string.format("Your crew: %d / %d helpers", tonumber(snapshot.helpers) or 0, maxHelpers), WHITE, true)
 		if #roles == 0 then
 			ctx.note(farmList, 11, "Nobody yet. Invite a player below. They must say yes.", SOFT)
 		end
 		for i, r in ipairs(roles) do
 			local userId = r.userId
-			actionRow(farmList, 11 + i, string.format("%s · %s%s", tostring(r.name), tostring(r.role), r.online and "" or " (not here now)"), "Remove", RED, function()
+			actionRow(farmList, 11 + i, string.format("%s %s · %s%s", ROLE_ICON[tostring(r.role)] or "", tostring(r.name), tostring(r.role), r.online and "" or " (not here now)"), "Remove", RED, function()
 				fire("RoleAction", "revoke", userId)
 			end)
+		end
+		if #away > 0 then
+			ctx.note(farmList, 60, "🚪 Sent away", WHITE, true)
+			for i, a in ipairs(away) do
+				local userId = tonumber(a.userId)
+				actionRow(farmList, 60 + i, string.format("%s · %d min left", tostring(a.name), math.ceil((tonumber(a.seconds) or 0) / 60)), "Let back", BLUE, function()
+					fire("RoleAction", "letback", userId)
+				end)
+			end
+		end
+		if #log > 0 then
+			ctx.note(farmList, 80, "📜 What happened", WHITE, true)
+			local lines = {}
+			for _, line in ipairs(log) do
+				table.insert(lines, string.format("%s (%s)", tostring(line.text), agoText(line.at)))
+			end
+			ctx.note(farmList, 81, table.concat(lines, "\n"), SOFT)
 		end
 		ctx.note(farmList, 100, "Players here", WHITE, true)
 		if #others == 0 then
 			ctx.note(farmList, 101, "Nobody else is here right now.", SOFT)
 		end
 		for i, p in ipairs(others) do
-			inviteRow(101 + i, p, roleOf[p.UserId])
+			inviteRow(101 + i, p, roleOf[p.UserId], nil)
 		end
 	end
-	local mine = M.RolesByPlot()
-	local plotIds = {}
-	for plotId in pairs(mine) do
-		table.insert(plotIds, plotId)
-	end
-	table.sort(plotIds)
-	if #plotIds > 0 then
+	-- farms I help on: what I may do there, and a button to leave the crew
+	if #helping > 0 then
 		ctx.note(farmList, 300, "Farms you help on", WHITE, true)
-		for i, plotId in ipairs(plotIds) do
-			local role = mine[plotId]
-			ctx.note(farmList, 300 + i, string.format("%s's farm: you are a %s. You %s.", lotOwnerName(plotId), role, ROLE_CAN[role] or "have a role there"), SOFT)
+		local order = 300
+		for _, h in ipairs(helping) do
+			local ownerId = tonumber(h.ownerId)
+			local role = tostring(h.role)
+			order += 1
+			actionRow(farmList, order, string.format("%s %s's farm: you are a %s. You %s.", ROLE_ICON[role] or "", tostring(h.name), role, ROLE_CAN[role] or "have a role there"), "Leave", RED, function()
+				fire("RoleAction", "quit", ownerId)
+			end)
+			if role == "Manager" and ownerId then
+				-- a Manager looks after that farm's Helpers and Visitors
+				order += 1
+				ctx.note(farmList, order, string.format("%s's crew: %d / %d helpers", tostring(h.name), tonumber(h.helpers) or 0, tonumber(snapshot.maxHelpers) or 4), GOLD, true)
+				local theirRole: { [number]: string } = {}
+				for _, r in ipairs(validRoles(h.roles)) do
+					theirRole[r.userId] = tostring(r.role)
+					if r.userId ~= player.UserId then
+						order += 1
+						local userId = r.userId
+						if r.role == "Manager" then
+							ctx.note(farmList, order, string.format("%s %s · Manager", ROLE_ICON.Manager, tostring(r.name)), SOFT)
+						else
+							actionRow(farmList, order, string.format("%s %s · %s", ROLE_ICON[tostring(r.role)] or "", tostring(r.name), tostring(r.role)), "Remove", RED, function()
+								fire("RoleAction", "revoke", userId, nil, ownerId)
+							end)
+						end
+					end
+				end
+				for _, p in ipairs(others) do
+					if p.UserId ~= ownerId then
+						order += 1
+						inviteRow(order, p, theirRole[p.UserId], ownerId)
+					end
+				end
+			end
 		end
 	end
 end
@@ -958,12 +1057,17 @@ local function showNextInvite()
 		closeModal(inviteFrame)
 		return
 	end
-	inviteText.Text = string.format("%s invites you to be a %s on their farm.\n\nAs a %s you %s.", inv.from, inv.role, inv.role, ROLE_CAN[inv.role] or "can help there")
+	local asker = inv.by and string.format("%s (for %s's farm)", inv.by, inv.from) or inv.from
+	inviteText.Text = string.format("%s %s invites you to be a %s on %s farm.\n\nAs a %s you %s.", ROLE_ICON[inv.role] or "🤝", asker, inv.role, inv.by and "that" or "their", inv.role, ROLE_CAN[inv.role] or "can help there")
 	inviteNo.Text = "No thanks"
 	openModal(inviteFrame, inviteYes)
+	if ctx.lesson then
+		ctx.lesson("blockInvites") -- Stage 23, the first time: "Don't want invites? Tap Block."
+	end
 end
 
-local function answerInvite(accept: boolean)
+-- true: accept; false: no thanks; "block": no thanks and no more invites from that farm
+local function answerInvite(accept: boolean | string)
 	local inv = currentInvite
 	if inv then
 		fire("RoleAnswer", inv.id, accept)
@@ -985,22 +1089,52 @@ local function refreshInvite()
 end
 
 local function buildInvite()
-	inviteFrame, inviteText, inviteYes, inviteNo = modal("RoleInvite", 220, 30)
+	inviteFrame, inviteText, inviteYes, inviteNo = modal("RoleInvite", 280, 30)
 	inviteYes.Text = "Accept"
 	inviteNo.Text = "No thanks"
+	-- Stage 23: a third, smaller button under the text: no more invites from that farm
+	inviteText.Size = UDim2.new(1, -28, 1, -(BUTTON_H * 2 + 40))
+	local block = make("TextButton", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 1, -(BUTTON_H * 2 + 22)),
+		Size = UDim2.new(1, -28, 0, BUTTON_H),
+		BackgroundColor3 = GREY,
+		TextColor3 = WHITE,
+		Font = Enum.Font.GothamBold,
+		TextSize = 15,
+		Text = "🚫 Block invites from this farm",
+		ZIndex = 31,
+	}, inviteFrame)
+	ctx.corner(block, 8)
 	inviteYes.Activated:Connect(function()
 		answerInvite(true)
 	end)
 	inviteNo.Activated:Connect(function()
 		answerInvite(false)
 	end)
+	block.Activated:Connect(function()
+		answerInvite("block")
+	end)
 	listen("RoleInvite", function(inv: any)
 		if type(inv) ~= "table" or type(inv.id) ~= "string" then
+			return
+		end
+		if inv.gone == true then
+			-- the server ended it (ran out, replaced, or the farm closed)
+			for i = #invites, 1, -1 do
+				if invites[i].id == inv.id then
+					table.remove(invites, i)
+				end
+			end
+			if currentInvite and currentInvite.id == inv.id then
+				showNextInvite()
+			end
 			return
 		end
 		table.insert(invites, {
 			id = inv.id,
 			from = tostring(inv.from or "A player"),
+			by = type(inv.by) == "string" and inv.by or nil,
 			role = tostring(inv.role or "Helper"),
 			expires = os.clock() + (tonumber(inv.seconds) or INVITE_SECONDS),
 		})
@@ -1229,6 +1363,7 @@ end
 local fighterFrame: Frame
 local fighterFirst: TextButton
 local fighterAsked = false
+local fighterRetry = false -- a check is already waiting for the hatch reveal to end
 
 function M.OpenFighterChoice()
 	if fighterFrame and state.fighterOffer == true then
@@ -1330,6 +1465,17 @@ local function offerFighter()
 	end
 	if not FightScreen.Calm() then
 		FightScreen.WhenCalm("fighter", offerFighter)
+		return
+	end
+	if type(ctx.revealing) == "function" and ctx.revealing() then
+		-- a hatch reveal is showing: ask again once it has ended, never on top of it (D-111)
+		if not fighterRetry then
+			fighterRetry = true
+			task.delay(1, function()
+				fighterRetry = false
+				offerFighter()
+			end)
+		end
 		return
 	end
 	fighterAsked = true
@@ -1986,6 +2132,15 @@ end
 
 function M.Init(c: any)
 	ctx = c
+	-- Stage 23: the first time this player joins a farm crew as Helper or Manager
+	player:GetAttributeChangedSignal("FarmRoles"):Connect(function()
+		for _, role in pairs(M.RolesByPlot()) do
+			if (role == "Helper" or role == "Manager") and ctx.lesson then
+				ctx.lesson("crew") -- "Plant and pull for your friend!"
+				break
+			end
+		end
+	end)
 	dailyPanel, dailyList = ctx.sidePanel("Daily", "Daily gift and jobs", Color3.fromRGB(34, 30, 20), 360)
 	guidePanel, guideList = ctx.sidePanel("FieldGuide", "Field Guide", Color3.fromRGB(20, 34, 28), 360)
 	farmPanel, farmList = ctx.sidePanel("FarmHelpers", "Helpers on your farm", Color3.fromRGB(20, 28, 38), 360)

@@ -136,11 +136,18 @@ local function normalizeFarming(raw: any): FarmingData
 	d.plantSeed = Config.GetCrop(raw.plantSeed) and raw.plantSeed or Config.FirstCrop
 	d.shopWindow = int(raw.shopWindow, 0, 2 ^ 40, 0)
 	if type(raw.roles) == "table" then
-		local n = 0
+		-- Stage 23 (B7): at most 4 Helpers and Managers and 10 Visitors; extra ones are dropped
+		local helpers, visitors = 0, 0
 		for uid, role in pairs(raw.roles) do
-			if n < 50 and tonumber(uid) and (role == "Visitor" or role == "Helper" or role == "Manager") then
-				d.roles[tostring(math.floor(tonumber(uid) :: number))] = role
-				n += 1
+			local id = tonumber(uid)
+			if id and id == id and math.abs(id) <= 2 ^ 53 then
+				if (role == "Helper" or role == "Manager") and helpers < Config.FarmRoles.maxHelpers then
+					d.roles[tostring(math.floor(id))] = role
+					helpers += 1
+				elseif role == "Visitor" and visitors < Config.FarmRoles.maxVisitors then
+					d.roles[tostring(math.floor(id))] = role
+					visitors += 1
+				end
 			end
 		end
 	end

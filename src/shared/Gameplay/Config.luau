@@ -737,6 +737,18 @@ Config.MaxSeeds = 9999
 Config.MaxCoins = 1e12
 Config.MaxStack = 99999
 
+-- Stage 23 (SUCCESS_PLAN B7, D-112): friends on your farm. Placeholder numbers (provisional).
+Config.FarmRoles = {
+	maxHelpers = 4, -- Helpers and Managers together, per farm (B7: owner plus up to 4)
+	maxVisitors = 10, -- Visitors are counted on their own
+	inviteSeconds = 60, -- an invite nobody answers ends after this
+	inviteGapSeconds = 15, -- the same farm asks the same player at most this often
+	declineWaitSeconds = 60, -- after "No thanks", that farm cannot ask that player again for this long
+	maxOpenInvites = 4, -- invites from one farm waiting for an answer at once
+	kickSeconds = 600, -- a player sent away cannot visit the farm for this long (stealing stays fair, A7)
+	logSize = 8, -- lines in the owner's "What happened" list
+}
+
 -- Minimum seconds between requests of each kind, per player (anti-spam).
 Config.RateLimits = {
 	plant = 0.25,
@@ -840,6 +852,9 @@ Config.Lessons = {
 	traits = { picture = "🃏", words = "Pick a power!" },
 	locked = { picture = "🔒", words = "Locked! Reach its Level first." },
 	dice = { picture = "🎲", words = "Roll dice. More luck!" }, -- D-111
+	-- Stage 23 (D-112)
+	crew = { picture = "🌱", words = "Plant and pull for your friend!" },
+	blockInvites = { picture = "🚫", words = "Don't want invites? Tap Block." },
 } :: { [string]: { picture: string, words: string } }
 
 -- Stage 9C (SUCCESS_PLAN A4, A5, A8, A9). ALL PLACEHOLDERS (D-093).

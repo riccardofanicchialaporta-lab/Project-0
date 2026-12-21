@@ -1218,6 +1218,11 @@ function M.OnState(s: any)
 	end
 end
 
+-- A hatch reveal is on screen or waiting in line: other pop-ups wait until it ends (D-111).
+function M.Revealing(): boolean
+	return revealing or #pendingReveals > 0
+end
+
 -- While the tutorial runs, the guide speaks and the normal next-step line stays quiet.
 function M.TutorialActive(): boolean
 	return tutorial.done == false

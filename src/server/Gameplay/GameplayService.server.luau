@@ -862,20 +862,48 @@ end)
 
 -- Roles on MY farm. The target is looked up among the players in this server; a user id
 -- from the client only names who to ask, it never grants anything by itself.
-Net.RoleAction.OnServerEvent:Connect(function(player, action, targetUserId, role)
+-- Stage 23: the owner, or a Manager of `ownerUserId`'s farm (FarmRoles checks the role live).
+local function roleAction(player: Player, action: any, targetUserId: any, role: any, ownerUserId: any)
 	-- Studio test players have negative ids, so the range allows them
-	if not joined[player] or type(action) ~= "string" or not Net.IsInt(targetUserId, -2 ^ 53, 2 ^ 53) then
-		return
+	if type(action) ~= "string" or not Net.IsInt(targetUserId, -2 ^ 53, 2 ^ 53) then
+		return nil
+	end
+	if ownerUserId ~= nil and not Net.IsInt(ownerUserId, -2 ^ 53, 2 ^ 53) then
+		return nil
 	end
 	if action == "invite" and Net.IsText(role, 16) then
-		report(player, FarmRoles.Invite(player, targetUserId, role))
+		return FarmRoles.Invite(player, targetUserId, role, ownerUserId)
 	elseif action == "revoke" then
-		report(player, FarmRoles.Revoke(player, targetUserId))
+		return FarmRoles.Revoke(player, targetUserId, ownerUserId)
+	elseif action == "kick" then
+		local r = FarmRoles.Kick(player, targetUserId, ownerUserId)
+		if r.ok then
+			local owner = if ownerUserId == nil then player else Players:GetPlayerByUserId(ownerUserId)
+			if owner then
+				Steal.KeepOut(owner) -- moved off the farm at once, not at the next tick
+			end
+		end
+		return r
+	elseif action == "letback" then
+		return FarmRoles.LetBack(player, targetUserId, ownerUserId)
+	elseif action == "quit" then -- targetUserId: the owner of the farm to leave
+		return FarmRoles.Quit(player, targetUserId)
+	end
+	return nil
+end
+
+Net.RoleAction.OnServerEvent:Connect(function(player, action, targetUserId, role, ownerUserId)
+	if not joined[player] then
+		return
+	end
+	local r = roleAction(player, action, targetUserId, role, ownerUserId)
+	if r then
+		report(player, r)
 	end
 end)
 
 Net.RoleAnswer.OnServerEvent:Connect(function(player, id, accept)
-	if not joined[player] or not Net.IsText(id, 12) or type(accept) ~= "boolean" then
+	if not joined[player] or not Net.IsText(id, 12) or (type(accept) ~= "boolean" and accept ~= "block") then
 		return
 	end
 	report(player, FarmRoles.Answer(player, id, accept))
@@ -996,6 +1024,7 @@ task.spawn(function()
 			safely("level", refreshLevel, player)
 			safely("steal prompts", Steal.SyncPrompts, player)
 		end
+		safely("FarmRoles.Tick", FarmRoles.Tick) -- Stage 23: invites that ran out, who came and left
 		if now - lastNotesFlush >= 30 then
 			lastNotesFlush = now
 			safely("FarmRoles.FlushNotes", FarmRoles.FlushNotes)
@@ -1424,6 +1453,30 @@ if RunService:IsStudio() then
 			return typeof(a) == "Instance" and a:IsA("Player") and FarmRoles.Revoke(player, a.UserId) or nil
 		elseif action == "RoleOf" then -- (actor Player): the actor's role on this player's farm
 			return typeof(a) == "Instance" and a:IsA("Player") and FarmRoles.RoleOf(player, a) or nil
+		elseif action == "RoleDo" then -- Stage 23: (action, target Player or user id, role, owner Player): like the remote
+			local target = if typeof(b) == "Instance" and b:IsA("Player") then b.UserId else b
+			local owner = if typeof(d) == "Instance" and d:IsA("Player") then d.UserId else d
+			return roleAction(player, a, target, c, owner)
+		elseif action == "RoleOpenInvite" then -- the newest open invite to this player (its id)
+			return FarmRoles.TestOpenInvite(player)
+		elseif action == "RolePassTime" then -- (seconds): invites, gaps, "no thanks", sent away
+			FarmRoles.TestPassTime(a)
+			FarmRoles.Tick()
+			Steal.Tick()
+			return true
+		elseif action == "RoleTick" then
+			FarmRoles.Tick()
+			FarmRoles.FlushNotes()
+			return true
+		elseif action == "RoleSnapshot" then
+			return HttpService:JSONEncode(FarmRoles.Snapshot(player))
+		elseif action == "SetRoleRaw" then -- (user id, role or nil): writes the saved role directly
+			local profile = Bridge.GetWritable(player)
+			if profile then
+				profile.farming.roles[tostring(a)] = b
+				FarmRoles.RefreshAttributes()
+			end
+			return profile ~= nil
 		elseif action == "StealHold" then -- (plotId, tileIndex)
 			Steal.HoldBegan(player, a, b)
 			return true

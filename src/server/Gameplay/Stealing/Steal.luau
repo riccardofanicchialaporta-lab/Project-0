@@ -940,6 +940,40 @@ function Steal.Tick()
 			end
 		end
 	end
+	-- Stage 23: players sent away from a farm are kept off it
+	for _, owner in ipairs(Players:GetPlayers()) do
+		if FarmRoles.HasKicks(owner) then
+			Steal.KeepOut(owner)
+		end
+	end
+end
+
+-- Stage 23 (A7): a player the owner or a Manager sent away is moved off the farm while it
+-- lasts. Only visits: someone carrying a crop, or who could fairly steal here right now
+-- (Ward down, Level 5+, no protection), may stay. Raising the Ward keeps everyone out.
+function Steal.KeepOut(owner: Player)
+	local plotId = FarmPlots.PlotOf(owner)
+	local centre = plotId and farmCenter(plotId)
+	if not plotId or not centre then
+		return
+	end
+	for _, p in ipairs(Players:GetPlayers()) do
+		local left = FarmRoles.KickedFor(owner, p)
+		local r = root(p)
+		if left > 0 and r and not carrying[p] and flatDistance(r.Position, centre) < S.homeRadius and Steal.Blocker(p, owner, plotId) ~= nil then
+			local away = (r.Position - centre) * Vector3.new(1, 0, 1)
+			away = away.Magnitude > 0.1 and away.Unit or Vector3.new(0, 0, 1)
+			r.CFrame = CFrame.new(centre + away * (S.homeRadius + 8) + Vector3.new(0, 4, 0))
+			local secs = math.ceil(left)
+			Net.Tell(p, string.format("%s's farm sent you away. Back in %d:%02d.", owner.DisplayName, secs // 60, secs % 60))
+		end
+	end
+end
+
+-- Stage 23: someone carrying a crop from a farm cannot join that farm's crew meanwhile.
+FarmRoles.CarryingFrom = function(p: Player, owner: Player): boolean
+	local c = carrying[p]
+	return c ~= nil and c.owner == owner
 end
 
 -- For the owner's HUD and the sign.

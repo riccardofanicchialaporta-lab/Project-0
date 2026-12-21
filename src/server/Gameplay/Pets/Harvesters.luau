@@ -230,8 +230,10 @@ function Harvesters.Step(player: Player, night: boolean)
 	local now = os.clock()
 	local w = work[player]
 	if not w or w.petId ~= petId then
-		-- just put out: it waits one full turn first, so swapping pets in and out is never faster
-		w = { petId = petId, nextAt = now + h.interval, state = "idle", pulled = 0, coins = 0, toldAt = now }
+		-- just put out: it waits one full turn first, so swapping pets in and out is never faster.
+		-- That turn is shortened by its variant's farm boost too, like every later turn (D-111).
+		local firstWait = h.interval / (1 + Pets.Boost(profile.pets.owned[petId], "farm"))
+		w = { petId = petId, nextAt = now + firstWait, state = "idle", pulled = 0, coins = 0, toldAt = now }
 		work[player] = w
 		Net.MarkStateDirty(player)
 	end
