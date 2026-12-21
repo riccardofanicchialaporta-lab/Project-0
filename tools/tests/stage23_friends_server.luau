@@ -14,6 +14,7 @@ local list = Players:GetPlayers()
 table.sort(list, function(x, y) return x.Name < y.Name end)
 local a, b, c = list[1], list[2], list[3] -- a owns the farm; b and c are friends
 local out, pass, fail = {}, 0, 0
+local r2
 local function check(name, ok, info)
 	if ok then pass += 1 else fail += 1 end
 	table.insert(out, (ok and "PASS " or "FAIL ") .. name .. (info ~= nil and (": " .. tostring(info)) or ""))
@@ -275,6 +276,7 @@ call("SetTileReadyNow", a, T)
 call("PullStart", b, plot, T)
 call("Save", a)
 local before = bag(a)
+local bBag = bag(b)
 a:Kick("test")
 task.wait(1.5)
 r = call("PullRelease", b, plot, T)
@@ -282,7 +284,7 @@ check("owner left: the pull ends safely", r == nil or (type(r) == "table" and no
 r = call("TryPlant", b, plot, 4, "Emberroot")
 check("owner left: the helper cannot act on the old farm", type(r) == "table" and not r.ok, code(r))
 check("owner left: b's screen lost the farm", tostring(b:GetAttribute("FarmRoles")) == "", b:GetAttribute("FarmRoles"))
-check("owner left: b gained nothing", bag(b) == 0 and data(b).economy.coins == coinsB, bag(b) .. " " .. data(b).economy.coins)
+check("owner left: b gained nothing", bag(b) == bBag and data(b).economy.coins == coinsB, bag(b) .. " " .. data(b).economy.coins)
 local saved = H:JSONDecode(call("Record", a))
 local n = 0
 for _, st in pairs(saved.data.economy.inventory) do n += st.count end

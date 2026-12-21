@@ -757,3 +757,11 @@ Task: movement and fighting as shown in the user's videos. Branch main, this wor
 - **Studio:** fully synced to this code (digest 74 130306512 equal to the repo before testing; the test file is not a Studio script). UseTestStore back to nil. Place NOT saved. Test windows closed.
 - **Tests run (3 test players, in-memory store):** stage23_friends sections 1-9: 66/66 (section 10, owner quits mid-pull, not run yet). Regression stage9c_11 66/66 (one player of the 3).
 - **Left:** run stage23 section 10; regressions stage16_harvester (with the new Rainbow first-wait check), hatch_variants, stage14_pets, stage22_progression; docs (D-112 row, PROJECT_STATUS top, TUTORIAL rows for the 2 lessons); save the place; push. Not pushed.
+
+## 2026-12-21T06:58:07+0100 [Europe/Rome] COMPLETE: Stage 23 friends on your farm (S26 helper, Opus 5.5)
+- **Resumed** after the pause from WIP 949c295 (pushed with 17572b4). Studio digest 74 130306512 equal to the repo before testing; no code change since.
+- **Built (see the WIP entry above for the list):** Config.FarmRoles, FarmRoles rewrite (Managers, Block, send away and let back, leave, activity list, expiry, owner leaving), Steal.KeepOut, save cleaning caps, farm panel and Block button, lessons crew and blockInvites, test hooks; D-111 fixes (offer waits for a reveal; Harvester first wait boosted).
+- **Tests (in-memory store, ONE 3-player session, windows opened once and closed once):** stage23_friends 72/72 (all 10 sections, owner quits mid-pull last); regressions on Player1: stage16_harvester 61/61 (new Rainbow first-wait check: 2.00 s, plain 4.00 s), hatch_variants 39/39, stage14_pets 76/76, stage22_progression 108/108. Earlier session (before the pause): stage9c_11 66/66. Test file fixes: r2 made local; "b gained nothing" compares with b's own bag before.
+- **Studio:** UseTestStore back to nil. Save: no unsaved changes (version 151 already holds this code). Not published. ForgeGUI credits 0.
+- **Not tested:** phone, controller, real friends, farm panel looked at by eye with 3 players. No independent review.
+- Best-possible check: 1 ✓ 2 ✓ (plain refusals, 2 lessons) 3 ✓ 4 ✓ 5 ✓ (server only, rate limits, ids checked) 6 ✓ (3 test players) 7 (big buttons; phone/controller not tried) 8 ✓ (one Config.FarmRoles) 9 ✓ (no independent review); open gaps: panel not looked at by eye, D-112 provisional choices.

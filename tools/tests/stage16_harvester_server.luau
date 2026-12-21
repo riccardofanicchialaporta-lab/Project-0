@@ -402,6 +402,24 @@ local ok, err = pcall(function()
 	------------------------------------------------------------------------------------------
 	-- 7. Saved data: a rejoin, an old save, a broken save
 	------------------------------------------------------------------------------------------
+	-- Stage 23 fix (D-111 gap): a Rainbow Harvester's FIRST wait is shortened by its farm boost too
+	do
+		hook:Invoke("Save", p)
+		local rr = H:JSONDecode(hook:Invoke("Record", p))
+		rr.lock = nil
+		rr.data.pets.owned[petId("SilverStag")].variant = "Rainbow"
+		hook:Invoke("ResetProfile", p, H:JSONEncode(rr))
+		data()
+		switchTo("SilverStag")
+		local hs = hook:Invoke("HarvesterStatus", p)
+		local interval = Config.Pets.SilverStag.harvest.interval
+		local want = interval / (1 + Config.PetBoost("Rainbow", false, "farm"))
+		check("Rainbow Harvester: the first wait is shortened by its farm boost", hs and math.abs(hs.nextIn - want) < 0.5, hs and string.format("%.2f s (want %.2f, plain %.2f)", hs.nextIn, want, interval))
+		rr.data.pets.owned[petId("SilverStag")].variant = "Normal"
+		hook:Invoke("ResetProfile", p, H:JSONEncode(rr))
+		data()
+	end
+
 	switchTo("SilverStag")
 	hook:Invoke("Rejoin", p, 0)
 	d = data()

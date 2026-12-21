@@ -12,6 +12,13 @@
 | **Designed and approved, not built** | Everything else in `SUCCESS_PLAN.md`, `COMBAT_DESIGN.md`, `PET_CATALOGUE.md` (120 pets) and `TUTORIAL.md` |
 | **ForgeGUI credits spent** | 0 |
 
+**STAGE 23 BUILT (S26, 2026-12-21, D-112).** In Studio (**not published**), waiting for the user's approval.
+- **What:** friends on your farm. Owner plus up to 4 Helpers (Managers count too). Helpers plant with the owner's seeds and pulls go to the owner's bag. They cannot spend, sell, hatch, merge, invite or steal there. Managers can also invite and remove. New: Block invites, send away for 10 min and let back, leave a farm, a "What happened" list, invites that run out, owner leaving tells helpers. Farm panel redone with pictures. Two lessons.
+- **Also fixed (D-111 gaps):** the free fighter offer waits for a hatch show; a Harvester's first wait uses its variant boost.
+- **Tests (test store, 3 test players in one session):** new stage23_friends 72/72; stage9c_11 66/66; stage16_harvester 61/61 (with the new Rainbow first-wait check); hatch_variants 39/39; stage14_pets 76/76; stage22_progression 108/108.
+- **Not tested:** phone, controller, real Roblox friends (test players only), the farm panel by eye with 3 players.
+- **Next:** the user tries the farm panel with a friend and approves Stage 23 (or changes the D-112 choices). Then Stage 24.
+
 **PET VARIANTS AND DICE HATCH BUILT (S26, 2026-12-21, D-111).** In Studio (**not published**), place version 148.
 - **What:** pets can hatch Shiny, Silver, Gold, Diamond, Ruby, Disco or Rainbow, and Huge (bigger). Rarer is stronger: up to +100%, Huge +50% more. Full boost on the farm; at most +35% in fights. Dice roll before the egg opens (1 die, +1 every 10 Levels, max 6) and raise the luck. New hatch show: dice, shaking egg, burst, banner. Save version 10.
 - **Tests (test store, one player):** new hatch_variants 38/39 (the one failure was a wrong test expectation; fixed, and that check rerun alone passes); stage14_pets 76/76; stage14_ultimates 160/160; stage16_harvester 60/60; stage22 egg and save sections 19/19; merge section of stage9c_11 25/25. Reveal seen live at 1 die and 6 dice.

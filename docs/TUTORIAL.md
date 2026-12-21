@@ -92,6 +92,8 @@ Each lesson appears the **first time** it matters. Each takes 5–30 seconds.
 |---|---|---|---|
 | Buying an egg | Can afford one | "Get a new friend!" | Sees every pet in the egg and its chance as a bar, then hatches one |
 | Dice before hatching (D-111) | Egg shop open | "Roll dice. More luck!" (🎲) | Sees the dice roll before the egg opens; more Levels give more dice |
+| Helping a friend (D-112) | First time made a Helper or Manager | "Plant and pull for your friend!" (🌱) | Knows they plant with the owner's seeds and pulls go to the owner's bag |
+| Blocking invites (D-112) | First farm invite card | "Don't want invites? Tap Block." (🚫) | Knows they can stop invites from a farm for this visit |
 | Choosing pets | Second pet | "Four can help you!" | Drags or taps a pet into a slot |
 | What a pet does | First look at a pet | Picture only: for example a clock with an arrow | Taps it to watch the pet do it |
 | Favourite crop | First pet on its crop | "It loves this crop!" | A heart pops over the tile: extra boost |
