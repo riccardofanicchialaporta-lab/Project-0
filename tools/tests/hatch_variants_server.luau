@@ -164,7 +164,7 @@ hook:Invoke("SetCoins", p, 100000)
 local g = hatch("MeadowEgg", { variant = "Ruby", huge = true })
 hook:Invoke("Save", p)
 local rec = H:JSONDecode(hook:Invoke("Record", p))
-check("a new save is version 10 and keeps Ruby Huge", rec.schemaVersion == 10 and rec.data.pets.owned[g.pet].variant == "Ruby" and rec.data.pets.owned[g.pet].huge == true, rec.schemaVersion)
+check("a new save is version 10 or newer (Stage 24B: 11) and keeps Ruby Huge", rec.schemaVersion >= 10 and rec.data.pets.owned[g.pet].variant == "Ruby" and rec.data.pets.owned[g.pet].huge == true, rec.schemaVersion)
 rec.lock = nil
 rec.schemaVersion = 9
 for _, pet in pairs(rec.data.pets.owned) do pet.variant, pet.huge = nil, nil end

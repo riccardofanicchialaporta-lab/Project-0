@@ -147,8 +147,9 @@ Nothing here happens before Level 5. **The first thief is never a real player.**
 | Helpers | First invite | "They can help on your farm!" | Picks what the friend may do, shown as pictures |
 | Arena | First visit | "Fight for fun. Lose nothing!" | Watches or joins one match |
 | Leaderboards | First look | "See the best farmers!" | Finds their own place |
-| Harvest Moon | First one | "Big party tonight!" | Follows the path |
-| Codes | First look in settings | "Got a code? Put it here!" | Optional |
+| Harvest Moon (D-114, built) | First one | "Big party tonight!" (🌕) | Sees the moon banner and the countdown; crops may turn Moonlit |
+| Codes (D-114, built) | Level 4 | "Got a code? Put it here!" (🎟️) | The More button glows; Codes is in the More list. Optional |
+| Shop (D-114, built) | First opened (More, then 🛍️) | "You can earn it all by playing!" (🛍️) | Sees that every pet can also be hatched or bought with Coins |
 | Top menu (D-113, built) | Right after the first five minutes | "Your buttons are up here!" (👆) | The top-left row glows once. Every menu button lives there |
 | Settings (D-113, built) | First opened (More, then ⚙️) | "Make the game feel right for you!" (⚙️) | Sees one picture per setting: sound, music, easy pull, camera shake, fewer flashes, low effects, bigger text, key guide, 1v1 offers, farm invites |
 

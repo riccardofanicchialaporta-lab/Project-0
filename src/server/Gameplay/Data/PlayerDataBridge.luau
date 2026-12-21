@@ -19,6 +19,7 @@ export type Tile = {
 	mutation: string,
 	nightRoll: number?,
 	weatherRoll: number?,
+	moonRoll: number?, -- Stage 24B: the Harvest Moon (its start time) whose roll this crop had
 	fav: boolean?,
 }
 export type FarmingData = {
@@ -108,6 +109,20 @@ export type SocialData = {
 	duels: { day: number, wins: number }, -- Stage 15: prizes for won raid duels today
 	arena: { day: number, paid: number, wins: number }, -- Stage 17: matches that gave a prize today, lifetime wins
 }
+-- Stage 24B (D-114). codes: used codes (upper case) -> true. receipts: PurchaseId -> Unix time
+-- granted (a receipt seen again is never granted twice). fighters: species bought with Robux
+-- (one of each). credits: product key -> paid picks still to choose (the receipt came but the
+-- chosen pet was lost or no longer possible). pending: the pet chosen before the last prompt.
+-- slotPass: the fifth-slot pass was seen as owned (pets.extraSlots holds the slot itself).
+export type StoreData = {
+	version: number,
+	codes: { [string]: boolean },
+	receipts: { [string]: number },
+	fighters: { [string]: boolean },
+	credits: { [string]: number },
+	pending: { key: string, species: string, at: number }?,
+	slotPass: boolean,
+}
 export type Profile = {
 	farming: FarmingData,
 	economy: EconomyData,
@@ -116,6 +131,7 @@ export type Profile = {
 	tutorial: TutorialData,
 	settings: SettingsData,
 	social: SocialData,
+	store: StoreData,
 }
 
 local Bridge = {}
@@ -200,6 +216,7 @@ local function normalizeFarming(raw: any): FarmingData
 						mutation = Config.GetMutation(t.mutation) and t.mutation or "None",
 						nightRoll = type(t.nightRoll) == "number" and int(t.nightRoll, 0, 2 ^ 40, 0) or nil,
 						weatherRoll = type(t.weatherRoll) == "number" and int(t.weatherRoll, 0, 2 ^ 40, 0) or nil,
+						moonRoll = type(t.moonRoll) == "number" and int(t.moonRoll, 0, 2 ^ 40, 0) or nil,
 						fav = t.fav == true or nil,
 					}
 				end
@@ -515,6 +532,50 @@ local function normalizeSocial(raw: any): SocialData
 	return d
 end
 
+local function normalizeStore(raw: any): StoreData
+	local d: StoreData = { version = 1, codes = {}, receipts = {}, fighters = {}, credits = {}, pending = nil, slotPass = false }
+	if type(raw) ~= "table" then
+		return d
+	end
+	d.codes = flags(raw.codes, function(k)
+		return #k <= Config.Codes.maxLength
+	end, Config.Codes.maxSaved)
+	if type(raw.receipts) == "table" then
+		-- keep the newest ones when there are too many
+		local list = {}
+		for id, at in pairs(raw.receipts) do
+			if type(id) == "string" and #id <= 64 and type(at) == "number" and at == at then
+				table.insert(list, { id = id, at = int(at, 0, 2 ^ 40, 0) })
+			end
+		end
+		table.sort(list, function(a, b)
+			return a.at > b.at
+		end)
+		for i = 1, math.min(#list, Config.Shop.maxReceipts) do
+			d.receipts[list[i].id] = list[i].at
+		end
+	end
+	d.fighters = flags(raw.fighters, function(k)
+		return Config.GetPet(k) ~= nil
+	end, 200)
+	if type(raw.credits) == "table" then
+		for key, n in pairs(raw.credits) do
+			if type(key) == "string" and Config.Shop.products[key] then
+				local v = int(n, 0, 100, 0)
+				if v > 0 then
+					d.credits[key] = v
+				end
+			end
+		end
+	end
+	local p = raw.pending
+	if type(p) == "table" and type(p.key) == "string" and Config.Shop.products[p.key] and Config.GetPet(p.species) then
+		d.pending = { key = p.key, species = p.species, at = int(p.at, 0, 2 ^ 40, 0) }
+	end
+	d.slotPass = raw.slotPass == true
+	return d
+end
+
 -- Cleans every section in place inside the stored data table.
 local function normalizeInto(data: { [string]: any })
 	data.farming = normalizeFarming(data.farming)
@@ -524,6 +585,7 @@ local function normalizeInto(data: { [string]: any })
 	data.tutorial = normalizeTutorial(data.tutorial)
 	data.settings = normalizeSettings(data.settings)
 	data.social = normalizeSocial(data.social)
+	data.store = normalizeStore(data.store)
 end
 
 ProfileStore.BeforeSave = function(_player: Player, data: { [string]: any })

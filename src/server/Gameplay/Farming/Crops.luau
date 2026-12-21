@@ -10,6 +10,7 @@ local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Conf
 local Bridge = require(Gameplay.Data.PlayerDataBridge)
 local Clock = require(Gameplay.Data.Clock)
 local Net = require(Gameplay.Net)
+local Analytics = require(Gameplay.Analytics)
 local Progression = require(Gameplay.Progression.Progression)
 local Traits = require(Gameplay.Progression.Traits)
 local Economy = require(Gameplay.Economy.Economy)
@@ -350,6 +351,7 @@ function Crops.TryPlant(player: Player, plotId: any, tileIndex: any, cropId: any
 		Social.Task(actor, "plant", 1)
 	end
 	FarmRoles.Note(owner, actor, "planted")
+	Analytics.Count(owner, "CropsPlanted", "Crop - " .. crop.id) -- Stage 24B: crop loop, sent in batches
 	return {
 		ok = true,
 		code = "planted",
@@ -409,6 +411,16 @@ function Crops.ApplyWorld(player: Player, world: World.State, dt: number)
 				changed = true
 				if tile.mutation == "None" and rng:NextNumber() < nightChance * bonus then
 					tile.mutation = pickMutation()
+				end
+			end
+			-- Stage 24B (D-114): the Harvest Moon gives each growing crop one bigger roll, and half
+			-- of the hits are the Moonlit look, found only then. It only adds chances.
+			if world.moon and tile.moonRoll ~= world.moonIndex then
+				tile.moonRoll = world.moonIndex
+				changed = true
+				local H = Config.HarvestMoon
+				if tile.mutation == "None" and rng:NextNumber() < H.mutationChance * bonus then
+					tile.mutation = if rng:NextNumber() < H.moonlitShare then H.mutation else pickMutation()
 				end
 			end
 			if weather and weather.mutation and tile.weatherRoll ~= world.weatherIndex then
@@ -518,6 +530,7 @@ function Crops.TryHarvest(player: Player, plotId: any, tileIndex: any, opts: { b
 		Progression.AddXp(player, Config.HarvestXp(tile.crop) + (tile.mutation ~= "None" and Config.Xp.mutationBonus or 0), "harvest")
 		Social.Task(player, "harvest", 1)
 	end
+	Analytics.Count(player, "CropsHarvested", "Crop - " .. tile.crop) -- Stage 24B: crop loop, sent in batches
 
 	local desc = crop.displayName
 	if tile.size ~= "Normal" or tile.mutation ~= "None" then

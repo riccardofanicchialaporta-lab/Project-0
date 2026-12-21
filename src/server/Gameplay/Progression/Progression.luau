@@ -6,6 +6,7 @@ local Gameplay = script:FindFirstAncestor("Gameplay") :: Instance
 local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Config)
 local Bridge = require(Gameplay.Data.PlayerDataBridge)
 local Net = require(Gameplay.Net)
+local Analytics = require(Gameplay.Analytics)
 local Traits = require(script.Parent.Traits)
 
 local Progression = {}
@@ -155,6 +156,7 @@ function Progression.AddXp(player: Player, base: number, reason: string): number
 		end
 		Net.Tell(player, msg)
 		Traits.Ensure(player) -- Stage 22: a trait card at Levels 10, 20, 30, 40, 50
+		Analytics.Event(player, "LevelUp", 1, string.format("Level - %03d", p.level)) -- Stage 24B
 	end
 	Bridge.MarkDirty(player)
 	Net.MarkStateDirty(player)

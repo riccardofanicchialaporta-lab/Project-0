@@ -13,6 +13,7 @@ local Gameplay = script:FindFirstAncestor("Gameplay") :: Instance
 local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Config)
 local Bridge = require(Gameplay.Data.PlayerDataBridge)
 local Net = require(Gameplay.Net)
+local Analytics = require(Gameplay.Analytics)
 
 local T = Config.TraitCards
 local Traits = {}
@@ -157,6 +158,7 @@ function Traits.Pick(player: Player, index: any): Result
 	Bridge.MarkDirty(player)
 	Net.MarkStateDirty(player)
 	Traits.Ensure(player) -- an old save may have more than one milestone open
+	Analytics.Event(player, "TraitPicked", 1, "Trait - " .. id, "Rank - " .. (rank + 1), string.format("Level - %03d", offer.level)) -- Stage 24B
 	return { ok = true, code = "picked", message = string.format("%s is now rank %d!", def.name, rank + 1) }
 end
 

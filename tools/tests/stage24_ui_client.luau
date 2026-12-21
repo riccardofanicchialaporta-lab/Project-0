@@ -67,8 +67,9 @@ local PANELS = {
 	bag = "Inventory", pets = "PetCollection", level = "LevelPanel",
 	daily = "Daily", guide = "FieldGuide", farmcrew = "FarmHelpers", top = "Leaderboards",
 	settings = "Settings", help = "HelpBook",
+	shop = "RobuxShop", codes = "Codes", -- Stage 24B
 }
-local IN_MORE = { daily = true, guide = true, farmcrew = true, top = true, settings = true, help = true }
+local IN_MORE = { daily = true, guide = true, farmcrew = true, top = true, settings = true, help = true, shop = true, codes = true }
 
 if not LAYOUT_ONLY then
 	-- 0. a new player sees only the tiles for things already met (TUTORIAL.md 3, rule 4)

@@ -184,6 +184,8 @@ Config.Mutations = {
 	{ id = "Rainbow", chance = 0.005, valueMult = 10, tint = Color3.fromRGB(170, 90, 255) },
 	{ id = "Electric", chance = 0.01, valueMult = 3, tint = Color3.fromRGB(80, 200, 255) },
 	{ id = "Frozen", chance = 0.01, valueMult = 3, tint = Color3.fromRGB(190, 240, 255) },
+	-- Stage 24B (D-114): only the Harvest Moon gives it (chance 0 here: never rolled otherwise)
+	{ id = "Moonlit", chance = 0, valueMult = 6, tint = Color3.fromRGB(150, 175, 255) },
 } :: { MutationDef }
 
 -- Growth stages by fraction of growth time.
@@ -509,8 +511,8 @@ Config.HarvesterOrder = {
 	"GoldenfieldRetriever", "SunsackPelican", "ScythewingEagle", "ThousandhandOctopus",
 	"MidasOx", "WorldrootElk", "CometmaneHorse",
 }
--- Price and Player Level per rarity. The Level is needed for Robux too. Robux buying is NOT
--- built (robuxOnSale = false): the shop only says "coming later" (purchases come in Stage 24).
+-- Price and Player Level per rarity. The Level is needed for Robux too. Robux buying is in the
+-- Shop (Stage 24B, Config.Shop.products), once the product ids exist.
 Config.HarvesterPrices = {
 	Rare = { level = 30, coins = 250000, robux = 399 },
 	Epic = { level = 35, coins = 1000000, robux = 699 },
@@ -518,7 +520,7 @@ Config.HarvesterPrices = {
 	Mythic = { level = 50, coins = 15000000, robux = 1999 },
 } :: { [string]: { level: number, coins: number, robux: number } }
 Config.Harvester = {
-	robuxOnSale = false,
+	robuxOnSale = true, -- Stage 24B: in the Shop (More list), once the product ids exist
 	-- "It stops when the bag is full": no bag size is decided anywhere yet, so this limit
 	-- only pauses the Harvester (hand pulling is never stopped by it). PROVISIONAL.
 	bagLimit = 300, -- crops in the bag (all stacks together)
@@ -777,6 +779,9 @@ Config.RateLimits = {
 	harvesterBuy = 1,
 	raid = 0.3,
 	trait = 0.5, -- Stage 22: pick or reset a trait card
+	code = 2, -- Stage 24B: one code try every 2 seconds
+	shopBuy = 1, -- Stage 24B: one purchase prompt a second
+	shopOpen = 0.5,
 }
 
 -- Stage 9A: Perfect Pull (SUCCESS_PLAN A2). Hold to pull; let go inside the glow.
@@ -858,6 +863,10 @@ Config.Lessons = {
 	-- Stage 24A (D-113)
 	topMenu = { picture = "👆", words = "Your buttons are up here!" },
 	settings = { picture = "⚙️", words = "Make the game feel right for you!" },
+	-- Stage 24B (D-114). No lesson sells anything (TUTORIAL.md rule 9).
+	codes = { picture = "🎟️", words = "Got a code? Put it here!" },
+	harvestMoon = { picture = "🌕", words = "Big party tonight!" },
+	shop = { picture = "🛍️", words = "You can earn it all by playing!" },
 } :: { [string]: { picture: string, words: string } }
 
 -- Stage 9C (SUCCESS_PLAN A4, A5, A8, A9). ALL PLACEHOLDERS (D-093).
@@ -1112,6 +1121,84 @@ Config.Travel = {
 	cooldownSeconds = 10, -- between two teleports
 	fightSeconds = 5, -- no teleport this long after hitting or being hit
 }
+
+------------------------------------------------------------------------------------------
+-- Stage 24B (D-114): codes, the weekly Harvest Moon and the Robux shop. PROVISIONAL numbers.
+------------------------------------------------------------------------------------------
+-- Codes (SUCCESS_PLAN A5.9): small Coin or seed gifts only. Never pets, luck or shop items.
+-- A code is typed in any case and with spaces around it; the key here is upper case.
+-- expires: Unix time (UTC) after which the code stops working.
+export type CodeDef = { coins: number?, seeds: { [string]: number }?, expires: number }
+Config.Codes = {
+	maxLength = 20, -- longer texts are refused before any lookup
+	maxSaved = 200, -- used codes kept in a save (oldest codes have long expired)
+	list = {
+		-- 2027-07-01 00:00 UTC = 1814400000
+		MOONRISE = { coins = 500, expires = 1814400000 },
+		FIRSTSEEDS = { seeds = { Duskgrain = 5, Thornberry = 3 }, expires = 1814400000 },
+	} :: { [string]: CodeDef },
+}
+
+-- Harvest Moon (SUCCESS_PLAN A5.8): every weekend, twice, for different time zones. The same
+-- on every server (worked out from UTC). During it the whole 30 minutes are night, each growing
+-- crop of an ONLINE owner gets one Harvest Moon roll, and half of those rolls give the special
+-- "Moonlit" look, which is only found then (a new Field Guide look). Never harms crops.
+Config.HarvestMoon = {
+	-- day: 0 = Sunday ... 6 = Saturday (UTC). Saturday 18:00 UTC (Europe evening) and
+	-- Sunday 02:00 UTC (Americas Saturday evening).
+	slots = { { day = 6, hour = 18 }, { day = 0, hour = 2 } },
+	seconds = 1800,
+	mutationChance = 0.08, -- one roll per growing crop per moon (a normal night roll is 0.02)
+	moonlitShare = 0.5, -- of the rolls that hit, this share gives Moonlit; the rest a normal mutation
+	mutation = "Moonlit",
+	soonSeconds = 6 * 3600, -- the countdown shows from this long before the start
+}
+
+-- The Robux shop (SUCCESS_PLAN B9). Guaranteed items only. Prices are B9's starting values.
+-- id = 0: not created on the Creator Dashboard yet. The shop shows "not available yet" and the
+-- server never prompts. The game's owner creates them: docs/CREATE_SHOP_PRODUCTS_TASK.md.
+export type ShopProduct = { id: number, robux: number, kind: string, rarity: string?, name: string }
+Config.Shop = {
+	passes = {
+		FifthPetSlot = { id = 0, robux = 299, kind = "slot", name = "Fifth pet slot" },
+	} :: { [string]: ShopProduct },
+	-- one developer product per rarity: the player picks the exact pet before the prompt
+	products = {
+		FighterCommon = { id = 0, robux = 99, kind = "fighter", rarity = "Common", name = "Fighter pet (Common)" },
+		FighterUncommon = { id = 0, robux = 149, kind = "fighter", rarity = "Uncommon", name = "Fighter pet (Uncommon)" },
+		FighterRare = { id = 0, robux = 249, kind = "fighter", rarity = "Rare", name = "Fighter pet (Rare)" },
+		FighterEpic = { id = 0, robux = 499, kind = "fighter", rarity = "Epic", name = "Fighter pet (Epic)" },
+		FighterLegendary = { id = 0, robux = 999, kind = "fighter", rarity = "Legendary", name = "Fighter pet (Legendary)" },
+		FighterMythic = { id = 0, robux = 1999, kind = "fighter", rarity = "Mythic", name = "Fighter pet (Mythic)" },
+		HarvesterRare = { id = 0, robux = Config.HarvesterPrices.Rare.robux, kind = "harvester", rarity = "Rare", name = "Harvester pet (Rare)" },
+		HarvesterEpic = { id = 0, robux = Config.HarvesterPrices.Epic.robux, kind = "harvester", rarity = "Epic", name = "Harvester pet (Epic)" },
+		HarvesterLegendary = { id = 0, robux = Config.HarvesterPrices.Legendary.robux, kind = "harvester", rarity = "Legendary", name = "Harvester pet (Legendary)" },
+		HarvesterMythic = { id = 0, robux = Config.HarvesterPrices.Mythic.robux, kind = "harvester", rarity = "Mythic", name = "Harvester pet (Mythic)" },
+	} :: { [string]: ShopProduct },
+	-- looks-only items: no effect or decoration system exists yet, so they are only shown
+	comingSoon = {
+		{ picture = "💥", name = "Ultimate and hit effects", price = "149–399 Robux", note = "Looks only" },
+		{ picture = "🎖️", name = "Supporter pack: title, decorations, trail", price = "249 Robux", note = "Looks only" },
+		{ picture = "🏮", name = "Decoration sets", price = "99–199 Robux", note = "Looks only" },
+	},
+	privateServerNote = "Private servers: 100 Robux a month, from the game page.",
+	maxReceipts = 500, -- purchase ids kept in a save to refuse a second grant
+	pendingSeconds = 600, -- a chosen pet waits this long for its receipt
+}
+
+-- PROVISIONAL (D-114): buying a fighter needs the Player Level that opens its egg, as with
+-- Harvesters ("nobody skips learning the game"). A fighter in no egg needs Level 1.
+function Config.FighterBuyLevel(species: string): number
+	local best: number? = nil
+	for _, egg in pairs(Config.Eggs) do
+		for _, o in ipairs(egg.odds) do
+			if o.pet == species and (best == nil or egg.level < best) then
+				best = egg.level
+			end
+		end
+	end
+	return best or 1
+end
 
 -- Stage 13 combat (COMBAT_DESIGN.md sections 3 to 7; pets: PET_CATALOGUE.md section 3).
 -- Every number of the fight lives here. Seconds, studs and health points. ALL PLACEHOLDERS (D-066).

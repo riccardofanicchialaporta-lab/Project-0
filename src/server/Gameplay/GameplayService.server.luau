@@ -38,6 +38,8 @@ local RaidRest = require(Gameplay.Pets.RaidRest)
 local Travel = require(Gameplay.Travel)
 local CharacterAnimations = require(Gameplay.CharacterAnimations)
 local Analytics = require(Gameplay.Analytics)
+local Shop = require(Gameplay.Economy.Shop) -- Stage 24B
+local Codes = require(Gameplay.Social.Codes) -- Stage 24B
 local Log = require(Gameplay.Log)
 
 local SERVICE_PROMPT_RANGE = 12
@@ -305,6 +307,7 @@ local function snapshot(player: Player): { [string]: any }?
 			return at and { level = at, items = list } or nil
 		end)(),
 		pullWindow = { Pull.Window(Traits.Value(player, "SteadyPull")) },
+		store = Shop.Snapshot(player), -- Stage 24B: the Robux shop
 		grabFaster = Steal.GrabFaster(player),
 	}
 end
@@ -320,6 +323,7 @@ end
 -- Join / leave
 ------------------------------------------------------------------------------------------
 local joined: { [Player]: boolean } = {}
+local moonSeen: { [Player]: number } = {} -- Stage 24B: the Harvest Moon each player was online for
 -- Studio tests only (set through the test hook): players whose Harvester the tick skips, so
 -- a test can step it by hand.
 local harvesterHold: { [Player]: boolean } = {}
@@ -441,6 +445,9 @@ local function onPlayerAdded(player: Player)
 	joined[player] = true
 	Combat.Watch(player) -- Stage 13: health 110 for the session, Balanced class, no pet; sends CombatState
 	Tutorial.OnJoin(player)
+	if not readOnly then
+		Shop.OnJoin(player) -- Stage 24B: a fifth-slot pass bought elsewhere is applied now
+	end
 	rescueIfStuck(player)
 	-- Stages 9C-11: roles shown to every client, level and sign, friends, leaderboards
 	FarmRoles.RefreshAttributes()
@@ -545,6 +552,7 @@ Players.PlayerRemoving:Connect(function(player)
 	Crops.Forget(player)
 	Tutorial.Forget(player)
 	Analytics.Forget(player)
+	moonSeen[player] = nil
 	lastRescue[player] = nil
 	Net.Forget(player)
 	markEveryoneDirty()
@@ -938,6 +946,23 @@ Net.Trait.OnServerEvent:Connect(function(player, action, index)
 	end
 end)
 
+-- Stage 24B: the Robux shop and codes. Only names and a typed text arrive; the server decides.
+Net.Store.OnServerEvent:Connect(function(player, action, a, b)
+	if not joined[player] then
+		return
+	end
+	if action == "open" then
+		Shop.Opened(player)
+	elseif action == "buy" then
+		local result = Shop.Buy(player, a, b)
+		if result.message ~= "" then
+			report(player, result)
+		end
+	elseif action == "code" then
+		report(player, Codes.Redeem(player, a))
+	end
+end)
+
 Net.Ward.OnServerEvent:Connect(function(player)
 	if joined[player] then
 		report(player, Steal.RaiseWard(player))
@@ -1008,6 +1033,8 @@ local lastTick = os.clock()
 local lastShopWindow = 0
 local lastDay = Social.Today()
 local lastNotesFlush = os.clock()
+local lastCountsFlush = os.clock()
+Shop.Init() -- Stage 24B: the one ProcessReceipt handler
 task.spawn(function()
 	while true do
 		task.wait(1)
@@ -1041,6 +1068,19 @@ task.spawn(function()
 			safely("steal prompts", Steal.SyncPrompts, player)
 		end
 		safely("FarmRoles.Tick", FarmRoles.Tick) -- Stage 23: invites that ran out, who came and left
+		-- Stage 24B: who was online for the Harvest Moon (once per moon), and batched crop counts
+		if world.moon then
+			for player in pairs(joined) do
+				if moonSeen[player] ~= world.moonIndex then
+					moonSeen[player] = world.moonIndex
+					Analytics.Event(player, "HarvestMoonJoined", 1)
+				end
+			end
+		end
+		if now - lastCountsFlush >= 300 then
+			lastCountsFlush = now
+			safely("Analytics.FlushCounts", Analytics.FlushCounts)
+		end
 		if now - lastNotesFlush >= 30 then
 			lastNotesFlush = now
 			safely("FarmRoles.FlushNotes", FarmRoles.FlushNotes)
@@ -1308,8 +1348,8 @@ if RunService:IsStudio() then
 			return Pets.ToggleLock(player, a)
 		elseif action == "Effects" then
 			return WorkerEffects.For(player, a)
-		elseif action == "World" then -- (night: bool?, weather: id?, seconds)
-			World.ForceForTests(a, b, c or 60)
+		elseif action == "World" then -- (night: bool?, weather: id?, seconds, moon: bool?)
+			World.ForceForTests(a, b, c or 60, d)
 			return World.Now()
 		elseif action == "ShopStock" then
 			local items, restockAt = Economy.ShopStock(player)
@@ -1563,6 +1603,29 @@ if RunService:IsStudio() then
 			return Crops.TryHarvest(player, a, b, { auto = {} })
 		elseif action == "AutoPlant" then -- (plotId, tileIndex, cropId): the Harvester's replant path
 			return Crops.TryPlant(player, a, b, c, {})
+		elseif action == "Shop" then -- Stage 24B: (what, a, b) see Shop.TestApi
+			return Shop.TestApi(a, player, b, c)
+		elseif action == "Code" then -- (text): the real redeem path
+			return Codes.Redeem(player :: Player, a)
+		elseif action == "CodeAdd" then -- (name, def): a test-only code
+			Codes.AddForTests(a, b)
+			return true
+		elseif action == "CodeClean" then
+			return Codes.Clean(a)
+		elseif action == "MoonAt" then -- (unix time): { on, start, ends, next }
+			local on, start, ends, nextAt = World.MoonAt(a)
+			return { on, start, ends, if nextAt == math.huge then -1 else nextAt }
+		elseif action == "WorldAt" then -- (unix time): night and moon at that time
+			local w = World.At(a)
+			return { night = w.night, moon = w.moon, phaseEnds = w.phaseEnds, moonEnds = w.moonEnds }
+		elseif action == "Spy" then -- (on: true/false/nil = read): analytics calls made since
+			if a ~= nil then
+				Analytics.SpyForTests(a == true)
+			end
+			return Analytics.SpyRead()
+		elseif action == "FlushCounts" then
+			Analytics.FlushCounts()
+			return true
 		elseif action == "ResetProfile" then
 			joined[player] = nil
 			Duels.Forget(Combat, player)

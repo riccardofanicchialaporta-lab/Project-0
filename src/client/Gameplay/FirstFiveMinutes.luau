@@ -1125,6 +1125,13 @@ local function checkLessons(s: any)
 	if type(s.traits) == "table" and type(s.traits.offer) == "table" then
 		M.Lesson("traits")
 	end
+	-- Stage 24B (D-114): codes once the basics are known; the first Harvest Moon
+	if level >= 4 then
+		M.Lesson("codes")
+	end
+	if workspace:GetAttribute("NG_Moon") == true then
+		M.Lesson("harvestMoon")
+	end
 	if type(s.pets) == "table" then
 		for _, pet in ipairs(s.pets) do
 			local m = pet.merge

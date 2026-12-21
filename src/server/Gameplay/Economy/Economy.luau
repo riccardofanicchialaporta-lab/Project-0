@@ -11,6 +11,7 @@ local Traits = require(Gameplay.Progression.Traits)
 local WorkerEffects = require(Gameplay.Pets.WorkerEffects)
 local Clock = require(Gameplay.Data.Clock)
 local Social = require(Gameplay.Social.Social)
+local Analytics = require(Gameplay.Analytics)
 
 local Economy = {}
 
@@ -115,6 +116,7 @@ function Economy.SellAll(player: Player): Result
 	end
 	profile.economy.coins = math.min(profile.economy.coins + total, Config.MaxCoins)
 	Social.OnSold(player, total)
+	Analytics.Coins(player, "Source", total, profile.economy.coins, "Shop", "SellCrops") -- Stage 24B
 	Bridge.MarkDirty(player)
 	Net.MarkStateDirty(player)
 	local msg = string.format("Sold %d crops for %d Coins.", units, total)
@@ -209,6 +211,7 @@ function Economy.BuySeeds(player: Player, cropId: any, amount: any): Result
 		profile.farming.shopBought = {}
 	end
 	profile.farming.shopBought[crop.id] = (profile.farming.shopBought[crop.id] or 0) + amount
+	Analytics.Coins(player, "Sink", cost, profile.economy.coins, "Shop", "Seeds-" .. crop.id) -- Stage 24B
 	Bridge.MarkDirty(player)
 	Net.MarkStateDirty(player)
 	return {

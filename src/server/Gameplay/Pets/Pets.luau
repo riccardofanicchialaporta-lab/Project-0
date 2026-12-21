@@ -337,6 +337,9 @@ function Pets.Hatch(player: Player, eggId: any, forced: any?): Result
 	if variant ~= "Normal" or huge then
 		Analytics.Event(player, "PetVariant", 1, "Variant - " .. variant, if huge then "Huge" else "Normal size")
 	end
+	-- Stage 24B: every hatch, with the dice count, rarity and variant, and the Coins spent
+	Analytics.Event(player, "PetHatched", 1, "Dice - " .. #dice, "Rarity - " .. def.rarity, "Variant - " .. variant .. (if huge then " Huge" else ""))
+	Analytics.Coins(player, "Sink", egg.price, profile.economy.coins, "Shop", "Egg-" .. egg.id)
 	return {
 		ok = true,
 		code = "hatched",
@@ -370,6 +373,43 @@ function Pets.GrantGift(player: Player, species: string): string?
 	Pets.RefreshFollowers(player)
 	Log.Info("Pets", "u%d got gift %s (%s)", player.UserId, species, id)
 	return id
+end
+
+-- Stage 24B (D-114): a pet bought with Robux. Always the Normal variant and normal size
+-- (D-111: luck is never sold), locked so it is never merged away by mistake. Goes out at once
+-- if a slot is free (a Harvester only if no other Harvester is out). The caller (Shop) has
+-- checked the species and room, and records the receipt in the same step. Returns the pet id.
+function Pets.GrantBought(player: Player, species: string): string?
+	local def = Config.GetPet(species)
+	local profile = Bridge.GetWritable(player)
+	if not def or not profile or count(profile.pets.owned) >= Config.MaxPets then
+		return nil
+	end
+	local id = tostring(profile.pets.nextId)
+	profile.pets.nextId += 1
+	profile.pets.owned[id] = { species = species, level = 1, locked = true, obtainedAt = Clock.Now(), choice = 0, variant = "Normal", huge = false }
+	if #profile.pets.equipped < Bridge.PetSlots(profile) and not (def.role == "Harvester" and Pets.HarvesterOut(profile.pets)) then
+		table.insert(profile.pets.equipped, id)
+	end
+	Bridge.MarkDirty(player)
+	Net.MarkStateDirty(player)
+	Social.OnPet(player, species)
+	Log.Info("Pets", "u%d got bought pet %s (%s)", player.UserId, species, id)
+	return id
+end
+
+-- Shown after the purchase is saved (the Shop calls it once the save worked).
+function Pets.ShowBought(player: Player, species: string)
+	local def = Config.GetPet(species)
+	if def then
+		Net.PetHatched:FireClient(player, { name = def.name, rarity = def.rarity, color = def.color, bought = true })
+		Pets.RefreshFollowers(player)
+	end
+end
+
+-- Pure: how many pets the player owns (the collection limit is Config.MaxPets).
+function Pets.Count(profile: Bridge.Profile): number
+	return count(profile.pets.owned)
 end
 
 -- Stage 14: may this player still pick the free Level 5 fighter?

@@ -38,6 +38,7 @@ local RagdollClient = require(script.Parent:WaitForChild("RagdollClient"))
 local ClientSettings = require(script.Parent:WaitForChild("ClientSettings"))
 local TopMenu = require(script.Parent:WaitForChild("TopMenu"))
 local MenuPanels = require(script.Parent:WaitForChild("MenuPanels"))
+local StorePanels = require(script.Parent:WaitForChild("StorePanels")) -- Stage 24B: Shop and Codes
 -- Panels is new (Stages 9C-11). If it is missing or fails to load, the rest of the HUD (the
 -- core loop) still runs: a stand-in with the same functions does nothing.
 local Panels: any = nil
@@ -1167,7 +1168,7 @@ end
 -- Stage 16: the Harvester Shop (PET_CATALOGUE.md section 4). Every row says what the pet
 -- does, its price and the Level it needs. Buying is asked twice (Buy, then Sure?), because
 -- the prices are large. Display only: the server checks the Level, the Coins, the shop
--- distance and "one of each". Robux buying is not built: the row only says "coming later".
+-- distance and "one of each". Robux buying is in the Shop panel (Stage 24B, StorePanels).
 ------------------------------------------------------------------------------------------
 local lastHarvSignature = ""
 local function renderHarvesterShop(s: { [string]: any })
@@ -1243,7 +1244,7 @@ local function renderHarvesterShop(s: { [string]: any })
 					commas(price.coins),
 					price.level,
 					levelOk and "" or string.format(" (you are Level %d)", level),
-					rules.robuxOnSale and string.format("or %d Robux", price.robux) or "Robux: coming later"
+					if rules.robuxOnSale then string.format("or %d Robux in the Shop (More)", price.robux) else "Robux: coming later"
 				),
 			}, row)
 			local text, color = "Buy", Color3.fromRGB(50, 120, 70)
@@ -1352,7 +1353,7 @@ FirstFiveMinutes.Init({
 	rarityColor = rarityColor,
 	-- Stage 24A: lessons about a menu button make that tile glow (a tile in More lights More)
 	onLesson = function(id: string)
-		local tile = ({ daily = "daily", guide = "guide", levels = "level", locked = "level", traits = "level", settings = "settings", helper = "farmcrew", crew = "farmcrew", arena = "arena" })[id]
+		local tile = ({ daily = "daily", guide = "guide", levels = "level", locked = "level", traits = "level", settings = "settings", helper = "farmcrew", crew = "farmcrew", arena = "arena", codes = "codes", shop = "shop" })[id]
 		if tile then
 			TopMenu.GlowOne(tile, 6)
 		end
@@ -1459,6 +1460,27 @@ do
 	end })
 	TopMenu.Add({ id = "help", icon = "❓", label = "Help", tip = "See lessons again", more = true, order = 60, onClick = function()
 		MenuPanels.Toggle("Help")
+	end })
+	-- Stage 24B (D-114): the Robux shop and codes
+	local okStore, errStore = pcall(StorePanels.Init, {
+		make = make,
+		corner = corner,
+		note = note,
+		clearList = clearList,
+		sidePanel = sidePanel,
+		togglePanel = togglePanel,
+		lesson = FirstFiveMinutes.Lesson,
+		rarityColor = rarityColor,
+		commas = commas,
+	})
+	if not okStore then
+		warn("[GameplayClient] StorePanels.Init failed: " .. tostring(errStore))
+	end
+	TopMenu.Add({ id = "shop", icon = "🛍️", label = "Shop", tip = "Shop: pets and a fifth slot", more = true, order = 45, onClick = function()
+		StorePanels.Toggle("Shop")
+	end })
+	TopMenu.Add({ id = "codes", icon = "🎟️", label = "Codes", tip = "Use a code", more = true, order = 46, onClick = function()
+		StorePanels.Toggle("Codes")
 	end })
 end
 
@@ -1751,7 +1773,7 @@ StateRemote.OnClientEvent:Connect(function(s)
 		expansionLabel.Visible = expansionReady
 	end
 	-- New players see only the tiles for things they have met (TUTORIAL.md section 3, rule 4).
-	for _, id in ipairs({ "farm", "spawn", "market", "arena", "help" }) do
+	for _, id in ipairs({ "farm", "spawn", "market", "arena", "help", "shop", "codes" }) do -- shop, codes: Stage 24B
 		TopMenu.SetShown(id, not tutorialOn)
 	end
 	local pending = FirstFiveMinutes.LessonPending("topMenu")
@@ -1768,6 +1790,7 @@ StateRemote.OnClientEvent:Connect(function(s)
 	renderPets(s)
 	renderEggShop(s)
 	renderHarvesterShop(s)
+	pcall(StorePanels.OnState, s) -- Stage 24B
 	-- last, and guarded: the new snapshot keys (social, roles, ward, carrying) are optional
 	local ok, err = pcall(Panels.OnState, s)
 	if not ok then

@@ -43,7 +43,7 @@ hook:Invoke("Save", p)
 local rec = H:JSONDecode(hook:Invoke("Record", p))
 local s = rec.data.settings
 check("saved: the new settings are in the record", s.largeText == true and s.keyGuide == false and s.farmInvites == false and s.soundVolume == 4, H:JSONEncode({ s.largeText, s.keyGuide, s.farmInvites, s.soundVolume }))
-check("no schema change was needed (cleaning fills the defaults)", rec.schemaVersion == 10, rec.schemaVersion)
+check("saved with a known schema (cleaning fills the defaults; v11 since Stage 24B)", rec.schemaVersion >= 10, rec.schemaVersion)
 
 -- an old save (before Stage 24A): none of the new settings
 rec.lock = nil

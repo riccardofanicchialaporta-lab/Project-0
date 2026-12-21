@@ -557,6 +557,7 @@ function Steal.Try(thief: Player, plotId: any, tileIndex: any): Result
 	end
 	theft("taken", thief, c)
 	Log.Info("steal", "%d took %s from %d", thief.UserId, tile.crop, o.UserId)
+	Analytics.Event(thief, "StealStarted", 1, "Crop - " .. tile.crop) -- Stage 24B: raids funnel start
 	Net.Tell(o, string.format("%s stole your %s! Chase and hit them to send it home.", Steal.ShownName(thief), tile.crop))
 	return { ok = true, code = "stolen", message = "Got it! Run to your own farm. The owner can challenge you!" }
 end

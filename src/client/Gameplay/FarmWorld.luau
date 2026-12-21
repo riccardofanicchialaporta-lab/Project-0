@@ -358,6 +358,9 @@ local function applyLook()
 	local info = TweenInfo.new(3)
 	TweenService:Create(Lighting, info, if night then NIGHT else { ClockTime = baseClock, Brightness = baseBrightness, Ambient = baseAmbient, OutdoorAmbient = baseOutdoor }):Play()
 	local tint = Color3.new(1, 1, 1)
+	if workspace:GetAttribute("NG_Moon") == true then
+		tint = Color3.fromRGB(225, 225, 255) -- Stage 24B: the Harvest Moon's silver light
+	end
 	if w and w.id == "Storm" then
 		tint = Color3.fromRGB(170, 180, 210)
 	elseif w and w.id == "Frost" then
@@ -438,6 +441,18 @@ local function buildWorldHud()
 			applyLook()
 		end
 	end)
+	-- Stage 24B (D-114): the weekly Harvest Moon
+	local lastMoon = workspace:GetAttribute("NG_Moon") == true
+	workspace:GetAttributeChangedSignal("NG_Moon"):Connect(function()
+		local moon = workspace:GetAttribute("NG_Moon") == true
+		if moon ~= lastMoon then
+			lastMoon = moon
+			if not ctx.tutorialActive() then
+				showBanner(if moon then "🌕 Harvest Moon! More mutations for 30 minutes!" else "🌕 The Harvest Moon is over.")
+			end
+			applyLook()
+		end
+	end)
 	workspace:GetAttributeChangedSignal("NG_Weather"):Connect(function()
 		local id = workspace:GetAttribute("NG_Weather")
 		if id ~= lastWeather then
@@ -457,6 +472,16 @@ local function refreshPill()
 	local night = workspace:GetAttribute("NG_Night") == true
 	local phaseEnds = workspace:GetAttribute("NG_PhaseEnds") or now
 	local text = night and ("🌙 Night · ends in " .. mmss(phaseEnds - now)) or ("☀ Day · night in " .. mmss(phaseEnds - now))
+	-- Stage 24B: the Harvest Moon, and a countdown in the hours before it
+	if workspace:GetAttribute("NG_Moon") == true then
+		text = "🌕 Harvest Moon · more mutations · ends in " .. mmss((workspace:GetAttribute("NG_MoonEnds") or now) - now)
+	else
+		local moonAt = workspace:GetAttribute("NG_NextMoonAt")
+		if type(moonAt) == "number" and moonAt - now > 0 and moonAt - now <= Config.HarvestMoon.soonSeconds then
+			local left = math.floor(moonAt - now)
+			text ..= string.format("   🌕 Harvest Moon in %d:%02d:%02d", left // 3600, (left % 3600) // 60, left % 60)
+		end
+	end
 	local w = weatherDef(workspace:GetAttribute("NG_Weather"))
 	if w then
 		text ..= "   " .. describeWeather(w) .. " · " .. mmss((workspace:GetAttribute("NG_WeatherEnds") or now) - now)

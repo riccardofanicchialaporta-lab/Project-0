@@ -13,7 +13,7 @@
 -- normalizers in PlayerDataBridge, which rebuild them from known fields only.
 local Schema = {}
 
-Schema.Version = 10
+Schema.Version = 11
 
 function Schema.NewData(now: number): { [string]: any }
 	return { meta = { createdAt = now } }
@@ -121,6 +121,15 @@ Schema.Migrations = {
 					pet.huge = false
 				end
 			end
+		end
+		return data
+	end,
+	-- v10 -> v11 (Stage 24B, D-114): codes, Robux purchases and the Moonlit look. The new
+	-- `store` section starts empty. Raising the version keeps older servers read-only for this
+	-- record, so they can never drop purchase ids or Moonlit crops they do not understand.
+	[10] = function(data: { [string]: any }): { [string]: any }
+		if type(data.store) ~= "table" then
+			data.store = { version = 1, codes = {}, receipts = {}, fighters = {}, credits = {} }
 		end
 		return data
 	end,

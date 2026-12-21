@@ -97,6 +97,9 @@ Net.Strike = remote("Strike") -- () the same as Combat("strike"): kept from Stag
 Net.Combat = remote("Combat")
 -- Stage 22: ("pick", index 1-3) a trait card from the offer the server saved, or ("reset")
 Net.Trait = remote("Trait")
+-- Stage 24B: ("open") the Shop panel was opened, ("buy", productKey, species?) a Robux item,
+-- ("code", text) a code. The server checks everything (Economy/Shop, Social/Codes).
+Net.Store = remote("Store")
 
 -- Argument checks for remote handlers: a client can send anything at all.
 -- A whole number between lo and hi (rejects NaN, infinity, fractions and other types).
