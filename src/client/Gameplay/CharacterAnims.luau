@@ -476,12 +476,61 @@ local function watchLimp(character: Model)
 	end)
 end
 
+-- Walking about with the new Roblox movement (D-094): its base animation graph plays the walk,
+-- run, jump, climb and swim clips and ignores the ids the server puts in "Animate" (they arrive
+-- after it has read them). The graph takes each clip as a parameter, so we set ours on it from
+-- this player's own device; Roblox copies the graph to everyone else. Fall stays Roblox's (D-101).
+local GRAPH: { [string]: string } = {
+	Idle1 = "Idle",
+	Idle2 = "Idle", -- the graph's rare second idle: ours too, so the stand never switches look
+	Walk = "Walk",
+	Run = "Run",
+	Jump = "Jump",
+	Climb = "Climb",
+	Swim = "Swim",
+	SwimIdle = "SwimIdle",
+}
+
+local function useOurWalk(t: AnimationTrack)
+	local isGraph = pcall(function()
+		return t:GetParameter("Walk")
+	end)
+	if not isGraph then
+		return
+	end
+	for parameter, name in pairs(GRAPH) do
+		local id = idFor(name)
+		if id then
+			pcall(function()
+				t:SetParameter(parameter, id)
+			end)
+		end
+	end
+end
+
+local function watchWalk(character: Model)
+	task.spawn(function()
+		ReplicatedStorage:WaitForChild("NightgardenAnimationIds", 20)
+		local humanoid = character:WaitForChild("Humanoid", 10)
+		local animator = humanoid and humanoid:WaitForChild("Animator", 10)
+		if not (animator and animator:IsA("Animator")) then
+			return
+		end
+		animator.AnimationPlayed:Connect(useOurWalk)
+		for _, t in ipairs(animator:GetPlayingAnimationTracks()) do
+			useOurWalk(t)
+		end
+	end)
+end
+
 player.CharacterAdded:Connect(function(character)
 	Anims.Reset()
 	watchLimp(character)
+	watchWalk(character)
 end)
 if player.Character then
 	watchLimp(player.Character)
+	watchWalk(player.Character)
 end
 
 return Anims

@@ -726,3 +726,9 @@ Task: movement and fighting as shown in the user's videos. Branch main, this wor
 - Finding: with Classic Movement (D-094) the playing walk track is Roblox's ClassicLocomotionGraphR15, so our Walk/Run/Jump clips are not what shows while walking. Not changed; asked the user.
 - Not tested: two players, phone, controller; Block/Dodge/Slam/DashStrike/Ultimate seen only as loading, not as playing.
 - UseTestStore back to nil, place saved (not published). ForgeGUI credits: 0.
+
+## 2026-12-21T04:10+0100 [Europe/Rome] START / 2026-12-21T04:20+0100 COMPLETE: walking uses our clips (D-109), main session
+- User: "Yes, use ours". Classic Movement's base AnimationGraph (ClassicLocomotionGraphR15) has clip parameters Idle1, Idle2, Walk, Run, Jump, Fall, Climb, Swim, SwimIdle, Sit; it ignored the Animate ids.
+- `client/Gameplay/CharacterAnims.luau`: watchWalk/useOurWalk set those parameters (not Fall, not Sit) to our ids on the player's own graph track (on spawn and on AnimationPlayed). Synced as a line patch; digest 73 1673804739 equal.
+- Playtest (test store on, 1 player): graph shows our 8 ids 0.2 s after spawn; W held: player runs, picture checked; no errors in the console.
+- Not tested: whether other players see our walk (needs 2 players), phone, controller. Test store back to nil, place saved, not published.

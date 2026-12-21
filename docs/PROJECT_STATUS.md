@@ -12,7 +12,7 @@
 | **Designed and approved, not built** | Everything else in `SUCCESS_PLAN.md`, `COMBAT_DESIGN.md`, `PET_CATALOGUE.md` (120 pets) and `TUTORIAL.md` |
 | **ForgeGUI credits spent** | 0 |
 
-**DONE 2026-12-21 (Flo's task):** the 16 animation clips are published from Riccardo's account and their ids are in the game (`docs/PUBLISH_ANIMATIONS_TASK.md`). They now play in live servers too. Open question for the user: with Classic Movement (D-094) walking and jumping use Roblox's own walk set, not our Walk/Run/Jump clips.
+**DONE 2026-12-21 (Flo's task):** the 16 animation clips are published from Riccardo's account and their ids are in the game (`docs/PUBLISH_ANIMATIONS_TASK.md`). They now play in live servers too. Walking now uses our own clips too (D-109): the new movement's walk graph gets our Idle/Walk/Run/Jump/Climb/Swim ids.
 
 **NEW MOVE SET FROM THE USER'S OWN FILMED MOVES (S25, 2026-12-21, D-108).** In Studio (**not published**).
 - **Moves:** left jab, right cross, left hook, low right body shot, left palm strike, then the air ball. About 0.3 s per hit, a whole combo about 1.8 s. Smaller effects on ordinary hits.
