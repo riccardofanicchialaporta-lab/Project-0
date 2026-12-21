@@ -788,3 +788,9 @@ Task: movement and fighting as shown in the user's videos. Branch main, this wor
 - **Tests (in-memory store, one player, one playtest):** stage24_shop_codes_server with new section 10: 86/89; the 3 fails were the test leaving an old pet choice in the record; fixed in the file and that block rerun 4/4 (overlapping saves kept 222 after waiting 0.83 s; after the last save: receipt NotProcessedYet, nothing given, Save false, SetCoins false, code refused). stage24_settings_server 16/16, stage22_progression 108/108, hatch_variants 39/39. Console: no errors.
 - **Studio:** digest 81 544828929 equal to the repo; UseTestStore back to nil; saved as version 166, not published. ForgeGUI credits 0.
 - **Not tested:** a real BindToClose shutdown (simulated with ReleaseForTests), real purchases, 2+ players.
+
+## 2026-12-21T08:33:44+0100 [Europe/Rome] COMPLETE: S26 Stages 22-24 (Flo's session)
+- **Done:** Stage 22 (ba661ce, D-110), pet variants and dice hatch (784b360, D-111), Stage 23 (949c295 + c587c15, D-112), Stage 24A top-left menu and Settings (711faf7, D-113), Stage 24B codes, Harvest Moon, analytics, Robux shop (3246cf4, D-114), review fixes (44b75c0).
+- **Independent review:** shop receipts and codes reviewed read-only; C1 (grant at shutdown), I2 (overlapping saves), M1 (codes visible to clients), M3 fixed and tested. Open: I1 (a paid pick can become unspendable) needs the user's decision.
+- **Waiting on others:** Riccardo creates the 11 shop products (docs/CREATE_SHOP_PRODUCTS_TASK.md). People tests (TUTORIAL section 8, Stage 13 fun test) need real players.
+- **Studio:** digest 81 544828929, saved version 166, not published. ForgeGUI credits 0.
