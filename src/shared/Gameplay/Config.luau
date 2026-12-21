@@ -590,6 +590,106 @@ egg("MoonfallEgg", "Moonfall Egg", 400000, 40, { "MoonwatchMastiff", "CometJackr
 Config.EggOrder = { "MeadowEgg", "DuskEgg", "ThicketEgg", "TideEgg", "StormEgg", "FrostEgg", "CinderEgg", "HollowEgg", "CrystalEgg", "RuinEgg", "EclipseEgg", "MoonfallEgg" }
 Config.FirstEgg = "MeadowEgg"
 
+-- D-111: pet variants, Huge and the dice hatch. The user chose the boosts, the fight cap and the
+-- dice count; the chances and the luck formula are PROVISIONAL (Claude's first numbers).
+-- boost: how much stronger than the Normal pet. Farm work counts the whole boost; any fight
+-- counts at most fightCap (raids, farm defence, raid duel, Arena), so luck can't decide a fight.
+-- chance: base chance in percent at luck x1 (Normal gets what is left).
+export type VariantDef = { id: string, name: string, boost: number, chance: number, color: Color3, look: string }
+Config.PetVariants = {
+	order = { "Normal", "Shiny", "Silver", "Gold", "Diamond", "Ruby", "Disco", "Rainbow" },
+	list = {
+		Normal = { id = "Normal", name = "", boost = 0, chance = 0, color = Color3.fromRGB(235, 235, 235), look = "none" },
+		Shiny = { id = "Shiny", name = "Shiny", boost = 0.10, chance = 8, color = Color3.fromRGB(255, 250, 190), look = "sparkle" },
+		Silver = { id = "Silver", name = "Silver", boost = 0.20, chance = 4, color = Color3.fromRGB(205, 215, 230), look = "metal" },
+		Gold = { id = "Gold", name = "Gold", boost = 0.35, chance = 2, color = Color3.fromRGB(255, 200, 50), look = "metal" },
+		Diamond = { id = "Diamond", name = "Diamond", boost = 0.50, chance = 0.8, color = Color3.fromRGB(170, 235, 255), look = "glass" },
+		Ruby = { id = "Ruby", name = "Ruby", boost = 0.65, chance = 0.35, color = Color3.fromRGB(235, 40, 80), look = "glass" },
+		Disco = { id = "Disco", name = "Disco", boost = 0.80, chance = 0.15, color = Color3.fromRGB(255, 90, 220), look = "disco" },
+		Rainbow = { id = "Rainbow", name = "Rainbow", boost = 1.00, chance = 0.05, color = Color3.fromRGB(120, 255, 200), look = "rainbow" },
+	} :: { [string]: VariantDef },
+	huge = { boost = 0.50, chance = 0.5, maxChance = 5, scale = 1.6 }, -- any variant can be Huge; boosts add up
+	fightCap = 0.35, -- user's choice (D-111)
+	normalFloor = 0.40, -- luck never pushes the Normal chance below 40% (PROVISIONAL)
+	-- the server-wide message for very rare finds (also Epic and better pets, as before)
+	announce = { Disco = true, Rainbow = true },
+	announceHuge = true,
+}
+-- The dice before an egg opens: 1 die, +1 every 10 Player Levels, at most 6 (user's choice).
+-- Each die is a six-sided die rolled by the server. Luck = 1 + total x luckPerPip (PROVISIONAL):
+-- 1 die gives x1.1 to x1.6, 6 dice x1.6 to x4.6. Luck multiplies the chance of every pet above
+-- the egg's lowest rarity and of every variant and Huge. The pets of the egg's lowest rarity
+-- keep at least lowestFloor of their normal share (PROVISIONAL).
+Config.Dice = { perLevels = 10, max = 6, sides = 6, luckPerPip = 0.1, lowestFloor = 0.5 }
+
+function Config.DiceCount(level: number): number
+	return math.clamp(1 + math.floor(math.max(0, level) / Config.Dice.perLevels), 1, Config.Dice.max)
+end
+
+function Config.DiceLuck(total: number): number
+	return 1 + math.max(0, total) * Config.Dice.luckPerPip
+end
+
+function Config.GetVariant(id: any): VariantDef?
+	if type(id) ~= "string" then
+		return nil
+	end
+	return Config.PetVariants.list[id]
+end
+
+-- How much stronger a pet is for its variant and size. context "farm": the whole boost;
+-- "fight": at most Config.PetVariants.fightCap.
+function Config.PetBoost(variant: any, huge: any, context: string): number
+	local v = Config.GetVariant(variant)
+	local b = (v and v.boost or 0) + (if huge == true then Config.PetVariants.huge.boost else 0)
+	if context == "fight" then
+		return math.min(b, Config.PetVariants.fightCap)
+	end
+	return b
+end
+
+-- "HUGE GOLD Ember Fox", "Shiny Dusk Rabbit", "Dusk Rabbit"
+function Config.PetTitle(name: string, variant: any, huge: any): string
+	local v = Config.GetVariant(variant)
+	local parts = {}
+	if huge == true then
+		table.insert(parts, "Huge")
+	end
+	if v and v.name ~= "" then
+		table.insert(parts, v.name)
+	end
+	table.insert(parts, name)
+	return table.concat(parts, " ")
+end
+
+-- The variant chances at this luck, in order, as fractions that add up to 1: { { id, chance } }.
+function Config.VariantOdds(luck: number): { { id: string, chance: number } }
+	local V = Config.PetVariants
+	local others = 0
+	for _, id in ipairs(V.order) do
+		others += V.list[id].chance
+	end
+	local normal = math.max(0, 100 - others)
+	local k = math.max(1, luck)
+	-- keep Normal at its floor or above
+	if others * k > 0 and normal / (normal + others * k) < V.normalFloor then
+		k = normal * (1 - V.normalFloor) / (V.normalFloor * others)
+	end
+	local total = normal + others * k
+	local out = {}
+	for _, id in ipairs(V.order) do
+		local w = if id == "Normal" then normal else V.list[id].chance * k
+		table.insert(out, { id = id, chance = w / total })
+	end
+	return out
+end
+
+-- The Huge chance (a fraction) at this luck.
+function Config.HugeChance(luck: number): number
+	local h = Config.PetVariants.huge
+	return math.min(h.maxChance, h.chance * math.max(1, luck)) / 100
+end
+
 -- Pet slots (D-073): every player can have 4 pets out at once, shared by all roles
 -- (Worker farming pets and, later, Guardians). One more slot can be bought with Robux
 -- (purchase flow comes in Stage 24), so a player has at most PetSlotsMax. Pets can be
@@ -739,6 +839,7 @@ Config.Lessons = {
 	levels = { picture = "⭐", words = "You grew! New things open!" },
 	traits = { picture = "🃏", words = "Pick a power!" },
 	locked = { picture = "🔒", words = "Locked! Reach its Level first." },
+	dice = { picture = "🎲", words = "Roll dice. More luck!" }, -- D-111
 } :: { [string]: { picture: string, words: string } }
 
 -- Stage 9C (SUCCESS_PLAN A4, A5, A8, A9). ALL PLACEHOLDERS (D-093).
@@ -1416,6 +1517,44 @@ function Config.EggPercents(egg: EggDef): { { pet: string, percent: number } }
 	local out = {}
 	for _, o in ipairs(egg.odds) do
 		table.insert(out, { pet = o.pet, percent = o.weight / total * 100 })
+	end
+	return out
+end
+
+-- D-111: an egg's odds at this dice luck, as fractions that add up to 1 (in catalogue order).
+-- Every pet above the egg's lowest rarity gets luck times its chance; the pets of the lowest
+-- rarity keep at least Config.Dice.lowestFloor of their normal share.
+function Config.EggOddsWithLuck(egg: EggDef, luck: number): { { pet: string, chance: number } }
+	local rank = {}
+	for i, r in ipairs(Config.PetRarities) do
+		rank[r.id] = i
+	end
+	local function rankOf(pet: string): number
+		local def = Config.Pets[pet]
+		return def and rank[def.rarity] or 1
+	end
+	local lowest = math.huge
+	for _, o in ipairs(egg.odds) do
+		lowest = math.min(lowest, rankOf(o.pet))
+	end
+	local a, b = 0, 0
+	for _, o in ipairs(egg.odds) do
+		if rankOf(o.pet) <= lowest then
+			a += o.weight
+		else
+			b += o.weight
+		end
+	end
+	local k = math.max(1, luck)
+	local f = Config.Dice.lowestFloor
+	if a > 0 and b > 0 and a / (a + b * k) < f * a / (a + b) then
+		k = math.max(1, ((a + b) / f - a) / b)
+	end
+	local total = a + b * (if b > 0 then k else 1)
+	local out = {}
+	for _, o in ipairs(egg.odds) do
+		local w = if rankOf(o.pet) <= lowest then o.weight else o.weight * k
+		table.insert(out, { pet = o.pet, chance = w / total })
 	end
 	return out
 end

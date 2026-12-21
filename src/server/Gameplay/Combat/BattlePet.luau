@@ -6,8 +6,55 @@
 -- place the server sets 10 times a second, so it moves smoothly without per-frame code.
 -- Looks only: every hit the pet makes is decided in Combat.luau.
 local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Config)
+local CollectionService = game:GetService("CollectionService")
 
 local BattlePet = {}
+
+-- D-111: the look of a pet variant on its parts (placeholder looks, no art). Set once when the
+-- body is made; nothing runs per frame on the server. Disco and Rainbow get a tag, and each
+-- player's own screen changes their colours in one shared loop, only for pets near the camera.
+local sparkle = ColorSequence.new(Color3.fromRGB(255, 250, 200), Color3.fromRGB(255, 255, 255))
+function BattlePet.Dress(parts: { BasePart }, variant: string?)
+	local v = Config.GetVariant(variant)
+	if not v or v.look == "none" then
+		return
+	end
+	for i, p in ipairs(parts) do
+		p:SetAttribute("PetVariant", v.id)
+		if v.look == "sparkle" then
+			p.Color = p.Color:Lerp(v.color, 0.35)
+			p.Material = Enum.Material.SmoothPlastic
+			p.Reflectance = 0.15
+		elseif v.look == "metal" then
+			p.Color = p.Color:Lerp(v.color, 0.8)
+			p.Material = Enum.Material.Metal
+			p.Reflectance = 0.35
+		elseif v.look == "glass" then
+			p.Color = p.Color:Lerp(v.color, 0.8)
+			p.Material = Enum.Material.Glass
+			p.Transparency = 0.25
+			p.Reflectance = 0.2
+		else -- disco, rainbow
+			p.Material = Enum.Material.Neon
+			p.Color = v.color
+			p:SetAttribute("PetCycle", v.look)
+			CollectionService:AddTag(p, "PetVariantCycle")
+		end
+		if i == 1 and v.look ~= "metal" then
+			-- a few slow sparkles on the main part (Shiny, Diamond, Ruby, Disco, Rainbow)
+			local e = Instance.new("ParticleEmitter")
+			e.Name = "VariantSparkle"
+			e.Color = if v.look == "sparkle" then sparkle else ColorSequence.new(v.color)
+			e.LightEmission = 1
+			e.Size = NumberSequence.new(0.25, 0)
+			e.Lifetime = NumberRange.new(0.6, 1)
+			e.Speed = NumberRange.new(0.5, 1.5)
+			e.SpreadAngle = Vector2.new(180, 180)
+			e.Rate = if v.look == "sparkle" then 4 else 2.5
+			e.Parent = p
+		end
+	end
+end
 
 type Pet = {
 	model: Model,
@@ -52,7 +99,8 @@ end
 
 -- Gives `key` (a fighter) the pet `def`, or takes the pet away (def = nil).
 -- Stage 14: `at` places a pet that has no player beside it (a Guardian at home), `scale` its size.
-function BattlePet.Set(key: any, def: Config.CombatPet?, ownerRoot: BasePart?, at: CFrame?, scale: number?)
+-- D-111: `variant` its look; a Huge pet is Config.PetVariants.huge.scale times bigger.
+function BattlePet.Set(key: any, def: Config.CombatPet?, ownerRoot: BasePart?, at: CFrame?, scale: number?, variant: string?, huge: boolean?)
 	local old = pets[key]
 	if old then
 		pets[key] = nil
@@ -62,7 +110,7 @@ function BattlePet.Set(key: any, def: Config.CombatPet?, ownerRoot: BasePart?, a
 	if not def or not start then
 		return
 	end
-	local k = scale or 1
+	local k = (scale or 1) * (if huge then Config.PetVariants.huge.scale else 1)
 	local model = Instance.new("Model")
 	model.Name = "BattlePet_" .. def.id
 	local body = Instance.new("Part")
@@ -109,9 +157,16 @@ function BattlePet.Set(key: any, def: Config.CombatPet?, ownerRoot: BasePart?, a
 	t.TextStrokeTransparency = 0.4
 	t.Font = Enum.Font.GothamBold
 	t.TextScaled = true
-	t.Text = def.name
+	t.Text = Config.PetTitle(def.name, variant, huge)
 	t.Parent = bb
 	bb.Parent = body
+	local parts = { body }
+	for _, c in ipairs(model:GetChildren()) do
+		if c:IsA("BasePart") and c ~= body then
+			table.insert(parts, c)
+		end
+	end
+	BattlePet.Dress(parts, variant)
 
 	model.Parent = home()
 	pcall(function()

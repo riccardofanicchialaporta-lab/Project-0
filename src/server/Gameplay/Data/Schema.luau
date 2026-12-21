@@ -13,7 +13,7 @@
 -- normalizers in PlayerDataBridge, which rebuild them from known fields only.
 local Schema = {}
 
-Schema.Version = 9
+Schema.Version = 10
 
 function Schema.NewData(now: number): { [string]: any }
 	return { meta = { createdAt = now } }
@@ -107,6 +107,20 @@ Schema.Migrations = {
 			data.progression.traits = {}
 			data.progression.traitPicks = {}
 			data.progression.traitResets = 0
+		end
+		return data
+	end,
+	-- v9 -> v10 (D-111): pet variants and Huge. Every pet that already exists is Normal and not
+	-- Huge. Unknown or broken values are cleaned to the same by the pet normalizer on load.
+	[9] = function(data: { [string]: any }): { [string]: any }
+		local owned = type(data.pets) == "table" and data.pets.owned
+		if type(owned) == "table" then
+			for _, pet in pairs(owned) do
+				if type(pet) == "table" then
+					pet.variant = "Normal"
+					pet.huge = false
+				end
+			end
 		end
 		return data
 	end,

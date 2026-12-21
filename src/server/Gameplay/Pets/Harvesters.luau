@@ -276,6 +276,8 @@ function Harvesters.Step(player: Player, night: boolean)
 	if done > 0 then
 		setState(player, def, w, "working")
 		local speed = if night and h.nightSpeed then h.nightSpeed else 1
+		-- D-111: a variant or Huge Harvester works faster by its whole farm boost
+		speed *= 1 + Pets.Boost(profile.pets.owned[petId], "farm")
 		w.nextAt = now + h.interval / speed
 	else
 		setState(player, def, w, Harvesters.BagCount(profile) >= limit and "bagFull" or "idle")
@@ -288,7 +290,7 @@ function Harvesters.Status(player: Player): { [string]: any }?
 	if not w then
 		return nil
 	end
-	return { petId = w.petId, state = w.state }
+	return { petId = w.petId, state = w.state, nextIn = w.nextAt - os.clock() }
 end
 
 function Harvesters.Forget(player: Player)

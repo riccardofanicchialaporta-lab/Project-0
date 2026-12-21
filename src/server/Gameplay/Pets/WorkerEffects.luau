@@ -24,8 +24,9 @@ end
 -- Pure: the effects of a list of pet species on one crop. Every Worker helps every crop; on
 -- its favourite crop its value counts Config.WorkerFavoriteMult times (D-089). With no crop
 -- given (HUD summary) the plain values are used.
--- Each entry is a species id, or { species, level } (Stage 10: each level above 1 adds
--- Config.PetMerge.levelBonus of the starting value).
+-- Each entry is a species id, or { species, level, variant?, huge? } (Stage 10: each level
+-- above 1 adds Config.PetMerge.levelBonus of the starting value; D-111: a variant or Huge pet
+-- adds its whole farm boost on top). The caps below still hold.
 function WorkerEffects.Compute(species: { any }, cropId: string?): Effects
 	local byEffect: { [string]: { number } } = {}
 	for _, entry in ipairs(species) do
@@ -39,6 +40,9 @@ function WorkerEffects.Compute(species: { any }, cropId: string?): Effects
 				byEffect[def.effect] = list
 			end
 			local value = def.value * (1 + Config.PetMerge.levelBonus * (level - 1))
+			if type(entry) == "table" then
+				value *= 1 + Config.PetBoost(entry.variant, entry.huge, "farm") -- D-111: the whole boost
+			end
 			table.insert(list, (cropId ~= nil and def.crop == cropId) and value * Config.WorkerFavoriteMult or value)
 		end
 	end
@@ -64,7 +68,7 @@ local function equippedSpecies(player: Player): { any }
 		for _, id in ipairs(profile.pets.equipped) do
 			local pet = profile.pets.owned[id]
 			if pet then
-				table.insert(species, { id = id, species = pet.species, level = pet.level, choice = pet.choice })
+				table.insert(species, { id = id, species = pet.species, level = pet.level, choice = pet.choice, variant = pet.variant, huge = pet.huge })
 			end
 		end
 	end

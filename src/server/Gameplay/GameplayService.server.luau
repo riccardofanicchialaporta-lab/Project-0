@@ -1072,7 +1072,20 @@ if RunService:IsStudio() then
 		elseif action == "WorkerCompute" then
 			return WorkerEffects.Compute(a, b)
 		elseif action == "RollEgg" then
-			return Pets.RollEgg(Config.Eggs[a], b)
+			return Pets.RollEgg(Config.Eggs[a], b, c)
+		elseif action == "RollMany" then -- (eggId, luck, n): counts of pets, variants and Huge (D-111)
+			local r = Random.new(12345)
+			local pets, variants, huge = {}, {}, 0
+			for _ = 1, math.clamp(math.floor(tonumber(c) or 0), 0, 200000) do
+				local sp = Pets.RollEgg(Config.Eggs[a], r:NextNumber(), b)
+				pets[sp] = (pets[sp] or 0) + 1
+				local v = Pets.RollVariant(r:NextNumber(), b)
+				variants[v] = (variants[v] or 0) + 1
+				if Pets.RollHuge(r:NextNumber(), b) then
+					huge += 1
+				end
+			end
+			return { pets = pets, variants = variants, huge = huge }
 		end
 		if not player then
 			return nil
@@ -1173,6 +1186,16 @@ if RunService:IsStudio() then
 				Net.MarkStateDirty(player)
 			end
 			return pet ~= nil
+		elseif action == "SetPetVariant" then -- (petId, variant, huge): test pets only (D-111)
+			local profile = Bridge.GetWritable(player)
+			local pet = profile and profile.pets.owned[a]
+			if pet and Config.GetVariant(b) then
+				pet.variant, pet.huge = b, c == true
+				Net.MarkStateDirty(player)
+				Pets.RefreshFollowers(player)
+				return true
+			end
+			return false
 		elseif action == "Theft" then -- (stage): this player raids their own farm (one-player tests)
 			local plotId = FarmPlots.PlotOf(player)
 			if plotId then

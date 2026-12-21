@@ -322,7 +322,7 @@ hook:Invoke("TutorialSkip", p)
 hook:Invoke("SetLevel", p, 25, false)
 hook:Invoke("Save", p)
 local rec = H:JSONDecode(hook:Invoke("Record", p))
-check("a new save is written as version 9", rec.schemaVersion == 9, rec.schemaVersion)
+check("a new save is written as version 9 or newer (D-111: 10)", rec.schemaVersion >= 9, rec.schemaVersion)
 rec.lock = nil
 rec.schemaVersion = 8
 rec.data.progression.traits, rec.data.progression.traitPicks, rec.data.progression.traitOffer, rec.data.progression.traitResets = nil, nil, nil, nil

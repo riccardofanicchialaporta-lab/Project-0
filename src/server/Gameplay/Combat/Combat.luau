@@ -96,6 +96,9 @@ export type Fighter = {
 	pet: string?, -- the species that fights beside them
 	petId: string?, -- the owned pet behind it; nil for a yard pick
 	petLevel: number,
+	petBoost: number, -- D-111: the pet's variant boost in a fight (at most Config.PetVariants.fightCap)
+	petVariant: string,
+	petHuge: boolean,
 	petAway: boolean, -- it is at home fighting a thief, so its body is put away here
 	picked: string?, -- "yard" or "test": a pick replaces the player's own pet and class
 	color: Color3?, -- of the pet, for its effects
@@ -1776,11 +1779,15 @@ function Combat.Act(player: Player, action: any, aim: any): boolean
 end
 
 -- The pet that fights beside `f` (nil: none). The class comes with the pet (COMBAT_DESIGN 5.1).
-local function setPet(f: Fighter, species: string?, petId: string?, level: number)
+-- D-111: `variant` and `huge` of the saved pet (a yard or test pick is Normal).
+local function setPet(f: Fighter, species: string?, petId: string?, level: number, variant: string?, huge: boolean?)
 	local pet = species and C.pets[species]
 	f.pet = if pet then pet.id else nil
 	f.petId = if pet then petId else nil
 	f.petLevel = level
+	f.petVariant = if pet and Config.GetVariant(variant) then variant :: string else "Normal"
+	f.petHuge = pet ~= nil and huge == true
+	f.petBoost = Config.PetBoost(f.petVariant, f.petHuge, "fight")
 	f.petAway = false
 	f.color = pet and pet.color or nil
 	f.class = if pet then pet.class else "Balanced"
@@ -1790,7 +1797,7 @@ local function setPet(f: Fighter, species: string?, petId: string?, level: numbe
 	f.ultimateReady = false
 	f.guard = nil
 	f.flareUntil = 0
-	BattlePet.Set(f, pet, rootOf(f))
+	BattlePet.Set(f, pet, rootOf(f), nil, nil, f.petVariant, f.petHuge)
 end
 
 -- Stage 14: the player's own Battle Pet, read from their saved pets (Pets.BattlePet). It only
@@ -1822,14 +1829,14 @@ local function syncPet(f: Fighter, player: Player, now: number)
 		local away = id ~= nil and Guardians.IsFighting(player, id)
 		if away ~= f.petAway then
 			f.petAway = away
-			BattlePet.Set(f, if away then nil else f.pet and C.pets[f.pet], root)
+			BattlePet.Set(f, if away then nil else f.pet and C.pets[f.pet], root, nil, nil, f.petVariant, f.petHuge)
 		end
 		return
 	end
 	if now - f.lastFightAt < C.hudSeconds or f.lostUntil > 0 or f.down or f.pending or now < f.moonbondUntil then
 		return -- not in the middle of a fight
 	end
-	setPet(f, pet and pet.species or nil, id, pet and pet.level or 1)
+	setPet(f, pet and pet.species or nil, id, pet and pet.level or 1, pet and pet.variant, pet and pet.huge)
 	refresh(f)
 end
 
@@ -1905,6 +1912,14 @@ Combat.Airborne = airborne
 Combat.AddBond = addBond
 Combat.Knock = knock
 Combat.RarityBonus = rarityBonus
+-- D-111: what the pet itself does (pet moves, ultimates) counts its rarity bonus and its
+-- variant boost (capped for fights). The player's own punches count the rarity only.
+Combat.PetPower = function(f: Fighter): number
+	return (1 + rarityBonus(f)) * (1 + (f.petBoost or 0))
+end
+Combat.PetBoost = function(f: Fighter): number
+	return f.petBoost or 0
+end
 Combat.Ready = ready
 Combat.Push = push
 Combat.Slow = slow
@@ -2166,6 +2181,9 @@ local function newFighter(inst: Instance, player: Player?, dummy: any?, maxHealt
 		pet = nil,
 		petId = nil,
 		petLevel = 1,
+		petBoost = 0,
+		petVariant = "Normal",
+		petHuge = false,
 		petAway = false,
 		picked = nil,
 		color = nil,
@@ -2289,7 +2307,7 @@ local function bindCharacter(f: Fighter, character: Model)
 			return
 		end
 		if pet and root and root:IsA("BasePart") then
-			BattlePet.Set(f, pet, root)
+			BattlePet.Set(f, pet, root, nil, nil, f.petVariant, f.petHuge)
 		end
 		refresh(f)
 	end)
@@ -2532,6 +2550,8 @@ function Combat.Debug(player: Player): { [string]: any }?
 	s.slowed = now < f.slowUntil
 	s.petId = f.petId
 	s.petLevel = f.petLevel
+	s.petBoost = f.petBoost
+	s.petVariant = f.petVariant
 	s.chainHits = f.chainHits
 	s.risen = f.risenBy ~= nil and now < f.risenUntil
 	s.canMeteor = false -- somebody is up in the air for this player to hit
@@ -2576,6 +2596,10 @@ function Combat.SetForTests(player: Player, key: string, value: any): boolean
 		f.picked = "test"
 	elseif key == "petLevel" and type(value) == "number" then
 		f.petLevel = value
+	elseif key == "petVariant" and type(value) == "table" then -- { variant, huge }
+		f.petVariant = if Config.GetVariant(value[1]) then value[1] else "Normal"
+		f.petHuge = value[2] == true
+		f.petBoost = Config.PetBoost(f.petVariant, f.petHuge, "fight")
 	elseif key == "own" then -- back to the player's own saved pet
 		f.picked = nil
 		f.petId = ""

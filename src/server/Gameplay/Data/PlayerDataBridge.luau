@@ -50,7 +50,8 @@ export type ProgressionData = {
 	traitResets: number,
 }
 -- choice: the permanent Level 15 choice (1-3), 0 = not chosen (Stage 10)
-export type Pet = { species: string, level: number, locked: boolean, obtainedAt: number, choice: number }
+-- variant: a Config.PetVariants id ("Normal" = none), huge: the bigger size (D-111, save v10)
+export type Pet = { species: string, level: number, locked: boolean, obtainedAt: number, choice: number, variant: string, huge: boolean }
 export type PetsData = {
 	version: number,
 	nextId: number, -- pet ids are "1", "2", ... and are never reused
@@ -306,6 +307,8 @@ local function normalizePets(raw: any): PetsData
 				locked = pet.locked == true,
 				obtainedAt = int(pet.obtainedAt, 0, 2 ^ 40, 0),
 				choice = int(pet.level, 1, 15, 1) >= 15 and int(pet.choice, 0, 3, 0) or 0,
+				variant = if Config.GetVariant(pet.variant) then pet.variant else "Normal", -- D-111
+				huge = pet.huge == true,
 			}
 		elseif #pet.species <= 40 and unknownCount < Config.MaxPets then
 			unknownCount += 1

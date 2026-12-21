@@ -722,8 +722,9 @@ local function renderPets(s: { [string]: any })
 		table.insert(
 			parts,
 			string.format(
-				"%s:%s:%s:%s:%s:%s:%s:%s",
+				"%s:%s:%s:%s:%s:%s:%s:%s:%s",
 				p.id,
+				tostring(p.title), -- D-111: variant and Huge are in the title
 				tostring(p.battle),
 				tostring((tonumber(p.restUntil) or 0) > 0),
 				tostring(p.level),
@@ -777,7 +778,12 @@ local function renderPets(s: { [string]: any })
 		local top = make("Frame", { LayoutOrder = 1, Size = UDim2.new(1, 0, 0, ROW_BUTTON_H + 4), BackgroundTransparency = 1 }, row)
 		local effectName = Config.WorkerEffectNames[pet.effect] or pet.effect
 		-- each level above 1 adds levelBonus of the starting value (same sum as the server)
-		local shownValue = pet.value * (1 + levelBonus * (level - 1))
+		-- D-111: plus the whole variant boost (farm work counts all of it)
+		local farmBoost, fightBoost = tonumber(pet.farmBoost) or 0, tonumber(pet.fightBoost) or 0
+		local shownValue = pet.value * (1 + levelBonus * (level - 1)) * (1 + farmBoost)
+		local shownName = type(pet.title) == "string" and pet.title or pet.name
+		local variantDef = Config.GetVariant and Config.GetVariant(pet.variant)
+		local boostText = if farmBoost > 0 then string.format("\n✨ +%d%% farm · +%d%% fight", math.floor(farmBoost * 100 + 0.5), math.floor(fightBoost * 100 + 0.5)) else ""
 		-- Stage 16: a Harvester shows how it picks and what it is doing now
 		local petDef = type(pet.species) == "string" and Config.Pets[pet.species] or nil
 		local harvest = pet.role == "Harvester" and petDef and petDef.harvest or nil
@@ -792,16 +798,17 @@ local function renderPets(s: { [string]: any })
 			TextSize = 13,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextWrapped = true,
-			Text = move and string.format("%s%s · %s · Lv %d\n%s · %s fighter", pet.equipped and "✔ " or "", pet.name, pet.rarity, level, pet.role, petDef.class) or harvest and string.format("%s%s · %s · Harvester\nPulls %s", pet.equipped and "✔ " or "", pet.name, pet.rarity, harvest.pace) or string.format(
+			RichText = true,
+			Text = (move and string.format("%s%s · %s · Lv %d\n%s · %s fighter", pet.equipped and "✔ " or "", shownName, pet.rarity, level, pet.role, petDef.class) or harvest and string.format("%s%s · %s · Harvester\nPulls %s", pet.equipped and "✔ " or "", shownName, pet.rarity, harvest.pace) or string.format(
 				"%s%s · %s · Lv %d\n+%d%% %s%s",
 				pet.equipped and "✔ " or "",
-				pet.name,
+				shownName,
 				pet.rarity,
 				level,
 				math.floor(shownValue * 100 + 0.5),
 				effectName,
 				(pet.crop and pet.crop ~= "") and string.format(" · ♥ %s ×%.1f", pet.crop, Config.WorkerFavoriteMult) or ""
-			),
+			)) .. (if variantDef and variantDef.id ~= "Normal" then string.format('<font color="#%s">%s</font>', variantDef.color:ToHex(), boostText) else boostText),
 		}, top)
 		local rest = math.ceil((tonumber(pet.restUntil) or 0) - workspace:GetServerTimeNow())
 		if rest > 0 then
@@ -977,6 +984,9 @@ end
 ------------------------------------------------------------------------------------------
 local lastEggSignature = ""
 local function renderEggShop(s: { [string]: any })
+	if eggPanel.Visible then
+		FirstFiveMinutes.Lesson("dice") -- D-111: "Roll dice. More luck!"
+	end
 	local level, coins = tonumber(s.level) or 0, tonumber(s.coins) or 0
 	local found = type(s.social) == "table" and type(s.social.guide) == "table" and s.social.guide.pets or {}
 	local parts = {}
@@ -988,6 +998,7 @@ local function renderEggShop(s: { [string]: any })
 		end
 		table.insert(parts, string.format("%s:%s:%d", tostring(level >= egg.level), tostring(coins >= egg.price), n))
 	end
+	table.insert(parts, tostring(Config.DiceCount and Config.DiceCount(level) or 0))
 	local signature = table.concat(parts, "|")
 	if signature == lastEggSignature then
 		return
@@ -995,6 +1006,34 @@ local function renderEggShop(s: { [string]: any })
 	lastEggSignature = signature
 	clearList(eggList)
 	note(eggList, 0, "Hatch a pet! Farm pets help your crops. Guardians and Raiders fight.", Color3.fromRGB(190, 230, 255), true)
+	-- D-111: the dice and the variant chances, before anyone buys
+	if Config.DiceCount and Config.PetVariants then
+		local n = Config.DiceCount(level)
+		local nextAt = if n < Config.Dice.max then (n * Config.Dice.perLevels) else nil
+		local V = Config.PetVariants
+		local chances = {}
+		for _, id in ipairs(V.order) do
+			local v = V.list[id]
+			if v.chance > 0 then
+				table.insert(chances, string.format("%s %s%% (+%d%%)", v.name, tostring(v.chance), math.floor(v.boost * 100 + 0.5)))
+			end
+		end
+		note(
+			eggList,
+			0,
+			string.format(
+				"🎲 You roll %d %s before an egg opens%s. Each die adds luck: rarer pets and variants come more often.\nVariants at luck x1: %s · Huge %s%% (+%d%%). Fights count at most +%d%%.",
+				n,
+				n == 1 and "die" or "dice",
+				nextAt and string.format(" (one more at Level %d)", nextAt) or "",
+				table.concat(chances, " · "),
+				tostring(V.huge.chance),
+				math.floor(V.huge.boost * 100 + 0.5),
+				math.floor(V.fightCap * 100 + 0.5)
+			),
+			Color3.fromRGB(230, 215, 255)
+		)
+	end
 	for i, eggId in ipairs(Config.EggOrder) do
 		local egg = Config.Eggs[eggId]
 		local levelOk, coinsOk = level >= egg.level, coins >= egg.price

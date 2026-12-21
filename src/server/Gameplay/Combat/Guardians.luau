@@ -206,13 +206,15 @@ local function callGuard(core: any, raid: Raid, now: number)
 	if pet.level >= Config.PetMerge.maxLevel and pet.choice == 3 then
 		health *= G.biggerHealth
 	end
+	local boost = Pets.Boost(pet, "fight") -- D-111: a variant guards better, capped for fights
+	health *= 1 + boost
 	local guard: Guard = {
 		raid = raid,
 		owner = raid.owner,
 		petId = petId,
-		name = def.name,
+		name = Config.PetTitle(def.name, pet.variant, pet.huge),
 		move = C.petMoves[def.move],
-		damage = G.bite.damage * (1 + G.damagePerLevel * (pet.level - 1)),
+		damage = G.bite.damage * (1 + G.damagePerLevel * (pet.level - 1)) * (1 + boost),
 		snatchChance = G.snatchChance + G.snatchPerLevel * (pet.level - 1),
 		fighter = nil,
 		nextBiteAt = now + 0.6,
@@ -225,7 +227,7 @@ local function callGuard(core: any, raid: Raid, now: number)
 		shown = "",
 	}
 	clearIdle(raid.owner)
-	BattlePet.Set(guard, def, nil, post, G.sizeScale)
+	BattlePet.Set(guard, def, nil, post, G.sizeScale, pet.variant, pet.huge)
 	local model = BattlePet.Body(guard)
 	if not model then
 		return
@@ -233,6 +235,7 @@ local function callGuard(core: any, raid: Raid, now: number)
 	model:SetAttribute("GuardOf", raid.owner.UserId)
 	CollectionService:AddTag(model, "CombatGuardian")
 	guard.fighter = core.AddGuardian(model, guard, def, math.floor(health + 0.5))
+	guard.fighter.petBoost = boost -- its pet move counts the capped variant boost too (D-111)
 	raid.guard = guard
 	core.Fx({ kind = "petMove", attacker = model, position = post.Position, move = "Guardian!" })
 end
@@ -534,9 +537,10 @@ function Guardians.Step(core: any, now: number)
 		local plotId = FarmPlots.PlotOf(owner)
 		local petId: string? = nil
 		local def: Config.CombatPet? = nil
+		local idlePet: Bridge.Pet? = nil
 		if plotId and not raids[owner] then
-			local id, _, d = onDuty(owner, true) -- the Battle Pet walks beside its player instead
-			petId, def = id, d
+			local id, saved, d = onDuty(owner, true) -- the Battle Pet walks beside its player instead
+			petId, def, idlePet = id, d, saved
 		end
 		local idle: Idle? = idles[owner]
 		if idle and (idle.petId ~= petId or idle.plotId ~= plotId) then
@@ -548,10 +552,10 @@ function Guardians.Step(core: any, now: number)
 			if post then
 				local made: Idle = { petId = petId, plotId = plotId }
 				idles[owner] = made
-				BattlePet.Set(made, def, nil, post, G.sizeScale)
+				BattlePet.Set(made, def, nil, post, G.sizeScale, idlePet and idlePet.variant, idlePet and idlePet.huge)
 				local _, _, label = BattlePet.Body(made)
 				if label then
-					label.Text = def.name .. " (on guard)"
+					label.Text = Config.PetTitle(def.name, idlePet and idlePet.variant, idlePet and idlePet.huge) .. " (on guard)"
 				end
 			end
 		end
@@ -674,6 +678,9 @@ function Guardians.Debug(owner: Player): { [string]: any }?
 		name = guard and guard.name,
 		health = f and f.health,
 		maxHealth = f and f.maxHealth,
+		damage = guard and guard.damage,
+		petBoost = f and f.petBoost,
+		size = body and body.Size,
 		position = body and body.Position,
 		defended = raid.defended,
 	}

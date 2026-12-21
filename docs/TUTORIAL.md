@@ -91,6 +91,7 @@ Each lesson appears the **first time** it matters. Each takes 5–30 seconds.
 | Lesson | When | Words | What they do |
 |---|---|---|---|
 | Buying an egg | Can afford one | "Get a new friend!" | Sees every pet in the egg and its chance as a bar, then hatches one |
+| Dice before hatching (D-111) | Egg shop open | "Roll dice. More luck!" (🎲) | Sees the dice roll before the egg opens; more Levels give more dice |
 | Choosing pets | Second pet | "Four can help you!" | Drags or taps a pet into a slot |
 | What a pet does | First look at a pet | Picture only: for example a clock with an arrow | Taps it to watch the pet do it |
 | Favourite crop | First pet on its crop | "It loves this crop!" | A heart pops over the tile: extra boost |

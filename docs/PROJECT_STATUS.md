@@ -12,6 +12,12 @@
 | **Designed and approved, not built** | Everything else in `SUCCESS_PLAN.md`, `COMBAT_DESIGN.md`, `PET_CATALOGUE.md` (120 pets) and `TUTORIAL.md` |
 | **ForgeGUI credits spent** | 0 |
 
+**PET VARIANTS AND DICE HATCH BUILT (S26, 2026-12-21, D-111).** In Studio (**not published**), place version 148.
+- **What:** pets can hatch Shiny, Silver, Gold, Diamond, Ruby, Disco or Rainbow, and Huge (bigger). Rarer is stronger: up to +100%, Huge +50% more. Full boost on the farm; at most +35% in fights. Dice roll before the egg opens (1 die, +1 every 10 Levels, max 6) and raise the luck. New hatch show: dice, shaking egg, burst, banner. Save version 10.
+- **Tests (test store, one player):** new hatch_variants 38/39 (the one failure was a wrong test expectation; fixed, and that check rerun alone passes); stage14_pets 76/76; stage14_ultimates 160/160; stage16_harvester 60/60; stage22 egg and save sections 19/19; merge section of stage9c_11 25/25. Reveal seen live at 1 die and 6 dice.
+- **Not tested:** 2 players, phone, controller, Duel and Arena boost (same code path as raids).
+- **Next:** the user tries a few hatches and approves (or changes the D-111 provisional numbers).
+
 **STAGE 22 BUILT (S26, 2026-12-21, D-110).** In Studio (**not published**), waiting for the user's approval.
 - **What:** trait cards at Levels 10, 20, 30, 40, 50 (three cards, pick one, 3 ranks, 10 traits; first reset free, then 10,000 Coins); all 8 launch crops (Moonpepper L15, Glassmelon L20, Wyrmvine L28, Voidbloom L35, ripens only at night); all 12 eggs and all 120 pets; a Level panel (K) with the next Level's unlocks, the cards, owned traits and the reset; lessons for levels, traits and locked things; save version 9.
 - **Tests (test store, one player):** new stage22_progression 108/108; stage14_ultimates 160/160 (all 60 fighters); stage14_pets 76/76; stage16_harvester 60/60; travel_speed 15/15; stage9a 15/15; stage13_combat 78/79 (the one failure is in the 2 s helpless limit, not touched by Stage 22). A real click on a card picked it through the remote. Studio digest equal (74 scripts), place version 146.

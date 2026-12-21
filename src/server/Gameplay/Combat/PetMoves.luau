@@ -160,7 +160,7 @@ local function burst(core: any, f: any, at: Vector3, b: Burst): number
 					core.Fx({ kind = "miss", attacker = f.inst, target = t.inst, position = root.Position, move = "jumped" })
 				else
 					local result = core.DealHit(f, t, {
-						damage = b.damage * (1 + core.RarityBonus(f)),
+						damage = b.damage * core.PetPower(f),
 						move = b.move,
 						from = at,
 						knockdown = b.knockdown,
@@ -297,7 +297,7 @@ end
 -- Ram: a far push. A block does not stop it.
 BLOCKS.ram = function(core: any, f: any, move: Config.CombatMove, dir: Vector3)
 	strikeOne(core, f, move, dir, function(target, targetRoot, from)
-		local result = core.DealHit(f, target, { damage = move.damage or 5, move = move.id, from = from.Position, stun = 0.4, knockback = move.knockback or 24, ignoreBlock = true })
+		local result = core.DealHit(f, target, { damage = (move.damage or 5) * (1 + core.PetBoost(f)), move = move.id, from = from.Position, stun = 0.4, knockback = move.knockback or 24, ignoreBlock = true })
 		if result == "hit" then
 			core.AddBond(f, C.bond.petMove)
 			core.Fx({ kind = "petMove", attacker = f.inst, target = target.inst, position = targetRoot.Position, move = move.id })
@@ -310,7 +310,7 @@ end
 BLOCKS.pull = function(core: any, f: any, move: Config.CombatMove, dir: Vector3)
 	strikeOne(core, f, move, dir, function(target, targetRoot, from)
 		local across = (targetRoot.Position - from.Position) * Vector3.new(1, 0, 1)
-		local result = core.DealHit(f, target, { damage = move.damage or 3, move = move.id, from = from.Position, stun = 0.35 })
+		local result = core.DealHit(f, target, { damage = (move.damage or 3) * (1 + core.PetBoost(f)), move = move.id, from = from.Position, stun = 0.35 })
 		if result == "hit" then
 			core.AddBond(f, C.bond.petMove)
 			core.Fx({ kind = "petMove", attacker = f.inst, target = target.inst, position = targetRoot.Position, move = move.id })
@@ -751,7 +751,7 @@ KINDS.Ring = function(core, f, ult, root, _dir)
 						if core.Airborne(t, C.jumpClearStuds) then
 							core.Fx({ kind = "miss", attacker = f.inst, target = t.inst, position = tRoot.Position, move = "jumped" })
 						else
-							core.DealHit(f, t, { damage = ult.damage * (1 + core.RarityBonus(f)), move = "ult:" .. ult.id, from = centre, knockdown = ult.knockdown, blockRatio = ult.blockRatio, noStagger = true, big = true })
+							core.DealHit(f, t, { damage = ult.damage * core.PetPower(f), move = "ult:" .. ult.id, from = centre, knockdown = ult.knockdown, blockRatio = ult.blockRatio, noStagger = true, big = true })
 						end
 					end
 				end
@@ -840,7 +840,7 @@ KINDS.Flurry = function(core, f, ult, _root, dir)
 			end
 			local last = i == #damages
 			local result = core.DealHit(f, target, {
-				damage = damage * (1 + core.RarityBonus(f)),
+				damage = damage * core.PetPower(f),
 				move = "ult:" .. ult.id,
 				from = root.Position,
 				stun = if last then nil else C.hitStunSeconds,
@@ -889,7 +889,7 @@ KINDS.Cage = function(core, f, ult, root, dir)
 				local rel = (tRoot.Position - centre) * Vector3.new(1, 0, 1)
 				local inGap = rel.Magnitude > radius * 0.45 and math.acos(math.clamp(rel.Unit:Dot(gapWay), -1, 1)) <= gapHalf
 				if rel.Magnitude <= radius and not inGap and math.abs(tRoot.Position.Y - centre.Y) <= 12 and core.CanHit(f, t, now) then
-					core.DealHit(f, t, { damage = ult.damage * (1 + core.RarityBonus(f)), move = "ult:" .. ult.id, from = centre, knockdown = ult.knockdown, blockRatio = ult.blockRatio, noStagger = true, big = true })
+					core.DealHit(f, t, { damage = ult.damage * core.PetPower(f), move = "ult:" .. ult.id, from = centre, knockdown = ult.knockdown, blockRatio = ult.blockRatio, noStagger = true, big = true })
 				end
 			end
 		end
@@ -916,7 +916,7 @@ KINDS.Howl = function(core, f, ult, root, dir)
 				local rel = (tRoot.Position - r.Position) * Vector3.new(1, 0, 1)
 				local inside = rel.Magnitude <= (ult.radius or 24) and (rel.Magnitude < 2 or math.acos(math.clamp(rel.Unit:Dot(dir), -1, 1)) <= half)
 				if inside and math.abs(tRoot.Position.Y - r.Position.Y) <= 12 and core.CanHit(f, t, now) then
-					core.DealHit(f, t, { damage = ult.damage * (1 + core.RarityBonus(f)), move = "ult:" .. ult.id, from = r.Position, knockdown = ult.knockdown, blockRatio = ult.blockRatio, noStagger = true, big = true })
+					core.DealHit(f, t, { damage = ult.damage * core.PetPower(f), move = "ult:" .. ult.id, from = r.Position, knockdown = ult.knockdown, blockRatio = ult.blockRatio, noStagger = true, big = true })
 				end
 			end
 		end
@@ -943,7 +943,7 @@ KINDS.Eclipse = function(core, f, ult, root, dir)
 				local away = ((tRoot.Position - centre) * Vector3.new(1, 0, 1)).Magnitude
 				local lit = ((tRoot.Position - safe) * Vector3.new(1, 0, 1)).Magnitude <= safeRadius
 				if away <= (ult.radius or 30) and not lit and math.abs(tRoot.Position.Y - centre.Y) <= 12 and core.CanHit(f, t, now) then
-					core.DealHit(f, t, { damage = ult.damage * (1 + core.RarityBonus(f)), move = "ult:" .. ult.id, from = centre, knockdown = ult.knockdown, blockRatio = ult.blockRatio, noStagger = true, big = true })
+					core.DealHit(f, t, { damage = ult.damage * core.PetPower(f), move = "ult:" .. ult.id, from = centre, knockdown = ult.knockdown, blockRatio = ult.blockRatio, noStagger = true, big = true })
 				end
 			end
 		end
@@ -1005,7 +1005,7 @@ local function stepSweep(core: any, s: Sweep, now: number): boolean
 							core.Fx({ kind = "miss", attacker = s.f.inst, target = t.inst, position = root.Position, move = "jumped" })
 						else
 							core.DealHit(s.f, t, {
-								damage = s.damage * (1 + core.RarityBonus(s.f)),
+								damage = s.damage * core.PetPower(s.f),
 								move = s.moveName,
 								-- it comes from where it runs from; a Passes ultimate comes back from
 								-- behind, so a held block covers every side ("Block all three")

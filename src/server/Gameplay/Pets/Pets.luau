@@ -13,12 +13,13 @@ local Net = require(Gameplay.Net)
 local Analytics = require(Gameplay.Analytics)
 local Log = require(Gameplay.Log)
 local RaidRest = require(script.Parent.RaidRest)
+local BattlePet = require(Gameplay.Combat.BattlePet)
 
 local Pets = {}
 
 local rng = Random.new()
 
-export type Result = { ok: boolean, code: string, message: string, pet: string? }
+export type Result = { ok: boolean, code: string, message: string, pet: string?, dice: { number }?, luck: number?, variant: string?, huge: boolean? }
 local function fail(code: string, message: string): Result
 	return { ok = false, code = code, message = message }
 end
@@ -31,20 +32,44 @@ local function count(t: { [any]: any }): number
 	return n
 end
 
--- Pure: which pet an egg gives for a roll r in [0, 1).
-function Pets.RollEgg(egg: Config.EggDef, r: number): string
-	local total = 0
-	for _, o in ipairs(egg.odds) do
-		total += o.weight
-	end
-	local pick = r * total
-	for _, o in ipairs(egg.odds) do
-		pick -= o.weight
+-- Pure: which pet an egg gives for a roll r in [0, 1), at a dice luck (D-111; nil = x1).
+-- The first pet of the list comes first, so r = 0 always gives it.
+function Pets.RollEgg(egg: Config.EggDef, r: number, luck: number?): string
+	local odds = Config.EggOddsWithLuck(egg, luck or 1)
+	local pick = r
+	for _, o in ipairs(odds) do
+		pick -= o.chance
 		if pick < 0 then
 			return o.pet
 		end
 	end
-	return egg.odds[#egg.odds].pet
+	return odds[#odds].pet
+end
+
+-- Pure (D-111): which variant a roll r in [0, 1) gives at this luck. Normal comes first.
+function Pets.RollVariant(r: number, luck: number): string
+	local odds = Config.VariantOdds(luck)
+	local pick = r
+	for _, o in ipairs(odds) do
+		pick -= o.chance
+		if pick < 0 then
+			return o.id
+		end
+	end
+	return "Normal"
+end
+
+-- Pure (D-111): is it Huge? (a roll r in [0, 1))
+function Pets.RollHuge(r: number, luck: number): boolean
+	return r < Config.HugeChance(luck)
+end
+
+-- D-111: a pet's variant boost for "farm" (all of it) or "fight" (capped).
+function Pets.Boost(pet: Bridge.Pet?, context: string): number
+	if not pet then
+		return 0
+	end
+	return Config.PetBoost(pet.variant, pet.huge, context)
 end
 
 local function isEquipped(pets: Bridge.PetsData, id: string): boolean
@@ -192,7 +217,7 @@ function Pets.RefreshFollowers(player: Player)
 			local ball = Instance.new("Part")
 			ball.Name = "Pet_" .. id
 			ball.Shape = Enum.PartType.Ball
-			ball.Size = Vector3.new(1.8, 1.8, 1.8)
+			ball.Size = Vector3.new(1.8, 1.8, 1.8) * (if pet.huge then Config.PetVariants.huge.scale else 1)
 			ball.Color = def.color
 			ball.Material = Enum.Material.SmoothPlastic
 			ball.CanCollide = false
@@ -216,8 +241,9 @@ function Pets.RefreshFollowers(player: Player)
 			t.TextStrokeTransparency = 0.4
 			t.Font = Enum.Font.GothamBold
 			t.TextScaled = true
-			t.Text = def.name
+			t.Text = Config.PetTitle(def.name, pet.variant, pet.huge)
 			t.Parent = bb
+			BattlePet.Dress({ ball }, pet.variant)
 			ball.Parent = folder
 		end
 	end
@@ -227,7 +253,11 @@ end
 ------------------------------------------------------------------------------------------
 -- Hatching
 ------------------------------------------------------------------------------------------
-function Pets.Hatch(player: Player, eggId: any, forcedRoll: number?): Result
+-- D-111: the dice, the pet, its variant and Huge are all rolled here, by the server, in the
+-- same step as the Coin charge (no yields), so one payment gives exactly one pet. The client
+-- only gets the result to show it. `forced` exists for Studio tests only (the test hook): a
+-- number fixes the pet roll (Normal, not Huge), a table fixes { pet, variant, huge, dice }.
+function Pets.Hatch(player: Player, eggId: any, forced: any?): Result
 	local egg = Config.GetEgg(eggId)
 	if not egg then
 		return fail("bad_egg", "Unknown egg.")
@@ -243,29 +273,80 @@ function Pets.Hatch(player: Player, eggId: any, forcedRoll: number?): Result
 		return fail("level", string.format("The %s needs Player Level %d.", egg.name, egg.level))
 	end
 	if count(profile.pets.owned) >= Config.MaxPets then
-		return fail("full", string.format("Your pet collection is full (%d).", Config.MaxPets))
+		return fail("full", string.format("Your pet collection is full (%d). Merge or make room first.", Config.MaxPets))
 	end
 	if profile.economy.coins < egg.price then
 		return fail("coins", string.format("The %s costs %d Coins. You have %d.", egg.name, egg.price, profile.economy.coins))
 	end
 
-	-- apply: charge, roll and grant together (no yields)
-	local species = Pets.RollEgg(egg, forcedRoll or rng:NextNumber())
+	-- roll: the dice first, then the pet, its variant and Huge (all on the server)
+	local f = if type(forced) == "table" then forced else nil
+	local dice = {}
+	local total = 0
+	for i = 1, Config.DiceCount(profile.progression.level) do
+		local face = f and type(f.dice) == "table" and tonumber(f.dice[i]) or rng:NextInteger(1, Config.Dice.sides)
+		face = math.clamp(math.floor(face), 1, Config.Dice.sides)
+		dice[i] = face
+		total += face
+	end
+	local luck = Config.DiceLuck(total)
+	local petRoll = if type(forced) == "number" then forced elseif f and type(f.pet) == "number" then f.pet else rng:NextNumber()
+	local species = Pets.RollEgg(egg, petRoll, luck)
+	local variant: string
+	local huge: boolean
+	if type(forced) == "number" then
+		variant, huge = "Normal", false
+	elseif f then
+		variant = if Config.GetVariant(f.variant) then f.variant else Pets.RollVariant(rng:NextNumber(), luck)
+		huge = if type(f.huge) == "boolean" then f.huge else Pets.RollHuge(rng:NextNumber(), luck)
+	else
+		variant = Pets.RollVariant(rng:NextNumber(), luck)
+		huge = Pets.RollHuge(rng:NextNumber(), luck)
+	end
 	local def = Config.GetPet(species) :: Config.PetDef
+	local vdef = Config.GetVariant(variant) :: Config.VariantDef
+
+	-- apply: charge and grant together (no yields)
 	local id = tostring(profile.pets.nextId)
 	profile.economy.coins -= egg.price
 	profile.pets.nextId += 1
-	profile.pets.owned[id] = { species = species, level = 1, locked = false, obtainedAt = Clock.Now(), choice = 0 }
+	profile.pets.owned[id] = { species = species, level = 1, locked = false, obtainedAt = Clock.Now(), choice = 0, variant = variant, huge = huge }
 	Bridge.MarkDirty(player)
 	Net.MarkStateDirty(player)
-	Net.PetHatched:FireClient(player, { name = def.name, rarity = def.rarity, color = def.color })
+	local title = Config.PetTitle(def.name, variant, huge)
+	Net.PetHatched:FireClient(player, {
+		name = def.name,
+		title = title,
+		rarity = def.rarity,
+		color = def.color,
+		egg = egg.id,
+		dice = dice,
+		luck = luck,
+		variant = variant,
+		huge = huge,
+		farmBoost = Config.PetBoost(variant, huge, "farm"),
+		fightBoost = Config.PetBoost(variant, huge, "fight"),
+	})
 	Social.OnPet(player, species)
 	Social.Task(player, "hatch", 1)
-	if Config.Reveal.announcePetRarities[def.rarity] then
-		Net.Announce(string.format("%s hatched a %s %s!", player.DisplayName, def.rarity, def.name))
+	local V = Config.PetVariants
+	if Config.Reveal.announcePetRarities[def.rarity] or V.announce[variant] or (huge and V.announceHuge) then
+		Net.Announce(string.format("%s hatched a %s %s!", player.DisplayName, def.rarity, title))
 	end
-	Log.Info("Pets", "u%d hatched %s (%s) from %s", player.UserId, species, id, egg.id)
-	return { ok = true, code = "hatched", message = string.format("You hatched a %s %s!", def.rarity, def.name), pet = id }
+	Log.Info("Pets", "u%d hatched %s %s%s (%s) from %s, dice %s luck %.1f", player.UserId, variant, huge and "huge " or "", species, id, egg.id, table.concat(dice, ","), luck)
+	if variant ~= "Normal" or huge then
+		Analytics.Event(player, "PetVariant", 1, "Variant - " .. variant, if huge then "Huge" else "Normal size")
+	end
+	return {
+		ok = true,
+		code = "hatched",
+		message = string.format("You hatched a %s %s!%s", def.rarity, title, if vdef.boost > 0 or huge then string.format(" (+%d%% farm)", math.floor(Config.PetBoost(variant, huge, "farm") * 100 + 0.5)) else ""),
+		pet = id,
+		dice = dice,
+		luck = luck,
+		variant = variant,
+		huge = huge,
+	}
 end
 
 -- A fixed, free pet (the tutorial trader's gift). The caller sets its own once-only flag in
@@ -278,7 +359,7 @@ function Pets.GrantGift(player: Player, species: string): string?
 	end
 	local id = tostring(profile.pets.nextId)
 	profile.pets.nextId += 1
-	profile.pets.owned[id] = { species = species, level = 1, locked = false, obtainedAt = Clock.Now(), choice = 0 }
+	profile.pets.owned[id] = { species = species, level = 1, locked = false, obtainedAt = Clock.Now(), choice = 0, variant = "Normal", huge = false }
 	if #profile.pets.equipped < Bridge.PetSlots(profile) then
 		table.insert(profile.pets.equipped, id)
 	end
@@ -371,7 +452,7 @@ function Pets.BuyHarvester(player: Player, species: any): Result
 	local id = tostring(profile.pets.nextId)
 	profile.economy.coins -= price.coins
 	profile.pets.nextId += 1
-	profile.pets.owned[id] = { species = def.id, level = 1, locked = true, obtainedAt = Clock.Now(), choice = 0 }
+	profile.pets.owned[id] = { species = def.id, level = 1, locked = true, obtainedAt = Clock.Now(), choice = 0, variant = "Normal", huge = false }
 	local out = false
 	if #profile.pets.equipped < Bridge.PetSlots(profile) and not Pets.HarvesterOut(profile.pets) then
 		table.insert(profile.pets.equipped, id) -- straight to work if a slot is free
@@ -493,10 +574,12 @@ end
 ------------------------------------------------------------------------------------------
 -- Copies that may be used up to level `targetId`: same species, Level 1, not locked, not
 -- equipped, not the target. Sorted by id so the oldest spare copies go first.
+-- D-111: only Normal, not Huge copies are used up, so a rare variant is never lost by accident.
+-- The merged pet keeps its own variant and size: merging never makes a variant.
 local function spareCopies(pets: Bridge.PetsData, targetId: string, species: string): { string }
 	local out = {}
 	for id, pet in pairs(pets.owned) do
-		if id ~= targetId and pet.species == species and pet.level == 1 and not pet.locked and not isEquipped(pets, id) then
+		if id ~= targetId and pet.species == species and pet.level == 1 and not pet.locked and not isEquipped(pets, id) and pet.variant == "Normal" and not pet.huge then
 			table.insert(out, id)
 		end
 	end
@@ -547,7 +630,7 @@ function Pets.Merge(player: Player, petId: any): Result
 	local need = Config.CopiesForLevel(newLevel)
 	local spare = spareCopies(prof.pets, petId, p.species)
 	if #spare < need then
-		return fail("no_copies", string.format("Level %d needs %d spare Level 1 %s (you have %d). Locked and equipped pets are never used.", newLevel, need, def.name, #spare))
+		return fail("no_copies", string.format("Level %d needs %d spare Level 1 %s (you have %d). Locked, equipped, variant and Huge pets are never used.", newLevel, need, def.name, #spare))
 	end
 	local cost = Config.PetMerge.coinsPerLevel * newLevel
 	if prof.economy.coins < cost then
@@ -619,6 +702,11 @@ function Pets.Snapshot(player: Player): { any }
 			id = id,
 			species = def.id,
 			name = def.name,
+			title = Config.PetTitle(def.name, pet.variant, pet.huge), -- D-111
+			variant = pet.variant,
+			huge = pet.huge,
+			farmBoost = Pets.Boost(pet, "farm"),
+			fightBoost = Pets.Boost(pet, "fight"),
 			rarity = def.rarity,
 			role = def.role,
 			effect = def.effect,
