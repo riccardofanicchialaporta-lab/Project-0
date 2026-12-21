@@ -12,7 +12,14 @@
 | **Designed and approved, not built** | Everything else in `SUCCESS_PLAN.md`, `COMBAT_DESIGN.md`, `PET_CATALOGUE.md` (120 pets) and `TUTORIAL.md` |
 | **ForgeGUI credits spent** | 0 |
 
-**SMOOTH FIGHTING LIKE THE USER'S NEW VIDEO (S25, 2026-12-20, D-107).** In Studio (**not published**). Built with two Opus 5.5 helpers.
+**NEW MOVE SET FROM THE USER'S OWN FILMED MOVES (S25, 2026-12-21, D-108).** In Studio (**not published**).
+- **Moves:** left jab, right cross, left hook, low right body shot, left palm strike, then the air ball. About 0.3 s per hit, a whole combo about 1.8 s. Smaller effects on ordinary hits.
+- **How:** Roblox's video-to-animation tool refused the clips (its upload-folder permission never took effect, even after approving the folder and restarting Studio), so the poses were built in code following the user's videos.
+- **Tests (test store, one player):** fight checks 15/15 on the new timing (air ball, uppercut, down slam, Full Bloom window, mashing, 0.31 s between hits); after the air ball the next combo waits ~1.0 s for all four classes (stun 0.8 s). Filmed from the side. Studio digest equal (73 scripts).
+- **Not tested:** 2 players, phone, controller; full stage13 and stage20 files not rerun as a whole.
+- **Next:** the user tries it and says which moves still feel off.
+
+, 2026-12-20, D-107).** In Studio (**not published**). Built with two Opus 5.5 helpers.
 - **What changed:** about 0.5 s per hit with a quick whole-body swing and a slow follow-through into the next hit (no robot stops); feet stay planted, hips and head follow; every body that is hit is thrown back and eases back; contact slows down instead of freezing; curved light ribbons and rings; calmer camera. Helpless limit 2 s -> 3.3 s (user's choice). Damage unchanged, so fights last longer.
 - **Tests (test store, one player):** stage20 41/41; air-ball recovery check 4/4 classes (the next combo never lands on a stunned body); all six moves and the hit reactions play on the client with no errors; Studio digest equal (73 scripts).
 - **Filmed and tuned (2026-12-21):** filmed from the side, standing and walking in. Hits no longer turn the target white (a light glint now), the air-ball glow and the hit rings are smaller, so the target stays visible.

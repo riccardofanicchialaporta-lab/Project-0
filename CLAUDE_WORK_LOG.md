@@ -704,3 +704,11 @@ Task: movement and fighting as shown in the user's videos. Branch main, this wor
 - **Tuned in `CombatFx`:** hit flash on the target 0.6 -> 0.26 (heavy 0.8 -> 0.42), shorter; air-ball glow 5 -> 3.2 and star 7 -> 5.5, its ring 9.5 -> 8; hit rings 3.8+0.9/hit -> 3.2+0.6/hit. Looks only; server tests not needed (no server change).
 - **Not tested:** 2 players, phone, controller, real people. No independent review.
 - **Studio:** digest equal (73 scripts), saved, not published, real saving back on. ForgeGUI credits: 0.
+
+### 2026-12-21T03:40:33+0100 [Europe/Rome] — COMPLETE — New move set from the user's own filmed moves (session S25-smooth-opus)
+- **User feedback:** the moves felt AI-made and did not fit together; keep only the air ball. User filmed jab, cross, hook, body shot, palm strike, air ball and full combos (two phone videos, kept out of git; clips cut into `moves/` and `~/robloxmoves/`, untracked).
+- **Video-to-animation blocked:** `generate_animation_from_video` kept answering UploadDirectoryNotApproved. With the user's OK I set Assistant Settings -> MCP Permissions to Full access and added `moves` and `~/robloxmoves` under Local file access; Studio restarted; `get_permissions` still lists no upload directories. User chose: build the moves in code from the video.
+- **Built (D-108):** `FightMoves` Hit1-5 = left jab, right cross, left hook, low right body shot, left palm strike (each starts where the last ended; palm ends with the right hand at the hip for the air ball); follow-through 0.26 s. `Config`: intervals 0.30/0.27/0.34/0.32, swings 0.12/0.10/0.14/0.13, firstHitWindup 0.14, bloom 0.42-0.62, finisherRecovery 0.85. `CombatFx`: smaller star, glow and ring on ordinary hits.
+- **Tests (Studio, in-memory store, one player):** 15/15 fight checks on the new timing; next combo after the air ball waits 1.00-1.02 s, stun 0.80-0.82 s, all four classes (0.65 and 0.75 recovery failed first: the quicker first hit landed during the stun). Filmed from the side; no console errors.
+- **Not tested:** 2 players, phone, controller; full stage13/stage20 files not rerun. No independent review.
+- **Studio:** digest equal (73 scripts), saved, not published, real saving back on. MCP access is now Full access (user's choice). ForgeGUI credits: 0.

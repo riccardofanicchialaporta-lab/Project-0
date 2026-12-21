@@ -510,10 +510,10 @@ local function showHit(i: Impact, early: boolean)
 	else
 		-- each hit a little bigger than the one before: s goes from 1 to 3 over the combo
 		local s = 1 + 2 * (math.clamp(i.step, 1, BEFORE) - 1) / (BEFORE - 1)
-		Shapes.Star(point, color, 2.6 + 0.7 * s, 0.11 + 0.01 * s)
-		Shapes.Glow(point, color, 1.8 + 0.6 * s)
+		Shapes.Star(point, color, 1.5 + 0.35 * s, 0.09 + 0.01 * s)
+		Shapes.Glow(point, color, 0.9 + 0.25 * s) -- small: hits come fast now (D-108)
 		-- a bright burst that opens into a clean ring: what the eye follows until the next hit
-		Shapes.Burst(point, color:Lerp(WHITE, 0.55), 1.2, 3.2 + 0.6 * s, 0.28 + 0.015 * s, 28 + 3 * s)
+		Shapes.Burst(point, color:Lerp(WHITE, 0.55), 1, 2.3 + 0.4 * s, 0.22 + 0.015 * s, 16 + 2 * s)
 		Debris.Needles(point, i.dir, color, 3 + 2 * s, 50, 1.6 + 0.4 * s, 48)
 		Shapes.Sparks(point, i.dir, color, (5 + 3 * s) * rich, 46, 0.6, 45)
 		Debris.Petals(point, (i.dir + UP * 0.6).Unit, color, (1 + 2 * s) * rich, 17, 50)

@@ -892,7 +892,7 @@ Config.Combat = {
 	-- The combo (D-105, from the user's video): two overhand punches, three kicks, then the ending.
 	-- "fourth" in the names below is that last hit. Each class lists the damage of the hits before it.
 	comboLength = 6,
-	firstHitWindup = 0.2, -- the first hit lands this long after pressing
+	firstHitWindup = 0.14, -- the first hit lands this long after pressing
 	fourthDamage = 12,
 	fourthKnockback = 18, -- studs a Full Bloom last hit (or one that wins the fight) sends the target back
 	fourthUp = 45, -- ... and its upward speed (about 5 studs high)
@@ -909,7 +909,7 @@ Config.Combat = {
 	downslam = { damage = 12, windup = 0.3, recovery = 0.3, missRecovery = 0.6, bounceUp = 14 },
 	-- Full Bloom: the last press arrives this long after the hit before it started. Later than anybody
 	-- gets by holding or mashing. hold: that hit holds the target long enough for a good press to land.
-	bloom = { from = 0.65, to = 0.85, damage = 3, knockback = 1.4, bond = 0.1, windup = 0.15, hold = 0.85 },
+	bloom = { from = 0.42, to = 0.62, damage = 3, knockback = 1.4, bond = 0.1, windup = 0.15, hold = 0.85 },
 	-- wall: a launched body meets a wall. bodyStuds: its middle stops this far from the wall.
 	wall = { damage = 4, helplessSeconds = 0.4, bodyStuds = 1.2, rebound = 3 },
 	-- lunge: the attacker's device carries them toward the target (the server only allows it).
@@ -921,7 +921,7 @@ Config.Combat = {
 	-- still hits beyond punch reach. speed, size, bloomSize (studs), lead (leaves the hands this long
 	-- before the hit lands): also used for the looks.
 	airBall = { reach = 6, radius = 3.5, stunSeconds = 0.8, pushStuds = 5, speed = 70, size = 1.8, bloomSize = 3, lead = 0.08 },
-	finisherRecovery = 0.65, -- the attacker cannot act this long after a last hit: the next one lands after its stun is over
+	finisherRecovery = 0.85, -- the attacker cannot act this long after a last hit: the next one lands after its stun is over
 	whiffRecovery = 0.12, -- a hit at nobody before the last: this little wait, and the combo goes on
 	missRecovery = 0.4, -- the opening after any other attack that hits nothing
 	hitStunSeconds = 0.35, -- a normal hit stops the target at least this long (and cancels its attack)
@@ -973,10 +973,10 @@ Config.Combat = {
 
 	classOrder = { "Balanced", "Fast", "Heavy", "Reach" },
 	classes = {
-		Balanced = { id = "Balanced", hits = { 4, 4, 4, 5, 5 }, interval = 0.5, swing = 0.2, reach = 8, petHealth = 90, petMoveCooldown = 13, fourthName = "ball of air" },
-		Fast = { id = "Fast", hits = { 3, 3, 4, 4, 4 }, interval = 0.44, swing = 0.17, reach = 8, petHealth = 70, dodgeCooldown = 2.2, fourthName = "ball of air" },
-		Heavy = { id = "Heavy", hits = { 5, 5, 5, 5, 5 }, interval = 0.54, swing = 0.24, reach = 8, petHealth = 120, blockBreakHits = 9, fourthName = "ball of air" },
-		Reach = { id = "Reach", hits = { 4, 4, 4, 4, 4 }, interval = 0.52, swing = 0.21, reach = 10, petHealth = 80, thirdHitPull = true, fourthName = "ball of air" },
+		Balanced = { id = "Balanced", hits = { 4, 4, 4, 5, 5 }, interval = 0.3, swing = 0.12, reach = 8, petHealth = 90, petMoveCooldown = 13, fourthName = "ball of air" },
+		Fast = { id = "Fast", hits = { 3, 3, 4, 4, 4 }, interval = 0.27, swing = 0.1, reach = 8, petHealth = 70, dodgeCooldown = 2.2, fourthName = "ball of air" },
+		Heavy = { id = "Heavy", hits = { 5, 5, 5, 5, 5 }, interval = 0.34, swing = 0.14, reach = 8, petHealth = 120, blockBreakHits = 9, fourthName = "ball of air" },
+		Reach = { id = "Reach", hits = { 4, 4, 4, 4, 4 }, interval = 0.32, swing = 0.13, reach = 10, petHealth = 80, thirdHitPull = true, fourthName = "ball of air" },
 	} :: { [string]: CombatClass },
 	-- The two test fighters of Stage 13 (picked at the yard's fighter stand, never saved or owned).
 	-- Fighters the test yard's stand offers one by one; the "Try another pet" stand shows all.
