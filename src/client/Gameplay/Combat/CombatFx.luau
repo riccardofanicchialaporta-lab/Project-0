@@ -461,15 +461,15 @@ local function showEnding(i: Impact, color: Color3, rich: number, point: Vector3
 	local near = ground.found and i.at.Y - ground.position.Y < 8
 	local way = if move == "uppercut" then (UP * 2 + i.dir).Unit elseif fromAbove then UP else (i.dir * 2 + UP).Unit
 
-	Shapes.Star(point, color, 7, 0.17)
-	Shapes.Glow(point, color, 5)
+	Shapes.Star(point, color, 5.5, 0.17)
+	Shapes.Glow(point, color, 3.2) -- smaller: a bigger glow hid the target
 	Debris.Needles(point, way, color, 14, 70, 3.2, if fromAbove then 85 else 50)
 	Shapes.Sparks(point, way, color, 20 * rich, 60, 0.9, 50)
 	Debris.Petals(point, way, color, 12 * rich, 26, 60)
 	if move == "uppercut" or fromAbove then
 		Shapes.Ring(point, UP, WHITE, 1.5, 10, 0.32, 40)
 	else
-		Shapes.Burst(point, color:Lerp(WHITE, 0.7), 1.5, 9.5, 0.34, 46)
+		Shapes.Burst(point, color:Lerp(WHITE, 0.7), 1.5, 8, 0.34, 40)
 	end
 
 	if near then
@@ -500,7 +500,8 @@ local function showHit(i: Impact, early: boolean)
 	local rich = richness(i.who)
 	local height = if i.move == "strike" and i.step == BEFORE - 1 then 0.3 else 0.8
 	local point = i.at - i.dir * 0.9 + Vector3.new(0, height, 0) -- where the fist meets the body
-	Shapes.Flash(i.target, if i.onMe then HURT else WHITE, if i.heavy then 0.18 else 0.12, if i.heavy then 0.8 else 0.6)
+	-- a light glint on the body, never a white-out (it read as a blink, D-107 film)
+	Shapes.Flash(i.target, if i.onMe then HURT else WHITE, if i.heavy then 0.16 else 0.1, if i.onMe then 0.5 elseif i.heavy then 0.42 else 0.26)
 	if i.move == "finisher" then
 		AirBall.Burst(i.attacker, point)
 	end
@@ -512,7 +513,7 @@ local function showHit(i: Impact, early: boolean)
 		Shapes.Star(point, color, 2.6 + 0.7 * s, 0.11 + 0.01 * s)
 		Shapes.Glow(point, color, 1.8 + 0.6 * s)
 		-- a bright burst that opens into a clean ring: what the eye follows until the next hit
-		Shapes.Burst(point, color:Lerp(WHITE, 0.55), 1.2, 3.8 + 0.9 * s, 0.28 + 0.015 * s, 30 + 4 * s)
+		Shapes.Burst(point, color:Lerp(WHITE, 0.55), 1.2, 3.2 + 0.6 * s, 0.28 + 0.015 * s, 28 + 3 * s)
 		Debris.Needles(point, i.dir, color, 3 + 2 * s, 50, 1.6 + 0.4 * s, 48)
 		Shapes.Sparks(point, i.dir, color, (5 + 3 * s) * rich, 46, 0.6, 45)
 		Debris.Petals(point, (i.dir + UP * 0.6).Unit, color, (1 + 2 * s) * rich, 17, 50)

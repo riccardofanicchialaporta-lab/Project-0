@@ -698,3 +698,9 @@ Task: movement and fighting as shown in the user's videos. Branch main, this wor
 - **Not tested:** filming/tuning the look (the Mac screen was locked: Studio drew no frames), 2 players, phone, controller, real people. Full stage13 not rerun after `finisherRecovery` 0.65 (its failing case rechecked alone). No independent review.
 - **Best-possible check:** 1 (not yet seen on screen) 2 ✓ 3 ✓ 4 ✓ 5 ✓ 6 (one player only) 7 (not tested) 8 ✓ provisional 9 (no film yet, no independent review).
 - **Studio:** digest equal (73 scripts), saved, not published, real saving back on. ForgeGUI credits: 0.
+
+### 2026-12-21T01:01:35+0100 [Europe/Rome] — COMPLETE — Filmed and tuned the smooth fighting (session S25-smooth-opus)
+- **Filmed (one player, test store):** full combo from the side, and walking in. Whole-body lunges, follow-through coils and the dummy's thrown-back reactions read well; no console errors.
+- **Tuned in `CombatFx`:** hit flash on the target 0.6 -> 0.26 (heavy 0.8 -> 0.42), shorter; air-ball glow 5 -> 3.2 and star 7 -> 5.5, its ring 9.5 -> 8; hit rings 3.8+0.9/hit -> 3.2+0.6/hit. Looks only; server tests not needed (no server change).
+- **Not tested:** 2 players, phone, controller, real people. No independent review.
+- **Studio:** digest equal (73 scripts), saved, not published, real saving back on. ForgeGUI credits: 0.

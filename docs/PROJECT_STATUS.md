@@ -15,7 +15,8 @@
 **SMOOTH FIGHTING LIKE THE USER'S NEW VIDEO (S25, 2026-12-20, D-107).** In Studio (**not published**). Built with two Opus 5.5 helpers.
 - **What changed:** about 0.5 s per hit with a quick whole-body swing and a slow follow-through into the next hit (no robot stops); feet stay planted, hips and head follow; every body that is hit is thrown back and eases back; contact slows down instead of freezing; curved light ribbons and rings; calmer camera. Helpless limit 2 s -> 3.3 s (user's choice). Damage unchanged, so fights last longer.
 - **Tests (test store, one player):** stage20 41/41; air-ball recovery check 4/4 classes (the next combo never lands on a stunned body); all six moves and the hit reactions play on the client with no errors; Studio digest equal (73 scripts).
-- **Not tested yet:** filming and fine-tuning the look (the Mac was locked, so Studio drew no picture), 2 players, phone, controller, real people online. Full stage13 not rerun after the last small change (its one real failure is now fixed and checked).
+- **Filmed and tuned (2026-12-21):** filmed from the side, standing and walking in. Hits no longer turn the target white (a light glint now), the air-ball glow and the hit rings are smaller, so the target stays visible.
+- **Not tested yet:** 2 players, phone, controller, real people online. Full stage13 not rerun after the last small change (its one real failure is now fixed and checked).
 - **Next:** the user tries it; I film and tune with the screen unlocked. Then approvals for Stages 15 and 17, then Stage 22.
 
 **THE SIX FIGHTING MOVES FROM THE USER'S VIDEO (S24, 2026-12-20, D-105).** In Studio (place version 128, **not published**), ready to try in the Training Yard or anywhere by clicking.
