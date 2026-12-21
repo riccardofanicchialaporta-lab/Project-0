@@ -732,3 +732,7 @@ Task: movement and fighting as shown in the user's videos. Branch main, this wor
 - `client/Gameplay/CharacterAnims.luau`: watchWalk/useOurWalk set those parameters (not Fall, not Sit) to our ids on the player's own graph track (on spawn and on AnimationPlayed). Synced as a line patch; digest 73 1673804739 equal.
 - Playtest (test store on, 1 player): graph shows our 8 ids 0.2 s after spawn; W held: player runs, picture checked; no errors in the console.
 - Not tested: whether other players see our walk (needs 2 players), phone, controller. Test store back to nil, place saved, not published.
+
+## 2026-12-21T04:09:18+0100 [Europe/Rome] START: S26 Stages 22, 23, 24 (Flo's session)
+- **Asked by the user:** check Riccardo's work, then build the first three stages not yet built, with Opus 5.5 helpers. Riccardo's clips are published (checked: 16 ids in AnimationIds.luau).
+- **Order:** 22 (traits, launch crops, eggs, level unlocks), then 23 (friend roles polish), then 24 (functional UI, tutorial check, codes, Harvest Moon, analytics, shop). One at a time, each tested before the next.
