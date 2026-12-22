@@ -8,9 +8,11 @@
 2. Use **one** main conversation with the `opus` model, and `/effort auto`.
 3. Send this message:
 
-   **Read `CLAUDE.md` and follow its startup protocol. Check what the other Claude has done or is doing. Then tell me the next task from the top of `docs/PROJECT_STATUS.md` and what you need from me to start it.**
+   **Read `CLAUDE.md`. Check what the other Claude has done or is doing. Then tell me the next task from the top of `docs/PROJECT_STATUS.md` and what you need from me to start it.**
 
-## What to read, in order
+## What to read
+
+Claude reads number 1 every time, and the others only when the task needs them.
 
 1. `docs/PROJECT_STATUS.md`, top section: where we are and what is next.
 2. `docs/DEVELOPMENT_ROADMAP.md`, approved build order table.
@@ -20,7 +22,7 @@
    Also `docs/PET_CATALOGUE.md` (all 120 pets) and `docs/TUTORIAL.md` (how the game teaches itself).
 6. `docs/DECISIONS.md`, newest entries: what the user decided.
 7. `docs/ACTIVE_WORK.md` and the last entries of `CLAUDE_WORK_LOG.md`: who is doing what.
-8. The other files named in `CLAUDE.md` section 0.
+8. The other files in the "Where things are" table of `CLAUDE.md`.
 
 ## The rules that matter most
 
@@ -34,9 +36,9 @@
 
 You speak only to the main Opus conversation. It may use ordinary Claude Code subagents internally; do not use Agent Teams or separate user-facing teammate chats by default. Subagent requests count toward the same Claude usage limits, so delegation must be selective.
 
-## Adaptive effort and Pro usage
+## Models, effort and Pro usage
 
-The project uses Opus as the main model, Sonnet for implementation workers, and Haiku for lightweight exploration. `/effort auto` clears a fixed effort override so supported models use their built-in adaptive reasoning and model defaults (currently Medium for Opus 5.5, Sonnet 5.5 and Haiku 5.5). The model adapts reasoning per step; it does not necessarily change the visible effort slider on each task. Check `/effort status`. A fixed `CLAUDE_CODE_EFFORT_LEVEL` environment variable overrides `/effort auto`, so ask before changing the user's shell configuration.
+The main chat runs Opus 5.6 with `/effort auto`, which means medium. Which helper to use, and when to raise effort, is in `.claude/rules/single-chat-pro-adaptive-effort.md`.
 
 The main user's budget assumption is one $20/month Claude Pro plan. Do not use paid API/usage-credit paths or assume pooled accounts without explicit approval.
 

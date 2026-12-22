@@ -13,6 +13,7 @@ A farming-and-collection Roblox game where fighting grows out of farming: grow, 
 | How a feature works | `docs/SUCCESS_PLAN.md`, only its section (A1–A10, B1–B10) |
 | Fighting | `docs/COMBAT_DESIGN.md` · Pets: `docs/PET_CATALOGUE.md` · Lessons: `docs/TUTORIAL.md` |
 | What the user decided | `docs/DECISIONS.md`, newest rows (search for the topic) |
+| Stage-done checklist | `docs/best-possible-version.md`, only when finishing a stage |
 | Who is working on what | `docs/ACTIVE_WORK.md` and the **last ~40 lines** of `CLAUDE_WORK_LOG.md` |
 | Putting code into Studio | skill `.claude/skills/studio-sync` |
 | How to save credits (read once per session) | `docs/CREDIT_SAVING.md` |
@@ -22,7 +23,7 @@ A farming-and-collection Roblox game where fighting grows out of farming: grow, 
 
 ## Rules that always apply
 1. **One stage at a time**, in the roadmap order. The user decides when to start and approves each stage. Current permission: see the top of `PROJECT_STATUS.md`.
-2. **Best possible version (D-075):** run `.claude/rules/best-possible-version.md` before calling a stage done, and report the score honestly.
+2. **Best possible version (D-075):** run `docs/best-possible-version.md` before calling a stage done, and report the score honestly.
 3. **Server decides everything valuable** (Coins, items, pets, steals, fights, rewards). Validate every client request (`.claude/rules/roblox-security.md`).
 4. **Never invent results.** Report only tests really run (`.claude/rules/testing.md`).
 5. **Do not improvise design.** If the docs don't answer it, propose one answer and ask.
@@ -34,11 +35,11 @@ A farming-and-collection Roblox game where fighting grows out of farming: grow, 
 
 ## Saving credits (user's standing request, 2026-12-18)
 Full guide for every Claude on this project: `docs/CREDIT_SAVING.md`.
-- **Interview first.** If a request is unclear or needs guesswork, ask the user a few short multiple-choice questions before working. A wrong guess costs far more than a question.
-- **Batch the work.** Do a whole agreed piece in one go; don't stop for small confirmations the user already gave.
+- **Ask first only when it matters:** if a wrong guess would waste real work or change the design, ask a few short multiple-choice questions before starting. Otherwise take the likely meaning and say so.
+- **Then finish the agreed piece in one go.** Don't stop for small confirmations; stage approval still belongs to the user.
 - **Short replies.** Plain, simple words (the user is not technical and often uses voice). No long recaps.
 - **Send only changes to Studio** (`studio-sync` skill), never whole files when a patch will do. Reuse saved test scripts in `tools/tests/` instead of writing new ones.
-- **No subagents** unless they clearly save work; never two doing the same thing. Haiku for simple lookups.
+- **Subagents** only for separate work that would fill the main chat, or for a fresh review; at most two at once.
 - **Keep context small:** compact around 60%. After a break longer than an hour, start a fresh session (the cache has expired, so a long old conversation costs full price again); `PROJECT_STATUS.md` holds everything needed to continue.
 
 ## End of a session

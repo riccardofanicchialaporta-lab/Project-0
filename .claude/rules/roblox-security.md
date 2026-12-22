@@ -1,3 +1,8 @@
+---
+paths:
+  - "src/**"
+---
+
 # Roblox security requirements
 
 All valuable state changes must be server-authoritative. The client may request an action; the server decides whether it is valid and applies the result.

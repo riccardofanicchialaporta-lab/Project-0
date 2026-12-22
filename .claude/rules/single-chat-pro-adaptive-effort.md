@@ -1,12 +1,7 @@
-# Single main chat, Pro usage, and adaptive effort
+# One main chat, models and helpers
 
-- The user talks to exactly one main Claude Code conversation. Use Opus as the main conversation. All user-facing progress and decisions remain in this conversation.
-- Use ordinary in-session subagents when they provide a real benefit. Do not use Agent Teams, teammate sessions, split panes, cross-session messaging, or multiple user-facing chats by default.
-- Optimize for one $20/month Claude Pro plan. Subagents use the same subscription usage limits as the main session. Avoid unnecessary delegation and duplicated work. Do not enable API billing or paid usage credits without explicit approval.
-- The project default model alias is `opus`. Verify it resolves to Opus 5.5 on the actual provider. Use `sonnet` for coding workers and `haiku` for lightweight research, verifying resolved versions.
-- Use `/effort auto` to clear fixed main-session effort overrides and `/effort status` to verify. On current Opus 5.5, Sonnet 5.5 and Haiku 5.5, adaptive reasoning selects how much to think per step; their default effort is Medium on the Anthropic API.
-- Do not set a fixed `effortLevel`, per-model effort override, or `CLAUDE_CODE_EFFORT_LEVEL` environment variable in project configuration. A fixed environment variable takes precedence over `/effort auto` and subagent frontmatter. If a fixed shell override exists, ask before changing persistent shell configuration.
-- The displayed effort status may remain `auto`; do not claim the visible slider changes to Low/High/XHigh every turn. Adaptive reasoning adjusts thinking depth within the model's effort/default behavior.
-- For task-specific worker effort, Opus chooses among the project agent profiles: Haiku Low for simple read-only exploration, Sonnet Medium for normal implementation, Sonnet High for complex implementation review/debugging.
-- Normally use no more than two concurrent subagents; use three only for truly independent tasks. Never spawn workers just because they are available.
-- Run `ultrathink` only for exceptional one-off tasks when the installed Claude Code version supports it and the usage benefit is justified. Otherwise stay in adaptive auto mode and request deeper analysis within the task prompt.
+- The user talks to one main Claude Code conversation on `opus` (Opus 5.6). All progress and decisions stay there. No Agent Teams or extra user-facing chats.
+- Use `/effort auto` (medium on Opus 5.6). Suggest `/effort high` for hard bugs, saved data, purchases or multiplayer, and go higher only if that falls short. Never pin effort in project settings or in `CLAUDE_CODE_EFFORT_LEVEL`, because the variable overrides the agent files.
+- Do the work in the main chat by default. Use a subagent only for separate work that would fill the main chat, or for a fresh review. At most two at once, never two on the same thing.
+- Helpers: `nightgarden-builder-high` and `nightgarden-reviewer-high` (Opus medium), `nightgarden-builder-medium` (Sonnet medium, small changes with a test), `nightgarden-researcher` (Haiku low, lookups). Give each one its exact files and document sections.
+- Both people have limited Claude plans, and helpers use the same limits. Never turn on API billing or paid usage credits without explicit approval.

@@ -1,6 +1,6 @@
 # Nightgarden — Full Rules (moved out of CLAUDE.md on 2026-12-18 to save credits)
 
-> **Read the section you need, not the whole file.** The short `CLAUDE.md` is loaded on every message and points here. Nothing in this file was deleted or changed when it moved; where the short `CLAUDE.md` is newer (reading only what a task needs, interviewing the user), the short file wins.
+> **Read the section you need, not the whole file.** The short `CLAUDE.md` is loaded on every message and points here. Nothing was deleted or changed when it moved; on 2026-12-22 the outdated model, helper and startup-reading lines were updated. Where the short `CLAUDE.md` is newer, the short file wins.
 
 > **Authority:** `docs/GAME_DESIGN.md` is the canonical whole-game design. `docs/DECISIONS.md` records approved decisions and superseded decisions. `docs/PROJECT_STATUS.md` records actual implementation status. `docs/DEVELOPMENT_ROADMAP.md` is the mandatory brick-by-brick build sequence. `docs/MAP_SPEC.md` is the detailed map specification. `docs/SUCCESS_PLAN.md` and `docs/COMBAT_DESIGN.md` are the official detailed designs approved on 2026-12-16. If files conflict, do not guess: follow the newest explicitly approved decision in `DECISIONS.md`, document the conflict, and ask the user before changing an approved design.
 
@@ -21,17 +21,17 @@ These instructions apply to every Nightgarden session and take precedence over o
 
 - Optimize the main user's workflow for the **$20/month Claude Pro plan**. Do not assume usage is unlimited, pooled across accounts, or supplemented by API billing or paid usage credits.
 - A historical decision may mention more than one Pro subscription; treat that as historical/user-reported context, not permission to consume a second account or pool quotas. Use only the account/session the user has authorized.
-- Use Opus for central leadership and difficult reasoning, Sonnet for implementation/review, and Haiku for suitable lightweight research. Avoid unnecessary parallel workers, duplicate reviews, long speculative analysis, and repeated scans of unchanged files.
-- Default to no additional worker for a simple task. Normally use at most two concurrent subagents; use three only when clearly independent workstreams justify the extra usage.
+- Use Opus for central leadership and difficult reasoning, an Opus helper for complex building and review, Sonnet for small well-specified changes, and Haiku for lookups. Avoid unnecessary parallel workers, duplicate reviews, long speculative analysis, and repeated scans of unchanged files.
+- Default to no additional worker for a simple task. Use at most two subagents at once.
 
 ### Automatic adaptive reasoning — do not pin a fixed effort level
 
-- The main conversation should use the `opus` model alias on the Anthropic provider, which currently resolves to Opus 5.5. Verify the actual model shown by Claude Code rather than assuming an alias resolves identically through every provider.
+- The main conversation should use the `opus` model alias on the Anthropic provider, which currently resolves to Opus 5.6. Verify the actual model shown by Claude Code rather than assuming an alias resolves identically through every provider.
 - At session startup, clear any saved fixed effort override for the active main model with `/effort auto`, then verify using `/effort status` when the command is available. The model's normal default effort is Medium, while adaptive reasoning determines how much to think at each step based on task complexity.
 - Do **not** set a fixed project-wide `effortLevel`, `modelSettings` effort override, or `CLAUDE_CODE_EFFORT_LEVEL` environment variable. An environment variable can override the session and subagent settings; if one is set to a fixed value, report that and ask before changing shell configuration.
 - Do not claim that the visible effort slider literally changes to Low/High/XHigh on every task. In automatic mode, the active effort override is cleared and adaptive reasoning adjusts the amount of reasoning per step. The displayed status can remain `auto` while internal reasoning adapts.
-- For subagents, choose the appropriate project profile by task complexity: Haiku Low for lightweight read-only exploration, Sonnet Medium for normal implementation, Sonnet High for substantial implementation review or difficult debugging. Use XHigh only for exceptional cases when a supported one-off mechanism is available and the benefit justifies the extra usage.
-- Prefer the `opus`, `sonnet`, and `haiku` aliases over hard-coded dated model IDs, then verify actual resolved versions with `/model` or the available status output. Current Anthropic API aliases are expected to resolve to Opus 5.5, Sonnet 5.5, and Haiku 5.5; other providers may differ.
+- For subagents, follow `.claude/rules/single-chat-pro-adaptive-effort.md`.
+- Prefer the `opus`, `sonnet`, and `haiku` aliases over hard-coded dated model IDs, then verify actual resolved versions with `/model` or the available status output. Current Anthropic API aliases are expected to resolve to Opus 5.6, Sonnet 5.6, and Haiku 5.5; other providers may differ.
 
 ### Check the other Claude before every meaningful task
 
@@ -66,7 +66,7 @@ For high-impact changes—map geometry/layout, shared controls, architecture, pl
 1. Re-read the relevant GDD section, latest approved decision, roadmap stage, subsystem instructions, and current implementation before changing anything.
 2. State the invariants and unchanged controls/behaviors that must be preserved.
 3. Make the smallest scoped change and create a recoverable Git checkpoint.
-4. Run the relevant focused tests, then regression/integration checks for adjacent systems. For high-impact code changes, obtain an independent read-only Sonnet High review when useful and available.
+4. Run the relevant focused tests, then regression/integration checks for adjacent systems. For high-impact code changes, obtain an independent read-only `nightgarden-reviewer-high` review when useful and available.
 5. Inspect the actual diff and runtime behavior; do not rely only on the implementing agent's summary.
 6. Compare implementation against acceptance criteria and identify any untested area explicitly.
 7. Update `CLAUDE_WORK_LOG.md`, `docs/PROJECT_STATUS.md`, and any relevant design/decision/subsystem documentation.
@@ -93,8 +93,8 @@ The project is shared between two people through `https://github.com/riccardofan
 
 When this repository is opened in Claude Code, do not wait for the user to explain the project again. The root `CLAUDE.md` is the project entry point. Follow this startup protocol on the first task in a new project session:
 
-1. Read `START_HERE.md`, then read the complete canonical documents: `docs/PROJECT_STATUS.md` (its top section says what to do now), `docs/GAME_DESIGN.md`, `docs/SUCCESS_PLAN.md`, `docs/COMBAT_DESIGN.md`, `docs/PET_CATALOGUE.md`, `docs/TUTORIAL.md`, `docs/DEVELOPMENT_ROADMAP.md`, `docs/MAP_SPEC.md`, `docs/DECISIONS.md`, `docs/TOOLING.md`, `docs/FORGEGUI_ASSET_LEDGER.md`, `docs/ENVIRONMENT_PREFLIGHT.md`, `docs/WORK_COORDINATION.md`, `docs/ACTIVE_WORK.md`, and the latest relevant entries in the single root `CLAUDE_WORK_LOG.md`.
-2. Inventory the entire project folder and read all project-authored Markdown instructions/specifications (`.md`) so you understand the whole design, roadmap, map, systems, tools, and change history. Read every `.claude/rules/*.md` file and every `systems/**/CLAUDE.md` file. For long append-only changelogs, read the index/latest entries first and inspect older entries when needed to resolve history. Do not waste context by reading generated dependency/build folders or binary assets as text. Do not assume a summary or chat history replaces project files.
+1. Read the top section of `docs/PROJECT_STATUS.md`, `docs/ACTIVE_WORK.md` and the last entries of `CLAUDE_WORK_LOG.md`.
+2. Read only the documents and sections the task needs, using the "Where things are" table in the root `CLAUDE.md`, plus the matching `systems/**/CLAUDE.md`. Do not read the whole folder. Do not assume a summary or chat history replaces project files.
 3. Run the checks in `docs/ENVIRONMENT_PREFLIGHT.md` and `docs/WORK_COORDINATION.md`: inspect the current folder/repository, existing files and Git state; check whether another Claude has changed or is editing the project; identify the authoritative Roblox place; check whether Roblox Studio access is available through the installed Studio integration/MCP or an existing Rojo workflow; and identify any genuine blocker. Do not overwrite or replace an existing project.
 4. Reconcile documentation and other-Claude changes. If two files conflict, use the newest explicit decision in `docs/DECISIONS.md`; otherwise stop and tell the user what conflicts. Preserve all historical changelog and work-log entries. Never overwrite another Claude's uncommitted work.
 5. Update `docs/PROJECT_STATUS.md` with the actual preflight findings. Do not claim that a Roblox place is connected, a map exists, or a test passed unless verified.
@@ -135,7 +135,7 @@ See `.claude/rules/product-vision-and-candid-advice.md` for the detailed review 
 
 ## 3a. Best-possible-version bar for every stage — mandatory (D-075)
 
-**The user's standing instruction (2026-12-15): every stage must be finished as the best possible version it can be, not merely a version that works.** "Placeholder" means simple shapes and native UI with no ForgeGUI art. It does not mean low quality. A stage is not complete, and must not be presented for approval, until it passes the checklist in `.claude/rules/best-possible-version.md`, and the end-of-stage report states how it scored. When a stage falls short and the gap is inside the stage's scope, fix it before reporting. When the gap belongs to a later stage, name it in the report. Never hide a shortfall.
+**The user's standing instruction (2026-12-15): every stage must be finished as the best possible version it can be, not merely a version that works.** "Placeholder" means simple shapes and native UI with no ForgeGUI art. It does not mean low quality. A stage is not complete, and must not be presented for approval, until it passes the checklist in `docs/best-possible-version.md`, and the end-of-stage report states how it scored. When a stage falls short and the gap is inside the stage's scope, fix it before reporting. When the gap belongs to a later stage, name it in the report. Never hide a shortfall.
 
 ## 3. Permanent brick-by-brick workflow
 

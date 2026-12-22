@@ -2,7 +2,7 @@
 
 Open this entire `Nightgarden_Claude_Ready` folder as the project/workspace in Claude Code.
 
-The root `CLAUDE.md` is the project entry point. Claude must follow its startup protocol, read the canonical GDD, roadmap, map specification, decision log, project status, rules, and subsystem instructions, then inspect the available Roblox authoring environment.
+The root `CLAUDE.md` is the project entry point. Claude reads it first, then only the documents the task needs.
 
 ## Start Claude
 
@@ -11,21 +11,21 @@ The root `CLAUDE.md` is the project entry point. Claude must follow its startup 
 3. In one main conversation, select `/model opus`, run `/effort auto`, then `/effort status`.
 4. Send: `Read CLAUDE.md, check the other Claude's latest work and active tasks, inspect the environment, and begin only the currently authorized stage. Use internal subagents selectively, update the single timestamped CLAUDE_WORK_LOG.md, and double-check important work.`
 
-## Current authorization
+## Current task
 
-Only Stage 1 — the complete greybox map — is authorized for implementation. Claude must not begin gameplay systems or use ForgeGUI credits until the map is built, tested, presented, and explicitly approved.
+See the top of `docs/PROJECT_STATUS.md`. It says what is built, what waits for approval and what comes next.
 
 ## Canonical sources
 
 - `CLAUDE.md`: startup and permanent developer instructions.
 - `docs/GAME_DESIGN.md`: complete game design.
-- `docs/DEVELOPMENT_ROADMAP.md`: mandatory stage-by-stage production plan.
-- `docs/MAP_SPEC.md`: exact Stage 1 layout requirements.
+- `docs/DEVELOPMENT_ROADMAP.md`: stage-by-stage production plan.
+- `docs/MAP_SPEC.md`: map layout requirements.
 - `docs/DECISIONS.md`: approved decisions and superseded proposals.
 - `docs/PROJECT_STATUS.md`: verified implementation status.
 - `CLAUDE_WORK_LOG.md`: the single append-only, exact-timestamp history for all Claude sessions and collaborators. Existing `docs/changelog/` entries are preserved as historical records; do not create a new log file for every task.
 
-This folder contains project documentation, rules, subagent profiles and configuration, not an already implemented Roblox game. Opening it does not automatically grant Roblox Studio or ForgeGUI account access; Claude must verify those connections.
+This folder contains project documentation, rules, subagent profiles, configuration and the game scripts in `src/`. The playable game lives in the Roblox place "Project 0". Opening it does not automatically grant Roblox Studio or ForgeGUI account access; Claude must verify those connections.
 
 ## Combat integration requirement
 

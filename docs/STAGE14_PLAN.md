@@ -107,4 +107,4 @@ Also re-run the existing tests: stealing 26, combat 74, 9C-11 66, Harvesters 60,
 7. **Egg odds are a Roblox paid-random-item topic only if sold for Robux.** Coins only here, so no issue. Do not add Robux odds.
 8. **Phones.** Roar and Haste must be large buttons that do not cover the fight. *Answer:* check layout on a phone view before calling it done.
 
-**Best-possible check at the end (D-075):** run `.claude/rules/best-possible-version.md` and report the score. Update `PROJECT_STATUS.md`, `DECISIONS.md` (the answers to section 5) and `CLAUDE_WORK_LOG.md`.
+**Best-possible check at the end (D-075):** run `docs/best-possible-version.md` and report the score. Update `PROJECT_STATUS.md`, `DECISIONS.md` (the answers to section 5) and `CLAUDE_WORK_LOG.md`.
