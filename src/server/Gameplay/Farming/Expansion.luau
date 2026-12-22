@@ -40,23 +40,56 @@ local function blocker(player: Player, tier: Config.ExpansionTier): (string?, st
 	if not FarmPlots.PlotOf(player) then
 		return "no_farm", "You don't have a farm on this server."
 	end
-	if profile.progression.level < tier.level or not Progression.IsUnlocked(player, tier.unlock) then
-		return "level", string.format("%s needs Player Level %d (you are Level %d). Planting and harvesting earn XP.", tier.name, tier.level, profile.progression.level)
+	if profile.progression.level < tier.level then
+		return "level", string.format("%s opens at Level %d. You are Level %d.", tier.name, tier.level, profile.progression.level)
 	end
 	if profile.economy.coins < tier.coins then
-		return "coins", string.format("%s costs %d Coins (you have %d).", tier.name, tier.coins, profile.economy.coins)
+		return "coins", string.format("%s costs %s Coins. You have %s.", tier.name, Config.Commas(tier.coins), Config.Commas(profile.economy.coins))
 	end
 	return nil, nil
 end
 
--- Called when the player uses the Farm Expansion stall prompt.
+-- Takes the Coins and opens the field. Every check is done; no yields since then.
+local function open(player: Player, tier: Config.ExpansionTier): Result
+	if not Economy.TrySpend(player, tier.coins) then
+		return fail("coins", "Not enough Coins.")
+	end
+	local profile = Bridge.GetWritable(player) :: Bridge.Profile
+	profile.farming.expansionTier = tier.tier
+	Bridge.MarkDirty(player)
+	Net.MarkStateDirty(player)
+	FarmPlots.ApplyExpansion(FarmPlots.PlotOf(player) :: number, tier.tier)
+	return { ok = true, code = "bought", message = string.format("%s is yours! Room for %d more plants.", tier.name, tier.adds) }
+end
+
+-- The sign at the next field (D-130): one press opens it. `asked`: the step the sign showed, so an old
+-- sign never buys something else.
+function Expansion.BuyNext(player: Player, asked: any): Result
+	if not Net.IsInt(asked, 1, #Config.Expansion) then
+		return fail("bad_request", "That field isn't for sale.")
+	end
+	if not Net.Allow(player, "expansionAnswer") then
+		return fail("rate_limited", "Slow down a little.")
+	end
+	local tier = nextTier(player)
+	if not tier or tier.tier ~= asked then
+		return fail("changed", "That field is already open.")
+	end
+	local code, why = blocker(player, tier)
+	if code then
+		return fail(code :: string, why :: string)
+	end
+	return open(player, tier)
+end
+
+-- Called when the player uses the prompt of the More Land store.
 function Expansion.RequestOffer(player: Player): Result
 	if not Net.Allow(player, "expansionOffer") then
 		return fail("rate_limited", "Slow down a little.")
 	end
 	local tier = nextTier(player)
 	if not tier then
-		return fail("maxed", "Your Crop Farm is fully expanded.")
+		return fail("maxed", "All ten fields are yours!")
 	end
 	local code, why = blocker(player, tier)
 	if code then
@@ -69,7 +102,7 @@ function Expansion.RequestOffer(player: Player): Result
 		name = tier.name,
 		coins = tier.coins,
 		level = tier.level,
-		addedTiles = #tier.tiles,
+		addedTiles = tier.adds,
 		seconds = Config.ExpansionOfferSeconds,
 	})
 	return { ok = true, code = "offered", message = "" }
@@ -92,7 +125,7 @@ function Expansion.Answer(player: Player, offerId: any, accept: any): Result
 		return fail("declined", "Expansion not bought.")
 	end
 	if os.clock() > offer.expires then
-		return fail("expired", "That offer expired. Ask at the Farm Expansion stall again.")
+		return fail("expired", "That offer expired. Ask again.")
 	end
 	local tier = nextTier(player)
 	if not tier or tier.tier ~= offer.tier then
@@ -102,20 +135,7 @@ function Expansion.Answer(player: Player, offerId: any, accept: any): Result
 	if code then
 		return fail(code :: string, why :: string)
 	end
-	-- apply (no yields since the checks)
-	if not Economy.TrySpend(player, tier.coins) then
-		return fail("coins", "Not enough Coins.")
-	end
-	local profile = Bridge.GetWritable(player) :: Bridge.Profile
-	profile.farming.expansionTier = tier.tier
-	Bridge.MarkDirty(player)
-	Net.MarkStateDirty(player)
-	FarmPlots.ApplyExpansion(FarmPlots.PlotOf(player) :: number, tier.tier)
-	return {
-		ok = true,
-		code = "bought",
-		message = string.format("Bought %s: +%d planting tiles. Your crops are untouched.", tier.name, #tier.tiles),
-	}
+	return open(player, tier)
 end
 
 function Expansion.Forget(player: Player)

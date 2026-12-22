@@ -18,6 +18,7 @@ local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Conf
 local Bridge = require(Gameplay.Data.PlayerDataBridge)
 local Net = require(Gameplay.Net)
 local FarmPlots = require(Gameplay.Farming.FarmPlots)
+local FarmLand = require(game:GetService("ReplicatedStorage").Shared.Gameplay.FarmLand)
 local Log = require(Gameplay.Log)
 
 local FarmRoles = {}
@@ -560,12 +561,6 @@ end
 -- Once a second: invites that ran out, sent-away times that ended, and who with a role came
 -- to or left the farm (with a small margin, so standing on the edge does not flood the list).
 ------------------------------------------------------------------------------------------
-local function farmCentre(plotId: number): Vector3?
-	local lot = FarmPlots.GetLot(plotId)
-	local starter = lot and lot:FindFirstChild("Starter_60x60", true) :: BasePart?
-	return starter and starter.Position or nil
-end
-
 function FarmRoles.Tick()
 	local now = os.clock()
 	for id, inv in pairs(invites) do
@@ -601,12 +596,10 @@ function FarmRoles.Tick()
 			declinedAt[target] = nil
 		end
 	end
-	local radius = Config.Steal.homeRadius
 	for _, owner in ipairs(Players:GetPlayers()) do
 		local profile = Bridge.Get(owner)
 		local plotId = FarmPlots.PlotOf(owner)
-		local centre = plotId and farmCentre(plotId)
-		if profile and centre and next(profile.farming.roles) ~= nil then
+		if profile and plotId and next(profile.farming.roles) ~= nil then
 			local seen = present[owner] or {}
 			present[owner] = seen
 			for uid in pairs(profile.farming.roles) do
@@ -615,11 +608,11 @@ function FarmRoles.Tick()
 				local character = p and p.Character
 				local r = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 				if p and r then
-					local d = ((r.Position - centre) * Vector3.new(1, 0, 1)).Magnitude
-					if d < radius and not seen[p] then
+					local d = FarmLand.Outside(FarmPlots.GetLot(plotId), r.Position)
+					if d <= 0 and not seen[p] then
 						seen[p] = true
 						FarmRoles.Activity(owner, p.DisplayName .. " came to your farm.")
-					elseif d > radius + 10 and seen[p] then
+					elseif d > 10 and seen[p] then
 						seen[p] = nil
 						FarmRoles.Activity(owner, p.DisplayName .. " left your farm.")
 					end

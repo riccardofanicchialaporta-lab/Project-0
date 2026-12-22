@@ -3,6 +3,7 @@
 -- harvest XP and its per-minute limit, what the next Level opens, and old saves (version 8).
 -- It RESETS the test player's data, so it stops unless the in-memory store is on
 -- (ServerStorage attribute UseTestStore = true before the playtest starts).
+local Land = require(game:GetService("ReplicatedStorage").Shared.Gameplay.FarmLand) local function soil(l, i) local cf = Land.World(l, Land.Spot(i)) return { CFrame = cf, Position = cf.Position } end -- D-130: the usual place of plant i
 local Players = game:GetService("Players")
 local H = game:GetService("HttpService")
 local hook = game:GetService("ServerStorage").GameplayTestHook
@@ -272,7 +273,7 @@ local plot = p:GetAttribute("CropPlotId")
 local lot = workspace.NightgardenMap.CropFarmDistrict:FindFirstChild(string.format("CropPlot_%02d", plot))
 hook:Invoke("GiveSeeds", p, "Voidbloom", 1)
 hook:Invoke("PlantSeed", p, "Voidbloom")
-p.Character:PivotTo(lot.PlantingTiles.Tile_3.CFrame + Vector3.new(0, 4, 0))
+p.Character:PivotTo(soil(lot, 3).CFrame + Vector3.new(0, 4, 0))
 task.wait(0.5)
 r = hook:Invoke("TryPlant", p, plot, 3, "Voidbloom")
 check("Voidbloom planted at Level 35", r and r.ok, r and r.message)
@@ -290,7 +291,7 @@ check("due at night: it ripens on time", type(at) == "number" and at - now <= 3.
 hook:Invoke("World", p, false, nil, 60)
 hook:Invoke("GiveSeeds", p, "Emberroot", 1)
 hook:Invoke("PlantSeed", p, "Emberroot")
-p.Character:PivotTo(lot.PlantingTiles.Tile_2.CFrame + Vector3.new(0, 4, 0))
+p.Character:PivotTo(soil(lot, 2).CFrame + Vector3.new(0, 4, 0))
 task.wait(0.5)
 hook:Invoke("TryPlant", p, plot, 2, "Emberroot")
 hook:Invoke("SetTileReadyIn", p, 2, 3)

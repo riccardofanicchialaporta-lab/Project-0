@@ -15,6 +15,7 @@ local GuiService = game:GetService("GuiService")
 local player = Players.LocalPlayer
 local Shared = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gameplay")
 local Config = require(Shared:WaitForChild("Config")) :: any
+local FarmLand = require(Shared:WaitForChild("FarmLand")) :: any
 local Remotes = Shared:WaitForChild("Remotes")
 local FightScreen = require(script.Parent:WaitForChild("Combat"):WaitForChild("FightScreen"))
 local UiKit = require(script.Parent:WaitForChild("UiKit")) :: any
@@ -1659,8 +1660,7 @@ local function managedPlot(own: boolean): number?
 			local lot = lotById(plotId)
 			local soil = lot and lot:FindFirstChild("Starter_60x60", true)
 			if hrp and soil and soil:IsA("BasePart") then
-				local d = (hrp.Position - soil.Position) * Vector3.new(1, 0, 1)
-				if d.Magnitude <= (Config.Steal and Config.Steal.homeRadius or 40) + 15 then
+				if FarmLand.Outside(lot, hrp.Position) <= 15 then
 					return plotId
 				end
 			end

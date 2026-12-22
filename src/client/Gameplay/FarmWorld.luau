@@ -304,6 +304,12 @@ local function refreshSeedBar()
 	seedBar.Visible = kinds >= 2 and not ctx.tutorialActive()
 end
 
+-- The seed that goes in next, and how many of it you have.
+function M.Seed(): (string?, number)
+	local id = state.seedToPlant
+	return id, id and (state.seeds or {})[id] or 0
+end
+
 function M.PlantText(): string
 	local id = state.seedToPlant
 	return id and ("Plant " .. Config.Crops[id].displayName) or "Plant (no seeds)"

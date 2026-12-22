@@ -6,6 +6,7 @@
 -- place the server sets 10 times a second, so it moves smoothly without per-frame code.
 -- Looks only: every hit the pet makes is decided in Combat.luau.
 local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Config)
+local SignLook = require(game:GetService("ReplicatedStorage").Shared.Gameplay.SignLook)
 local CollectionService = game:GetService("CollectionService")
 
 local BattlePet = {}
@@ -162,10 +163,7 @@ function BattlePet.Set(key: any, def: Config.CombatPet?, ownerRoot: BasePart?, a
 	bb.MaxDistance = 60
 	local t = Instance.new("TextLabel")
 	t.Size = UDim2.fromScale(1, 1)
-	t.BackgroundTransparency = 1
-	t.TextColor3 = Color3.new(1, 1, 1)
-	t.TextStrokeTransparency = 0.4
-	t.Font = Enum.Font.GothamBold
+	SignLook.Dress(t, nil, 2)
 	t.TextScaled = true
 	t.Text = Config.PetTitle(def.name, variant, huge)
 	t.Parent = bb

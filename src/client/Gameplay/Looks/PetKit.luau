@@ -491,6 +491,7 @@ function M.Build(id, look, level)
 	local low = box.Position.Y - size.Y / 2
 	root.WorldPivot = CF(0, low, 0)
 	root:ScaleTo(10 / math.max(size.Y, size.X * 0.82, size.Z * 0.62))
+	root:SetAttribute("Built", root:GetScale()) -- the size the limb places below belong to
 	for _, m in root:GetChildren() do m:SetAttribute("Rel", root.WorldPivot:ToObjectSpace(m.WorldPivot)) end
 	return root
 end
@@ -533,6 +534,7 @@ end
 function M.Pose(model, cf, t, mood)
 	mood = mood or 0
 	local s = model:GetScale()
+	local grown = s / (model:GetAttribute("Built") or s) -- made bigger or smaller since then: the limbs keep together
 	local breath = sin(t * 2.6)
 	local hop = mood > 0 and abs(sin(t * 6)) * 1.5 * mood * s or 0
 	local r = cf * CF(0, hop, 0) * A(mood > 0 and sin(t * 6) * 0.05 * mood or 0, 0, sin(t * 3) * 0.02)
@@ -540,6 +542,7 @@ function M.Pose(model, cf, t, mood)
 		local rel = m:GetAttribute("Rel")
 		if rel then
 			local n, a = m.Name, nil
+			if grown ~= 1 then rel = CF(rel.Position * grown) * rel.Rotation end
 			if n == "Head" then a = CF(0, breath * 0.12 * s, 0) * A(sin(t * 1.3) * 0.05 - mood * 0.08, sin(t * 0.9) * 0.12, sin(t * 1.7) * 0.05 * (1 + mood))
 			elseif n == "Tail" then a = A(sin(t * 2.2) * 0.06, sin(t * (3.4 + mood * 6)) * (0.16 + mood * 0.2), 0)
 			elseif n == "WingL" then a = A(0, 0, -(0.08 + 0.1 * breath) - mood * abs(sin(t * 12)) * 0.5)

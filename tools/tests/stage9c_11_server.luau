@@ -4,6 +4,7 @@
 -- farm roles: what one player can check (refusals). Invite / answer / revoke need 2 players.
 -- Uses the Studio-only test hook and the in-memory store (ResetProfile). Never real data.
 -- Note: it moves the test clock forward by one day (only inside this playtest).
+local Land = require(game:GetService("ReplicatedStorage").Shared.Gameplay.FarmLand) local function soil(l, i) local cf = Land.World(l, Land.Spot(i)) return { CFrame = cf, Position = cf.Position } end -- D-130: the usual place of plant i
 local H = game:GetService("HttpService")
 local hook = game:GetService("ServerStorage").GameplayTestHook
 local p = game:GetService("Players"):GetPlayers()[1]
@@ -92,7 +93,7 @@ check("daily task: Coins unchanged by refused claims", coins() - c0 == pool[id][
 -- Stage 9C: Field Guide reward (5 different crops -> 200 Coins)
 ------------------------------------------------------------------------------------------
 hook:Invoke("GiveSeeds", p, "Emberroot", 10)
-local tile = lot.PlantingTiles:FindFirstChild("Tile_2")
+local tile = soil(lot, 2)
 for _, t in ipairs(lot.PlantingTiles:GetChildren()) do if t:GetAttribute("TileIndex") == 2 then tile = t end end
 p.Character:PivotTo(tile.CFrame + Vector3.new(0, 4, 0))
 task.wait(0.5)

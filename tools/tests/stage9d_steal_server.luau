@@ -4,6 +4,7 @@
 -- rate limit and the Ward. NOT covered here: steal, carry, deliver, seed back, drop on a hit,
 -- thief or owner leaving, Ward blocking a thief, protection after 2 steals (need 2 players).
 -- Uses the Studio-only test hook and the in-memory store (ResetProfile). Never real data.
+local Land = require(game:GetService("ReplicatedStorage").Shared.Gameplay.FarmLand) local function soil(l, i) local cf = Land.World(l, Land.Spot(i)) return { CFrame = cf, Position = cf.Position } end -- D-130: the usual place of plant i
 local H = game:GetService("HttpService")
 local hook = game:GetService("ServerStorage").GameplayTestHook
 local p = game:GetService("Players"):GetPlayers()[1]
@@ -32,7 +33,7 @@ hook:Invoke("StealReset", p)
 hook:Invoke("SetLevel", p, 5) -- stealing starts at Level 5
 local plot = p:GetAttribute("CropPlotId")
 local lot = workspace.NightgardenMap.CropFarmDistrict:FindFirstChild(string.format("CropPlot_%02d", plot))
-local tile = lot.PlantingTiles.Tile_1
+local tile = soil(lot, 1)
 p.Character:PivotTo(tile.CFrame + Vector3.new(0, 4, 0))
 task.wait(0.6)
 hook:Invoke("GiveSeeds", p, "Emberroot", 3)
@@ -109,7 +110,7 @@ local before = p.Character:GetPivot().Position
 hook:Invoke("StealTick", p)
 task.wait(0.3)
 local dome = lot:FindFirstChild("WardDome")
-check("Ward: the dome is shown over the farm", dome ~= nil and dome.Size.X == 96, dome and dome.Size.X)
+check("Ward: the dome is shown over the farm", dome ~= nil and dome.Size.X == 164, dome and dome.Size.X)
 check("Ward: the owner is not pushed out of their own farm", (p.Character:GetPivot().Position - before).Magnitude < 3, (p.Character:GetPivot().Position - before).Magnitude)
 local st = H:JSONDecode(hook:Invoke("State", p))
 check("Ward: the owner's screen data has it", st.ward and st.ward.wardLeft > 50, st.ward and st.ward.wardLeft)

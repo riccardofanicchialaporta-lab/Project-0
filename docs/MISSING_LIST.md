@@ -15,23 +15,23 @@ User, 2026-12-22 (D-119):
 - **Paid pet pick that can't be used:** it stays saved and also works for a second copy or any cheaper pet.
 
 ## Part 1: UI and visual style
-- [ ] All menus are still the old plain ones, with emoji as icons. New style: `docs/look_v7/` (D-122).
-- [ ] The whole map is grey boxes with painted labels. Some stalls say "placeholder" or "LOCKED" (Animal shop, Battle Token shop, Animal merge).
-- [ ] The night mood is still there: the game starts at night. Lighting, sky and effects must change.
+- [x] Menus in the new bright look (D-124). Still old: the Seed Shop panel and the seed bar have no crop pictures.
+- [x] (D-129) The whole map was grey boxes with painted labels. Some stalls say "placeholder" or "LOCKED" (Animal shop, Battle Token shop, Animal merge).
+- [x] (D-125) The night mood was still there: the game starts at night. Lighting, sky and effects must change.
 - [ ] D-117: animation on everything, store menus and buildings, redesigned map.
 - [ ] Pets menu has no search and no "Best for farming / fighting" buttons (check wording in SUCCESS_PLAN before building).
 - [ ] No text while watching another player fight.
 
 ## Part 2: Hatching
 - [x] Server logic: dice, luck, 7 variations, Huge.
-- [ ] What the player sees: dice, luck climbing, egg tension, reveal with the stat boost, new real odds after the roll.
+- [x] (D-123, D-126) What the player sees: punches instead of dice, luck climbing, egg tension, reveal with the stat boost, new real odds after the roll.
 - [ ] A clear look for each variation on finished pets. Samples: 4 of 12 eggs, 12 of 105 egg pets (`tools/look_samples/9` to `11`).
 - [ ] Sky effect for a Mythic hatch: not found in the code.
 
 ## Part 3: Missing features
 - [ ] Legendary and Mythic pet surprises (12) and special Worker powers (6).
 - [ ] "New seed!" lesson.
-- [ ] All pets are placeholder balls and blocks without animations. All crops are cubes.
+- [ ] All pets are placeholder balls and blocks without animations. Crops are finished models now (8 crops, 6 looks each).
 - [ ] Shop items marked "coming soon": effects, supporter pack, decorations, titles, trails.
 - [ ] Badges.
 - [ ] Carrying your own giant crop by hand (open decision).
@@ -39,8 +39,8 @@ User, 2026-12-22 (D-119):
 - Ranked, team fights, Animal Farm, player classes: later updates (D-119).
 
 ## Part 4: The farm
-- [ ] 18 fixed spots and 2 expansions (Level 5 + 1,500 Coins, Level 10 + 6,000 Coins). Must become free planting with many steps.
-- [ ] Space: a lot is 100 x 106 studs now. By calculation about 160 x 180 fits for all 16 farms without a bigger map. Not tried in the map yet.
+- [x] (D-130) Was: 18 fixed spots and 2 expansions (Level 5 + 1,500 Coins, Level 10 + 6,000 Coins). Must become free planting with many steps.
+- [x] (D-130) Space: a lot was 100 x 106 studs now. By calculation about 160 x 180 fits for all 16 farms without a bigger map. Not tried in the map yet.
 - Grow a Garden, from the user's video, one YouTube video and the articles: raised beds with wooden borders and grass paths; plant anywhere on them; a shovel removes a plant after an "are you sure"; signs on the fence sell the next piece; big plants you walk under.
 - [ ] Still to watch: youtube I03rQuIbzvI (only an advert played so far) and more videos.
 

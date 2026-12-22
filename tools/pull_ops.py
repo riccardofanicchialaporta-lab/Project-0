@@ -34,9 +34,15 @@ for line in log.open():
     except ValueError:
         continue
     for b in content if isinstance(content, list) else []:
-        if b.get("type") == "tool_use" and "_G.NG{" in str(b.get("input", {}).get("code", "")):
-            calls.append((b["id"], b["input"]["code"]))
-        elif b.get("type") == "tool_result" and "NG ok" in json.dumps(b.get("content")):
+        code = str(b.get("input", {}).get("code", "")) if b.get("type") == "tool_use" else ""
+        if "_G.NG{" in code:
+            calls.append((b["id"], code))
+        elif "return _G.NGR{" in code and calls:  # the last failed call again, with these pieces of text changed
+            fixed = calls[-1][1]
+            for old, new in re.findall(r"\{\[====\[(.*?)\]====\],\[====\[(.*?)\]====\]\}", code, re.S):
+                fixed = fixed.replace(old, new)
+            calls.append((b["id"], fixed))
+        if b.get("type") == "tool_result" and "NG ok" in json.dumps(b.get("content")):
             ok.add(b["tool_use_id"])
 for cid, code in calls:
     if cid in done or cid not in ok:

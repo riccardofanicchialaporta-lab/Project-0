@@ -326,11 +326,8 @@ local function build(id: number, rank: number): Model?
 	bb.LightInfluence = 0
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.FredokaOne
 	label.TextScaled = true
-	label.TextColor3 = def.color:Lerp(Color3.new(1, 1, 1), 0.35)
-	label.TextStrokeTransparency = 0.2
+	require(game:GetService("ReplicatedStorage").Shared.Gameplay.SignLook).Dress(label, def.color:Lerp(Color3.new(1, 1, 1), 0.35), 2.5)
 	label.Text = def.name
 	label.Parent = bb
 	bb.Parent = root

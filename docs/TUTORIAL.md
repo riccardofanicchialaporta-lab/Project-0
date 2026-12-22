@@ -136,7 +136,7 @@ Nothing here happens before Level 5. **The first thief is never a real player.**
 
 | Lesson | When | Words | What they do |
 |---|---|---|---|
-| Double jump, dash, side jump | When each is first useful | "Jump again in the air!" and similar | Crosses one small gap or fence |
+| Double jump, dash, side dash | When each is first useful | "Jump again in the air!" and similar | Crosses one small gap or fence |
 | Levels | First level up | "You grew! New things open!" | Sees one picture of what opened |
 | Abilities (traits) | Level 10 | "Pick a power!" | Sees three pictures, picks one |
 | Locked things | Level 3, with something still locked | "Locked! Reach its Level first." | Sees the next Level and what it opens (the "Lv" button at the top left glows; key K) |

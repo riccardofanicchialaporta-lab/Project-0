@@ -5,6 +5,7 @@
 -- invites that run out, spam limits, Helper and Manager rights, the 4-helper limit, remove and
 -- send away in the middle of an action, a stale prompt, helpers never steal from or earn for
 -- themselves on the farm they help, and the owner leaving (the LAST part: the owner quits).
+local Land = require(game:GetService("ReplicatedStorage").Shared.Gameplay.FarmLand) local function soil(l, i) local cf = Land.World(l, Land.Spot(i)) return { CFrame = cf, Position = cf.Position } end -- D-130: the usual place of plant i
 local H = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local hook = game:GetService("ServerStorage").GameplayTestHook
@@ -68,10 +69,10 @@ local plot = a:GetAttribute("CropPlotId")
 local lot = workspace.NightgardenMap.CropFarmDistrict:FindFirstChild(string.format("CropPlot_%02d", plot))
 -- a new farm starts with a crop on some tiles: use the first empty starter tile
 local T = 1
-for i = 1, 9 do if data(a).farming.tiles[tostring(i)] == nil and lot.PlantingTiles:FindFirstChild("Tile_" .. i) then T = i break end end
+for i = 1, 9 do if data(a).farming.tiles[tostring(i)] == nil then T = i break end end
 local U = T
-for i = T + 1, 9 do if data(a).farming.tiles[tostring(i)] == nil and lot.PlantingTiles:FindFirstChild("Tile_" .. i) then U = i break end end
-local tile = lot.PlantingTiles:FindFirstChild("Tile_" .. T)
+for i = T + 1, 9 do if data(a).farming.tiles[tostring(i)] == nil then U = i break end end
+local tile = soil(lot, T)
 local centre = lot:FindFirstChild("Starter_60x60", true).Position
 local function onFarm(p) p.Character:PivotTo(tile.CFrame + Vector3.new(0, 4, -4)) task.wait(0.3) end
 local function flat(p) return ((root(p).Position - centre) * Vector3.new(1, 0, 1)).Magnitude end

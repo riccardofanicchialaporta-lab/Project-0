@@ -13,6 +13,7 @@ end
 function Clock.AdvanceForTests(seconds: number)
 	if RunService:IsStudio() and type(seconds) == "number" and seconds > 0 and seconds < 10 * 86400 then
 		testOffset += math.floor(seconds)
+		workspace:SetAttribute("ClockShift", testOffset) -- so screens show the same growth
 	end
 end
 

@@ -21,9 +21,12 @@ export type Tile = {
 	weatherRoll: number?,
 	moonRoll: number?, -- Stage 24B: the Harvest Moon (its start time) whose roll this crop had
 	fav: boolean?,
+	x: number?, -- D-130: where it stands on the farm (FarmLand); nil: the usual place of its number
+	z: number?,
 }
 export type FarmingData = {
 	version: number,
+	landVersion: number, -- D-130: 2 = expansionTier counts the new fields
 	starterSeedsGranted: boolean,
 	seeds: { [string]: number },
 	expansionTier: number,
@@ -148,10 +151,16 @@ function Bridge.StackKey(crop: string, size: string, mutation: string): string
 	return crop .. "|" .. size .. "|" .. mutation
 end
 
+-- D-130: a saved farm place, or nil when it is not a sane number.
+local function place(v: any): number?
+	return if type(v) == "number" and v == v and math.abs(v) <= 200 then v else nil
+end
+
 -- Never trust stored data: rebuild clean sections from known fields only.
 local function normalizeFarming(raw: any): FarmingData
 	local d: FarmingData = {
 		version = 2,
+		landVersion = 2,
 		starterSeedsGranted = false,
 		seeds = {},
 		expansionTier = 0,
@@ -192,6 +201,9 @@ local function normalizeFarming(raw: any): FarmingData
 	end
 	d.starterSeedsGranted = raw.starterSeedsGranted == true
 	d.expansionTier = int(raw.expansionTier, 0, #Config.Expansion, 0)
+	if raw.landVersion ~= 2 then
+		d.expansionTier = Config.OldLand[d.expansionTier] or 0 -- land bought before D-130: never less room
+	end
 	d.lastSeenAt = int(raw.lastSeenAt, 0, 2 ^ 40, 0)
 	if type(raw.seeds) == "table" then
 		for cropId, n in pairs(raw.seeds) do
@@ -219,6 +231,8 @@ local function normalizeFarming(raw: any): FarmingData
 						weatherRoll = type(t.weatherRoll) == "number" and int(t.weatherRoll, 0, 2 ^ 40, 0) or nil,
 						moonRoll = type(t.moonRoll) == "number" and int(t.moonRoll, 0, 2 ^ 40, 0) or nil,
 						fav = t.fav == true or nil,
+						x = place(t.x),
+						z = place(t.z),
 					}
 				end
 			end

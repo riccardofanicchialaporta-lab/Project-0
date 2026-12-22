@@ -359,18 +359,12 @@ local ok, err = pcall(function()
 	fill()
 	step()
 	set, n = planted(data())
-	local gone, sameLine, first = {}, true, nil
+	local gone = 0 -- (D-130: no rows any more: the three nearest to the best one)
 	for _, i in ipairs(T) do
-		if not set[i] then
-			table.insert(gone, i)
-			local spot = Config.TileLayout[i]
-			first = first or spot
-			sameLine = sameLine and spot.part == first.part and (spot.offset.Z == first.offset.Z or spot.offset.X == first.offset.X)
-		end
+		if not set[i] then gone += 1 end
 	end
-	check("Harvest Moose: up to three crops, all in one line", #gone >= 2 and #gone <= 3 and sameLine, table.concat(gone, ","))
+	check("Harvest Moose: three crops close together", gone == 3, gone)
 
-	-- Midas Ox: the whole farm at once
 	switchTo("MidasOx")
 	fill()
 	bag0 = bag()

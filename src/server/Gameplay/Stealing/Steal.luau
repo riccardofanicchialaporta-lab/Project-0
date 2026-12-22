@@ -16,6 +16,7 @@ local Bridge = require(Gameplay.Data.PlayerDataBridge)
 local Clock = require(Gameplay.Data.Clock)
 local Net = require(Gameplay.Net)
 local FarmPlots = require(Gameplay.Farming.FarmPlots)
+local FarmLand = require(game:GetService("ReplicatedStorage").Shared.Gameplay.FarmLand)
 local Crops = require(Gameplay.Farming.Crops)
 local Economy = require(Gameplay.Economy.Economy)
 local Social = require(Gameplay.Social.Social)
@@ -56,6 +57,8 @@ type Carry = {
 	quantity: number,
 	plantedAt: number,
 	readyAt: number,
+	x: number?, -- where it stood (D-130)
+	z: number?,
 	part: BasePart?,
 	speed: number,
 	pace: number, -- speed while carrying it, as a share of the normal speed (walking and running)
@@ -111,14 +114,17 @@ local function root(player: Player): BasePart?
 	return c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
 end
 
-local function farmCenter(plotId: number): Vector3?
-	local lot = FarmPlots.GetLot(plotId)
-	local starter = lot and lot:FindFirstChild("Starter_60x60", true) :: BasePart?
-	return starter and starter.Position or nil
+-- D-130: a farm is a fenced field now, so "at home" is inside its fence (with `room` studs more).
+local function onFarm(plotId: number, at: Vector3, room: number?): boolean
+	return FarmLand.Outside(FarmPlots.GetLot(plotId), at) <= (room or 0)
 end
 
-local function flatDistance(a: Vector3, b: Vector3): number
-	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
+-- Out over the nearest side of the fence.
+local function putOutside(plotId: number, r: BasePart)
+	local spot = FarmLand.PushOut(FarmPlots.GetLot(plotId), r.Position, 8)
+	if spot then
+		r.CFrame = CFrame.new(spot)
+	end
 end
 
 -- Whole numbers in range only (rejects NaN, infinity, fractions and other types).
@@ -349,16 +355,18 @@ local function setCarryLook(thief: Player, c: Carry?)
 			hum.WalkSpeed *= c.pace
 		end
 		if head then
-			local crop = Config.Crops[c.crop]
+			-- the real plant over the thief's head (client FarmView draws it on this part)
 			local size = Config.GetSize(c.size)
 			local p = Instance.new("Part")
 			p.Name = "StolenCrop"
-			p.Shape = Enum.PartType.Ball
 			p.Size = Vector3.one * 2 * (size and size.scale or 1)
-			p.Color = crop and crop.matureColor or Color3.new(1, 1, 1)
-			p.Material = Enum.Material.Neon
+			p.Transparency = 1
 			p.CanCollide, p.CanQuery, p.CanTouch, p.Massless = false, false, false, true
 			p.CFrame = head.CFrame * CFrame.new(0, 2.2, 0)
+			p:AddTag("NG_CarriedCrop")
+			p:SetAttribute("Crop", c.crop)
+			p:SetAttribute("Scale", size and size.scale or 1)
+			p:SetAttribute("Mutation", if c.mutation ~= "None" then c.mutation else nil)
 			local weld = Instance.new("WeldConstraint")
 			weld.Part0, weld.Part1 = head, p
 			weld.Parent = p
@@ -400,8 +408,10 @@ local function returnCrop(c: Carry): boolean
 		return false
 	end
 	Bridge.MarkDirty(c.owner)
+	-- back to its own place; with a new plant there, to the nearest free soil (else into the bag)
 	local key = tostring(c.tileIndex)
-	if not profile.farming.tiles[key] then
+	local x, z = Crops.RoomFor(c.owner, c.tileIndex, c.x, c.z)
+	if not profile.farming.tiles[key] and x and z then
 		local now = Clock.Now()
 		profile.farming.tiles[key] = {
 			crop = c.crop,
@@ -409,6 +419,8 @@ local function returnCrop(c: Carry): boolean
 			readyAt = math.min(c.readyAt, now),
 			size = c.size,
 			mutation = c.mutation,
+			x = x,
+			z = z,
 		}
 		Bridge.MarkDirty(c.owner)
 		Crops.RenderFarm(c.owner)
@@ -540,6 +552,8 @@ function Steal.Try(thief: Player, plotId: any, tileIndex: any): Result
 		quantity = quantity,
 		plantedAt = tile.plantedAt,
 		readyAt = tile.readyAt,
+		x = tile.x,
+		z = tile.z,
 		part = nil,
 		speed = 0,
 		pace = paceOf(thief),
@@ -687,8 +701,7 @@ function Steal.RaiseWard(actor: Player): Result
 	for _, p in ipairs(Players:GetPlayers()) do
 		local pid = FarmPlots.PlotOf(p)
 		if p ~= actor and pid and FarmRoles.Can(p, actor, "ward") then
-			local centre = farmCenter(pid)
-			local onIt = r ~= nil and centre ~= nil and flatDistance(r.Position, centre) <= S.homeRadius + 15
+			local onIt = r ~= nil and onFarm(pid, r.Position, 15)
 			if onIt or not own then
 				owner, plotId = p, pid
 				if onIt then
@@ -854,7 +867,6 @@ function Steal.Tick()
 			continue -- Combat/Duels decides where it goes
 		end
 		local home = FarmPlots.PlotOf(thief)
-		local centre = home and farmCenter(home)
 		local r = root(thief)
 		local hum = thief.Character and thief.Character:FindFirstChildOfClass("Humanoid")
 		if r and hum and hum.Health > 0 and thief.Character == c.character and now - c.startedAt > S.maxCarrySeconds then
@@ -865,7 +877,7 @@ function Steal.Tick()
 			drop(thief, c, "died") -- died, respawned or lost the character: the crop goes home
 			Net.Tell(thief, "You dropped the crop. It went back to its farm.")
 			Net.Tell(c.owner, Steal.ShownName(thief) .. " dropped your crop. It is back on your farm!", "success")
-		elseif centre and not c.test and flatDistance(r.Position, centre) <= S.homeRadius and (not Steal.IsSettled or Steal.IsSettled(thief)) then
+		elseif home and not c.test and onFarm(home, r.Position) and (not Steal.IsSettled or Steal.IsSettled(thief)) then
 			if deliver(thief, c) then
 				Net.Tell(thief, string.format("You got away with %d %s!", c.quantity, c.crop), "success")
 				local marked = not Steal.IsHidden(thief) -- a marked farm would name them
@@ -907,17 +919,18 @@ function Steal.Tick()
 		if lot then
 			local dome = lot:FindFirstChild("WardDome") :: BasePart?
 			if up and not dome then
-				local centre = farmCenter(plotId)
+				local centre = FarmLand.Centre(lot)
 				if centre then
-					local d = Instance.new("Part")
+					local L = FarmLand.lot
+					local d = Instance.new("Part") -- a wall of light around the whole farm
 					d.Name = "WardDome"
-					d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch = true, false, false, false
-					d.Shape = Enum.PartType.Ball
-					d.Size = Vector3.one * S.homeRadius * 2.4
-					d.Position = centre
+					d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = true, false, false, false, false
+					d.Size = Vector3.new(L.x1 - L.x0 + 4, 46, L.z1 - L.z0 + 4)
+					local base = FarmLand.Base(lot) :: BasePart
+					d.CFrame = base.CFrame.Rotation + centre + Vector3.new(0, 20, 0)
 					d.Material = Enum.Material.ForceField
 					d.Color = Color3.fromRGB(120, 200, 255)
-					d.Transparency = 0.3
+					d.Transparency = 0.2
 					d.Parent = lot
 				end
 			elseif not up and dome then
@@ -927,14 +940,11 @@ function Steal.Tick()
 		end
 		if up then
 			local owner = FarmPlots.OwnerOf(plotId)
-			local centre = farmCenter(plotId)
-			if owner and centre then
+			if owner then
 				for _, p in ipairs(Players:GetPlayers()) do
 					local r = root(p)
-					if r and not FarmRoles.Can(owner, p, "enter") and flatDistance(r.Position, centre) < S.homeRadius then
-						local away = (r.Position - centre) * Vector3.new(1, 0, 1)
-						away = away.Magnitude > 0.1 and away.Unit or Vector3.new(0, 0, 1)
-						r.CFrame = CFrame.new(centre + away * (S.homeRadius + 8) + Vector3.new(0, 4, 0))
+					if r and not FarmRoles.Can(owner, p, "enter") and onFarm(plotId, r.Position) then
+						putOutside(plotId, r)
 						Net.Tell(p, "This farm's Ward is up. You can't enter for now.")
 					end
 				end
@@ -954,17 +964,14 @@ end
 -- (Ward down, Level 5+, no protection), may stay. Raising the Ward keeps everyone out.
 function Steal.KeepOut(owner: Player)
 	local plotId = FarmPlots.PlotOf(owner)
-	local centre = plotId and farmCenter(plotId)
-	if not plotId or not centre then
+	if not plotId then
 		return
 	end
 	for _, p in ipairs(Players:GetPlayers()) do
 		local left = FarmRoles.KickedFor(owner, p)
 		local r = root(p)
-		if left > 0 and r and not carrying[p] and flatDistance(r.Position, centre) < S.homeRadius and Steal.Blocker(p, owner, plotId) ~= nil then
-			local away = (r.Position - centre) * Vector3.new(1, 0, 1)
-			away = away.Magnitude > 0.1 and away.Unit or Vector3.new(0, 0, 1)
-			r.CFrame = CFrame.new(centre + away * (S.homeRadius + 8) + Vector3.new(0, 4, 0))
+		if left > 0 and r and not carrying[p] and onFarm(plotId, r.Position) and Steal.Blocker(p, owner, plotId) ~= nil then
+			putOutside(plotId, r)
 			local secs = math.ceil(left)
 			Net.Tell(p, string.format("%s's farm sent you away. Back in %d:%02d.", owner.DisplayName, secs // 60, secs % 60))
 		end

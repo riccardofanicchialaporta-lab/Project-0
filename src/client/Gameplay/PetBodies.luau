@@ -18,7 +18,7 @@ local player = Players.LocalPlayer
 local M = {}
 local TAG = "PetBody"
 local SEE, FORGET = 130, 160 -- studs
-local TALL = 2.9 -- studs, for a pet of size 1 (the models are 10 studs tall)
+local TALL = 3.5 -- studs, for a pet of size 1 (the models are 10 studs tall)
 local CORE = { Body = true, Head = true, Wings = true, Tail = true }
 
 type Entry = { body: BasePart, model: Model?, at: Vector3, turn: number, speed: number, seed: number, clock: number, size: number, stride: number }

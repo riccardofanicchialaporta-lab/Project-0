@@ -1,6 +1,7 @@
 -- datamodel: Server (during a playtest, one player). Stage 9B checks: four crops, shop stock,
 -- level locks, stock surviving rejoin, Worker favourite crops, harvest XP, night / weather.
 -- Uses the Studio-only test hook and the in-memory store (ResetProfile). Never real data.
+local Land = require(game:GetService("ReplicatedStorage").Shared.Gameplay.FarmLand) local function soil(l, i) local cf = Land.World(l, Land.Spot(i)) return { CFrame = cf, Position = cf.Position } end -- D-130: the usual place of plant i
 local H = game:GetService("HttpService")
 local hook = game:GetService("ServerStorage").GameplayTestHook
 local p = game:GetService("Players"):GetPlayers()[1]
@@ -96,7 +97,7 @@ local lvl, xp = d.progression.level, d.progression.xp
 hook:Invoke("PlantSeed", p, "Stormgourd")
 hook:Invoke("GiveSeeds", p, "Stormgourd", 1)
 hook:Invoke("SetBoost", p, 0) -- the Welcome Boost would double XP
-local tile = lot.PlantingTiles.Tile_3 -- tile 1 holds the tutorial's free ripe crop
+local tile = soil(lot, 3) -- tile 1 holds the tutorial's free ripe crop
 p.Character:PivotTo(tile.CFrame + Vector3.new(0, 4, 0))
 task.wait(0.5)
 r = hook:Invoke("TryPlant", p, plot, 3, "Stormgourd")
@@ -110,7 +111,7 @@ local d1 = data()
 local gained = (d1.progression.level - d0.progression.level) * 1e6 + d1.progression.xp - d0.progression.xp
 check("Stormgourd harvest gives 42 XP", r and r.ok and gained == 42, gained)
 -- night: one extra roll per night, marked on the tile
-p.Character:PivotTo(lot.PlantingTiles.Tile_2.CFrame + Vector3.new(0, 4, 0))
+p.Character:PivotTo(soil(lot, 2).CFrame + Vector3.new(0, 4, 0))
 task.wait(0.5)
 r = hook:Invoke("TryPlant", p, plot, 2, "Thornberry")
 check("Thornberry planted for night test", r and r.ok, r and r.message)

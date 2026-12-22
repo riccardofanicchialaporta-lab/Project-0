@@ -7,6 +7,8 @@
 -- The client only shows the words, Glim the firefly and the arrow.
 local Gameplay = script:FindFirstAncestor("Gameplay") :: Instance
 local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Config)
+local SignLook = require(game:GetService("ReplicatedStorage").Shared.Gameplay.SignLook)
+local FarmLand = require(game:GetService("ReplicatedStorage").Shared.Gameplay.FarmLand)
 local Bridge = require(Gameplay.Data.PlayerDataBridge)
 local Clock = require(Gameplay.Data.Clock)
 local Net = require(Gameplay.Net)
@@ -89,7 +91,7 @@ local function buildTrader(plotId: number)
 	end
 	local model = Instance.new("Model")
 	model.Name = "TutorialTrader"
-	local base = starter.CFrame * CFrame.new(10, starter.Size.Y / 2, -34)
+	local base = starter.CFrame * CFrame.new(11, starter.Size.Y / 2 + 0.1, -31) * CFrame.Angles(0, math.rad(-20), 0)
 	local function part(name: string, size: Vector3, offset: Vector3, color: Color3, shape: Enum.PartType?): BasePart
 		local p = Instance.new("Part")
 		p.Name = name
@@ -104,23 +106,42 @@ local function buildTrader(plotId: number)
 		p.Parent = model
 		return p
 	end
-	local body = part("Body", Vector3.new(2, 3, 1.2), Vector3.new(0, 1.5, 0), Color3.fromRGB(120, 70, 140))
-	part("Head", Vector3.new(1.6, 1.6, 1.6), Vector3.new(0, 3.8, 0), Color3.fromRGB(235, 200, 160), Enum.PartType.Ball)
-	part("Hat", Vector3.new(2.4, 0.4, 2.4), Vector3.new(0, 4.7, 0), Color3.fromRGB(60, 40, 80))
-	part("Cart", Vector3.new(4, 2, 2.6), Vector3.new(4, 1, 0), Color3.fromRGB(150, 105, 60))
+	-- a blocky trader in the look of the shopkeepers, with a wooden cart full of crops
+	local WOOD, SKIN, COAT = Color3.fromRGB(150, 98, 62), Color3.fromRGB(240, 206, 170), Color3.fromRGB(228, 78, 66)
+	local body = part("Body", Vector3.new(2.6, 2.6, 1.5), Vector3.new(0, 3, 0), COAT)
+	part("Apron", Vector3.new(1.9, 2, 0.2), Vector3.new(0, 2.8, 0.8), Color3.fromRGB(250, 240, 220))
+	for _, x in ipairs({ -0.65, 0.65 }) do
+		part("Leg", Vector3.new(1.1, 1.8, 1.2), Vector3.new(x, 0.9, 0), Color3.fromRGB(84, 62, 120))
+		part("Arm", Vector3.new(0.8, 2.4, 1), Vector3.new(x * 2.7, 3.1, 0.2), COAT)
+		part("Hand", Vector3.new(0.82, 0.7, 1.02), Vector3.new(x * 2.7, 1.7, 0.2), SKIN)
+		part("Eye", Vector3.new(0.36, 0.6, 0.1), Vector3.new(x * 0.75, 5.4, 1.13), Color3.fromRGB(34, 24, 30))
+	end
+	part("Head", Vector3.new(2.2, 2.2, 2.2), Vector3.new(0, 5.4, 0), SKIN)
+	part("Smile", Vector3.new(0.9, 0.24, 0.1), Vector3.new(0, 4.7, 1.13), Color3.fromRGB(150, 60, 60))
+	part("Brim", Vector3.new(3.8, 0.4, 3.8), Vector3.new(0, 6.6, 0), Color3.fromRGB(240, 200, 96))
+	part("Hat", Vector3.new(2.3, 1.2, 2.3), Vector3.new(0, 7.3, 0), Color3.fromRGB(240, 200, 96))
+	part("Band", Vector3.new(2.4, 0.4, 2.4), Vector3.new(0, 6.95, 0), COAT)
+	part("Cart", Vector3.new(5.4, 1.8, 3.6), Vector3.new(5, 2.1, 0), WOOD)
+	for _, z in ipairs({ -1.9, 1.9 }) do
+		part("Rail", Vector3.new(5.8, 0.5, 0.4), Vector3.new(5, 3.2, z), Color3.fromRGB(104, 66, 42))
+		for _, x in ipairs({ 3.4, 6.6 }) do
+			local wheel = part("Wheel", Vector3.new(0.5, 2, 2), Vector3.new(x, 1, z * 1.1), Color3.fromRGB(104, 66, 42), Enum.PartType.Cylinder)
+			wheel.CFrame *= CFrame.Angles(0, math.pi / 2, 0)
+		end
+	end
+	for i, c in ipairs({ Color3.fromRGB(232, 104, 34), Color3.fromRGB(60, 120, 220), Color3.fromRGB(226, 44, 84), Color3.fromRGB(172, 118, 208), Color3.fromRGB(232, 104, 34), Color3.fromRGB(96, 200, 90) }) do
+		part("Crop", Vector3.new(1.4, 1.4, 1.4), Vector3.new(3.4 + (i - 1) % 3 * 1.6, 3.4 + (i % 2) * 0.3, if i > 3 then 0.8 else -0.8), c)
+	end
 	model.PrimaryPart = body
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Name"
 	gui.Size = UDim2.fromScale(8, 1.4)
-	gui.StudsOffset = Vector3.new(0, 4.5, 0)
+	gui.StudsOffset = Vector3.new(0, 6, 0)
 	gui.MaxDistance = 120
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.TextColor3 = Color3.fromRGB(255, 230, 150)
-	label.TextStrokeTransparency = 0.3
 	label.TextScaled = true
-	label.Font = Enum.Font.GothamBold
+	SignLook.Dress(label, SignLook.GOLD, 2.5)
 	label.Text = "Trader"
 	label.Parent = gui
 	gui.Parent = body
@@ -261,8 +282,9 @@ function Tutorial.OnJoin(player: Player)
 		local key = tostring(Config.Tutorial.ripeTile)
 		if not profile.farming.tiles[key] then
 			local crop = Config.Crops[Config.FirstCrop]
+			local x, z = FarmLand.Spot(Config.Tutorial.ripeSpot)
 			local now = Clock.Now()
-			profile.farming.tiles[key] = { crop = crop.id, plantedAt = now - crop.growSeconds, readyAt = now, size = "Normal", mutation = "None" }
+			profile.farming.tiles[key] = { crop = crop.id, plantedAt = now - crop.growSeconds, readyAt = now, size = "Normal", mutation = "None", x = x, z = z }
 		end
 		Bridge.MarkDirty(player)
 		task.spawn(Bridge.Save, player)
@@ -371,8 +393,8 @@ function Tutorial.PlaceOnFarm(player: Player, character: Model)
 	if not t or not starter then
 		return
 	end
-	local spot = Config.TileLayout[Config.Tutorial.ripeTile].offset
-	local from = (starter.CFrame * CFrame.new(spot.X, 4, -24)).Position
+	local spot = Config.TileLayout[Config.Tutorial.ripeSpot].offset
+	local from = (starter.CFrame * CFrame.new(spot.X, 4, spot.Z - 9.3)).Position -- in reach of the crop
 	local look = (starter.CFrame * CFrame.new(spot.X, 4, spot.Z)).Position
 	character:PivotTo(CFrame.lookAt(from, look))
 end

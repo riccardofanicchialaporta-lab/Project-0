@@ -41,31 +41,32 @@ local function isBig(size: string): boolean
 	return size == "Giant" or size == "Colossal"
 end
 
--- Tiles in the same straight line as each tile: the same row on its piece of land, or (on
--- the narrow side strips, where a row is one tile) the same column. Nearest first.
-local lines: { [number]: { number } } = {}
-for i, spot in ipairs(Config.TileLayout) do
-	local row, column = {}, {}
-	for j, other in ipairs(Config.TileLayout) do
-		if j ~= i and other.part == spot.part then
-			if other.offset.Z == spot.offset.Z then
-				table.insert(row, j)
-			end
-			if other.offset.X == spot.offset.X then
-				table.insert(column, j)
-			end
+-- The plants nearest to plant `index`, in the order a sweep takes them (free planting has no rows).
+local function sweep(profile: Bridge.Profile, index: number): { number }
+	local first = profile.farming.tiles[tostring(index)]
+	if not first then
+		return {}
+	end
+	local x, z = Crops.PlaceOf(index, first)
+	local list = {}
+	for key, tile in pairs(profile.farming.tiles) do
+		local other = tonumber(key)
+		if other and other ~= index then
+			local ox, oz = Crops.PlaceOf(other, tile)
+			table.insert(list, { index = other, d = (ox - x) ^ 2 + (oz - z) ^ 2 })
 		end
 	end
-	local line = #row > 0 and row or column
-	table.sort(line, function(a, b)
-		local da = (Config.TileLayout[a].offset - spot.offset).Magnitude
-		local db = (Config.TileLayout[b].offset - spot.offset).Magnitude
-		if da ~= db then
-			return da < db
+	table.sort(list, function(a, b)
+		if a.d ~= b.d then
+			return a.d < b.d
 		end
-		return a < b
+		return a.index < b.index
 	end)
-	lines[i] = line
+	local out = {}
+	for _, item in ipairs(list) do
+		table.insert(out, item.index)
+	end
+	return out
 end
 
 -- Crops in the bag, all stacks together.
@@ -108,8 +109,8 @@ local function flushNotice(player: Player, def: Config.PetDef, w: Work, now: num
 	end
 end
 
--- A small flash on the tile in the pet's colour, so the owner sees where it worked.
-local function flash(part: BasePart, color: Color3)
+-- A small flash over the soil in the pet's colour, so the owner sees where it worked.
+local function flash(at: Vector3, color: Color3)
 	local p = Instance.new("Part")
 	p.Name = "HarvesterFlash"
 	p.Shape = Enum.PartType.Ball
@@ -118,8 +119,8 @@ local function flash(part: BasePart, color: Color3)
 	p.Color = color
 	p.Transparency = 0.25
 	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
-	p.Position = part.Position + Vector3.new(0, 3, 0)
-	p.Parent = part
+	p.Position = at + Vector3.new(0, 3, 0)
+	p.Parent = workspace
 	Debris:AddItem(p, 0.5)
 end
 
@@ -187,8 +188,8 @@ local function candidates(player: Player, profile: Bridge.Profile, plotId: numbe
 end
 
 -- Which tiles one action takes: the best `tiles` candidates, or (line) the best one and the
--- ripe ones in the same row.
-local function pick(list: { Candidate }, h: Config.HarvesterDef): { number }
+-- ripe ones around it, nearest first.
+local function pick(list: { Candidate }, h: Config.HarvesterDef, profile: Bridge.Profile): { number }
 	local out = {}
 	if #list == 0 then
 		return out
@@ -199,7 +200,7 @@ local function pick(list: { Candidate }, h: Config.HarvesterDef): { number }
 			ready[c.index] = true
 		end
 		table.insert(out, list[1].index)
-		for _, index in ipairs(lines[list[1].index]) do
+		for _, index in ipairs(sweep(profile, list[1].index)) do
 			if #out < h.tiles and ready[index] then
 				table.insert(out, index)
 			end
@@ -247,7 +248,7 @@ function Harvesters.Step(player: Player, night: boolean)
 		return
 	end
 	local list, heldBack, left = candidates(player, profile, plotId, h)
-	local picks = pick(list, h)
+	local picks = pick(list, h, profile)
 	if #picks == 0 then
 		setState(player, def, w, if heldBack then "bagFull" elseif left then "left" else "idle")
 		return -- nothing to do: it looks again next tick and starts as soon as a crop is ripe
@@ -258,19 +259,21 @@ function Harvesters.Step(player: Player, night: boolean)
 		local tile = profile.farming.tiles[tostring(index)]
 		-- the bag fills up while a big sweep runs: stop taking what would go into it
 		if tile and (Harvesters.BagCount(profile) < limit or sellsAtOnce(h, tile.size, tile.mutation)) then
+			local x, z = Crops.PlaceOf(index, tile)
+			local soil = FarmPlots.GetTile(plotId, index)
+			local at = soil and soil.Position
 			local r = Crops.TryHarvest(player, plotId, index, { auto = { seedBack = h.seedBack, golden = h.golden } })
 			if r.ok and r.crop and r.size and r.mutation and r.quantity then
 				done += 1
 				w.pulled += 1
-				local part = FarmPlots.GetTile(plotId, index)
-				if part then
-					flash(part, def.color)
+				if at then
+					flash(at, def.color)
 				end
 				if h.sellShare and sellsAtOnce(h, r.size, r.mutation) then
 					w.coins += Economy.SellUnits(player, Bridge.StackKey(r.crop, r.size, r.mutation), r.quantity, h.sellShare)
 				end
 				if h.replant and (profile.farming.seeds[r.crop] or 0) > 0 then
-					Crops.TryPlant(player, plotId, index, r.crop, { growth = h.replantGrowth })
+					Crops.TryPlant(player, plotId, index, r.crop, { growth = h.replantGrowth }, { x = x, z = z })
 				end
 			end
 		end

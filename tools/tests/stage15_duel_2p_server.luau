@@ -3,6 +3,7 @@
 -- then run this in the new Studio instance whose focused datamodel is Server (list_roblox_studios).
 -- Stage 15: real steals between two players, thief speed (30% slower), the offer, the raid duel
 -- (owner wins, thief wins, overtime, tie, leaving), prizes, protection, ban, Raid Recovery, hidden name.
+local Land = require(game:GetService("ReplicatedStorage").Shared.Gameplay.FarmLand) local function soil(l, i) local cf = Land.World(l, Land.Spot(i)) return { CFrame = cf, Position = cf.Position } end -- D-130: the usual place of plant i
 local H = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local hook = game:GetService("ServerStorage").GameplayTestHook
@@ -45,7 +46,7 @@ for _, p in ipairs(list) do
 	call("CombatSet", p, "own", true)
 end
 local plot = owner:GetAttribute("CropPlotId")
-local tile = workspace.NightgardenMap.CropFarmDistrict:FindFirstChild(string.format("CropPlot_%02d", plot)).PlantingTiles.Tile_1
+local tile = soil(workspace.NightgardenMap.CropFarmDistrict:FindFirstChild(string.format("CropPlot_%02d", plot)), 1)
 local function ripe()
 	if not data(owner).farming.tiles["1"] then
 		call("TryPlant", owner, plot, 1, "Emberroot")

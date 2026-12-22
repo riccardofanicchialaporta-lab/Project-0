@@ -1,6 +1,7 @@
 -- datamodel: Server (during a playtest, one player). Stage 9A checks: Perfect Pull judging,
 -- rejoin safety, foreign/bad pull requests, trader once, skip once, Lightpillar.
 -- Uses the Studio-only test hook and the in-memory store (ResetProfile). Never real data.
+local Land = require(game:GetService("ReplicatedStorage").Shared.Gameplay.FarmLand) local function soil(l, i) local cf = Land.World(l, Land.Spot(i)) return { CFrame = cf, Position = cf.Position } end -- D-130: the usual place of plant i
 local H = game:GetService("HttpService")
 local hook = game:GetService("ServerStorage").GameplayTestHook
 local p = game:GetService("Players"):GetPlayers()[1]
@@ -55,10 +56,11 @@ d = data()
 check("rejoin: still done, still one pet", d and d.tutorial.done and petCount() == 1)
 hook:Invoke("ResetProfile", p)
 data()
-local tile = lot.PlantingTiles.Tile_1
+
 hook:Invoke("SetTileMutation", p, 1, "Rainbow", "Colossal")
 hook:Invoke("SetTileReadyNow", p, 1)
 task.wait(1.5)
+local tile = lot.PlantingTiles.Tile_1
 check("Colossal Rainbow raises a Lightpillar", tile:FindFirstChild("Lightpillar") ~= nil)
 check("mutation public once ripe", tile:GetAttribute("Mutation") == "Rainbow")
 return pass .. " passed, " .. fail .. " failed\n" .. table.concat(out, "\n")

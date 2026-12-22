@@ -71,6 +71,7 @@ type Found = { id: number, players: { Player }, yes: { [Player]: boolean }, chal
 local courts: { { centre: Vector3 } } = {}
 local floorRect: { x1: number, x2: number, z1: number, z2: number }? = nil -- the whole Arena district
 local lobby: CFrame? = nil
+local SignLook = require(game:GetService("ReplicatedStorage").Shared.Gameplay.SignLook)
 local signs: { { title: TextLabel, info: TextLabel } } = {}
 
 local queue: { Player } = {}
@@ -913,9 +914,7 @@ local function updateSigns(now: number)
 					l.BackgroundTransparency = 1
 					l.Size = UDim2.fromScale(1, spec[2] :: number)
 					l.Position = UDim2.fromScale(0, if n == 1 then 0 else 0.6)
-					l.TextColor3 = spec[3] :: Color3
-					l.TextStrokeTransparency = 0.3
-					l.Font = Enum.Font.GothamBlack
+					SignLook.Dress(l, spec[3] :: Color3, 3)
 					l.TextScaled = true
 					l.Text = ""
 					l.Parent = gui
@@ -1017,8 +1016,7 @@ local function buildSign(district: Instance, pad: BasePart)
 	board.Size = s.size
 	board.CFrame = at
 	board.Anchored = true
-	board.Color = Color3.fromRGB(40, 34, 66)
-	board.Material = Enum.Material.SmoothPlastic
+	SignLook.Frame(board, "X")
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Left -- toward the plaza
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
@@ -1030,16 +1028,15 @@ local function buildSign(district: Instance, pad: BasePart)
 		l.BackgroundTransparency = 1
 		l.Position = UDim2.fromScale(0.04, y)
 		l.Size = UDim2.fromScale(0.92, height)
-		l.TextColor3 = color
-		l.Font = Enum.Font.GothamBlack
 		l.TextScaled = true
 		l.Text = text
+		SignLook.Dress(l, color, 4)
 		l.Parent = gui
 		return l
 	end
-	local title = line("⚔️ ARENA 1v1", 0.05, 0.3, Color3.fromRGB(255, 215, 110))
-	line("Fight for fun. Lose nothing!", 0.36, 0.18, Color3.new(1, 1, 1))
-	local info = line("Both courts are free", 0.6, 0.34, Color3.fromRGB(170, 235, 190))
+	local title = line("ARENA 1v1", 0.05, 0.3, SignLook.GOLD)
+	line("Win: Coins and lots of XP!", 0.37, 0.18, Color3.new(1, 1, 1))
+	local info = line("Both courts are free", 0.6, 0.32, SignLook.GREEN)
 	table.insert(signs, { title = title, info = info })
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "ArenaPrompt"

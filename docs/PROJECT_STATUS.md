@@ -13,10 +13,10 @@
 | **Not before launch** | Stages 18–21 |
 | **Studio** | Saved, equal to the repo, **not published**. Save version 12 |
 | **ForgeGUI credits spent** | 6,400 (4 images). Account 1 has 1,106 left until 2027-01-13; one image costs 1,600 |
-| **In progress** | Finishing the whole game: `docs/FINISH_PLAN.md` (the user's plan), `docs/MISSING_LIST.md` (what is missing, answers, progress). Part 1 (interface) and Part 2 (hatching) are in the game |
+| **In progress** | Finishing the whole game: `docs/FINISH_PLAN.md` (the user's plan), `docs/MISSING_LIST.md` (what is missing, progress). In the game: new interface, hatching, new map (D-129), free planting with ten fields (D-130), fight XP and five Arena bots with ranks (D-126 to D-128) |
 
 **Next steps**
-0. The user looks at the new hatching and main screen. Then the finish plan goes on: the map and buildings (still grey-box), free planting, walking and fighting, ultimates, Robux shop, tutorial, sounds, devices, final check. Also open: a Seed Shop with crop pictures, two-player tests of Egg Luck, server tests 13, 15, 17, 22, 23, 24.
+0. The finish plan goes on: pets and movement polish, ultimates and pet attacks, Robux shop, tutorial, sounds, devices, full regression, final check.
 1. Riccardo's Claude creates the shop products: `docs/CREATE_SHOP_PRODUCTS_TASK.md` (1 game pass, 10 developer products). Until then every shop item says "Not available yet".
 2. The user tries and approves the waiting stages, or lists changes.
 

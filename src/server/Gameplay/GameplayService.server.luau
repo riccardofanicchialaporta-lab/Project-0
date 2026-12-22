@@ -116,7 +116,7 @@ do
 	end
 	local upgradePad = servicePad("FarmUpgrade")
 	if upgradePad then
-		servicePrompt(upgradePad, "ExpandFarm", "Expand Crop Farm", "Farm Expansion", "ExpandFarm")
+		servicePrompt(upgradePad, "ExpandFarm", "Open a new field", "More Land", "ExpandFarm")
 	end
 	-- Stages 8 and 14: the Egg / Pet Shop sells four eggs. The prompt opens a panel that shows
 	-- every egg with its price, its Level and the chance of every pet BEFORE anyone buys
@@ -154,27 +154,34 @@ do
 			sg.LightInfluence = 0
 			sg.PixelsPerStud = 40
 			sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-			local t = Instance.new("TextLabel")
-			t.Size = UDim2.fromScale(1, 1)
-			t.BackgroundColor3 = Color3.fromRGB(28, 34, 46)
-			t.TextColor3 = Color3.new(1, 1, 1)
-			t.TextScaled = true
-			t.Font = Enum.Font.GothamMedium
-			t.TextXAlignment = Enum.TextXAlignment.Left
-			t.Text = table.concat({
-				"HOW TO FARM",
-				"1. Follow the green beam to your Crop Plot.",
-				"2. Hold E on soil to plant a seed.",
-				"3. When a crop says Ready!, hold E to harvest.",
-				"4. Sell crops at the Market Square (north).",
-				"5. Buy seeds (west), hatch pets (south).",
-				"Level up to expand your farm!",
-			}, "\n")
-			local pad = Instance.new("UIPadding")
-			pad.PaddingLeft, pad.PaddingRight = UDim.new(0.04, 0), UDim.new(0.04, 0)
-			pad.PaddingTop, pad.PaddingBottom = UDim.new(0.05, 0), UDim.new(0.05, 0)
-			pad.Parent = t
-			t.Parent = sg
+			-- the look of the game's windows (D-124): white rounded letters with a dark edge on the wood
+			local lines = {
+				{ "HOW TO PLAY", Color3.fromRGB(255, 226, 96), 0.19 },
+				{ "1  Go home and plant your seeds", Color3.new(1, 1, 1), 0.135 },
+				{ "2  Pull the ripe crops out", Color3.new(1, 1, 1), 0.135 },
+				{ "3  Sell them here on the plaza", Color3.new(1, 1, 1), 0.135 },
+				{ "4  Buy better seeds and hatch pets", Color3.new(1, 1, 1), 0.135 },
+				{ "5  Fight at the Arena: lots of XP!", Color3.fromRGB(150, 255, 130), 0.135 },
+			}
+			local y = 0.05
+			for _, line in ipairs(lines) do
+				local t = Instance.new("TextLabel")
+				t.Position = UDim2.fromScale(0.05, y)
+				t.Size = UDim2.fromScale(0.9, line[3] :: number)
+				t.BackgroundTransparency = 1
+				t.TextColor3 = line[2] :: Color3
+				t.TextScaled = true
+				t.FontFace = Font.new("rbxasset://fonts/families/BuilderExtended.json", Enum.FontWeight.ExtraBold)
+				t.TextXAlignment = if y < 0.1 then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
+				t.Text = line[1] :: string
+				local edge = Instance.new("UIStroke")
+				edge.Thickness = 4
+				edge.Color = Color3.fromRGB(52, 30, 24)
+				edge.LineJoinMode = Enum.LineJoinMode.Round
+				edge.Parent = t
+				t.Parent = sg
+				y += (line[3] :: number) + 0.015
+			end
 			sg.Parent = board
 		end
 	end
@@ -219,7 +226,7 @@ local function snapshot(player: Player): { [string]: any }?
 		nextRewardText = nextText,
 		boostRemaining = p.welcomeBoost.remaining,
 		expansionTier = profile.farming.expansionTier,
-		nextExpansion = nextTier and { name = nextTier.name, level = nextTier.level, coins = nextTier.coins, addedTiles = #nextTier.tiles } or nil,
+		nextExpansion = nextTier and { tier = nextTier.tier, bed = nextTier.bed, name = nextTier.name, level = nextTier.level, coins = nextTier.coins, addedTiles = nextTier.adds } or nil,
 		farm = farm,
 		plotId = FarmPlots.PlotOf(player),
 		readOnly = Bridge.IsReadOnly(player),
@@ -542,24 +549,6 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt,
 	local tile = prompt.Parent
 	if tile and tile:IsA("BasePart") and tile:GetAttribute("TileIndex") then
 		local plotId, index = tile:GetAttribute("PlotId"), tile:GetAttribute("TileIndex")
-		if prompt.Name == "PlantPrompt" then
-			-- Stage 11: a Helper plants with the OWNER's seeds, so the owner's seed choice is
-			-- used (Crops.TryPlant checks the role, the distance and the seed count).
-			local owner = type(plotId) == "number" and FarmPlots.OwnerOf(plotId) or nil
-			local seedOwner: Player = (owner and owner ~= player and FarmRoles.Can(owner, player, "plant")) and owner or player
-			local seed = Economy.SeedToPlant(seedOwner)
-			local r = seed and Crops.TryPlant(player, plotId, index, seed)
-				or {
-					ok = false,
-					code = "no_seeds",
-					message = seedOwner == player and "You have no seeds. Buy some at the Seed Shop (west side of the hub plaza)."
-						or (seedOwner.DisplayName .. " has no seeds to plant."),
-				}
-			report(player, r)
-			if r.ok then
-				Tutorial.OnPlanted(seedOwner) -- the farm's owner: their tutorial watches their farm
-			end
-		end
 		if prompt.Name == "StealPrompt" then
 			report(player, Steal.Try(player, plotId, index))
 		end
@@ -708,6 +697,36 @@ end)
 local function tileArgsOk(plotId: any, tileIndex: any): boolean
 	return Net.IsInt(plotId, 1, 1000) and Net.IsInt(tileIndex, 1, #Config.TileLayout)
 end
+
+-- D-130, free planting: the client names a farm place; Crops.PlantAt checks all of it. Stage 11: a
+-- Helper plants with the OWNER's seeds, so the owner's seed choice is used.
+Net.Plant.OnServerEvent:Connect(function(player, plotId, x, z)
+	if not joined[player] or not Net.IsInt(plotId, 1, 1000) then
+		return
+	end
+	local owner = FarmPlots.OwnerOf(plotId)
+	if not owner or (owner ~= player and not FarmRoles.Can(owner, player, "plant")) then
+		return
+	end
+	local seed = Economy.SeedToPlant(owner)
+	local r = if seed
+		then Crops.PlantAt(player, plotId, x, z, seed)
+		else {
+			ok = false,
+			code = "no_seeds",
+			message = if owner == player then "You have no seeds. Buy some at the Seed Shop on the plaza." else owner.DisplayName .. " has no seeds to plant.",
+		}
+	report(player, r)
+	if r.ok then
+		Tutorial.OnPlanted(owner) -- the farm's owner: their tutorial watches their farm
+	end
+end)
+
+Net.Land.OnServerEvent:Connect(function(player, step)
+	if joined[player] then
+		report(player, Expansion.BuyNext(player, step))
+	end
+end)
 
 Net.PullStart.OnServerEvent:Connect(function(player, plotId, tileIndex)
 	if joined[player] and tileArgsOk(plotId, tileIndex) then
@@ -1132,6 +1151,14 @@ if RunService:IsStudio() then
 			return HttpService:JSONEncode(snapshot(player))
 		elseif action == "TryPlant" then
 			return Crops.TryPlant(player, a, b, c)
+		elseif action == "PlantAt" then -- (plotId, x, z, cropId?): the real free planting path
+			local r = Crops.PlantAt(player, a, b, c, d or Economy.SeedToPlant(player) or Config.FirstCrop)
+			if r.ok then
+				Tutorial.OnPlanted(player)
+			end
+			return r
+		elseif action == "BuyLand" then -- (step): the sign at the next field
+			return Expansion.BuyNext(player, a)
 		elseif action == "TryHarvest" then
 			return Crops.TryHarvest(player, a, b)
 		elseif action == "BuySeeds" then

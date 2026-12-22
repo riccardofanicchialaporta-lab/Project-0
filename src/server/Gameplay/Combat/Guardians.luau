@@ -21,6 +21,7 @@ local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Conf
 local Net = require(Gameplay.Net)
 local Bridge = require(Gameplay.Data.PlayerDataBridge)
 local FarmPlots = require(Gameplay.Farming.FarmPlots)
+local FarmLand = require(game:GetService("ReplicatedStorage").Shared.Gameplay.FarmLand)
 local Pets = require(Gameplay.Pets.Pets)
 local Steal = require(Gameplay.Stealing.Steal)
 local Traits = require(Gameplay.Progression.Traits)
@@ -96,7 +97,7 @@ local function field(plotId: number): BasePart?
 end
 
 local function onFarm(raid: Raid, position: Vector3): boolean
-	return flat(position - raid.centre).Magnitude <= G.leash
+	return FarmLand.Outside(FarmPlots.GetLot(raid.plotId), position) <= G.leash
 end
 
 local function restLeft(owner: Player, petId: string): number

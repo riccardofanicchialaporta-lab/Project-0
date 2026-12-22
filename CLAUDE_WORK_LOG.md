@@ -246,3 +246,9 @@ Task: movement and fighting as shown in the user's videos. Branch main, this wor
 - **Tests really run in Studio:** Glow Time, Storm and Festival switch on and off (3/3), light, sparkles and the top-right line checked on screen; no console errors. The saved stage9b test was not run.
 - **Studio:** all temporary helpers removed, UseTestStore back to nil, digest equal to the repo, place saved, not published. ForgeGUI credits 0.
 - **Next:** the map and buildings in the approved style (finish plan, Part 1, last bullet), then Part 4 free planting.
+
+## 2026-12-22T20:55:07+0100 [Europe/Rome] CHECKPOINT: new map, free planting, fight XP, five Arena bots (S28-finish-game, D-126 to D-130)
+- **Done:** fights pay the most XP, lucky punches, dash that ends in a punch, flat side dashes; five Arena bots with Coin ranks and a daily egg; whole map drawn new; plant anywhere on ten fields bought with Level and Coins; finished models for all 8 crops in 6 looks; pets' heads no longer float off.
+- **Tests really run in Studio (one player, test store):** arena_bots 26/26, bot_ranks 16/16, fight_rewards 20/20, stealing 20/20, guardian 22/22, harvester pets on the new farm (short version, 6 checks: 5 passed; the sixth was the test's own selling too fast, checked again alone and correct), free planting 28/30 (two test mistakes, the old-save part run again alone and passed). Seen on screen: planting by holding E, buying a field at its sign, plaza, bots, Arena board.
+- **Not tested:** two and three players on the new map, controller, phone layout of planting, the other saved tests since these changes, frame rate. No fresh review of free planting yet.
+- **Studio:** temporary helpers still in the place (ServerStorage.NG_Setup, NG_Tests, NG_OldMap, ReplicatedStorage.NG_Rec), UseTestStore on, not saved. ForgeGUI credits 0.

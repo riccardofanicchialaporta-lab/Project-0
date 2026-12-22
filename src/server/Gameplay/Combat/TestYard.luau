@@ -261,9 +261,10 @@ end
 ------------------------------------------------------------------------------------------
 -- Building
 ------------------------------------------------------------------------------------------
-local GREY = Color3.fromRGB(125, 125, 135)
-local DARK = Color3.fromRGB(85, 85, 95)
-local FLOOR = Color3.fromRGB(150, 150, 160)
+local SignLook = require(game:GetService("ReplicatedStorage").Shared.Gameplay.SignLook)
+local GREY = Color3.fromRGB(240, 230, 210)
+local DARK = Color3.fromRGB(168, 112, 70)
+local FLOOR = Color3.fromRGB(224, 200, 156)
 
 local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3, class: string?): BasePart
 	local p = Instance.new(class or "Part") :: BasePart
@@ -288,12 +289,9 @@ local function billboard(parent: BasePart, text: string, width: number, height: 
 	bb.LightInfluence = 0
 	local t = Instance.new("TextLabel")
 	t.Size = UDim2.fromScale(1, 1)
-	t.BackgroundColor3 = Color3.fromRGB(20, 20, 28)
-	t.BackgroundTransparency = 0.25
-	t.TextColor3 = Color3.new(1, 1, 1)
 	t.TextScaled = true
-	t.Font = Enum.Font.GothamBold
 	t.Text = text
+	SignLook.Dress(t, nil, 2.5)
 	t.Parent = bb
 	bb.Parent = parent
 	return t
@@ -308,11 +306,9 @@ local function signFace(board: BasePart, face: Enum.NormalId, text: string)
 	sg.PixelsPerStud = 30
 	local t = Instance.new("TextLabel")
 	t.Size = UDim2.fromScale(1, 1)
-	t.BackgroundColor3 = Color3.fromRGB(40, 32, 70)
-	t.TextColor3 = Color3.new(1, 1, 1)
 	t.TextScaled = true
-	t.Font = Enum.Font.GothamBold
 	t.Text = text
+	SignLook.Dress(t, nil, 3)
 	t.Parent = sg
 	sg.Parent = board
 end
@@ -337,7 +333,14 @@ local function build(spot: Spot, groundY: number): Info
 		return base * CFrame.new(x, y, z)
 	end
 
-	part(model, "Floor", Vector3.new(spot.sizeX + 2 * w, top, spot.sizeZ + 2 * w), at(0, top / 2, 0), FLOOR)
+	part(model, "Floor", Vector3.new(spot.sizeX + 2 * w, top, spot.sizeZ + 2 * w), at(0, top / 2, 0), FLOOR).Material = Enum.Material.Sand
+	-- a red band and wooden caps on the walls, like the Arena's
+	for _, side in ipairs({ { spot.sizeX + 2 * w, hz + w / 2, 0 }, { spot.sizeX + 2 * w, -(hz + w / 2), 0 }, { spot.sizeZ + 2 * w, hx + w / 2, 1 }, { spot.sizeZ + 2 * w, -(hx + w / 2), 1 } }) do
+		local turn = CFrame.Angles(0, side[3] * math.pi / 2, 0)
+		local place = if side[3] == 0 then at(0, wallH + 0.3, side[2]) else at(side[2], wallH + 0.3, 0)
+		local cap = part(model, "WallCap", Vector3.new(side[1], 0.7, w + 0.8), place * turn, Color3.fromRGB(236, 78, 74))
+		cap.CanCollide, cap.CanQuery = false, false
+	end
 	part(model, "Wall_Far", Vector3.new(spot.sizeX + 2 * w, wallH, w), at(0, wallH / 2, hz + w / 2), GREY)
 	part(model, "Wall_Left", Vector3.new(w, wallH, spot.sizeZ), at(-(hx + w / 2), wallH / 2, 0), GREY)
 	part(model, "Wall_Right", Vector3.new(w, wallH, spot.sizeZ), at(hx + w / 2, wallH / 2, 0), GREY)
@@ -352,13 +355,14 @@ local function build(spot: Spot, groundY: number): Info
 	end
 	part(model, "Door_Beam", Vector3.new(door, 2, w), at(e, wallH - 1, -(hz + w / 2)), DARK)
 	local board = part(model, "Sign", Vector3.new(door + 12, 6, 0.6), at(e, wallH + 3.2, -(hz + w / 2)), DARK)
-	local signText = "TRAINING YARD\nPractise fighting here. Hits only count inside.\nPick a class and a pet at the stand."
+	local signText = "TRAINING YARD\nTry any fighting pet here. Hits only count inside."
+	SignLook.Frame(board, "Z")
 	signFace(board, Enum.NormalId.Front, signText)
 	signFace(board, Enum.NormalId.Back, signText)
 	local beacon = part(model, "Sign_Far", Vector3.new(1, 1, 1), at(0, wallH + 16, 0), DARK)
 	beacon.Transparency = 1
 	beacon.CanCollide, beacon.CanQuery, beacon.CanTouch = false, false, false
-	billboard(beacon, "TRAINING YARD", 40, 7, 0, 700)
+	billboard(beacon, "TRAINING YARD", 26, 4.6, 0, 260)
 
 	-- props (COMBAT_DESIGN 6): 2 low walls, 1 ramp, 1 platform, 3 trees. Placed as shares of
 	-- the yard's size, so a smaller yard keeps the same layout.
@@ -373,9 +377,12 @@ local function build(spot: Spot, groundY: number): Info
 		local x, z = t[1] * hx, t[2] * hz
 		local trunk = part(model, "TreeTrunk", Vector3.new(10, 2, 2), at(x, top + 5, z) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(95, 75, 60)) :: Part
 		trunk.Shape = Enum.PartType.Cylinder
-		local canopy = part(model, "TreeCanopy", Vector3.new(10, 10, 10), at(x, top + 13, z), Color3.fromRGB(80, 120, 85)) :: Part
-		canopy.Shape = Enum.PartType.Ball
+		local canopy = part(model, "TreeCanopy", Vector3.new(10, 8, 10), at(x, top + 14, z), Color3.fromRGB(96, 172, 66)) :: Part
+		canopy.Material = Enum.Material.Grass
 		canopy.CanCollide = false
+		local top2 = part(model, "TreeCanopy", Vector3.new(6.5, 5, 6.5), at(x, top + 20, z) * CFrame.Angles(0, 0.5, 0), Color3.fromRGB(128, 190, 72)) :: Part
+		top2.Material = Enum.Material.Grass
+		top2.CanCollide = false
 	end
 
 	-- the fighter stand: a row of pedestals along the left wall, one prompt each
@@ -392,7 +399,7 @@ local function build(spot: Spot, groundY: number): Info
 	end
 	table.insert(picks, { pick = "pet:next", label = string.format("Try another pet\n(all %d fighters)", #C.allPets), color = Color3.fromRGB(190, 120, 220), action = "Next pet" })
 	table.insert(picks, { pick = "pet:", label = "No pet", color = Color3.fromRGB(110, 110, 110), action = "Fight without a pet" })
-	table.insert(picks, { pick = "rest", label = "Rest\n(full health, test only)", color = Color3.fromRGB(90, 160, 110), action = "Rest" })
+	table.insert(picks, { pick = "rest", label = "Rest\n(full health)", color = Color3.fromRGB(90, 160, 110), action = "Rest" })
 	local pedestals: { Pedestal } = {}
 	local spacing = math.min(4, (spot.sizeZ - 10) / #picks)
 	for i, def in ipairs(picks) do
@@ -412,7 +419,7 @@ local function build(spot: Spot, groundY: number): Info
 	local header = part(stand, "StandSign", Vector3.new(1, 1, 1), at(-hx + 3, top + 9, -hz + 6 + spacing * (#picks - 1) / 2), DARK)
 	header.Transparency = 1
 	header.CanCollide, header.CanQuery, header.CanTouch = false, false, false
-	billboard(header, "FIGHTER STAND: pick a class and a pet", 22, 2.4, 0, 90)
+	billboard(header, "PICK A FIGHTER", 22, 2.4, 0, 90)
 	stand.Parent = model
 
 	local dummySpots: { CFrame } = {}

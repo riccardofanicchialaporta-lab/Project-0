@@ -13,6 +13,7 @@ local SoundService = game:GetService("SoundService")
 local player = Players.LocalPlayer
 local Shared = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gameplay")
 local Config = require(Shared:WaitForChild("Config")) :: any
+local FarmLand = require(Shared:WaitForChild("FarmLand")) :: any
 local Remotes = Shared:WaitForChild("Remotes")
 local PullStart = Remotes:WaitForChild("PullStart") :: RemoteEvent
 local PullRelease = Remotes:WaitForChild("PullRelease") :: RemoteEvent
@@ -248,6 +249,15 @@ local function buildGuide()
 		make("TextLabel", { Position = UDim2.fromScale(0, 0.6), Size = UDim2.fromScale(1, 0.3), BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextScaled = true, Text = it[2] }, f)
 	end
 	make("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, 120, 0, 60), BackgroundTransparency = 1, TextColor3 = Color3.fromRGB(140, 230, 140), Font = Enum.Font.GothamBlack, TextScaled = true, Text = "↻" }, loopPicture)
+	-- at the top, beside the top-left buttons: never over the crop or the farmer
+	make("UITextSizeConstraint", { MaxTextSize = 34 }, guideText)
+	guideText.TextScaled = true
+	local function placeGuide()
+		guide.Position = UDim2.new(0.5, 0, 0, 12)
+		guide.Size = UDim2.new(0, math.clamp(ctx.gui.AbsoluteSize.X - 2 * 200, 300, 460), 0, 120)
+	end
+	placeGuide()
+	ctx.gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeGuide)
 	FightScreen.Slide(guide, UDim2.new(0.5, 0, 0, -360))
 	FightScreen.Slide(loopPicture, UDim2.fromScale(0.5, -1.2))
 end
@@ -265,6 +275,11 @@ local function servicePad(name: string): BasePart?
 		end
 	end
 	return nil
+end
+
+-- What the current lesson points at ("ripe", "empty", "trader", ...), or nil after the first session.
+function M.Target(): string?
+	return if tutorial.done then nil else tutorial.target
 end
 
 -- Where the current step wants the player to go (a world position), or nil.
@@ -286,16 +301,26 @@ local function targetPosition(): Vector3?
 	if not tiles then
 		return nil
 	end
-	for i = 1, #Config.TileLayout do
-		local t = tiles:FindFirstChild("Tile_" .. i) :: BasePart?
-		if t and t:GetAttribute("Unlocked") then
-			local occupied, ready = t:GetAttribute("Occupied") == true, t:GetAttribute("Ready") == true
-			if (kind == "ripe" and ready) or (kind == "empty" and not occupied) or (kind == "growing" and occupied) then
-				return t.Position
+	local taken, best, bestFar = {}, nil, math.huge
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	for _, t in ipairs(tiles:GetChildren()) do
+		local x, z = t:GetAttribute("X"), t:GetAttribute("Z")
+		if x and z then
+			table.insert(taken, { x = x, z = z })
+			local far = if root then (root.Position - t.Position).Magnitude else 0
+			if (kind == "growing" or (kind == "ripe" and t:GetAttribute("Ready") == true)) and far < bestFar then
+				best, bestFar = t.Position, far
 			end
 		end
 	end
-	return nil
+	if kind == "empty" then -- free soil: the usual first place, or the nearest one to it (D-130)
+		local sx, sz = FarmLand.Spot(3)
+		local x, z = FarmLand.Nearest(sx, sz, lot:GetAttribute("Beds") or FarmLand.startBeds, taken, 60)
+		local at = x and FarmLand.World(lot, x, z)
+		return at and at.Position
+	end
+	return best
 end
 
 local function ensureGlim(): Part

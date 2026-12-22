@@ -6,6 +6,7 @@
 -- charge and the new pet, so a hatch is all-or-nothing and cannot be repeated by spamming.
 local Gameplay = script:FindFirstAncestor("Gameplay") :: Instance
 local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Config)
+local SignLook = require(game:GetService("ReplicatedStorage").Shared.Gameplay.SignLook)
 local Bridge = require(Gameplay.Data.PlayerDataBridge)
 local Clock = require(Gameplay.Data.Clock)
 local Social = require(Gameplay.Social.Social)
@@ -237,10 +238,7 @@ function Pets.RefreshFollowers(player: Player)
 			bb.Parent = ball
 			local t = Instance.new("TextLabel")
 			t.Size = UDim2.fromScale(1, 1)
-			t.BackgroundTransparency = 1
-			t.TextColor3 = Color3.new(1, 1, 1)
-			t.TextStrokeTransparency = 0.4
-			t.Font = Enum.Font.GothamBold
+			SignLook.Dress(t, nil, 2)
 			t.TextScaled = true
 			t.Text = Config.PetTitle(def.name, pet.variant, pet.huge)
 			t.Parent = bb

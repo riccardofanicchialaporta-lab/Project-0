@@ -227,16 +227,13 @@ Config.LevelRewards = {
 	[2] = { coins = 25 },
 	[3] = { seeds = { Duskgrain = 3 } }, -- a first taste of the new crop
 	[4] = { coins = 75 },
-	[5] = { coins = 100, unlock = "CropExpansionT1", note = "you can now steal ripe crops, and others can steal yours (raise your Ward to stop them)" },
+	[5] = { coins = 100, note = "you can now steal ripe crops, and others can steal yours (raise your Ward to stop them)" },
 	[6] = { seeds = { Thornberry = 2 } },
 	[7] = { seeds = { Emberroot = 5 } },
-	[10] = { coins = 300, seeds = { Stormgourd = 1 }, unlock = "CropExpansionT2" },
+	[10] = { coins = 300, seeds = { Stormgourd = 1 } },
 } :: { [number]: Reward }
 
-Config.UnlockNames = {
-	CropExpansionT1 = "Crop Farm expansion Tier 1",
-	CropExpansionT2 = "Crop Farm expansion Tier 2",
-}
+Config.UnlockNames = {} :: { [string]: string }
 
 -- One-time Welcome Boost for brand-new players (GDD 10.4). Counts down only while online.
 Config.WelcomeBoost = {
@@ -247,47 +244,36 @@ Config.WelcomeBoost = {
 	sellIncome = 1.5,
 }
 
--- Intended pacing (placeholders, D-076; check in playtests). One Emberroot tile: 10-Coin seed,
--- 2 units x 25 Coins = 50 Coins every 120 s (60 s while the Welcome Boost runs).
---   * first minutes: 6 starter seeds fill the starter farm; first sale ~ 300 Coins (boosted)
---   * ~3-5 min: first Meadow Egg (300 Coins) -> first Worker pet
---   * ~11-15 min: Level 5; ~1,500 Coins saved -> Tier 1 expansion (6 -> 12 tiles)
---   * ~35-45 min: Level 10; ~6,000 Coins -> Tier 2 expansion (12 -> 18 tiles)
--- Coins stay a real goal next to the level gates; eggs are the repeatable Coin sink.
--- Stage 7: Crop Farm expansion tiers. Tiles are indices into Config.TileLayout.
-export type ExpansionTier = { tier: number, name: string, level: number, coins: number, unlock: string, tiles: { number } }
-Config.Expansion = {
-	{ tier = 1, name = "Tier 1: side fields", level = 5, coins = 1500, unlock = "CropExpansionT1", tiles = { 7, 8, 9, 10, 17, 18 } },
-	{ tier = 2, name = "Tier 2: back field", level = 10, coins = 6000, unlock = "CropExpansionT2", tiles = { 11, 12, 13, 14, 15, 16 } },
-} :: { ExpansionTier }
+-- Free planting and farm land (D-130; prices are placeholders, D-076). A farm has ten fields (FarmLand).
+-- You start with two (16 plants); each step opens one more field for a Level and Coins (+8 plants).
+-- One Emberroot: a 10-Coin seed, 2 crops x 25 Coins = 50 Coins every 120 s (60 s with the Welcome Boost).
+local FarmLand = require(script.Parent:WaitForChild("FarmLand")) :: any
+export type ExpansionTier = { tier: number, name: string, level: number, coins: number, bed: number, adds: number }
+Config.Expansion = {} :: { ExpansionTier }
+for tier, step in ipairs({
+	{ 3, 1500 },
+	{ 5, 4000 },
+	{ 8, 10000 },
+	{ 12, 25000 },
+	{ 17, 70000 },
+	{ 23, 180000 },
+	{ 30, 450000 },
+	{ 38, 1000000 },
+}) do
+	local bed = FarmLand.startBeds + tier
+	table.insert(Config.Expansion, { tier = tier, name = "Field " .. bed, level = step[1], coins = step[2], bed = bed, adds = FarmLand.perBed })
+end
+-- Farms from before D-130: what the old land turns into (old tier -> new tier; never less room).
+Config.OldLand = { [1] = 2, [2] = 3 }
 
--- Where each tile sits: the map part it is placed on, its offset in that part's local
--- space, and the expansion tier that unlocks it (0 = starter).
+-- One entry for each plant a farm can hold. Its number is the plant's key in the save; `offset` is its
+-- usual place (FarmLand.Spot), used when the plant has no place of its own. `tier`: the step it needs.
 export type TileSpot = { part: string, offset: Vector3, tier: number }
-local S, L, R, B = "Starter_60x60", "Expansion_T1_Left_LOCKED", "Expansion_T1_Right_LOCKED", "Expansion_T2_Back_LOCKED"
-Config.TileLayout = {
-	{ part = S, offset = Vector3.new(-18, 0, -9), tier = 0 },
-	{ part = S, offset = Vector3.new(0, 0, -9), tier = 0 },
-	{ part = S, offset = Vector3.new(18, 0, -9), tier = 0 },
-	{ part = S, offset = Vector3.new(-18, 0, 9), tier = 0 },
-	{ part = S, offset = Vector3.new(0, 0, 9), tier = 0 },
-	{ part = S, offset = Vector3.new(18, 0, 9), tier = 0 },
-	{ part = L, offset = Vector3.new(0, 0, -20), tier = 1 },
-	{ part = L, offset = Vector3.new(0, 0, 0), tier = 1 },
-	{ part = R, offset = Vector3.new(0, 0, -20), tier = 1 },
-	{ part = R, offset = Vector3.new(0, 0, 0), tier = 1 },
-	{ part = B, offset = Vector3.new(-30, 0, -9), tier = 2 },
-	{ part = B, offset = Vector3.new(0, 0, -9), tier = 2 },
-	{ part = B, offset = Vector3.new(30, 0, -9), tier = 2 },
-	{ part = B, offset = Vector3.new(-30, 0, 9), tier = 2 },
-	{ part = B, offset = Vector3.new(0, 0, 9), tier = 2 },
-	{ part = B, offset = Vector3.new(30, 0, 9), tier = 2 },
-	-- added later (indices are saved, so new tiles always go at the end): third tile on
-	-- each 20x60 side strip, so Tier 1 gives 6 tiles instead of 4
-	{ part = L, offset = Vector3.new(0, 0, 20), tier = 1 },
-	{ part = R, offset = Vector3.new(0, 0, 20), tier = 1 },
-} :: { TileSpot }
-Config.TileSize = 12
+Config.TileLayout = {} :: { TileSpot }
+for index = 1, FarmLand.beds * FarmLand.perBed do
+	local x, z = FarmLand.Spot(index)
+	table.insert(Config.TileLayout, { part = "Starter_60x60", offset = Vector3.new(x, 0, z), tier = math.max(0, (index - 1) // FarmLand.perBed + 1 - FarmLand.startBeds) })
+end
 
 -- Stage 8: pets. Rarity tiers from GDD 6.5. Pet names follow the light, cool fantasy tone
 -- (a recognisable animal with one twist, D-064). ALL PLACEHOLDERS.
@@ -866,7 +852,7 @@ Config.Reveal = {
 -- target: where Glim and the arrow point. kind "tile" = a tile of the player's own farm.
 Config.TutorialSteps = {
 	{ id = "pull", text = "Pull it out!", hint = "Walk to the glowing crop. Hold, then let go.", target = "ripe" },
-	{ id = "plant", text = "Plant a seed!", hint = "Stand on empty soil and hold to plant.", target = "empty" },
+	{ id = "plant", text = "Plant a seed!", hint = "Stand on your soil and plant where you like.", target = "empty" },
 	{ id = "grow", text = "Watch it grow!", hint = "Your seeds grow fast this first time.", target = "growing" },
 	{ id = "sell", text = "Sell them!", hint = "The trader at your gate buys your crops.", target = "trader" },
 	{ id = "gift", text = "A present!", hint = "The trader gave you an egg.", target = "none" },
@@ -878,7 +864,8 @@ Config.Tutorial = {
 	firstPlantSeconds = 15, -- a player's first plantings ever grow in 15 s
 	firstPlantCount = 3,
 	giftPet = "DuskRabbit", -- fixed, not random
-	ripeTile = 1,
+	ripeTile = 1, -- its number in the save
+	ripeSpot = 4, -- where it stands: the usual place number 4, next to the path and the gate
 	stuckHintSeconds = 10,
 	stuckHelpSeconds = 20,
 }
@@ -1005,7 +992,6 @@ Config.Steal = {
 	holdSeconds = 2.5,
 	holdTolerance = 0.25, -- lag allowance on the server's hold check
 	carrySpeedRatio = 0.7, -- a thief carrying a crop is 30% slower, walking and running (user, 2026-12-20, D-102)
-	homeRadius = 40, -- studs from the centre of your farm that count as home
 	strikeRange = 9,
 	wardSeconds = 60,
 	wardRechargeSeconds = 120,
@@ -1029,7 +1015,7 @@ Config.Steal = {
 	-- A hit breaks a grab that is going on; on a thief who already carries, hits add up to the
 	-- drop limit (Config.Combat.chase.dropDamage) and each has `snatchChance` to win it at once.
 	guardian = {
-		leash = 70, -- studs from the middle of the farm: it never fights further away
+		leash = 30, -- studs outside the fence: it never fights further away
 		speed = 30, -- studs per second while it hunts (a carrying thief walks at 17 and runs at 25)
 		windupSpeed = 22, -- it keeps running while it bites, or it would never reach a running thief
 		stopAt = 4.5, -- studs from the thief where it stops and bites

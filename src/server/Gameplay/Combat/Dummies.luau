@@ -17,6 +17,7 @@ local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
 local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Config)
+local SignLook = require(game:GetService("ReplicatedStorage").Shared.Gameplay.SignLook)
 local Log = require((script:FindFirstAncestor("Gameplay") :: Instance).Log)
 local Zones = require(script.Parent.Zones)
 
@@ -277,11 +278,8 @@ function Dummies.Create(parent: Instance, def: { id: string, name: string, hint:
 	bb.LightInfluence = 0
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundColor3 = Color3.fromRGB(20, 20, 28)
-	label.BackgroundTransparency = 0.3
-	label.TextColor3 = Color3.new(1, 1, 1)
 	label.TextScaled = true
-	label.Font = Enum.Font.GothamBold
+	SignLook.Dress(label, nil, 2.5)
 	label.Text = def.name
 	label.Parent = bb
 	bb.Parent = root

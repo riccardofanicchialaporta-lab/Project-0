@@ -23,6 +23,7 @@ local SoundService = game:GetService("SoundService")
 local player = Players.LocalPlayer
 local Shared = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gameplay")
 local Config = require(Shared:WaitForChild("Config")) :: any
+local FarmLand = require(Shared:WaitForChild("FarmLand")) :: any
 local Remotes = Shared:WaitForChild("Remotes")
 local NoticeRemote = Remotes:WaitForChild("Notice") :: RemoteEvent
 local StateRemote = Remotes:WaitForChild("State") :: RemoteEvent
@@ -299,7 +300,6 @@ local function refreshPrompts()
 		local tiles = lot:FindFirstChild("PlantingTiles")
 		if tiles then
 			for _, tile in ipairs(tiles:GetChildren()) do
-				local plant = tile:FindFirstChild("PlantPrompt") :: ProximityPrompt?
 				local harvest = tile:FindFirstChild("HarvestPrompt") :: ProximityPrompt?
 				local stealPrompt = tile:FindFirstChild("StealPrompt") :: ProximityPrompt?
 				local unlocked = tile:GetAttribute("Unlocked") == true
@@ -307,11 +307,6 @@ local function refreshPrompts()
 				-- other players can help with a Giant crop's tug once the owner starts it
 				local tug = tile:GetAttribute("Tug") == true
 				local helping = not mine and not helper and tug
-				if plant then
-					plant.Enabled = (mine or helper) and unlocked and tile:GetAttribute("Occupied") ~= true
-					-- a helper plants the owner's seeds; the server picks which seed
-					plant.ActionText = mine and FarmWorld.PlantText() or "Plant (helping)"
-				end
 				if harvest then
 					harvest.Enabled = unlocked and ready and (mine or helper or helping)
 					harvest.ActionText = helping and "Help pull!"
@@ -384,9 +379,11 @@ task.spawn(function()
 			b.Attachment0 = a0
 			b.Attachment1 = beamTarget
 			local flat = Vector3.new(root.Position.X - soil.Position.X, 0, root.Position.Z - soil.Position.Z)
-			farmFar = flat.Magnitude > 70
+			local _ = flat
+			farmFar = FarmLand.Outside(lot, root.Position) > 0
 			-- not across a fight, unless you must run home with a crop
-			b.Enabled = farmFar and (not FightScreen.Fighting() or player:GetAttribute("CarryingFrom") ~= nil)
+			-- only while it helps: for new players, and when you must run home with a crop
+			b.Enabled = farmFar and ((myLevel < 4 and not FightScreen.Fighting()) or player:GetAttribute("CarryingFrom") ~= nil)
 		else
 			if beam then
 				beam.Enabled = false
@@ -774,7 +771,7 @@ local function renderInventory(items: { any })
 	lastInvSignature = signature
 	clearList(invList)
 	if #items == 0 then
-		note(invList, 0, "No crops yet. Harvest ripe crops on your farm, then sell them at the Market Square (north of the plaza).", Color3.fromRGB(200, 200, 200))
+		note(invList, 0, "No crops yet. Harvest ripe crops on your farm, then sell them on the plaza.", Color3.fromRGB(200, 200, 200))
 		return
 	end
 	note(invList, 0, "★ = favourite: kept when you Sell All.", Color3.fromRGB(200, 210, 225))
@@ -960,6 +957,22 @@ do
 		warn("[GameplayClient] PetMenu.Init failed: " .. tostring(errPets))
 	end
 	PetBodies.Init()
+	-- D-129, D-130: the farms (plants, fields, planting, the sign at the next field) and the moving map
+	for _, name in ipairs({ "FarmView", "FieldSign", "WorldMotion", "FarmPlanting", "RecordCrop" }) do
+		task.spawn(function()
+			local ok, err = pcall(function()
+				local module = require(script.Parent:WaitForChild(name)) :: any
+				module.Start(function(lot: Instance): boolean -- (only FarmPlanting asks) may I plant on this farm?
+					local id = lot:GetAttribute("PlotId")
+					local role = id and Panels.RolesByPlot()[id]
+					return id ~= nil and (id == player:GetAttribute("CropPlotId") or role == "Helper" or role == "Manager")
+				end)
+			end)
+			if not ok then
+				warn("[GameplayClient] " .. name .. " did not start: " .. tostring(err))
+			end
+		end)
+	end
 	TopMenu.Add({ id = "shop", icon = "🛍️", label = "Shop", tip = "Shop: pets and a fifth slot", more = true, order = 45, onClick = function()
 		PetMenu.Toggle("Shop")
 	end })
@@ -1109,7 +1122,7 @@ local function nextStep(s: { [string]: any }): string
 	end
 	local exp = s.nextExpansion
 	if exp and s.level >= exp.level and coins >= exp.coins then
-		return "Make your farm bigger at Farm Expansion!"
+		return "Open a new field! Look for the sign on your farm."
 	end
 	if (farm.free or 0) > 0 and seeds > 0 then
 		return "Plant your seeds on your farm!" .. beamHint
@@ -1221,7 +1234,7 @@ StateRemote.OnClientEvent:Connect(function(s)
 		cachedExpansionPrompts = expansionPrompts()
 	end
 	for _, prompt in ipairs(cachedExpansionPrompts) do
-		prompt.ObjectText = exp and string.format("Next: Level %d · %s Coins", exp.level, commas(exp.coins)) or "Fully expanded"
+		prompt.ObjectText = exp and string.format("Next: Level %d · %s Coins", exp.level, commas(exp.coins)) or "All fields are open"
 	end
 	refreshMenuText(s)
 	-- New players see only the tiles for things they have met (TUTORIAL.md section 3, rule 4).
@@ -1336,7 +1349,7 @@ OfferRemote.OnClientEvent:Connect(function(offer)
 	local now = lastState and lastState.farm and lastState.farm.unlocked or 0
 	local added = tonumber(offer.addedTiles) or 0
 	dialogText.Text = string.format(
-		"Buy %s for %s Coins?\nYour farm grows from %d to %d planting tiles. Your crops are kept.",
+		"Open %s for %s Coins?\nYour farm grows from %d to %d plants.",
 		tostring(offer.name),
 		commas(tonumber(offer.coins) or 0),
 		now,

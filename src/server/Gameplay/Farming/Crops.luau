@@ -15,6 +15,7 @@ local Progression = require(Gameplay.Progression.Progression)
 local Traits = require(Gameplay.Progression.Traits)
 local Economy = require(Gameplay.Economy.Economy)
 local FarmPlots = require(Gameplay.Farming.FarmPlots)
+local FarmLand = require(game:GetService("ReplicatedStorage").Shared.Gameplay.FarmLand)
 local WorkerEffects = require(Gameplay.Pets.WorkerEffects)
 local World = require(Gameplay.Farming.World)
 local Social = require(Gameplay.Social.Social)
@@ -26,7 +27,8 @@ local Crops = {}
 -- normal time, or nil. Decided on the server when the seed goes in.
 Crops.PlantSecondsOverride = nil :: ((player: Player) -> number?)?
 
-local MAX_DISTANCE = 14 -- studs from tile centre to character root (prompt range is 10)
+local MAX_DISTANCE = 14 -- studs from a crop to the character (prompt range is 10)
+local PLANT_DISTANCE = FarmLand.reach + 4 -- studs from the soil to the character, with room for lag
 local rng = Random.new()
 local plantedThisSession: { [Player]: boolean } = {}
 
@@ -132,46 +134,67 @@ function Crops.StateOf(tile: Bridge.Tile, now: number): (string, number)
 	return stage, progress
 end
 
-local function labelFor(tile: Bridge.Tile, crop: Config.CropDef, stage: string, now: number): string
-	if stage == "Mature" then
-		local extra = {}
-		if tile.size ~= "Normal" then
-			table.insert(extra, tile.size)
-		end
-		if tile.mutation ~= "None" then
-			table.insert(extra, tile.mutation)
-		end
-		local suffix = #extra > 0 and (" (" .. table.concat(extra, ", ") .. ")") or ""
-		return (tile.fav and "♥ " or "") .. crop.displayName .. suffix .. " — Ready!"
+-- Where plant number `index` stands on its farm: its own place, or the usual one.
+function Crops.PlaceOf(index: number, tile: Bridge.Tile): (number, number)
+	if tile.x and tile.z then
+		return tile.x, tile.z
 	end
-	local left = math.max(0, tile.readyAt - now)
-	return string.format("%s%s — %s, %d:%02d%s", tile.fav and "♥ " or "", crop.displayName, stage, left // 60, left % 60, if crop.nightOnly then " (ripens in Glow Time)" else "")
+	return FarmLand.Spot(index)
 end
 
--- Draws one saved tile (or clears it) on the owner's lot.
+-- The places of all plants of this farm.
+local function placesOf(profile: Bridge.Profile): { FarmLand.Place }
+	local out = {}
+	for key, tile in pairs(profile.farming.tiles) do
+		local x, z = Crops.PlaceOf(tonumber(key) or 1, tile)
+		table.insert(out, { x = x, z = z })
+	end
+	return out
+end
+
+-- Free soil for a plant that comes back (a stolen crop): its own place, else the nearest one.
+function Crops.RoomFor(owner: Player, index: number, x: number?, z: number?): (number?, number?)
+	local profile = Bridge.Get(owner)
+	if not profile then
+		return nil, nil
+	end
+	local sx, sz = FarmLand.Spot(index)
+	return FarmLand.Nearest(x or sx, z or sz, FarmLand.startBeds + profile.farming.expansionTier, placesOf(profile), 60)
+end
+
+-- Draws one saved plant (or takes it away) on the owner's farm.
 local function render(plotId: number, index: number, tile: Bridge.Tile?, now: number)
 	local part = FarmPlots.GetTile(plotId, index)
-	if not part then
-		return
-	end
 	if not tile then
-		if part:GetAttribute("Occupied") then
+		if part then
 			FarmPlots.ClearTile(part)
 		end
 		return
 	end
+	local x, z = Crops.PlaceOf(index, tile)
+	if part and (part:GetAttribute("X") ~= x or part:GetAttribute("Z") ~= z) then
+		FarmPlots.ClearTile(part) -- another plant with the same number
+		part = nil
+	end
+	part = part or FarmPlots.MakeTile(plotId, index, x, z)
+	if not part then
+		return
+	end
 	local crop = Config.GetCrop(tile.crop) :: Config.CropDef
-	local stage, progress = Crops.StateOf(tile, now)
-	local size = Config.GetSize(tile.size)
+	local stage = Crops.StateOf(tile, now)
 	local mutation = Config.GetMutation(tile.mutation)
-	FarmPlots.ShowCrop(part, crop, stage, progress, size and size.scale or 1, labelFor(tile, crop, stage, now), mutation and mutation.tint or nil)
-	-- Reveals (Stage 9A): the mutation is only made public when the crop is ripe, so clients
+	-- Reveals (Stage 9A): size and mutation are only made public when the crop is ripe, so clients
 	-- can burst it open then; a Colossal or Rainbow crop raises a Lightpillar for everyone.
 	local mature = stage == "Mature"
-	local shown = mature and tile.mutation ~= "None" and tile.mutation or nil
-	if part:GetAttribute("Mutation") ~= shown then
-		part:SetAttribute("Mutation", shown)
-	end
+	FarmPlots.ShowCrop(part, {
+		crop = tile.crop,
+		plantedAt = tile.plantedAt,
+		readyAt = tile.readyAt,
+		stage = stage,
+		size = if mature then tile.size else nil,
+		mutation = if mature and tile.mutation ~= "None" then tile.mutation else nil,
+		fav = tile.fav,
+	})
 	local pillar = mature and (Config.Reveal.lightpillarSizes[tile.size] or Config.Reveal.lightpillarMutations[tile.mutation])
 	if pillar and not part:FindFirstChild("Lightpillar") then
 		FarmPlots.ShowLightpillar(part, mutation and mutation.tint or crop.matureColor)
@@ -264,7 +287,38 @@ local function tierOfTile(index: number): number
 	return Config.TileLayout[index].tier
 end
 
-function Crops.TryPlant(player: Player, plotId: any, tileIndex: any, cropId: any, auto: Auto?): Result
+-- A free number for one more plant, or nil when every number of the owner's land is used.
+function Crops.FreeIndex(owner: Player): number?
+	local profile = Bridge.Get(owner)
+	if profile then
+		for index, spot in ipairs(Config.TileLayout) do
+			if spot.tier <= profile.farming.expansionTier and not profile.farming.tiles[tostring(index)] then
+				return index
+			end
+		end
+	end
+	return nil
+end
+
+-- Free planting (D-130): the seed goes in at this farm place. x and z come from a client: anything.
+function Crops.PlantAt(player: Player, plotId: any, x: any, z: any, cropId: any): Result
+	local owner = type(plotId) == "number" and FarmPlots.OwnerOf(plotId) or nil
+	if not owner or type(x) ~= "number" or type(z) ~= "number" or x ~= x or z ~= z or math.abs(x) > 1000 or math.abs(z) > 1000 then
+		return fail("bad_request", "That can't be planted.")
+	end
+	if owner ~= player and not FarmRoles.Can(owner, player, "plant") then
+		return fail("not_owner", "This isn't your farm.")
+	end
+	local index = Crops.FreeIndex(owner)
+	if not index then
+		return fail("full", "Your land is full. Pull crops or open a new field!")
+	end
+	-- a tenth of a stud is close enough, and keeps the save small
+	return Crops.TryPlant(player, plotId, index, cropId, nil, { x = math.round(x * 10) / 10, z = math.round(z * 10) / 10 })
+end
+
+-- `place`: where on the farm. Without it the plant goes to the usual place of its number, or beside it.
+function Crops.TryPlant(player: Player, plotId: any, tileIndex: any, cropId: any, auto: Auto?, place: FarmLand.Place?): Result
 	if type(plotId) ~= "number" or not tileIndexOk(tileIndex) or type(cropId) ~= "string" then
 		return fail("bad_request", "That can't be planted.")
 	end
@@ -287,22 +341,40 @@ function Crops.TryPlant(player: Player, plotId: any, tileIndex: any, cropId: any
 		return fail("not_ready", "Your farm data isn't loaded, so planting is paused. Try rejoining.")
 	end
 	if tierOfTile(tileIndex) > profile.farming.expansionTier then
-		return fail("locked", "That land isn't yours yet. Buy the expansion first.")
-	end
-	local part = FarmPlots.GetTile(plotId, tileIndex)
-	if not part then
-		return fail("no_tile", "That soil doesn't exist.")
-	end
-	if not auto and not Net.IsNear(actor, part.Position, MAX_DISTANCE) then
-		return fail("too_far", "Move closer to the soil.")
+		return fail("locked", "That land isn't yours yet. Open the field first.")
 	end
 	local key = tostring(tileIndex)
 	if profile.farming.tiles[key] then
 		return fail("occupied", "This soil already has a crop.")
 	end
+	local beds, taken = FarmLand.startBeds + profile.farming.expansionTier, placesOf(profile)
+	local x: number?, z: number? = nil, nil
+	if place then
+		if not FarmLand.BedAt(place.x, place.z, beds) then
+			return fail("not_soil", "Plant on the soil of a field you own.")
+		end
+		if FarmLand.Free(place.x, place.z, beds, taken) then
+			x, z = place.x, place.z
+		else
+			x, z = FarmLand.Nearest(place.x, place.z, beds, taken, 3) -- a plant went in beside it just before
+		end
+		if not x then
+			return fail("no_room", "Too close to another plant.")
+		end
+	else
+		local sx, sz = FarmLand.Spot(tileIndex)
+		x, z = FarmLand.Nearest(sx, sz, beds, taken, 60)
+	end
+	local at = if x and z then FarmLand.World(FarmPlots.GetLot(plotId), x, z) else nil
+	if not at or not x or not z then
+		return fail("no_tile", "There is no free soil.")
+	end
+	if not auto and not Net.IsNear(actor, at.Position, PLANT_DISTANCE) then
+		return fail("too_far", "Move closer to the soil.")
+	end
 	local have = profile.farming.seeds[crop.id] or 0
 	if have < 1 then
-		return fail("no_seeds", string.format("You have no %s seeds. Buy more at the Seed Shop (west side of the hub plaza).", crop.displayName))
+		return fail("no_seeds", string.format("You have no %s seeds. Buy more at the Seed Shop on the plaza.", crop.displayName))
 	end
 
 	-- apply (no yields above, so this cannot interleave with another request)
@@ -342,6 +414,8 @@ function Crops.TryPlant(player: Player, plotId: any, tileIndex: any, cropId: any
 		size = rollSize(effects.size, perks),
 		mutation = mutation,
 		fav = WorkerEffects.Loves(player, crop.id) or nil,
+		x = math.round(x * 10) / 10,
+		z = math.round(z * 10) / 10,
 	}
 	Bridge.MarkDirty(player)
 	Net.MarkStateDirty(player)
@@ -451,6 +525,25 @@ function Crops.IsTug(plotId: number, tileIndex: number): boolean
 	return tile ~= nil and (tile.size == "Giant" or tile.size == "Colossal")
 end
 
+-- The best crop pulled on this server today stands on the plaza with its farmer's name (D-129).
+local best = 0
+function Crops.Record(player: Player, crop: string, size: string, mutation: string)
+	local value = Config.UnitValue(crop, size, mutation)
+	if value <= best then
+		return
+	end
+	best = value
+	local map = workspace:FindFirstChild("NightgardenMap")
+	local stand = map and map:FindFirstChild("Art") and (map :: any).Art:FindFirstChild("Centre")
+	if stand then
+		stand:SetAttribute("Size", size)
+		stand:SetAttribute("Mutation", if mutation ~= "None" then mutation else nil)
+		stand:SetAttribute("Who", player.DisplayName)
+		stand:SetAttribute("Crop", crop)
+		stand:SetAttribute("Record", value) -- last: screens draw it when this one changes
+	end
+end
+
 -- opts.bonus: extra share of the harvest's value paid in Coins at once (Perfect Pull).
 -- opts.skipNear: the last pull of a group tug may come from a helper, so the owner may be away.
 -- opts.auto: the owner's Harvester pet is pulling (Stage 16): never a bonus, see Auto above.
@@ -531,6 +624,7 @@ function Crops.TryHarvest(player: Player, plotId: any, tileIndex: any, opts: { b
 		Social.Task(player, "harvest", 1)
 	end
 	Analytics.Count(player, "CropsHarvested", "Crop - " .. tile.crop) -- Stage 24B: crop loop, sent in batches
+	Crops.Record(player, tile.crop, tile.size, tile.mutation)
 
 	local desc = crop.displayName
 	if tile.size ~= "Normal" or tile.mutation ~= "None" then
