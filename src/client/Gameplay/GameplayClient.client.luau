@@ -415,6 +415,15 @@ make("UIListLayout", { Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.Lay
 -- button is a tile of the top-left menu (TopMenu, Stage 24A).
 local menu = make("Frame", { Name = "Menu", LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, column)
 make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, menu)
+-- a low screen (a phone): beside the column, so the thumbstick stays free
+local function placeMenu()
+	local low = gui.AbsoluteSize.Y < 420
+	menu.Size = if low then UDim2.new(0, 200, 0, 0) else UDim2.new(1, 0, 0, 0)
+	menu.Position = UDim2.new(0, 316, 0, 82)
+	menu.Parent = if low then gui else column
+end
+placeMenu()
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeMenu)
 -- Panels adds its tiles with this (Daily, Field Guide, Friends, Top players, Level).
 local function topButton(def: any): TextButton
 	return TopMenu.Add(def)
@@ -961,6 +970,7 @@ end
 
 -- D-100: during a fight the farm HUD slides away and popups wait (Combat/FightScreen).
 FightScreen.Slide(column, UDim2.new(0, -420, 0, 82), true)
+FightScreen.Slide(menu, UDim2.new(0, -420, 0, 82), true)
 do -- the top-left menu goes up and away too (D-100, Stage 24A)
 	local row, more = TopMenu.Frames()
 	FightScreen.Slide(row, UDim2.new(0, 10, 0, -160), true)

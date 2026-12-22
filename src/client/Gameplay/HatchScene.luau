@@ -250,6 +250,10 @@ function M.Play(info: any, options: any): any
 		kick *= math.exp(-9 * dt)
 		local s = if options.shake == false then 0 else shake
 		local wide = math.clamp(1.5 / math.max(0.3, camera.ViewportSize.X / math.max(1, camera.ViewportSize.Y)), 1, 1.9) -- an upright phone stands further back
+		local shape = camera.ViewportSize.X / math.max(1, camera.ViewportSize.Y)
+		if shape > 1.7 then -- a low wide phone too, so no head is cut off
+			wide = math.clamp(shape / 1.5, 1, 1.32)
+		end
 		local pos = camNow.look + (camNow.pos - camNow.look) * wide
 		camera.CFrame = CFrame.lookAt((O * CF(pos)).Position, (O * CF(camNow.look)).Position) * CF((math.noise(clock * 23, 1) * s), (math.noise(clock * 23, 9) * s), 0) * A(0, 0, math.noise(clock * 19, 5) * s * 0.03)
 		camera.FieldOfView = math.clamp(camNow.fov - kick, 15, 100)

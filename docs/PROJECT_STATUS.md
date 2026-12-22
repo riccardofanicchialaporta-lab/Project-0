@@ -6,17 +6,17 @@
 
 | | |
 |---|---|
-| **Built** | Stages 1–17 (with 9A–9D and the 9E tracking) and 22–24, map v2.1, pet variants and dice hatch (D-111), fighting and movement up to D-109 |
+| **Built** | Stages 1–17 (with 9A–9D and the 9E tracking) and 22–24, map v2.1, pet variants (D-111), Egg Luck from fights, 3D hatching and the new interface (D-123, D-124), fighting and movement up to D-109 |
 | **Approved** | Stages 1, 3, 4, 5, 6, 7 |
 | **Waiting for the user's approval** | Stages 2, 8, 9, 9A, 9B, 9C, 9D, 10–17, 22, 23, 24, map v2.1, D-111 |
 | **Next in the build order** | Stages 25 and 26 (full testing, Core Complete). Do not start before the user says so |
 | **Not before launch** | Stages 18–21 |
-| **Studio** | Place version 166, equal to the repo, **not published**. Save version 11 |
+| **Studio** | Being changed (S28), code equal to the repo at every commit, **not published**. Save version 12 |
 | **ForgeGUI credits spent** | 6,400 (4 images). Account 1 has 1,106 left until 2027-01-13; one image costs 1,600 |
-| **In progress** | Finishing the whole game: `docs/FINISH_PLAN.md` (the user's plan), `docs/MISSING_LIST.md` (what is missing, answers, progress). Nothing in the game changed yet |
+| **In progress** | Finishing the whole game: `docs/FINISH_PLAN.md` (the user's plan), `docs/MISSING_LIST.md` (what is missing, answers, progress). Part 1 (interface) and Part 2 (hatching) are in the game |
 
 **Next steps**
-0. The user gives the go-ahead to build the seventh look (`docs/look_v7/`, no wooden board) in the real game. Then Parts 1 to 11 of the finish plan in order.
+0. The user looks at the new hatching and main screen. Then the finish plan goes on: map and light without the night theme, free planting, walking and fighting, ultimates, Robux shop, tutorial, sounds, devices, final check.
 1. Riccardo's Claude creates the shop products: `docs/CREATE_SHOP_PRODUCTS_TASK.md` (1 game pass, 10 developer products). Until then every shop item says "Not available yet".
 2. The user tries and approves the waiting stages, or lists changes.
 

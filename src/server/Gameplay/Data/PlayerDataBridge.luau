@@ -108,7 +108,7 @@ export type SocialData = {
 	stats: { coinsEarned: number, bestCrop: number, recovered: number, stolen: number },
 	perks: { day: number, used: { [string]: boolean } }, -- Level 15 once-a-day perks
 	duels: { day: number, wins: number }, -- Stage 15: prizes for won raid duels today
-	arena: { day: number, paid: number, wins: number }, -- Stage 17: matches that gave a prize today, lifetime wins
+	arena: { day: number, paid: number, wins: number, luckDay: number, lucky: number }, -- Stage 17: matches that gave a prize today, lifetime wins; D-123: 1v1s that gave Egg Luck today
 }
 -- Stage 24B (D-114). codes: used codes (upper case) -> true. receipts: PurchaseId -> Unix time
 -- granted (a receipt seen again is never granted twice). fighters: species bought with Robux
@@ -477,7 +477,7 @@ local function normalizeSocial(raw: any): SocialData
 		stats = { coinsEarned = 0, bestCrop = 0, recovered = 0, stolen = 0 },
 		perks = { day = 0, used = {} },
 		duels = { day = 0, wins = 0 },
-		arena = { day = 0, paid = 0, wins = 0 },
+		arena = { day = 0, paid = 0, wins = 0, luckDay = 0, lucky = 0 },
 	}
 	if type(raw) ~= "table" then
 		return d
@@ -530,6 +530,8 @@ local function normalizeSocial(raw: any): SocialData
 		d.arena.day = int(raw.arena.day, 0, 2 ^ 31, 0)
 		d.arena.paid = int(raw.arena.paid, 0, 1000, 0)
 		d.arena.wins = int(raw.arena.wins, 0, 1e9, 0)
+		d.arena.luckDay = int(raw.arena.luckDay, 0, 2 ^ 31, 0)
+		d.arena.lucky = int(raw.arena.lucky, 0, 1000, 0)
 	end
 	return d
 end

@@ -628,8 +628,8 @@ Config.FightLuck = {
 	full = 1000,
 	perLevels = 10, steps = 6, stepLuck = 0.6,
 	lowestFloor = 0.5,
-	hit = 15, dummyWin = 60, hitLimit = 500,
-	win = 500, lose = 200, pairSeconds = 600,
+	hit = 15, dummyWin = 60, hitLimit = 300, -- a real 1v1 is worth more than the straw dummies
+	win = 500, lose = 200, pairSeconds = 600, perDay = 20,
 }
 
 -- the luck of a full bar at this Player Level

@@ -92,11 +92,8 @@ local function luckChanged()
 	end
 	waiting = true
 	task.spawn(function()
-		while player:GetAttribute("InFight") == true or not luck.row.Visible do
+		while player:GetAttribute("InFight") == true do
 			task.wait(0.3)
-			if not luck.row.Visible and player:GetAttribute("InFight") ~= true then
-				break
-			end
 		end
 		task.wait(if lastCharge == nil then 0 else 0.5)
 		waiting = false
@@ -218,10 +215,11 @@ function M.State(s: any, view: any)
 
 	-- a small screen keeps the thumbstick free
 	local small = column.Parent.AbsoluteSize.Y < 420
+	level.row.Visible = view.tutorial or not small -- (the Level tile shows it too)
 	luck.row.Visible = not view.tutorial
 	local boost = s.boostRemaining or 0
 	setChip("boost", if boost > 0 and not view.tutorial then "⚡ 2x boost " .. ctx.mmss(boost) else nil)
-	setChip("grow", if view.canGrow and not view.tutorial then "🏡 Your farm can grow!" else nil)
+	setChip("grow", if view.canGrow and not view.tutorial and not small then "🏡 Your farm can grow!" else nil)
 	setChip("next", if view.nextText and not view.tutorial and not small then view.nextText else nil)
 end
 

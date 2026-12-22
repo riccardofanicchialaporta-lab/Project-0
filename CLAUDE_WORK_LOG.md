@@ -232,3 +232,11 @@ Task: movement and fighting as shown in the user's videos. Branch main, this wor
 - **Bugs found and fixed:** Again during Keep broke the scene; the scene was slow while the shop kept moving behind it.
 - **Not tested:** nothing is in the game, so no saved tests were run. No phone size or controller. The sounds were checked by level, not by ear.
 - **Studio:** one short playtest for the picture (test store on, then back to nil), nothing left behind, not saved. ForgeGUI credits 0.
+
+## 2026-12-22T18:58:21+0100 [Europe/Rome] CHECKPOINT: Egg Luck, 3D hatching and the new interface are in the game (S28-finish-game, D-123, D-124)
+- **Done:** dice removed, fights fill the Egg Luck bar; new 3D hatch scene; Eggs, Pets and Shop window; real pet models in the world; the same bright look for the main screen, menu tiles, all panels, popups, Arena and duel cards; free fighter picker with moving pets.
+- **Tests really run in Studio (one player, test store):** hatch_variants 36/36 and hatch_boosts 11/11 (before the last luck limits), luck_limits 11/11 (new), stage14_pets 76/76, stage20_fight 41/41, interface test on PC 71/71, layout on a simulated iPhone 14 16/16. By mouse: buy an egg, Again, Keep, close the fighter picker. No console errors.
+- **Review:** fresh reviewer read the server and data changes: no serious bug. Fixed: luck from raid duels without a real fight, no daily limit, leaving treated differently in Arena and duels, tiny chances rounded up.
+- **Bugs found and fixed:** every hatch waited 1 s before its screen, the avatar could walk during it, confetti clumps, a head cut off on wide phones, the left column over the phone's thumbstick, the luck number on screen only followed Level changes.
+- **Not tested:** two real players (raid duel and Arena giving luck), stage13, 15, 17, 22, 23, 24 server tests since these changes, a controller, a real phone, frame rate on weak devices.
+- **Studio:** temporary test helpers are still in the place (ServerStorage.NG_DevRichM, NG_Tests, ReplicatedStorage.NG_DevUi), UseTestStore is on, not saved. ForgeGUI credits 0.

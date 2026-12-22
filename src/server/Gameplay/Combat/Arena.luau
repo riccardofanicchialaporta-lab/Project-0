@@ -364,7 +364,8 @@ local function prizes(match: Match): { [Side]: { coins: number, xp: number } }
 	if counts then
 		paidPair[key] = now + A.prizes.pairSeconds
 		if match.winner and a.fought and b.fought then -- D-123
-			FightLuck.Result(match.winner.player, if match.winner == a then b.player else a.player)
+			local other = if match.winner == a then b else a
+			FightLuck.Result(match.winner.player, other.player, other.gone)
 		end
 	end
 	for _, side in ipairs(match.sides) do

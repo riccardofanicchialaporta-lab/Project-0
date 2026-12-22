@@ -93,6 +93,9 @@ local function percent(p: number): string
 	if p >= 9.95 then
 		return string.format("%.0f%%", p)
 	end
+	if p < 0.995 then -- small chances with two decimals: 0.05% must not read as 0.1%
+		return string.format("%.2f%%", p)
+	end
 	return (string.gsub(string.format("%.1f%%", p), "%.0%%", "%%"))
 end
 local function wipe()
@@ -434,7 +437,7 @@ local function chances()
 	for _, o in ipairs(Config.VariantOdds(now)) do
 		local v = Config.GetVariant(o.id)
 		if o.id ~= "Normal" then
-			line(string.format("%s  %s   +%d%% farm work", v.name, percent(o.chance * 100):gsub("^0%%$", "under 0.1%%"), math.floor(v.boost * 100 + 0.5)), v.color)
+			line(string.format("%s  %s   +%d%% farm work", v.name, percent(o.chance * 100):gsub("^0%.00%%$", "under 0.01%%"), math.floor(v.boost * 100 + 0.5)), v.color)
 		end
 	end
 	line(string.format("Huge  %s   +%d%% farm work", percent(Config.HugeChance(now) * 100), math.floor(Config.PetVariants.huge.boost * 100 + 0.5)))

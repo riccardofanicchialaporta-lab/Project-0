@@ -29,7 +29,7 @@ local function result(ok: boolean, code: string, message: string): Result
 end
 
 type Offer = { id: number, thief: Player, owner: Player, untilTime: number }
-type Side = { player: Player, side: number, character: Model?, health: number, gone: boolean, home: CFrame? }
+type Side = { player: Player, side: number, character: Model?, health: number, gone: boolean, home: CFrame?, fought: boolean }
 export type Duel = {
 	slot: number,
 	owner: Side,
@@ -173,8 +173,8 @@ local function start(core: any, offer: Offer, slot: number)
 	local liveAt = now + D.fadeSeconds + D.settleSeconds + D.countdownSeconds
 	local duel: Duel = {
 		slot = slot,
-		owner = { player = owner, side = 1, character = owner.Character, health = 0, gone = false },
-		thief = { player = thief, side = -1, character = thief.Character, health = 0, gone = false },
+		owner = { player = owner, side = 1, character = owner.Character, health = 0, gone = false, fought = false },
+		thief = { player = thief, side = -1, character = thief.Character, health = 0, gone = false, fought = false },
 		ground = ground,
 		phase = "intro",
 		live = false,
@@ -286,8 +286,8 @@ local function finish(duel: Duel, ownerWon: boolean, why: string)
 	anchor(duel.thief, false)
 	local owner, thief = duel.owner.player, duel.thief.player
 	local out = Steal.EndDuel(thief, ownerWon)
-	if why == "ko" then -- D-123: somebody who leaves gives no luck
-		FightLuck.Result(if ownerWon then owner else thief, if ownerWon then thief else owner)
+	if why ~= "both" and duel.owner.fought and duel.thief.fought then -- D-123: a real fight
+		FightLuck.Result(if ownerWon then owner else thief, if ownerWon then thief else owner, why == "left")
 	end
 	for _, side in ipairs({ duel.owner, duel.thief }) do
 		if side.player.Parent and not side.gone then
@@ -399,6 +399,12 @@ local function stepDuel(core: any, duel: Duel, now: number, dt: number)
 				core.Drain(side.player, D.drainPerSecond * dt)
 			end
 		end
+	end
+	if duel.phase == "fight" and now < duel.closedAt then -- who landed a hit (the closing ring is no hit)
+		local fighters = core.Fighters()
+		local fo, ft = fighters[duel.owner.player], fighters[duel.thief.player]
+		duel.owner.fought = duel.owner.fought or (ft ~= nil and ft.health < ft.maxHealth)
+		duel.thief.fought = duel.thief.fought or (fo ~= nil and fo.health < fo.maxHealth)
 	end
 	local ownerOut, thiefOut = beaten(core, duel.owner), beaten(core, duel.thief)
 	if ownerOut or thiefOut then

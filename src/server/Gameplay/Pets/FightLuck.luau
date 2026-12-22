@@ -4,6 +4,7 @@
 local Gameplay = script:FindFirstAncestor("Gameplay") :: Instance
 local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Config)
 local Bridge = require(Gameplay.Data.PlayerDataBridge)
+local Clock = require(Gameplay.Data.Clock)
 local Net = require(Gameplay.Net)
 local Log = require(Gameplay.Log)
 
@@ -37,9 +38,11 @@ function FightLuck.Hit(player: Player, beaten: boolean)
 	add(player, if beaten then F.dummyWin else F.hit, F.hitLimit)
 end
 
--- The end of a real 1v1 (raid duel or Arena). Nobody can fill the bar by losing to a friend
--- again and again: the same two players count once per pairSeconds.
-function FightLuck.Result(winner: Player?, loser: Player?)
+-- The end of a real 1v1 (raid duel or Arena): only called when both landed a hit. Nobody can fill
+-- the bar by losing to a friend again and again: the same two players count once per pairSeconds,
+-- and a player gets it perDay times a day (saved, so changing server does not help).
+-- `loserLeft`: somebody who walks out gets nothing, the one who stayed still does.
+function FightLuck.Result(winner: Player?, loser: Player?, loserLeft: boolean?)
 	if winner and loser then
 		local a, b = math.min(winner.UserId, loser.UserId), math.max(winner.UserId, loser.UserId)
 		local key, now = a .. ":" .. b, os.clock()
@@ -53,14 +56,29 @@ function FightLuck.Result(winner: Player?, loser: Player?)
 			end
 		end
 	end
-	for player, amount in pairs({ [winner or false] = F.win, [loser or false] = F.lose } :: { [any]: number }) do
-		if typeof(player) == "Instance" and player.Parent then
-			local got = add(player :: any, amount, F.full)
-			if got > 0 then
-				Net.Tell(player :: any, string.format("Egg Luck +%d%%", math.floor(got / F.full * 100 + 0.5)))
-				Log.Info("FightLuck", "u%d +%d", (player :: any).UserId, got)
-			end
+	local today = Clock.Now() // 86400
+	local function pay(player: any, amount: number)
+		local profile = if typeof(player) == "Instance" and player.Parent then Bridge.GetWritable(player) else nil
+		if not profile then
+			return
 		end
+		local mine = profile.social.arena
+		if mine.luckDay ~= today then
+			mine.luckDay, mine.lucky = today, 0
+		end
+		if mine.lucky >= F.perDay then
+			return
+		end
+		local got = add(player, amount, F.full)
+		if got > 0 then
+			mine.lucky += 1
+			Net.Tell(player, string.format("Egg Luck +%d%%", math.floor(got / F.full * 100 + 0.5)))
+			Log.Info("FightLuck", "u%d +%d", player.UserId, got)
+		end
+	end
+	pay(winner, F.win)
+	if not loserLeft then
+		pay(loser, F.lose)
 	end
 end
 

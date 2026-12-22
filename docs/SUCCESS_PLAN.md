@@ -198,7 +198,7 @@ These answer `GAME_DESIGN.md` section 18. All are starting values.
 - **Coins are never sold for Robux.** If they were, every egg would become a paid random item under Roblox rules.
 - **Merging:** Levels 2–5 need 1 copy each, 6–10 need 2, 11–15 need 3: 29 copies in all. Same species, level-1 copies only, so a trained pet cannot be used up. Cost: 100 Coins × the new level. **Essence** from released pets can replace a missing copy (`PET_CATALOGUE.md` section 5).
 - Each level adds 4% of the pet's own starting effect, so Level 15 is +56%. Existing caps stay.
-- **Variants, Huge and the dice (D-111):** a hatched pet can be Shiny, Silver, Gold, Diamond, Ruby, Disco or Rainbow, and separately Huge. Rarer means stronger. Dice rolled before the egg opens raise the luck. Numbers and rules: `DECISIONS.md` D-111.
+- **Variants, Huge and Egg Luck (D-111, D-123):** a hatched pet can be Shiny, Silver, Gold, Diamond, Ruby, Disco or Rainbow, and separately Huge. Rarer means stronger. Fights fill the Egg Luck bar, which makes the next egg luckier (no dice any more). Numbers and rules: `DECISIONS.md` D-111 and D-123.
 - **Level 15 choice, one of three, permanent:**
 
 Each kind of pet has its own set of three. With 120 pets this keeps the choice clear and fair:
