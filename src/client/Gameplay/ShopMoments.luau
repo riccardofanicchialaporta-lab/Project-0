@@ -1,0 +1,267 @@
+--!nonstrict
+-- Finish plan part 7: the short moments of the shop and the season: something you bought or earned, the
+-- rewards you just took, a new season level. Pictures are the real 3D looks. Display only.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Here = script.Parent
+local Shared = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gameplay")
+local Config = require(Shared:WaitForChild("Config")) :: any
+local Facts = require(Shared:WaitForChild("Cosmetics")) :: any
+local StoreRemote = Shared:WaitForChild("Remotes"):WaitForChild("Store") :: RemoteEvent
+local UiKit = require(Here:WaitForChild("UiKit"))
+local Sounds = require(Here:WaitForChild("Sounds"))
+local ClientSettings = require(Here:WaitForChild("ClientSettings"))
+local FightScreen = require(Here:WaitForChild("Combat"):WaitForChild("FightScreen")) :: any
+local CosmeticsWorld = require(Here:WaitForChild("CosmeticsWorld"))
+local Build = require(Here:WaitForChild("Looks"):WaitForChild("Cosmetics"))
+
+local me = Players.LocalPlayer
+local M = {}
+local new, Text = UiKit.New, UiKit.Text
+local rgb, WHITE = Color3.fromRGB, UiKit.WHITE
+
+local function commas(n: number): string
+	local s = tostring(math.floor(n))
+	repeat
+		local k
+		s, k = string.gsub(s, "^(%d+)(%d%d%d)", "%1,%2")
+	until k == 0
+	return s
+end
+local function time(seconds: number): string
+	return if seconds >= 3600 then string.format("%g hour%s", seconds / 3600, if seconds == 3600 then "" else "s") else string.format("%d min", seconds // 60)
+end
+M.Time = time
+
+-- one reward -> what to draw: { kind, id, words }
+function M.Entries(r: any): { any }
+	local list = {}
+	if r.look then
+		table.insert(list, { kind = "look", id = r.look, words = Facts.Items[r.look].name })
+	end
+	if r.coins then
+		table.insert(list, { kind = "coins", words = commas(r.coins) })
+	end
+	for crop, n in pairs(r.seeds or {}) do
+		table.insert(list, { kind = "seeds", id = crop, words = n .. " " .. Config.Crops[crop].displayName })
+	end
+	if r.boost then
+		table.insert(list, { kind = "boost", words = time(r.boost) .. " faster crops" })
+	end
+	return list
+end
+
+-- The picture of an entry. Returns Step(t) for moving ones (or nil), and the frame.
+function M.Draw(parent: Instance, e: any, props: any): (((number) -> ())?, Instance)
+	if e.kind == "seeds" then
+		local pic = UiKit.CropPicture(parent, props)
+		pic.Show(e.id, nil)
+		return nil, pic.frame
+	end
+	local v = new("ViewportFrame", { BackgroundTransparency = 1, Ambient = rgb(156, 156, 170), LightColor = rgb(255, 250, 238), LightDirection = Vector3.new(-0.5, -0.9, 0.6) }, nil)
+	for k, x in pairs(props) do
+		v[k] = x
+	end
+	v.CurrentCamera = new("Camera", {}, v)
+	v.Parent = parent
+	if e.kind ~= "look" then
+		v.LightDirection = Vector3.new(-0.5, -0.9, -0.6)
+		Build.Token(v, e.kind)
+		return nil, v
+	end
+	local item = Facts.Items[e.id]
+	if item.slot == "pet" then
+		v.LightDirection = Vector3.new(-0.5, -0.9, -0.8)
+	end
+	local step = Build.Stage(v, item)
+	if item.slot == "title" then
+		local l = Text(v, item.name, 30, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.03), Size = UDim2.fromScale(0.94, 0.17), TextScaled = true, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = v.ZIndex + 1 }, true)
+		new("UIGradient", { Rotation = 90, Color = CosmeticsWorld.TitleColors(item.id) }, l)
+	end
+	step(0)
+	return step, v
+end
+
+-- a line at the top that goes by itself
+local toastGui: ScreenGui? = nil
+function M.Toast(text: string, color: Color3?)
+	toastGui = toastGui or new("ScreenGui", { Name = "NG_Toasts", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 12 }, me:WaitForChild("PlayerGui"))
+	local gui = toastGui :: ScreenGui
+	gui:ClearAllChildren()
+	local f = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -70), Size = UDim2.fromOffset(0, 50), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = color or rgb(120, 84, 230) }, gui)
+	UiKit.Round(f, 16)
+	new("UIStroke", { Color = UiKit.INK, Thickness = 4 }, f)
+	new("UIPadding", { PaddingLeft = UDim.new(0, 22), PaddingRight = UDim.new(0, 22) }, f)
+	Text(f, text, 22, { Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, TextXAlignment = Enum.TextXAlignment.Center }, true)
+	UiKit.Tween(f, 0.35, { Position = UDim2.new(0.5, 0, 0, 74) }, Enum.EasingStyle.Back)
+	task.delay(2.8, function()
+		if f.Parent then
+			UiKit.Tween(f, 0.3, { Position = UDim2.new(0.5, 0, 0, -70) })
+			task.wait(0.35)
+			f:Destroy()
+		end
+	end)
+end
+
+local pop: any = nil
+local shown = 0
+-- entries: up to six pictures. big: a purchase or a look (fanfare); else it closes by itself.
+local function celebrate(title: string, under: string?, entries: { any }, big: boolean)
+	if not pop then
+		pop = UiKit.Popup("ShopMoment", 760, 470, rgb(128, 74, 236))
+		pop.content = new("Frame", { Size = UDim2.new(1, 0, 1, -9), BackgroundTransparency = 1, ZIndex = 3 }, pop.window)
+	end
+	shown += 1
+	local mine = shown
+	pop.root.Visible = false
+	table.clear(pop.live)
+	pop.content:ClearAllChildren()
+	local c = pop.content
+	local clip = new("Frame", { Position = UDim2.fromOffset(10, 10), Size = UDim2.new(1, -20, 1, -20), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 3 }, c)
+	local rays = new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(700, 700), BackgroundTransparency = 1, Image = UiKit.RAYS, ImageColor3 = rgb(255, 226, 140), ImageTransparency = 0.55, ZIndex = 3 }, clip)
+	Text(c, title, 44, { Position = UDim2.fromOffset(0, 20), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = rgb(255, 232, 110), ZIndex = 5 }, true)
+	if under then
+		Text(c, under, 22, { Position = UDim2.fromOffset(20, 72), Size = UDim2.new(1, -40, 0, 30), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 5 })
+	end
+	local n = math.min(#entries, 6)
+	local w = math.min(if n == 1 then 330 else 230, 700 / math.max(n, 1))
+	local steps = {}
+	for i = 1, n do
+		local e = entries[i]
+		local cell = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, (i - (n + 1) / 2) * w, 0, 104), Size = UDim2.fromOffset(w, 240), BackgroundTransparency = 1, ZIndex = 4 }, c)
+		local s = new("UIScale", { Scale = 0 }, cell)
+		task.delay(0.12 + i * 0.12, function()
+			if shown == mine and cell.Parent then
+				Sounds.Play("pop", 0.9 + i * 0.12)
+				UiKit.Tween(s, 0.32, { Scale = 1 }, Enum.EasingStyle.Back)
+			end
+		end)
+		local step = M.Draw(cell, e, { Size = UDim2.new(1, 0, 1, -34), ZIndex = 4 })
+		if step then
+			table.insert(steps, step)
+		end
+		Text(cell, e.words, 22, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 2, 1, 0), Size = UDim2.new(1, -4, 0, 30), TextScaled = true, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 5 }, true)
+	end
+	if #entries > n then
+		Text(c, string.format("and %d more", #entries - n), 20, { Position = UDim2.fromOffset(0, 344), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 5 })
+	end
+	pop.live.all = function(_, t)
+		rays.Rotation = t * 14 % 360
+		for _, f in ipairs(steps) do
+			f(t)
+		end
+	end
+	-- "Put it on" when a new look is not worn yet (a free place is filled by the server at once)
+	local wear = false
+	for _, e in ipairs(entries) do
+		if e.kind == "look" and me:GetAttribute("Look_" .. Facts.Items[e.id].slot) ~= e.id and title ~= "Season Pass!" then
+			wear = true
+		end
+	end
+	local function close()
+		pop.root.Visible = false
+	end
+	if wear then
+		UiKit.Button(c, "Put it on", UiKit.GREEN, { Name = "Wear", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 130, 1, -14), Size = UDim2.fromOffset(240, 66), ZIndex = 6 }, function()
+			close()
+			for _, e in ipairs(entries) do
+				local item = e.kind == "look" and Facts.Items[e.id]
+				if item then
+					StoreRemote:FireServer("wear", item.slot, item.id)
+					task.wait(0.2) -- the server takes a few of these a second
+				end
+			end
+		end)
+	end
+	UiKit.Button(c, if wear then "Later" else "Great!", if wear then UiKit.BLUE else UiKit.GREEN, { Name = "Close", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, if wear then -130 else 0, 1, -14), Size = UDim2.fromOffset(240, 66), ZIndex = 6 }, close)
+	pop.root.Visible = true
+	if big then
+		Sounds.Play("happy", 1.05)
+		if ClientSettings.Get("lowEffects") ~= true then -- a handful of paper falls once
+			local colors = { rgb(255, 214, 80), rgb(255, 110, 150), rgb(110, 220, 255), rgb(150, 240, 120), WHITE }
+			for i = 1, 22 do
+				local bit = new("Frame", { Position = UDim2.new(math.random(), 0, 0, -30), Size = UDim2.fromOffset(12, 18), BackgroundColor3 = colors[i % #colors + 1], BorderSizePixel = 0, Rotation = math.random(0, 180), ZIndex = 4 }, clip)
+				UiKit.Tween(bit, 1.3 + math.random() * 1.1, { Position = UDim2.new(bit.Position.X.Scale + math.random() * 0.2 - 0.1, 0, 1, 30), Rotation = bit.Rotation + 400 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			end
+		end
+	else
+		Sounds.Play("sparkle", 1.1, 0.4)
+		if not wear then
+			task.delay(3.4, function()
+				if shown == mine then
+					close()
+				end
+			end)
+		end
+	end
+end
+
+local function looks(list: { string }): { any }
+	local out = {}
+	for _, id in ipairs(list) do
+		if Facts.Get(id) then
+			table.insert(out, { kind = "look", id = id, words = Facts.Items[id].name })
+		end
+	end
+	return out
+end
+
+local function onMessage(msg: any)
+	if type(msg) ~= "table" then
+		return
+	elseif msg.kind == "bought" then
+		if msg.season then
+			celebrate("Season Pass!", if msg.saved then "It is saved. It opens with the next season." else "The pass row is open. Take what you have reached!", looks({ "CometTrail", "CrystalFence", "FoxStatue" }), true)
+			return
+		end
+		local entries = looks(msg.looks or {})
+		if msg.boost then
+			table.insert(entries, { kind = "boost", words = time(msg.boost) .. " faster crops" })
+		end
+		local under = if #entries == 1 and entries[1].id then Facts.Items[entries[1].id].says else nil
+		if (msg.picks or 0) > 0 then
+			under = string.format("You owned %d already: pick another look for it in the Shop.", msg.picks)
+		end
+		celebrate("It's yours!", under, entries, true)
+	elseif msg.kind == "earned" then
+		FightScreen.After("earned:" .. tostring(msg.looks[1]), function(): number
+			local item = Facts.Items[msg.looks[1]]
+			celebrate("You earned it!", if item.earn then item.earn.text .. ": done!" else nil, looks(msg.looks), true)
+			return 2
+		end)
+	elseif msg.kind == "season" then
+		local entries, big = {}, false
+		for _, r in ipairs(msg.rewards) do
+			for _, e in ipairs(M.Entries(r)) do
+				table.insert(entries, if e.kind == "look" then 1 else #entries + 1, e)
+				big = big or e.kind == "look"
+			end
+		end
+		if msg.over then
+			FightScreen.After("seasonOver", function(): number
+				celebrate("Season over!", "Here is everything you had not taken yet.", entries, true)
+				return 2
+			end)
+		elseif #entries == 1 and not big then
+			M.Toast("+ " .. entries[1].words .. (if entries[1].kind == "coins" then " Coins" elseif entries[1].kind == "seeds" then " seeds" else ""), UiKit.GREEN)
+			if entries[1].kind ~= "coins" then -- Coins have their own sound already
+				Sounds.Play("sparkle", 1.1, 0.4)
+			end
+		else
+			celebrate("Season gifts!", nil, entries, big)
+		end
+	elseif msg.kind == "seasonLevel" then
+		FightScreen.After("seasonLevel", function(): number
+			M.Toast("Season level " .. tostring(msg.level) .. "! A new gift waits.", rgb(255, 150, 40))
+			Sounds.Play("chime", 1.15, 0.5)
+			return 1
+		end)
+	end
+end
+
+function M.Init()
+	StoreRemote.OnClientEvent:Connect(onMessage)
+end
+
+return M

@@ -85,7 +85,8 @@ Net.PullStart = remote("PullStart") -- (plotId, tileIndex)
 Net.PullRelease = remote("PullRelease") -- (plotId, tileIndex)
 Net.Plant = remote("Plant") -- (plotId, x, z) D-130: a seed at this farm place (Crops.PlantAt checks everything)
 Net.Land = remote("Land") -- (step) D-130: the sign at the next field (Expansion.BuyNext)
-Net.TutorialAction = remote("TutorialAction") -- ("skip")
+Net.TutorialAction = remote("TutorialAction") -- ("skip" | "help")
+Net.SellAll = remote("SellAll") -- () the Sell button of the bag, only at a Market counter
 Net.SetSetting = remote("SetSetting") -- (name: "easyPull" | "lowEffects" | "seenReveal", value: boolean), ("plantSeed", cropId) or ("lesson", lessonId)
 Net.BuySeeds = remote("BuySeeds") -- (cropId: string, amount: number), only near the Seed Shop
 Net.Claim = remote("Claim") -- (kind: "daily" | "task" | "guide", id: string?)
@@ -101,6 +102,9 @@ Net.Combat = remote("Combat")
 Net.Trait = remote("Trait")
 -- Stage 24B: ("open") the Shop panel was opened, ("buy", productKey, species?) a Robux item,
 -- ("code", text) a code. The server checks everything (Economy/Shop, Social/Codes).
+-- Finish plan part 7: ("usePick", productKey, id) spend a paid pick on a pet or look; ("wear", slot, lookId or "");
+-- ("claim", "free" | "pass", level) and ("claimAll") the season. Server -> the player: { kind = "bought", key, looks,
+-- picks, boost, season } | { kind = "earned", looks } | { kind = "season", rewards, over } | { kind = "seasonLevel", level }
 Net.Store = remote("Store")
 
 -- Argument checks for remote handlers: a client can send anything at all.

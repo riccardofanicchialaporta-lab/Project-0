@@ -195,7 +195,7 @@ local function send(p: { lot: Instance, x: number, z: number })
 	lastSeed = os.clock()
 	table.insert(sent, { x = p.x, z = p.z, t = os.clock(), lot = p.lot })
 	remote:FireServer(p.lot:GetAttribute("PlotId"), p.x, p.z)
-	Sounds.Play("pop", 0.95 + math.random() * 0.2, 0.35)
+	Sounds.Play("plant")
 end
 
 function M.PlantHere()

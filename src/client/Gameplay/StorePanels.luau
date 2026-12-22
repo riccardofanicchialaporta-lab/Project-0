@@ -15,7 +15,7 @@ function M.Init(c: any)
 	ctx = c
 	local list
 	codesPanel, list = ctx.sidePanel("Codes", "Codes", Color3.fromRGB(26, 30, 44), 260)
-	ctx.note(list, 1, "🎟️ Got a code? Type it here.", Color3.fromRGB(255, 220, 140), true)
+	ctx.note(list, 1, "Got a code? Type it here.", Color3.fromRGB(255, 220, 140), true)
 	local holder = ctx.make("Frame", { LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 48), BackgroundTransparency = 1 }, list)
 	local box = ctx.make("TextBox", {
 		Name = "CodeBox",

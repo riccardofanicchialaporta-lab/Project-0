@@ -30,6 +30,8 @@ local Predict = require(script.Parent:WaitForChild("FxPredict")) :: any
 local Reacts = require(script.Parent:WaitForChild("FightReacts"))
 local Shapes = require(script.Parent:WaitForChild("FxShapes")) :: any
 local World = require(script.Parent:WaitForChild("FxWorld")) :: any
+local PetActs = require(script.Parent:WaitForChild("PetMoveLooks")) :: any
+local Ults = require(script.Parent:WaitForChild("UltLooks")) :: any
 local BodyPose = require(script.Parent.Parent:WaitForChild("BodyPose")) :: any
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gameplay"):WaitForChild("Config")) :: any
 
@@ -319,8 +321,6 @@ local function showWindup(who: any, model: Model, move: string, step: number, se
 	elseif move == "ultimate" then
 		Body.Glow(model, "rightHand", color, seconds, 4)
 		Body.Glow(model, "leftHand", color, seconds, 4)
-		local ground = World.GroundUnder(model, root.Position)
-		Shapes.Ring(ground.position, ground.normal, color, 24, 3, seconds)
 		Assets.Sound("ultCharge", root.Position)
 		return
 	end
@@ -772,6 +772,17 @@ local function onWindup(fx: any, attacker: Model?, aRoot: BasePart?, mine: boole
 		A.AttackOn(attacker, move, step, classOf(fx.attacker), seconds) -- dummies have no device of their own
 	end
 	showWindup(fx.attacker, attacker, move, step, seconds, fx.bloom == true, vector(fx.direction))
+	if move == "pet" then
+		PetActs.Windup(fx, seconds)
+	elseif move == "ultimate" then
+		-- the pet becomes its ultimate: the real one is away until it is over
+		local id = string.match(tostring(fx.move), "^ult:(.+)$")
+		local ult = id and C.ultimates and C.ultimates[id]
+		if ult then
+			PetActs.Hide(fx.attacker, ult.windup + ult.show + 0.15)
+			Ults.Windup(id, fx.attacker, aRoot.Position, vector(fx.direction))
+		end
+	end
 
 	-- nothing hits from off-screen without a warning
 	local myRoot = World.RootOf(player.Character)
@@ -902,7 +913,11 @@ local function onHit(fx: any, i: Impact, damage: number?)
 		if damage and damage > 0 then
 			Shapes.Number(i.at, tostring(damage), if i.onMe then HURT else color, 22, 0.8)
 		end
-		Debris.Petals(i.at, UP, color, 4, 18, 80)
+		if fx.move == "petHit" then
+			PetActs.Hit(i.who, i.target, i.at)
+		else
+			Debris.Petals(i.at, UP, color, 4, 18, 80)
+		end
 		return
 	end
 	AirBall.Cancel(i.target) -- whatever they were about to throw is stopped
@@ -966,6 +981,12 @@ function Fx.OnServer(fx: any)
 		return
 	end
 	local at: Vector3 = position
+	if kind == "look" then -- where and when a part of a pet move or an ultimate happens
+		if not Ults.On(fx) then
+			PetActs.On(fx)
+		end
+		return
+	end
 	local color = colorFor(fx.attacker)
 	local finisher = fx.finisher == true
 	local move, step = classify(fx.move, kind, finisher)
@@ -1046,12 +1067,16 @@ function Fx.OnServer(fx: any)
 			A.Up()
 		end
 	elseif kind == "petMove" then
-		local ground = World.GroundUnder(attacker, at)
-		Shapes.Ring(ground.position, ground.normal, color, 2, 10, 0.35, 16)
-		Shapes.Sparks(at, nil, color, 16, 30, 0.6)
-		Debris.Petals(at, UP, color, 8, 20, 80)
-		Shapes.Number(at, moveLabel(fx.move, "Pet move!"), color, 24, 1)
-		Assets.Sound("petMove", at)
+		local again = fx.move == "Flare" and fx.duration == nil -- only the glow that goes into the punch
+		if not PetActs.Move(fx) then
+			local ground = World.GroundUnder(attacker, at)
+			Shapes.Ring(ground.position, ground.normal, color, 2, 10, 0.35, 16)
+			Shapes.Sparks(at, nil, color, 16, 30, 0.6)
+		end
+		if not again then
+			Shapes.Number(at, moveLabel(fx.move, "Pet move!"), color, 24, 1)
+			Assets.Sound("petMove", at)
+		end
 	elseif kind == "moonbond" then
 		if attacker then
 			Body.Aura(attacker, color, number(fx.duration) or 8)
@@ -1077,14 +1102,8 @@ function Fx.OnServer(fx: any)
 		if attacker then
 			Body.Aura(attacker, color, 0) -- the spirit fades after its one ultimate
 		end
-		local ground = World.GroundUnder(target or attacker, at)
-		Shapes.Flash(target, color, 0.25, 0.8)
-		Shapes.Star(at, color, 12, 0.18)
-		Debris.Petals(at, UP, color, 30, 34, 90)
-		Debris.Needles(at, UP, color, 14, 70, 3.4, 90)
-		Shapes.Ring(ground.position, ground.normal, color, 3, 22, 0.5, 20)
-		Shapes.Dust(ground.position, ground.normal, ground.color, 14, 30, 5, 82)
-		Shapes.Number(at, moveLabel(fx.move, "ULTIMATE!"), color, 34, 1.4)
+		-- UltLooks and FxSurprises draw what happens; here only its name, its sound and one small shake
+		Shapes.Number(at + Vector3.new(0, 3, 0), moveLabel(fx.move, "ULTIMATE!"), color:Lerp(WHITE, 0.25), 34, 1.4)
 		if damage and damage > 0 then
 			Shapes.Number(at, tostring(damage), if onMe then HURT else GOLD, 40, 1)
 		end
@@ -1094,7 +1113,7 @@ function Fx.OnServer(fx: any)
 		end
 		local myRoot = World.RootOf(myCharacter)
 		if myRoot and (myRoot.Position - at).Magnitude <= 40 then
-			Cam.Shake(0.6) -- the camera shakes, but it is never taken away
+			Cam.Shake(0.35) -- the camera shakes, but it is never taken away
 		end
 		if onMe then
 			if screenFlash then

@@ -22,7 +22,7 @@ end
 
 -- The bed this farm place is on (with room to the edge), among the first `beds`; or nil.
 function L.BedAt(x: number, z: number, beds: number, edge: number?): number?
-	local e = edge or L.edge
+	local e = (edge or L.edge) - 0.001 -- the server rounds a place to 0.1: the very edge still counts
 	for bed = 1, math.min(beds, L.beds) do
 		local cx, cz = L.BedCentre(bed)
 		if math.abs(x - cx) <= L.half.X - e and math.abs(z - cz) <= L.half.Y - e then

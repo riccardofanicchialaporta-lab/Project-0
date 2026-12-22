@@ -409,11 +409,11 @@ local function returnCrop(c: Carry): boolean
 	end
 	Bridge.MarkDirty(c.owner)
 	-- back to its own place; with a new plant there, to the nearest free soil (else into the bag)
-	local key = tostring(c.tileIndex)
 	local x, z = Crops.RoomFor(c.owner, c.tileIndex, c.x, c.z)
-	if not profile.farming.tiles[key] and x and z then
+	local index = if profile.farming.tiles[tostring(c.tileIndex)] then Crops.FreeIndex(c.owner) else c.tileIndex
+	if index and x and z then
 		local now = Clock.Now()
-		profile.farming.tiles[key] = {
+		profile.farming.tiles[tostring(index)] = {
 			crop = c.crop,
 			plantedAt = math.min(c.plantedAt, now - 1),
 			readyAt = math.min(c.readyAt, now),

@@ -99,6 +99,7 @@ local LESSONS: { [string]: { text: string, action: string } } = {
 	block = { text = "Hold to block!", action = "Block" },
 	slam = { text = "He blocks? Jump and hit!", action = "Jump" },
 	breakout = { text = "Roll up fast!", action = "Breakout" },
+	petMove = { text = "Your pet can help!", action = "PetMove" },
 	moonbond = { text = "Your pet is ready. GO BIG!", action = "Moonbond" },
 	-- D-100: the three endings and the Full Bloom
 	endStand = { text = "Last hit standing: air ball, they freeze!", action = "Strike" },
@@ -836,10 +837,11 @@ end
 -- the test yard.
 function Hud.Lesson(id: string, urgent: boolean?)
 	local lesson = LESSONS[id]
-	if not gui or not lesson or lessonSeen[id] then
+	if not gui or not lesson or lessonSeen[id] or player:GetAttribute("LessonSeen_" .. id) == true then
 		return
 	end
 	lessonSeen[id] = true
+	player:SetAttribute("LessonSeen_" .. id, true) -- FirstFiveMinutes has it saved: never again
 	if os.clock() < hintBusyUntil and not urgent then
 		table.insert(lessonQueue, id)
 		return
@@ -861,7 +863,7 @@ local function nextYardLesson()
 		return
 	end
 	for _, id in ipairs(YARD_LESSONS) do
-		if not lessonSeen[id] then
+		if not lessonSeen[id] and player:GetAttribute("LessonSeen_" .. id) ~= true then
 			Hud.Lesson(id)
 			return
 		end

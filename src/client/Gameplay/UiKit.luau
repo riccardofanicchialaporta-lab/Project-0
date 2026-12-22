@@ -311,7 +311,7 @@ end
 
 -- A big window in the middle for one question. live: functions run every frame while it is open.
 local popupGui: ScreenGui? = nil
-function M.Popup(name: string, w: number, h: number, color: Color3): any
+function M.Popup(name: string, w: number, h: number, color: Color3, biggest: number?): any
 	if not popupGui then
 		popupGui = new("ScreenGui", { Name = "PopupGui", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 9, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui"))
 	end
@@ -323,7 +323,7 @@ function M.Popup(name: string, w: number, h: number, color: Color3): any
 	M.Window(window, color)
 	local popScale = new("UIScale", {}, window)
 	local function fit()
-		fitScale.Scale = math.min(gui.AbsoluteSize.X / (w + 50), gui.AbsoluteSize.Y / (h + 70), 1.3)
+		fitScale.Scale = math.min(gui.AbsoluteSize.X / (w + 50), gui.AbsoluteSize.Y / (h + 70), biggest or 1.3)
 	end
 	fit()
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
@@ -375,8 +375,68 @@ local function later(f: () -> ())
 		working = false
 	end)
 end
+M.Later = later -- runs f in one of the next frames, a few milliseconds of work a frame
 function M.ClearQueue()
 	table.clear(queue)
+end
+
+-- A crop as in the field (ReplicatedStorage.FarmArt), standing still: cheap enough for a whole page.
+-- pic.Show("Emberroot", "Golden", { black = true, zoom = 1 }); the picture fits any shape of frame.
+function M.CropPicture(parent: Instance, props: any?): any
+	local v = new("ViewportFrame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Ambient = rgb(158, 154, 166), LightColor = rgb(255, 248, 232), LightDirection = Vector3.new(-0.6, -0.9, -0.7) }, nil)
+	for k, x in pairs(props or {}) do
+		v[k] = x
+	end
+	local camera = new("Camera", { FieldOfView = 22 }, v)
+	v.CurrentCamera = camera
+	v.Parent = parent
+	local pic: any = { frame = v, camera = camera, turn = 0.55, zoom = 1 }
+	function pic.Aim()
+		local box = pic.box
+		if not box then
+			return
+		end
+		local a = v.AbsoluteSize
+		local shape = if a.Y > 1 then a.X / a.Y else 1
+		local wide = math.max(box.size.X, box.size.Z)
+		local need = math.max(box.size.Y * 1.02, wide * 1.04 / math.max(shape, 0.1))
+		local d = need / (2 * math.tan(math.rad(11))) / pic.zoom + wide * 0.3
+		camera.CFrame = CFrame.lookAt(box.at + Vector3.new(math.sin(pic.turn) * d, d * 0.2, math.cos(pic.turn) * d), box.at)
+	end
+	v:GetPropertyChangedSignal("AbsoluteSize"):Connect(pic.Aim)
+	function pic.Show(crop: string, look: string?, opts: any?)
+		opts = opts or {}
+		local key = crop .. "/" .. tostring(look) .. "/" .. tostring(opts.black)
+		pic.zoom = opts.zoom or 1
+		if pic.wanted == key then
+			pic.Aim()
+			return
+		end
+		pic.wanted = key
+		later(function()
+			if pic.wanted ~= key or not v.Parent then
+				return
+			end
+			local art = game:GetService("ReplicatedStorage"):FindFirstChild("FarmArt")
+			local source = art and ((look and art:FindFirstChild(crop .. "_" .. look)) or art:FindFirstChild(crop))
+			if not source then
+				pic.wanted = nil -- the models are still on their way: the next Show tries again
+				return
+			end
+			local m = source:Clone()
+			if opts.black then
+				PetKit.Shadow(m)
+			end
+			if pic.model then
+				pic.model:Destroy()
+			end
+			m.Parent = v
+			local cf, size = m:GetBoundingBox()
+			pic.model, pic.box = m, { at = cf.Position, size = size }
+			pic.Aim()
+		end)
+	end
+	return pic
 end
 
 export type Picture = { frame: ViewportFrame, camera: Camera, model: Model?, wanted: string?, Show: any, Pose: any, Clear: any }

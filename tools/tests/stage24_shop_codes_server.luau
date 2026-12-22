@@ -279,7 +279,7 @@ rec.data.store = nil
 d = reset(H:JSONEncode(rec))
 check("old save (v10): store starts empty, pets kept", type(d.store.receipts) == "table" and next(d.store.receipts) == nil and countSpecies(d, "ShellguardCrab") == 1)
 hook:Invoke("Save", p)
-check("old save is written as version 11", H:JSONDecode(hook:Invoke("Record", p)).schemaVersion == 11)
+check("old save is written in the newest version", H:JSONDecode(hook:Invoke("Record", p)).schemaVersion >= 14)
 -- a broken store is cleaned
 rec = H:JSONDecode(hook:Invoke("Record", p))
 rec.lock = nil

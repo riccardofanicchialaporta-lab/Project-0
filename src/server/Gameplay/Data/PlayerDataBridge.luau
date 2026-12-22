@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 
 local Gameplay = script:FindFirstAncestor("Gameplay") :: Instance
 local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Config)
+local Cosmetics = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Cosmetics)
 local Clock = require(Gameplay.Data.Clock)
 local ProfileStore = require(Gameplay.Data.ProfileStore)
 
@@ -127,7 +128,24 @@ export type StoreData = {
 	pending: { key: string, species: string, at: number }?,
 	slotPass: boolean,
 }
+-- Finish plan part 7. owned: look id -> true (an id this server does not know is kept: it may be paid for).
+-- worn: slot -> look id. boost: seconds of faster growth left, they run while the player is here.
+export type LooksData = { version: number, owned: { [string]: boolean }, worn: { [string]: string }, boost: number }
+-- id: the season these points belong to (0 = none). free, paid: claimed levels ("1", "2", ...) of the free
+-- row and of the pass row. today: points got today from each kind of action (day: UTC day number).
+export type SeasonData = {
+	version: number,
+	id: number,
+	points: number,
+	pass: boolean,
+	free: { [string]: boolean },
+	paid: { [string]: boolean },
+	day: number,
+	today: { [string]: number },
+}
 export type Profile = {
+	looks: LooksData,
+	season: SeasonData,
 	farming: FarmingData,
 	economy: EconomyData,
 	progression: ProgressionData,
@@ -596,10 +614,56 @@ local function normalizeStore(raw: any): StoreData
 		end
 	end
 	local p = raw.pending
-	if type(p) == "table" and type(p.key) == "string" and Config.Shop.products[p.key] and Config.GetPet(p.species) then
+	if type(p) == "table" and type(p.key) == "string" and Config.Shop.products[p.key] and (Config.GetPet(p.species) or Cosmetics.Get(p.species)) then
 		d.pending = { key = p.key, species = p.species, at = int(p.at, 0, 2 ^ 40, 0) }
 	end
 	d.slotPass = raw.slotPass == true
+	return d
+end
+
+local function normalizeLooks(raw: any): LooksData
+	local d: LooksData = { version = 1, owned = {}, worn = {}, boost = 0 }
+	if type(raw) ~= "table" then
+		return d
+	end
+	d.owned = flags(raw.owned, function(k)
+		return #k <= 40
+	end, 1000)
+	if type(raw.worn) == "table" then
+		for slot, id in pairs(raw.worn) do
+			local item = Cosmetics.Get(id)
+			if item and item.slot == slot and d.owned[item.id] then
+				d.worn[slot] = item.id
+			end
+		end
+	end
+	d.boost = int(raw.boost, 0, Config.SeasonRules.maxBoostSeconds, 0)
+	return d
+end
+
+local function normalizeSeason(raw: any): SeasonData
+	local d: SeasonData = { version = 1, id = 0, points = 0, pass = false, free = {}, paid = {}, day = 0, today = {} }
+	if type(raw) ~= "table" then
+		return d
+	end
+	local R = Config.SeasonRules
+	d.id = int(raw.id, 0, 1e6, 0)
+	d.points = int(raw.points, 0, R.levels * R.perLevel, 0)
+	d.pass = raw.pass == true
+	local function level(k: string): boolean
+		local n = tonumber(k)
+		return n ~= nil and n % 1 == 0 and n >= 1 and n <= R.levels and tostring(n) == k
+	end
+	d.free, d.paid = flags(raw.free, level, R.levels), flags(raw.paid, level, R.levels)
+	d.day = int(raw.day, 0, 2 ^ 31, 0)
+	if type(raw.today) == "table" then
+		for what, rule in pairs(R.points) do
+			local n = int(raw.today[what], 0, rule[2], 0)
+			if n > 0 then
+				d.today[what] = n
+			end
+		end
+	end
 	return d
 end
 
@@ -613,6 +677,8 @@ local function normalizeInto(data: { [string]: any })
 	data.settings = normalizeSettings(data.settings)
 	data.social = normalizeSocial(data.social)
 	data.store = normalizeStore(data.store)
+	data.looks = normalizeLooks(data.looks)
+	data.season = normalizeSeason(data.season)
 end
 
 ProfileStore.BeforeSave = function(_player: Player, data: { [string]: any })

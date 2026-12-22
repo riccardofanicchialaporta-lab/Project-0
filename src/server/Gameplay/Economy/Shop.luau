@@ -2,7 +2,11 @@
 -- Stage 24B (SUCCESS_PLAN B9, D-114): the Robux shop. Guaranteed items only:
 --   * the fifth pet slot (a game pass, D-073), once per player;
 --   * an exact fighter pet (Guardian or Raider, D-086), one of each per player;
---   * an exact Harvester pet (also sold for Coins), one of each.
+--   * an exact Harvester pet (also sold for Coins), one of each;
+--   * looks (one product per price, the exact look is picked first, like the pets), bundles with fixed
+--     visible content, and the Season Pass (Shared/Gameplay/Cosmetics says what is inside).
+-- A paid pick stays saved until it is used: for the same price or anything cheaper, also a second copy (D-119).
+-- A bundle part the player already owns becomes a pick of that price, so nothing paid is ever lost.
 -- Never sold: Coins, random eggs, luck, theft, protection, Bond speed, rating, trait cards.
 -- Bought pets are always Normal (D-111).
 --
@@ -27,6 +31,9 @@ local Bridge = require(Gameplay.Data.PlayerDataBridge)
 local Clock = require(Gameplay.Data.Clock)
 local Net = require(Gameplay.Net)
 local Pets = require(Gameplay.Pets.Pets)
+local Facts = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Cosmetics)
+local Cosmetics = require(Gameplay.Economy.Cosmetics)
+local Season = require(Gameplay.Economy.Season)
 local Analytics = require(Gameplay.Analytics)
 local Log = require(Gameplay.Log)
 
@@ -81,7 +88,17 @@ end
 
 -- Can this profile get this pet from this product? `atReceipt`: the Level was checked before
 -- the prompt and never goes down, so it is not checked again once the player has paid.
-local function check(profile: Bridge.Profile, product: Config.ShopProduct, species: any, atReceipt: boolean?): (boolean, string, string)
+-- `again`: a second copy is fine (a paid pick is used, D-119).
+local function check(profile: Bridge.Profile, product: Config.ShopProduct, species: any, atReceipt: boolean?, again: boolean?): (boolean, string, string)
+	if product.kind == "look" then
+		local item = Facts.Get(species)
+		if not item or item.price ~= product.robux then
+			return false, "bad_look", "That look is not sold here."
+		elseif profile.looks.owned[item.id] then
+			return false, "owned", string.format("You already have %s.", item.name)
+		end
+		return true, "ok", ""
+	end
 	local def = Config.GetPet(species)
 	if not def then
 		return false, "bad_pet", "Pick a pet first."
@@ -98,7 +115,7 @@ local function check(profile: Bridge.Profile, product: Config.ShopProduct, speci
 		if not atReceipt and level < need then
 			return false, "level", string.format("%s needs Player Level %d. You are Level %d.", def.name, need, level)
 		end
-		if profile.store.fighters[def.id] then
+		if profile.store.fighters[def.id] and not again then
 			return false, "owned", string.format("You already bought %s. There is one of each.", def.name)
 		end
 	elseif product.kind == "harvester" then
@@ -110,7 +127,7 @@ local function check(profile: Bridge.Profile, product: Config.ShopProduct, speci
 			return false, "level", string.format("%s needs Player Level %d. You are Level %d.", def.name, price.level, level)
 		end
 		for _, pet in pairs(profile.pets.owned) do
-			if pet.species == def.id then
+			if pet.species == def.id and not again then
 				return false, "owned", string.format("You already have %s. There is one of each.", def.name)
 			end
 		end
@@ -130,6 +147,74 @@ local function givePet(player: Player, profile: Bridge.Profile, product: Config.
 		profile.store.fighters[species] = true
 	end
 	return id
+end
+
+-- Can this paid pick become this pet or look? Any pick: the same price or cheaper, also a second pet.
+local function checkPick(profile: Bridge.Profile, pickKey: string, id: any): (boolean, string, string, Config.ShopProduct?)
+	local pick = S.products[pickKey]
+	if not pick or (profile.store.credits[pickKey] or 0) < 1 then
+		return false, "no_pick", "You don't have that pick.", nil
+	end
+	local own: Config.ShopProduct? = nil
+	local item, def = Facts.Get(id), Config.GetPet(id)
+	if pick.kind == "look" and item and item.price then
+		own = S.products["Look" .. item.price]
+	elseif (pick.kind == "fighter" or pick.kind == "harvester") and def then
+		own = S.products[(if def.role == "Harvester" then "Harvester" else "Fighter") .. def.rarity]
+	end
+	if not own then
+		return false, "bad_pick", "That pick can't be used for this.", nil
+	elseif own.robux > pick.robux then
+		return false, "too_dear", "Your pick is for something cheaper.", nil
+	end
+	local ok, code, message = check(profile, own, id, false, true)
+	return ok, code, message, own
+end
+
+-- May this bundle be sold to this player? Every part they already own becomes a pick, so it is only
+-- sold while each of those picks can still become a look they don't have.
+local function bundleOffer(profile: Bridge.Profile, bundle: Facts.Bundle): (boolean, string)
+	local after = table.clone(profile.looks.owned)
+	local picks: { number } = {}
+	for key, n in pairs(profile.store.credits) do
+		if S.products[key].kind == "look" then
+			for _ = 1, math.min(n, 30) do
+				table.insert(picks, S.products[key].robux)
+			end
+		end
+	end
+	local missing = 0
+	for _, id in ipairs(bundle.looks) do
+		if not after[id] then
+			missing += 1
+			after[id] = true
+		elseif Facts.Items[id].price then
+			table.insert(picks, Facts.Items[id].price :: number)
+		end
+	end
+	if missing == 0 then
+		return false, "owned"
+	end
+	return Facts.PicksFit(picks, after), "blocked"
+end
+
+-- Gives a whole bundle (no yields): the looks, a pick for each part already owned, and the growth boost.
+local function giveBundle(player: Player, profile: Bridge.Profile, bundle: Facts.Bundle): ({ string }, number)
+	local new, picks = {}, 0
+	for _, id in ipairs(bundle.looks) do
+		local price = Facts.Items[id].price
+		if Cosmetics.Give(player, profile, id) then
+			table.insert(new, id)
+		elseif price then
+			local key = "Look" .. price
+			profile.store.credits[key] = (profile.store.credits[key] or 0) + 1
+			picks += 1
+		end
+	end
+	if bundle.boost then
+		Cosmetics.AddBoost(player, profile, bundle.boost)
+	end
+	return new, picks
 end
 
 local function trimReceipts(store: Bridge.StoreData)
@@ -184,15 +269,29 @@ local function processReceipt(info: { [string]: any }): (boolean, string)
 	end
 
 	-- grant and record in one step (no yields)
-	local pending = store.pending
-	store.pending = nil
 	local species: string? = nil
-	if pending and pending.key == key and Clock.Now() - pending.at <= S.pendingSeconds and check(profile, product, pending.species, true) then
-		if givePet(player, profile, product, pending.species) then
-			species = pending.species
+	local moment: { [string]: any }? = nil -- what the player's screen celebrates (looks, bundles, the pass)
+	if product.kind == "bundle" then
+		local bundle = Facts.BundleOf(key) :: Facts.Bundle
+		local new, picks = giveBundle(player, profile, bundle)
+		moment = { kind = "bought", key = key, looks = new, picks = picks, boost = bundle.boost }
+	elseif product.kind == "season" then
+		moment = { kind = "bought", key = key, season = true, saved = not Season.GivePass(player, profile) }
+	else
+		local pending = store.pending
+		store.pending = nil
+		if pending and pending.key == key and Clock.Now() - pending.at <= S.pendingSeconds and check(profile, product, pending.species, true) then
+			if product.kind == "look" then
+				if Cosmetics.Give(player, profile, pending.species) then
+					species = pending.species
+					moment = { kind = "bought", key = key, looks = { pending.species } }
+				end
+			elseif givePet(player, profile, product, pending.species) then
+				species = pending.species
+			end
 		end
 	end
-	if not species then
+	if not species and not moment then
 		-- a paid pick is never dropped (no cap here; the save keeps up to 10,000)
 		store.credits[key] = (store.credits[key] or 0) + 1
 		if store.credits[key] > 100 then
@@ -214,10 +313,14 @@ local function processReceipt(info: { [string]: any }): (boolean, string)
 	Log.Info("Shop", "u%d bought %s (%s), purchase %s", player.UserId, key, species or "a pick", pid)
 	Analytics.Funnel(player, "Shop", 3, "Bought")
 	Analytics.Event(player, "ShopBought", 1, "Item - " .. key)
-	if species then
+	if moment then
+		Net.Store:FireClient(player, moment)
+	elseif species then
 		Pets.ShowBought(player, species)
 		local def = Config.GetPet(species) :: Config.PetDef
 		Net.Tell(player, string.format("Thank you! %s is yours.", def.name), "success")
+	elseif product.kind == "look" then
+		Net.Tell(player, "Thank you! Your pick is saved. Choose your look in the Shop.")
 	else
 		Net.Tell(player, string.format("Thank you! You have a %s pick. Choose your pet in the Shop.", product.rarity))
 	end
@@ -294,6 +397,47 @@ function Shop.Opened(player: Player)
 	end
 end
 
+local function usePick(player: Player, profile: Bridge.Profile, pickKey: string, id: any): Result
+	local ok, code, message, own = checkPick(profile, pickKey, id)
+	if not ok or not own then
+		return fail(code, message)
+	end
+	-- the pick and what it becomes, in one step (no yields)
+	local isLook = own.kind == "look"
+	if isLook then
+		Cosmetics.Give(player, profile, id)
+	elseif not givePet(player, profile, own, id) then
+		return fail("full", "There is no room for that pet. Make room first.")
+	end
+	local left = profile.store.credits[pickKey] - 1
+	profile.store.credits[pickKey] = if left > 0 then left else nil
+	Bridge.MarkDirty(player)
+	Net.MarkStateDirty(player)
+	task.spawn(save, player)
+	Log.Info("Shop", "u%d used a %s pick on %s", player.UserId, pickKey, id)
+	if isLook then
+		Net.Store:FireClient(player, { kind = "bought", key = pickKey, looks = { id } })
+		return { ok = true, code = "picked", message = "" }
+	end
+	Pets.ShowBought(player, id)
+	return { ok = true, code = "picked", message = (Config.GetPet(id) :: Config.PetDef).name .. " is yours!" }
+end
+
+-- (pickKey, id): spend a paid pick on this pet or look. Never opens a Roblox window.
+function Shop.UsePick(player: Player, pickKey: any, id: any): Result
+	if not Net.Allow(player, "shopBuy") then
+		return fail("rate_limited", "Slow down a little.")
+	end
+	if not Net.IsText(pickKey, 40) or not Net.IsText(id, 40) then
+		return fail("bad_request", "That can't be done.")
+	end
+	local profile = Bridge.GetWritable(player)
+	if not profile then
+		return fail("not_ready", "Your data isn't loaded, so the shop is paused. Try rejoining.")
+	end
+	return usePick(player, profile, pickKey, id)
+end
+
 -- (key, species): buy this product; for a pet product, this exact pet. Prompts Roblox's own
 -- purchase window. Nothing is granted here except with a pick already paid for.
 function Shop.Buy(player: Player, key: any, species: any): Result
@@ -330,32 +474,36 @@ function Shop.Buy(player: Player, key: any, species: any): Result
 	end
 
 	local p = product :: Config.ShopProduct
-	local can, code, message = check(profile, p, species)
-	if not can then
-		return fail(code, message)
-	end
-	-- a pick already paid for (its receipt came when the chosen pet was not possible)
-	if (profile.store.credits[key] or 0) > 0 then
-		if not givePet(player, profile, p, species) then
-			return fail("full", "There is no room for that pet. Make room first.")
+	local picksPet = false
+	if p.kind == "bundle" then
+		local can, why = bundleOffer(profile, Facts.BundleOf(key) :: Facts.Bundle)
+		if not can then
+			return fail(why, if why == "owned" then "You already have everything in it." else "You already have too much of this pack.")
 		end
-		profile.store.credits[key] -= 1
-		if profile.store.credits[key] <= 0 then
-			profile.store.credits[key] = nil
+	elseif p.kind == "season" then
+		local can, why, message = Season.PassOffer(player, profile)
+		if not can then
+			return fail(why, message)
 		end
-		Bridge.MarkDirty(player)
-		task.spawn(save, player)
-		Pets.ShowBought(player, species)
-		Log.Info("Shop", "u%d used a %s pick on %s", player.UserId, key, species)
-		local def = Config.GetPet(species) :: Config.PetDef
-		return { ok = true, code = "picked", message = def.name .. " is yours!" }
+	else
+		picksPet = true
+		local can, code, message = check(profile, p, species)
+		if not can then
+			return fail(code, message)
+		end
+		-- a pick already paid for (its receipt came when the chosen one was not possible)
+		if (profile.store.credits[key] or 0) > 0 then
+			return usePick(player, profile, key, species)
+		end
 	end
 	local id = ids[key] or 0
 	if id == 0 then
 		return fail("not_available", "This is not on sale yet.")
 	end
-	profile.store.pending = { key = key, species = species, at = Clock.Now() }
-	Bridge.MarkDirty(player)
+	if picksPet then
+		profile.store.pending = { key = key, species = species, at = Clock.Now() }
+		Bridge.MarkDirty(player)
+	end
 	local ok, err = pcall(MarketplaceService.PromptProductPurchase, MarketplaceService, player, id)
 	if not ok then
 		Log.Warn("Shop", "u%d: product prompt failed: %s", player.UserId, tostring(err))
@@ -375,7 +523,13 @@ function Shop.Snapshot(player: Player): { [string]: any }?
 	for key in pairs(ids) do
 		available[key] = Shop.Available(key)
 	end
+	local bundles = {}
+	for _, b in ipairs(Facts.Bundles) do
+		local can, why = bundleOffer(profile, b)
+		bundles[b.key] = if can then "yes" else why
+	end
 	return {
+		bundles = bundles,
 		available = available,
 		fighters = table.clone(profile.store.fighters),
 		credits = table.clone(profile.store.credits),
@@ -432,6 +586,15 @@ function Shop.TestApi(what: string, player: Player?, a: any, b: any): any
 		return if ok then "ok" else code
 	elseif what == "GrantSlot" then -- the pass-bought path
 		return player and grantSlot(player)
+	elseif what == "UsePick" then -- (pickKey, id): the real request path
+		return player and Shop.UsePick(player, a, b)
+	elseif what == "Credits" then -- (table): paid picks
+		local profile = player and Bridge.GetWritable(player)
+		if profile then
+			profile.store.credits = a
+			Net.MarkStateDirty(player :: Player)
+		end
+		return true
 	elseif what == "Buy" then -- (key, species): the real request path (an id of 0 never prompts)
 		return player and Shop.Buy(player, a, b)
 	elseif what == "Opened" then

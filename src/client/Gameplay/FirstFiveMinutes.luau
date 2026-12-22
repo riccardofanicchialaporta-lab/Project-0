@@ -28,6 +28,9 @@ local ClientSettings = require(script.Parent:WaitForChild("ClientSettings"))
 local HatchScene = require(script.Parent:WaitForChild("HatchScene"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local UiKit = require(script.Parent:WaitForChild("UiKit")) :: any
+local Icons = require(script.Parent:WaitForChild("Icons")) :: any
+local HowTo = require(script.Parent:WaitForChild("HowTo")) :: any
+local SeedShop = require(script.Parent:WaitForChild("SeedShop")) :: any
 local PetAction = Remotes:WaitForChild("PetAction") :: RemoteEvent
 
 local M = {}
@@ -44,18 +47,6 @@ end
 
 local function circle(parent: Instance)
 	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, parent)
-end
-
-local function sound(id: string, speed: number?, volume: number?)
-	local s = Instance.new("Sound")
-	s.SoundId = id
-	s.PlaybackSpeed = speed or 1
-	s.Volume = volume or 0.5
-	s.Parent = SoundService
-	SoundService:PlayLocalSound(s)
-	task.delay(3, function()
-		s:Destroy()
-	end)
 end
 
 local function rarityColor(r: string): Color3
@@ -164,97 +155,99 @@ PullResult.OnClientEvent:Connect(function(r)
 	end
 	if r.tug then
 		ctx.floatText(string.format("Pull %d of %d!", r.tug, r.tugPulls or P.tugPulls), Color3.fromRGB(255, 230, 150))
-		sound("rbxasset://sounds/action_jump.mp3", 1 + 0.1 * r.tug)
+		Sounds.Play("pull", 0.9 + 0.15 * r.tug)
 		return
 	end
 	if r.perfect then
 		local streak = tonumber(r.streak) or 1
 		ctx.floatText(streak > 1 and string.format("PERFECT! x%d", streak) or "PERFECT!", Color3.fromRGB(255, 220, 60))
-		sound("rbxasset://sounds/volume_slider.ogg", 1.2 + 0.08 * math.min(streak, 6), 0.7)
+		Sounds.Play("perfect", 0.94 + 0.08 * math.min(streak, 7))
 	end
 end)
 
 ------------------------------------------------------------------------------------------
--- Guide: words, Glim, arrow and a path of light (TUTORIAL.md sections 2-4)
+-- Guide: a moving picture of the keys, a few words, Glim, an arrow and a path of light
+-- (TUTORIAL.md sections 2-4)
 ------------------------------------------------------------------------------------------
+local T = Config.Tutorial
+local NEAR = { ripe = 11, trader = 9, shop = 11, empty = 15 } -- studs: here the next key can be pressed
 local guide: Frame
 local guideText: TextLabel
+local guidePop: UIScale
+local guideIcon: any
+local howTo: any
 local hintText: TextLabel
 local skipButton: TextButton
+local helpButton: TextButton
+local stepDots: { Frame } = {}
 local loopPicture: Frame
-local glim: Part? = nil
+local glim: Model? = nil
+local glimAt = CFrame.identity
 local arrow: BillboardGui? = nil
 local arrowAnchor: Part? = nil
 local pathBeam: Beam? = nil
-local stepShownAt = 0
+local stuckSince = 0
+local bestDistance = math.huge
+local shownWords = ""
+local lessonTarget: { kind: string, untilAt: number }? = nil -- a later lesson shows its place for a while
 
 local function buildGuide()
-	guide = make("Frame", { Name = "Guide", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 82), Size = UDim2.new(0, 460, 0, 120), BackgroundTransparency = 1, Visible = false }, ctx.gui)
-	guideText = make("TextLabel", {
-		Size = UDim2.new(1, 0, 0, 52),
-		BackgroundColor3 = Color3.fromRGB(20, 26, 34),
-		BackgroundTransparency = 0.25,
-		TextColor3 = Color3.new(1, 1, 1),
-		TextStrokeTransparency = 0.4,
-		Font = Enum.Font.GothamBlack,
-		TextSize = 34,
-		Text = "",
-		Active = true, -- a click on the lesson text is not a punch
-	}, guide)
-	ctx.corner(guideText, 12)
-	hintText = make("TextLabel", {
-		Position = UDim2.new(0, 0, 0, 58),
-		Size = UDim2.new(1, 0, 0, 26),
-		BackgroundTransparency = 1,
-		TextColor3 = Color3.fromRGB(200, 230, 255),
-		TextStrokeTransparency = 0.3,
-		Font = Enum.Font.GothamMedium,
-		TextSize = 19,
-		TextWrapped = true,
-		Visible = false,
-		Text = "",
-		Active = true, -- a click on the hint is not a punch
-	}, guide)
-	skipButton = make("TextButton", {
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, 0, 0, 90),
-		Size = UDim2.new(0, 170, 0, 30),
-		BackgroundColor3 = Color3.fromRGB(50, 56, 70),
-		BackgroundTransparency = 0.2,
-		TextColor3 = Color3.fromRGB(220, 220, 230),
-		Font = Enum.Font.Gotham,
-		TextSize = 14,
-		Text = "I know how to play",
-	}, guide)
-	ctx.corner(skipButton, 8)
-	skipButton.MouseButton1Click:Connect(function()
-		TutorialAction:FireServer("skip")
+	guide = make("Frame", { Name = "Guide", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.new(0, 460, 0, 150), BackgroundTransparency = 1, Visible = false }, ctx.gui)
+	guide:SetAttribute("Skip", true)
+	local card = make("Frame", { Name = "Card", Size = UDim2.new(1, 0, 0, 84), Active = true }, guide) -- Active: a click on the lesson is not a punch
+	UiKit.Window(card, Color3.fromRGB(60, 124, 246))
+	guidePop = make("UIScale", {}, card)
+	howTo = HowTo.Make(card, { Position = UDim2.fromOffset(14, 8) })
+	guideIcon = Icons.Make(card, "sprout", { Position = UDim2.fromOffset(46, 6), Size = UDim2.fromOffset(66, 66), Visible = false })
+	guideText = UiKit.Text(card, "", 32, { Name = "Words", Position = UDim2.fromOffset(150, 6), Size = UDim2.new(1, -166, 0, 54), TextScaled = true, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center }, true)
+	make("UITextSizeConstraint", { MaxTextSize = 32 }, guideText)
+	local row = make("Frame", { Position = UDim2.new(0, 150, 0, 61), Size = UDim2.new(1, -166, 0, 8), BackgroundTransparency = 1 }, card)
+	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 6) }, row)
+	for i = 1, #Config.TutorialSteps do
+		local d = make("Frame", { Name = "Dot" .. i, Size = UDim2.fromOffset(16, 8), BackgroundColor3 = UiKit.INK }, row)
+		UiKit.Round(d, 4)
+		stepDots[i] = d
+	end
+	hintText = UiKit.Text(guide, "", 19, { Name = "Hint", Position = UDim2.fromOffset(0, 88), Size = UDim2.new(1, 0, 0, 24), TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, Visible = false })
+	helpButton = UiKit.Button(guide, "Help me!", UiKit.GREEN, { Name = "Help", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 114), Size = UDim2.fromOffset(190, 52), Visible = false }, function()
+		helpButton.Visible = false
+		stuckSince = os.clock() - T.stuckHintSeconds
+		TutorialAction:FireServer("help")
+	end)
+	-- small and far from everything else; one press asks, the second one skips
+	skipButton = make("TextButton", { Name = "Skip", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 1, -12), Size = UDim2.fromOffset(150, 44), BackgroundColor3 = UiKit.INK, BackgroundTransparency = 0.45, TextColor3 = Color3.new(1, 1, 1), FontFace = UiKit.BODY, TextSize = 16, Text = "I know how to play", Visible = false }, ctx.gui)
+	skipButton:SetAttribute("Skinned", true)
+	UiKit.Round(skipButton, 12)
+	local asked = 0
+	skipButton.Activated:Connect(function()
+		if os.clock() - asked < 4 then
+			TutorialAction:FireServer("skip")
+			return
+		end
+		asked = os.clock()
+		skipButton.Text = "Skip? Press again"
+		skipButton.BackgroundColor3 = UiKit.RED
+		task.delay(4, function()
+			skipButton.Text = "I know how to play"
+			skipButton.BackgroundColor3 = UiKit.INK
+		end)
 	end)
 	-- the whole game in one picture: plant → pull → sell → upgrade (shown at the end)
-	loopPicture = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, 360, 0, 360), BackgroundTransparency = 1, Visible = false }, ctx.gui)
-	local items = { { "🌱", "Plant" }, { "✋", "Pull" }, { "🪙", "Sell" }, { "⬆️", "Upgrade" } }
+	loopPicture = make("Frame", { Name = "Loop", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.6), Size = UDim2.new(0, 330, 0, 330), BackgroundTransparency = 1, Visible = false }, ctx.gui)
+	loopPicture:SetAttribute("Skip", true)
+	local items = { { "sprout", "Plant", UiKit.GREEN }, { "hand", "Pull", Color3.fromRGB(255, 140, 50) }, { "market", "Sell", UiKit.GOLD }, { "level", "Upgrade", Color3.fromRGB(164, 92, 250) } }
 	for i, it in ipairs(items) do
 		local a = math.rad(-90 + (i - 1) * 90)
-		local f = make("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5 + 0.36 * math.cos(a), 0.5 + 0.36 * math.sin(a)),
-			Size = UDim2.new(0, 110, 0, 110),
-			BackgroundColor3 = Color3.fromRGB(30, 40, 30),
-			BackgroundTransparency = 0.1,
-			Active = true,
-		}, loopPicture)
-		circle(f)
-		make("UIStroke", { Thickness = 3, Color = Color3.fromRGB(140, 230, 140) }, f)
-		make("TextLabel", { Size = UDim2.fromScale(1, 0.62), BackgroundTransparency = 1, TextScaled = true, Text = it[1] }, f)
-		make("TextLabel", { Position = UDim2.fromScale(0, 0.6), Size = UDim2.fromScale(1, 0.3), BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextScaled = true, Text = it[2] }, f)
+		local f = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5 + 0.34 * math.cos(a), 0.5 + 0.34 * math.sin(a)), Size = UDim2.new(0, 112, 0, 112), Active = true }, loopPicture)
+		UiKit.Window(f, it[3])
+		Icons.Make(f, it[1], { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(66, 66) })
+		UiKit.Text(f, it[2], 20, { Position = UDim2.new(0, 0, 1, -40), Size = UDim2.new(1, 0, 0, 26), TextXAlignment = Enum.TextXAlignment.Center })
+		local b = math.rad(-45 + (i - 1) * 90)
+		Icons.Make(loopPicture, "down", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5 + 0.36 * math.cos(b), 0.5 + 0.36 * math.sin(b)), Size = UDim2.fromOffset(44, 44), Rotation = -45 + (i - 1) * 90 })
 	end
-	make("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, 120, 0, 60), BackgroundTransparency = 1, TextColor3 = Color3.fromRGB(140, 230, 140), Font = Enum.Font.GothamBlack, TextScaled = true, Text = "↻" }, loopPicture)
-	-- at the top, beside the top-left buttons: never over the crop or the farmer
-	make("UITextSizeConstraint", { MaxTextSize = 34 }, guideText)
-	guideText.TextScaled = true
 	local function placeGuide()
-		guide.Position = UDim2.new(0.5, 0, 0, 12)
-		guide.Size = UDim2.new(0, math.clamp(ctx.gui.AbsoluteSize.X - 2 * 200, 300, 460), 0, 120)
+		local s = math.max(0.01, guide.AbsoluteSize.X / math.max(1, guide.Size.X.Offset))
+		guide.Size = UDim2.new(0, math.clamp(ctx.gui.AbsoluteSize.X / s - 2 * 210, 340, 480), 0, 150)
 	end
 	placeGuide()
 	ctx.gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeGuide)
@@ -282,12 +275,13 @@ function M.Target(): string?
 	return if tutorial.done then nil else tutorial.target
 end
 
+local shopAt: Vector3? = nil -- far parts may not be on this device yet: the last known place stays
 -- Where the current step wants the player to go (a world position), or nil.
-local function targetPosition(): Vector3?
-	local kind = tutorial.target
+local function placeOf(kind: string?): Vector3?
 	if kind == "shop" then
 		local pad = servicePad("SeedShop")
-		return pad and pad.Position
+		shopAt = if pad then pad.Position else shopAt
+		return shopAt or Vector3.new(0, 4, 0) -- the plaza is in the middle of the map
 	end
 	local lot = ctx.myLot()
 	if not lot then
@@ -296,6 +290,12 @@ local function targetPosition(): Vector3?
 	if kind == "trader" then
 		local trader = lot:FindFirstChild("TutorialTrader") :: Model?
 		return trader and trader.PrimaryPart and trader.PrimaryPart.Position
+	elseif kind == "sign" then
+		local bed = FarmLand.startBeds + 1
+		local open = lot:GetAttribute("Beds")
+		local x, z = FarmLand.BedCentre(math.min(FarmLand.beds, (open or bed - 1) + 1))
+		local at = FarmLand.World(lot, (if x < 0 then -1 else 1) * 12.6, z - 9)
+		return at and at.Position
 	end
 	local tiles = lot:FindFirstChild("PlantingTiles")
 	if not tiles then
@@ -309,39 +309,54 @@ local function targetPosition(): Vector3?
 		if x and z then
 			table.insert(taken, { x = x, z = z })
 			local far = if root then (root.Position - t.Position).Magnitude else 0
-			if (kind == "growing" or (kind == "ripe" and t:GetAttribute("Ready") == true)) and far < bestFar then
+			local ready = t:GetAttribute("Ready") == true
+			local size = t:GetAttribute("SizeId")
+			if (kind == "growing" or (kind == "ripe" and ready) or (kind == "giant" and ready and (size == "Giant" or size == "Colossal")) or (kind == "pillar" and t:FindFirstChild("Lightpillar"))) and far < bestFar then
 				best, bestFar = t.Position, far
 			end
 		end
 	end
-	if kind == "empty" then -- free soil: the usual first place, or the nearest one to it (D-130)
+	if kind == "empty" then -- free soil nearest to the player, else the usual first place (D-130)
 		local sx, sz = FarmLand.Spot(3)
-		local x, z = FarmLand.Nearest(sx, sz, lot:GetAttribute("Beds") or FarmLand.startBeds, taken, 60)
+		if root and FarmLand.Outside(lot, root.Position) <= 0 then
+			sx, sz = FarmLand.Local(lot, root.Position)
+		end
+		local x, z = FarmLand.Nearest(sx, sz, lot:GetAttribute("Beds") or FarmLand.startBeds, taken, 70)
 		local at = x and FarmLand.World(lot, x, z)
 		return at and at.Position
 	end
 	return best
 end
 
-local function ensureGlim(): Part
+-- Glim: a small square firefly with two wings
+local function ensureGlim(): Model
 	if glim and glim.Parent then
 		return glim
 	end
-	local g = make("Part", {
-		Name = "Glim",
-		Shape = Enum.PartType.Ball,
-		Size = Vector3.new(0.9, 0.9, 0.9),
-		Anchored = true,
-		CanCollide = false,
-		CanQuery = false,
-		CanTouch = false,
-		CastShadow = false,
-		Material = Enum.Material.Neon,
-		Color = Color3.fromRGB(220, 255, 120),
-	}, workspace)
-	make("PointLight", { Brightness = 2, Range = 10, Color = Color3.fromRGB(220, 255, 140) }, g)
+	local g = Instance.new("Model")
+	g.Name = "Glim"
+	local function part(name: string, size: Vector3, color: Color3, material: Enum.Material, t: number?): Part
+		return make("Part", { Name = name, Size = size, Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Material = material, Color = color, Transparency = t or 0 }, g)
+	end
+	local body = part("Body", Vector3.new(0.95, 0.95, 0.95), Color3.fromRGB(255, 226, 84), Enum.Material.Neon)
+	part("EyeL", Vector3.new(0.16, 0.3, 0.06), UiKit.INK, Enum.Material.SmoothPlastic)
+	part("EyeR", Vector3.new(0.16, 0.3, 0.06), UiKit.INK, Enum.Material.SmoothPlastic)
+	part("WingL", Vector3.new(0.9, 0.08, 0.6), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, 0.25)
+	part("WingR", Vector3.new(0.9, 0.08, 0.6), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, 0.25)
+	make("PointLight", { Brightness = 1.6, Range = 9, Color = Color3.fromRGB(255, 232, 140) }, body)
+	g.Parent = workspace
 	glim = g
 	return g
+end
+
+local function poseGlim(at: CFrame, t: number)
+	local g = ensureGlim() :: any
+	g.Body.CFrame = at
+	g.EyeL.CFrame = at * CFrame.new(-0.22, 0.06, -0.49)
+	g.EyeR.CFrame = at * CFrame.new(0.22, 0.06, -0.49)
+	local flap = math.sin(t * 26) * 0.6
+	g.WingL.CFrame = at * CFrame.new(-0.45, 0.4, 0.15) * CFrame.Angles(0, 0, -0.35 - flap) * CFrame.new(-0.4, 0, 0)
+	g.WingR.CFrame = at * CFrame.new(0.45, 0.4, 0.15) * CFrame.Angles(0, 0, 0.35 + flap) * CFrame.new(0.4, 0, 0)
 end
 
 local function clearMarkers()
@@ -367,29 +382,100 @@ local function clearMarkers()
 	end
 end
 
+-- How far, and is the place on the screen?
+local function look(target: Vector3?): (number, boolean)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local cam = workspace.CurrentCamera
+	if not target or not root or not cam then
+		return 0, true
+	end
+	local _, on = cam:WorldToViewportPoint(target + Vector3.new(0, 3, 0))
+	return ((target - root.Position) * Vector3.new(1, 0, 1)).Magnitude, on
+end
+
+local offScreenSince: number? = nil
+-- The words and the picture for this very moment: first walk there, then the key to press.
+local function moment(): (string, string, string?, string?)
+	local id, kind, words = tutorial.id, tutorial.target, tutorial.text
+	if id == "gift" then
+		return words, "none", "egg", tutorial.hint
+	elseif id == "loop" then
+		return words, "none", "level", nil
+	elseif kind == "growing" then
+		return words, "none", "sprout", tutorial.hint
+	end
+	local far, on = look(placeOf(kind))
+	if on then
+		offScreenSince = nil
+	else
+		offScreenSince = offScreenSince or os.clock()
+	end
+	if offScreenSince and os.clock() - offScreenSince > 2.5 and far > 8 then
+		return "Look around!", "look", nil, "Follow the light."
+	end
+	if far > (NEAR[kind] or 11) then
+		if id == "pull" then
+			return "Walk to the big crop!", "move", nil, "Follow the light."
+		elseif id == "sell" then
+			return "Bring them to the trader!", "move", nil, "He waits at your gate."
+		elseif far > 60 and math.floor((os.clock() - stuckSince) / 5) % 2 == 1 then
+			return "Run! It is faster.", "run", nil, nil
+		end
+		return words, "move", nil, "Follow the light."
+	end
+	if id == "pull" or kind == "ripe" then
+		return words, "hold", nil, tutorial.hint
+	elseif kind == "shop" then
+		return words, if SeedShop.IsOpen() then "tap" else "press", nil, tutorial.hint
+	end
+	return words, "press", nil, tutorial.hint
+end
+
+local function drawGuide()
+	local words, how, icon, hint = moment()
+	if words ~= shownWords then
+		shownWords = words
+		guideText.Text = words
+		guidePop.Scale = 1.1
+		UiKit.Tween(guidePop, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
+	end
+	howTo.Show(how)
+	guideIcon.Visible = icon ~= nil
+	if icon then
+		Icons.Set(guideIcon, icon)
+	end
+	local stuck = os.clock() - stuckSince
+	hintText.Text = hint or ""
+	hintText.Visible = hint ~= nil and stuck > T.stuckHintSeconds and not SeedShop.IsOpen()
+	local waits = tutorial.id == "gift" or tutorial.id == "loop" or tutorial.target == "growing"
+	helpButton.Visible = stuck > T.helpButtonSeconds and not waits and not SeedShop.IsOpen()
+	guide.Visible = not SeedShop.IsOpen() -- the shop has its own pointing hand
+	loopPicture.Visible = tutorial.id == "loop"
+end
+
 local function showTutorial(state: any)
+	local before = tutorial
 	tutorial = state
 	tutorialChangedAt = os.clock()
 	if not guideText then
 		buildGuide()
 	end
+	player:SetAttribute("InTutorial", if state.done then nil else true)
 	if state.done then
-		guide.Visible = false
-		loopPicture.Visible = false
+		guide.Visible, skipButton.Visible, loopPicture.Visible = false, false, false
 		clearMarkers()
 		return
 	end
-	guide.Visible = true
-	if guideText.Text ~= state.text then
-		guideText.Text = state.text
-		stepShownAt = os.clock()
-		hintText.Visible = false
-		hintText.Text = state.hint or ""
-		guideText.TextSize = 40
-		TweenService:Create(guideText, TweenInfo.new(0.3, Enum.EasingStyle.Back), { TextSize = 34 }):Play()
-		sound("rbxasset://sounds/volume_slider.ogg", 1.6, 0.25)
+	skipButton.Visible = true
+	if before.id ~= state.id or before.target ~= state.target then
+		stuckSince, bestDistance = os.clock(), math.huge
+		Sounds.Play("lesson")
+		for i, d in ipairs(stepDots) do
+			d.BackgroundColor3 = if i < state.step then Color3.fromRGB(120, 240, 96) elseif i == state.step then Color3.fromRGB(255, 220, 70) else UiKit.INK
+		end
 	end
-	loopPicture.Visible = state.id == "loop"
+	drawGuide()
 end
 
 TutorialRemote.OnClientEvent:Connect(function(state)
@@ -398,9 +484,42 @@ TutorialRemote.OnClientEvent:Connect(function(state)
 	end
 end)
 
--- Markers follow the target every frame (a few parts, only while the tutorial runs).
-RunService.Heartbeat:Connect(function()
-	if tutorial.done or not ctx then
+task.spawn(function()
+	while true do
+		task.wait(0.15)
+		if ctx and tutorial.done == false then
+			local far = look(placeOf(tutorial.target))
+			if far < bestDistance - 8 then -- still walking the right way: not stuck
+				bestDistance, stuckSince = far, os.clock()
+			end
+			local ok, err = pcall(drawGuide)
+			if not ok then
+				warn("[Guide] " .. tostring(err))
+				task.wait(2)
+			end
+		end
+	end
+end)
+
+-- Markers follow the target every frame (a few parts, only while there is something to show).
+RunService.Heartbeat:Connect(function(dt)
+	if not ctx then
+		return
+	end
+	local kind = nil
+	if tutorial.done == false then
+		kind = tutorial.target
+	elseif lessonTarget then
+		if os.clock() > lessonTarget.untilAt or FightScreen.Fighting() then
+			lessonTarget = nil
+		else
+			kind = lessonTarget.kind
+		end
+	end
+	if not kind then
+		if glim or arrow then
+			clearMarkers()
+		end
 		return
 	end
 	local character = player.Character
@@ -408,57 +527,62 @@ RunService.Heartbeat:Connect(function()
 	if not root then
 		return
 	end
-	local target = targetPosition()
-	local g = ensureGlim()
+	local target = placeOf(kind)
 	local t = os.clock()
-	local stuck = t - stepShownAt
-	if hintText then
-		hintText.Visible = stuck > Config.Tutorial.stuckHintSeconds
+	if lessonTarget and target and (target - root.Position).Magnitude < 14 then
+		lessonTarget.untilAt = math.min(lessonTarget.untilAt, t + 2) -- arrived
 	end
+	local stuck = t - stuckSince
 	local goal: Vector3
 	if target then
 		local toTarget = target - root.Position
 		local flat = Vector3.new(toTarget.X, 0, toTarget.Z)
-		if flat.Magnitude > 14 and stuck < Config.Tutorial.stuckHelpSeconds then
-			goal = root.Position + flat.Unit * 6 + Vector3.new(0, 3, 0) -- leads the way
+		if flat.Magnitude > 14 and (stuck < T.stuckHelpSeconds or stuck % 6 < 3) then
+			goal = root.Position + flat.Unit * 7 + Vector3.new(0, 3, 0) -- leads the way
 		else
 			goal = target + Vector3.new(0, 4.5, 0) -- waits over the target
 		end
 	else
-		goal = root.Position + Vector3.new(2.5, 3, 0)
+		goal = root.Position + root.CFrame.RightVector * 3 + Vector3.new(0, 3, 0)
 	end
 	goal += Vector3.new(0, math.sin(t * 3) * 0.4, 0)
-	g.Position = g.Position:Lerp(goal, 0.12)
+	if not glim then
+		glimAt = CFrame.new(root.Position + Vector3.new(0, 8, 0))
+	end
+	local at = glimAt.Position:Lerp(goal, 1 - math.exp(-7 * dt))
+	local face = Vector3.new(root.Position.X, at.Y, root.Position.Z)
+	glimAt = if (face - at).Magnitude > 0.5 then CFrame.lookAt(at, face) else CFrame.new(at)
+	poseGlim(glimAt, t)
 	if target then
 		if not arrow then
 			arrowAnchor = make("Part", { Name = "GuideArrowAnchor", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.new(0.2, 0.2, 0.2) }, workspace)
-			arrow = make("BillboardGui", { Name = "GuideArrow", Size = UDim2.fromScale(3, 3), AlwaysOnTop = true, LightInfluence = 0, Adornee = arrowAnchor }, ctx.gui.Parent)
-			make("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, TextColor3 = Color3.fromRGB(255, 230, 80), TextStrokeTransparency = 0, TextScaled = true, Font = Enum.Font.GothamBlack, Text = "▼" }, arrow)
+			arrow = make("BillboardGui", { Name = "GuideArrow", Size = UDim2.new(2, 34, 2, 34), AlwaysOnTop = true, LightInfluence = 0, Adornee = arrowAnchor }, ctx.gui.Parent)
+			Icons.Make(arrow, "down", { Size = UDim2.fromScale(1, 1) })
 		end
 		local a = arrow :: BillboardGui
 		if arrowAnchor then
-			arrowAnchor.Position = target + Vector3.new(0, 6 + math.abs(math.sin(t * 4)) * 1.5, 0)
+			arrowAnchor.Position = target + Vector3.new(0, (if kind == "ripe" or kind == "giant" then 11 elseif kind == "trader" then 11 else 6) + math.abs(math.sin(t * 4)) * 1.5, 0)
 		end
 		a.Enabled = true
 		-- path of light while the target is far away
-		if (target - root.Position).Magnitude > 30 then
+		if (target - root.Position).Magnitude > 22 then
 			if not pathBeam then
-				local a0 = root:FindFirstChild("GuideFrom") or make("Attachment", { Name = "GuideFrom" }, root)
+				local a0 = root:FindFirstChild("GuideFrom") or make("Attachment", { Name = "GuideFrom", Position = Vector3.new(0, -2.4, 0) }, root)
 				local a1 = make("Attachment", { Name = "GuideTo", WorldPosition = target }, workspace.Terrain)
 				pathBeam = make("Beam", {
 					Attachment0 = a0,
 					Attachment1 = a1,
-					Color = ColorSequence.new(Color3.fromRGB(255, 220, 90)),
-					Transparency = NumberSequence.new(0.3, 0.7),
-					Width0 = 1.4,
-					Width1 = 1.4,
+					Color = ColorSequence.new(Color3.fromRGB(255, 214, 64)),
+					Transparency = NumberSequence.new(0.2, 0.6),
+					Width0 = 1.6,
+					Width1 = 1.6,
 					FaceCamera = true,
-					LightEmission = 1,
+					LightEmission = 0.7,
 				}, workspace.Terrain)
 			end
 			local b = pathBeam :: Beam
 			if not b.Attachment0 or not (b.Attachment0 :: Attachment):IsDescendantOf(root) then
-				b.Attachment0 = root:FindFirstChild("GuideFrom") or make("Attachment", { Name = "GuideFrom" }, root)
+				b.Attachment0 = root:FindFirstChild("GuideFrom") or make("Attachment", { Name = "GuideFrom", Position = Vector3.new(0, -2.4, 0) }, root)
 			end
 			if b.Attachment1 then
 				(b.Attachment1 :: Attachment).WorldPosition = target
@@ -614,7 +738,6 @@ local function burst(tile: BasePart, mutationId: string)
 		Rate = 0,
 	}, a)
 	e:Emit(settings.lowEffects and 8 or 40)
-	sound("rbxasset://sounds/volume_slider.ogg", 0.8, 0.6)
 	task.delay(2, function()
 		a:Destroy()
 	end)
@@ -679,6 +802,7 @@ RevealRemote.OnClientEvent:Connect(function(msg)
 	end)
 end)
 
+local lastSeenState: any = nil
 -- Settings moved to the Settings panel (MenuPanels, Stage 24A). This module still reads
 -- easyPull, lowEffects and reduceFlashing from each state.
 local refreshers: { () -> () } = {}
@@ -696,59 +820,134 @@ end
 ------------------------------------------------------------------------------------------
 -- Glim's later lessons (TUTORIAL.md sections 3 and 5, D-088): one picture and at most 7
 -- words, shown once, the first time it matters. Which ones were seen is saved by the server
--- (settings.lessons), so a lesson never comes back after a rejoin.
+-- (settings.lessons), so a lesson never comes back after a rejoin. A Level up shows a card
+-- too, with what it opened.
 ------------------------------------------------------------------------------------------
-local LESSON_SECONDS = 6 -- how long a card stays
-local LESSON_GAP = 10 -- quiet time between two cards, and after the tutorial ends
+local LESSON_SECONDS = 6 -- how long a card stays (a tap closes it sooner)
+local LESSON_GAP = 40 -- quiet time between two lessons; urgent ones (rank 70 and up) wait less
 local lessonsSeen: { [string]: boolean } = {}
 local lessonsKnown = false -- true once the server has said which lessons were seen
-local lessonQueue: { string } = {}
+local toSave: { [string]: boolean } = {} -- seen, but the server has not confirmed it yet
+type Waiting = { id: string?, rank: number, level: number?, crop: string? }
+local lessonQueue: { Waiting } = {}
 local lessonBusy = false
+local lastCardAt = -math.huge
 local lessonQuietUntil = 0
 
--- Returns false when a fight cut it off before it could be read: then it counts as not seen.
-local function showLesson(id: string): boolean
-	local def = Config.Lessons[id]
-	if ctx.onLesson then
-		ctx.onLesson(id) -- Stage 24A: the menu tile for this lesson glows
+local function saw(id: string)
+	toSave[id] = true
+end
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		local id = next(toSave)
+		if id then
+			SetSetting:FireServer("lesson", id) -- again until the state shows it: a busy moment loses none
+			task.wait(1)
+		end
 	end
-	local card = make("Frame", {
+end)
+
+-- What a Level opens, in short: the crops first.
+local function opens(level: number): { any }
+	local out = {}
+	for _, id in ipairs(Config.CropOrder) do
+		if Config.Crops[id].level == level then
+			table.insert(out, { crop = id, text = Config.Crops[id].displayName })
+		end
+	end
+	local ICON = { ["🥚"] = "egg", ["🧺"] = "basket", ["🃏"] = "card", ["🧱"] = "field", ["👊"] = "luck", ["🏃"] = "run", ["🐕"] = "shield" }
+	for _, u in ipairs(Config.LevelUnlocks) do
+		if u.level == level and not u.soon and u.picture ~= "🌱" and #out < 3 then
+			local short = string.match(u.text, "^[^:(]+") or u.text
+			table.insert(out, { icon = ICON[u.picture] or "level", text = (string.gsub(short, "%s+$", "")) })
+		end
+	end
+	return out
+end
+
+-- Returns false when a fight cut it off before it could be read: then it counts as not seen.
+local function showCard(w: Waiting): boolean
+	local def = w.id and Config.Lessons[w.id]
+	if w.id and ctx.onLesson then
+		ctx.onLesson(w.id) -- Stage 24A: the menu tile for this lesson glows
+	end
+	local list = if w.level then opens(w.level) else {}
+	local s = math.max(0.01, ctx.gui:FindFirstChildOfClass("UIScale").Scale)
+	local wide = math.clamp(ctx.gui.AbsoluteSize.X / s - 2 * 236, 330, 470)
+	local high = if w.level then (if #list > 0 then 172 else 92) else 100
+	local card = make("TextButton", {
 		Name = "Lesson",
+		Text = "",
+		AutoButtonColor = false,
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 80), -- under the top-left menu row (Stage 24A)
-		Size = UDim2.new(0, 430, 0, 96),
-		BackgroundColor3 = Color3.fromRGB(20, 26, 34),
-		BackgroundTransparency = 0.12,
-		Active = true, -- a click on the card is not a punch
+		Position = UDim2.new(0.5, 0, 0, 78), -- under the top-left menu row
+		Size = UDim2.new(0, wide, 0, high),
 		ZIndex = 15,
 	}, ctx.gui)
-	UiKit.Window(card, Color3.fromRGB(148, 88, 244))
+	card:SetAttribute("Skip", true)
+	UiKit.Window(card, if w.level then Color3.fromRGB(240, 164, 36) else Color3.fromRGB(148, 88, 244))
 	local scale = make("UIScale", { Scale = 0.6 }, card)
-	-- the picture comes first and is the biggest thing on the card
-	make("TextLabel", { Name = "Picture", Position = UDim2.new(0, 10, 0, 8), Size = UDim2.new(0, 80, 0, 80), BackgroundTransparency = 1, TextScaled = true, Text = def.picture, ZIndex = 16 }, card)
-	make("TextLabel", {
-		Name = "Words",
-		Position = UDim2.new(0, 100, 0, 8),
-		Size = UDim2.new(1, -112, 0, 80),
-		BackgroundTransparency = 1,
-		TextColor3 = Color3.new(1, 1, 1),
-		TextStrokeTransparency = 0.4,
-		Font = Enum.Font.GothamBlack,
-		TextSize = 26,
-		TextWrapped = true,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Text = def.words,
-		ZIndex = 16,
-	}, card)
-	TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-	sound("rbxasset://sounds/volume_slider.ogg", 1.7, 0.6)
+	local closed = false
+	card.Activated:Connect(function()
+		closed = true
+	end)
+	local function text(t: string, size: number, x: number, y: number, h: number, big: boolean?): TextLabel
+		local l = UiKit.Text(card, t, size, { Position = UDim2.fromOffset(x, y), Size = UDim2.new(1, -x - 16, 0, h), TextScaled = true, TextWrapped = true, ZIndex = 17 }, big)
+		make("UITextSizeConstraint", { MaxTextSize = size }, l)
+		return l
+	end
+	if w.level then
+		Icons.Make(card, "level", { Position = UDim2.fromOffset(12, 4), Size = UDim2.fromOffset(74, 74), ZIndex = 17 })
+		text("LEVEL " .. w.level .. "!", 40, 98, 12, 56, true)
+		local n = #list
+		for i, it in ipairs(list) do
+			local cell = make("Frame", { Position = UDim2.new((i - 1) / n, 14, 0, 78), Size = UDim2.new(1 / n, -20, 0, 74), BackgroundColor3 = UiKit.INK, BackgroundTransparency = 0.35, ZIndex = 16 }, card)
+			UiKit.Round(cell, 12)
+			if it.crop then
+				UiKit.CropPicture(cell, { Position = UDim2.new(0.5, -32, 0, 0), Size = UDim2.fromOffset(64, 52), ZIndex = 17 }).Show(it.crop)
+			else
+				Icons.Make(cell, it.icon, { Position = UDim2.new(0.5, -24, 0, 2), Size = UDim2.fromOffset(48, 48), ZIndex = 17 })
+			end
+			local l = UiKit.Text(cell, it.text, 16, { Position = UDim2.new(0, 4, 1, -24), Size = UDim2.new(1, -8, 0, 22), TextScaled = true, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 17 })
+			make("UITextSizeConstraint", { MaxTextSize = 16 }, l)
+		end
+	elseif def then
+		local x = 100
+		if w.crop and w.id == "newSeed" then -- the crop itself, with its time, price and sale as pictures
+			UiKit.CropPicture(card, { Position = UDim2.fromOffset(10, 4), Size = UDim2.fromOffset(86, 82), ZIndex = 17 }).Show(w.crop)
+			local crop = Config.Crops[w.crop]
+			text(def.words, 28, x, 8, 40, true)
+			local facts = make("Frame", { Position = UDim2.fromOffset(x, 50), Size = UDim2.new(1, -x - 12, 0, 32), BackgroundTransparency = 1, ZIndex = 16 }, card)
+			for i, f in ipairs({ { "clock", SeedShop.GrowText(crop.growSeconds) }, { "seeds", ctx.commas(crop.seedPrice) }, { "market", ctx.commas(crop.sellPrice * crop.harvestQuantity) } }) do
+				Icons.Make(facts, f[1], { Position = UDim2.new((i - 1) / 3, 0, 0, 0), Size = UDim2.fromOffset(32, 32), ZIndex = 17 })
+				UiKit.Text(facts, f[2], 18, { Position = UDim2.new((i - 1) / 3, 34, 0, 0), Size = UDim2.new(1 / 3, -34, 1, 0), ZIndex = 17, TextColor3 = if i == 3 then Color3.fromRGB(255, 226, 96) else Color3.new(1, 1, 1) })
+			end
+		else
+			if def.how then
+				x = 154
+				HowTo.Make(card, { Position = UDim2.fromOffset(16, 14), ZIndex = 17 }).Show(def.how)
+			else
+				Icons.Make(card, def.icon, { Position = UDim2.fromOffset(12, 7), Size = UDim2.fromOffset(78, 78), ZIndex = 17 })
+			end
+			text(def.words, 28, x, 10, 70, true)
+		end
+	end
+	TweenService:Create(scale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	if not w.level then
+		Sounds.Play("lesson")
+	end
+	if def and def.target then
+		lessonTarget = { kind = def.target, untilAt = os.clock() + 45 }
+	end
 	local began = os.clock()
-	while os.clock() - began < LESSON_SECONDS and not FightScreen.Fighting() do
+	local stay = if w.level then 4 else LESSON_SECONDS
+	while os.clock() - began < stay and not closed and not FightScreen.Fighting() do
 		task.wait(0.1)
 	end
-	local read = os.clock() - began > 2
-	if read then
-		SetSetting:FireServer("lesson", id) -- seen: the server remembers it
+	local read = closed or os.clock() - began > 2
+	if read and w.id then
+		saw(w.id) -- seen: the server remembers it
 	end
 	TweenService:Create(scale, TweenInfo.new(0.2), { Scale = 0 }):Play()
 	task.wait(0.25)
@@ -758,17 +957,23 @@ end
 
 -- "Press Defend!" must come while the raid runs, so it only waits for the fight screen. All
 -- others keep away from fights and from the test yard.
-local function quietFor(id: string): boolean
-	if tutorial.done ~= true or revealing or os.clock() < math.max(lessonQuietUntil, tutorialChangedAt + LESSON_GAP) then
+local function quietFor(w: Waiting): boolean
+	if tutorial.done ~= true or revealing or os.clock() < tutorialChangedAt + 3 then
 		return false
 	end
-	if id == "defend" then
+	if w.id == "defend" then
 		return not FightScreen.Fighting()
 	end
-	if ctx.menuOpen and ctx.menuOpen() then
+	if (ctx.menuOpen and ctx.menuOpen()) or SeedShop.IsOpen() then
 		return false -- Stage 24A: never on top of an open menu panel
 	end
-	return FightScreen.Calm()
+	if not FightScreen.Calm() then
+		return false
+	end
+	if w.level then
+		return true
+	end
+	return os.clock() >= lessonQuietUntil and os.clock() - lastCardAt >= (if w.rank >= 70 then 6 else LESSON_GAP)
 end
 
 local function pumpLessons()
@@ -778,35 +983,45 @@ local function pumpLessons()
 	lessonBusy = true
 	task.spawn(function()
 		while #lessonQueue > 0 do
-			-- wait for a quiet moment: no first-session guide, no egg on screen, no fight
-			while not quietFor(lessonQueue[1]) do
-				task.wait(0.5)
-			end
-			local id = table.remove(lessonQueue, 1) :: string
-			if id == "defend" and player:GetAttribute("FarmRaided") ~= true then
-				lessonsSeen[id] = nil -- the raid is over: teach it at the next one
+			table.sort(lessonQueue, function(a, b)
+				return a.rank > b.rank
+			end)
+			local w = lessonQueue[1]
+			if not quietFor(w) then
+				task.wait(0.5) -- wait for a quiet moment: no first-session guide, no egg on screen, no fight
 				continue
 			end
-			local ok, result = pcall(showLesson, id)
+			table.remove(lessonQueue, 1)
+			if w.id == "defend" and player:GetAttribute("FarmRaided") ~= true then
+				lessonsSeen.defend = nil -- the raid is over: teach it at the next one
+				continue
+			end
+			local ok, result = pcall(showCard, w)
 			if not ok then
 				warn("[Lessons] " .. tostring(result))
 			elseif not result then
-				table.insert(lessonQueue, id) -- cut off by a fight: again later
+				table.insert(lessonQueue, w) -- cut off by a fight: again later
 			end
-			lessonQuietUntil = os.clock() + LESSON_GAP
+			if not w.level then
+				lastCardAt = os.clock()
+			end
 		end
 		lessonBusy = false
 	end)
 end
 
+local function enqueue(w: Waiting)
+	table.insert(lessonQueue, w)
+	pumpLessons()
+end
+
 -- Shows a lesson if this player has never seen it. Safe to call again and again.
-function M.Lesson(id: string)
+function M.Lesson(id: string, crop: string?)
 	if not ctx or not lessonsKnown or not Config.Lessons or not Config.Lessons[id] or lessonsSeen[id] then
 		return
 	end
 	lessonsSeen[id] = true
-	table.insert(lessonQueue, id)
-	pumpLessons()
+	enqueue({ id = id, rank = Config.Lessons[id].rank or 10, crop = crop })
 end
 
 -- nil while the server has not said which lessons were seen; then true if `id` is still new.
@@ -823,63 +1038,188 @@ function M.Replay(id: string)
 		return
 	end
 	lessonsSeen[id] = true
-	table.insert(lessonQueue, 1, id)
-	lessonQuietUntil = 0
-	pumpLessons()
+	lastCardAt = -math.huge
+	enqueue({ id = id, rank = 1000, crop = if id == "newSeed" then Config.CropOrder[2] else nil })
 end
+
+-- A new Level: one card with what it opened (several Levels at once: only the last one), and the
+-- first time a new crop opens, the "New seed!" lesson.
+function M.LevelUp(from: number, to: number)
+	if not ctx or tutorial.done == false then
+		return
+	end
+	for i = #lessonQueue, 1, -1 do
+		if lessonQueue[i].level then
+			table.remove(lessonQueue, i)
+		end
+	end
+	enqueue({ level = to, rank = 200 })
+	for _, id in ipairs(Config.CropOrder) do
+		local at = Config.Crops[id].level
+		if at > from and at <= to then
+			M.Lesson("newSeed", id)
+		end
+	end
+end
+
+-- The lessons of the fight screen (CombatHud) are remembered too: it sets LessonSeen_<id>.
+player.AttributeChanged:Connect(function(name)
+	local id = string.match(name, "^LessonSeen_(%w+)$")
+	if id and Config.Lessons[id] and not lessonsSeen[id] and player:GetAttribute(name) == true then
+		lessonsSeen[id] = true
+		saw(id)
+	end
+end)
 
 -- The moments that can be read from the state the server sends.
 local function checkLessons(s: any)
 	if tutorial.done ~= true then
 		return
 	end
+	local level = tonumber(s.level) or 0
+	local coins = tonumber(s.coins) or 0
+	local farm = type(s.farm) == "table" and s.farm or {}
 	local social = s.social
 	if type(social) == "table" then
-		if social.dailyReady == true then
+		if social.dailyReady == true and level >= 2 then
 			M.Lesson("daily")
 		end
+		for _, t in ipairs(social.tasks or {}) do
+			if not t.claimed and (tonumber(t.progress) or 0) >= (tonumber(t.goal) or math.huge) then
+				M.Lesson("tasks")
+			end
+		end
 		local g = social.guide
-		if type(g) == "table" and ((type(g.crops) == "table" and next(g.crops) ~= nil) or (type(g.pets) == "table" and next(g.pets) ~= nil)) then
+		local finds = 0
+		for _ in pairs(type(g) == "table" and type(g.crops) == "table" and g.crops or {}) do
+			finds += 1
+		end
+		if finds >= 5 then
 			M.Lesson("guide")
 		end
+		if (tonumber(social.friendBoost) or 0) > 0 then
+			M.Lesson("friends")
+		end
 	end
-	if (tonumber(s.level) or 0) >= Config.Steal.minLevel then
+	-- the farm
+	for _, item in ipairs(s.inventory or {}) do
+		if item.mutation ~= "None" then
+			M.Lesson("mutation")
+		elseif item.size ~= "Normal" and item.size ~= "Small" then
+			M.Lesson("big")
+		end
+	end
+	local e = s.nextExpansion
+	if e and level >= e.level and coins >= e.coins then
+		M.Lesson("field")
+	end
+	if workspace:GetAttribute("NG_Moon") == true then
+		M.Lesson("harvestMoon")
+	elseif workspace:GetAttribute("NG_Night") == true and level >= 2 then
+		M.Lesson("glow")
+	end
+	if workspace:GetAttribute("NG_Weather") ~= nil and workspace:GetAttribute("NG_Weather") ~= "" and level >= 2 then
+		M.Lesson("weather")
+	end
+	-- moving and fighting
+	if level >= 2 and (farm.planted or 0) > 0 and (farm.ready or 0) == 0 then
+		M.Lesson("fightBots") -- the first fights fill the time while the crops grow
+	end
+	if level >= 3 then
+		M.Lesson("doubleJump")
+	end
+	if level >= 4 then
+		M.Lesson("sideDash")
+		if type(s.nextUnlock) == "table" then
+			M.Lesson("locked")
+		end
+	end
+	if level >= Config.Steal.minLevel then
 		M.Lesson("ward")
 	end
-	-- Stage 22 (TUTORIAL.md section 5): the first level up, the first locked thing to aim for,
-	-- and the first trait card.
-	local level = tonumber(s.level) or 0
-	if level >= 2 then
-		M.Lesson("levels")
+	if level >= 7 then
+		M.Lesson("codes")
 	end
-	if level >= 3 and type(s.nextUnlock) == "table" then
-		M.Lesson("locked")
+	if (tonumber(player:GetAttribute("FightLuck")) or 0) > 0 then
+		M.Lesson("luck")
 	end
 	if type(s.traits) == "table" and type(s.traits.offer) == "table" then
 		M.Lesson("traits")
 	end
-	-- Stage 24B (D-114): codes once the basics are known; the first Harvest Moon
-	if level >= 4 then
-		M.Lesson("codes")
+	-- pets
+	local pets = type(s.pets) == "table" and s.pets or {}
+	if #pets <= 1 and coins >= Config.Eggs[Config.FirstEgg].price then
+		M.Lesson("egg")
+	elseif #pets >= 2 then
+		M.Lesson("twoPets")
 	end
-	if workspace:GetAttribute("NG_Moon") == true then
-		M.Lesson("harvestMoon")
-	end
-	if type(s.pets) == "table" then
-		for _, pet in ipairs(s.pets) do
-			local m = pet.merge
-			if type(m) == "table" and m.maxed ~= true and (tonumber(m.need) or 0) > 0 and (tonumber(m.have) or 0) >= (tonumber(m.need) or 0) then
-				M.Lesson("merge")
-			end
-			if pet.role == "Harvester" then
-				M.Lesson("harvester")
-			end
-			if pet.role == "Guardian" and pet.equipped then
-				M.Lesson("guardian")
-			end
+	for _, pet in ipairs(pets) do
+		local m = pet.merge
+		if type(m) == "table" and m.maxed ~= true and (tonumber(m.need) or 0) > 0 and (tonumber(m.have) or 0) >= (tonumber(m.need) or 0) then
+			M.Lesson("merge")
+		end
+		if pet.role == "Harvester" then
+			M.Lesson("harvester")
+		elseif pet.role == "Guardian" and pet.equipped then
+			M.Lesson("guardian")
+		end
+		if (tonumber(pet.rank) or 0) >= 3 and not pet.locked then
+			M.Lesson("lock")
 		end
 	end
 end
+
+-- The moments that can be seen in the world, every two seconds.
+local function watchMoments()
+	while true do
+		task.wait(2)
+		local s = lastSeenState
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if not s or not root or tutorial.done ~= true or not lessonsKnown then
+			continue
+		end
+		local level = tonumber(s.level) or 0
+		local lot = ctx.myLot()
+		local tiles = lot and lot:FindFirstChild("PlantingTiles")
+		for _, t in ipairs(tiles and tiles:GetChildren() or {}) do
+			local size = t:GetAttribute("SizeId")
+			if t:GetAttribute("Ready") == true and (size == "Giant" or size == "Colossal") then
+				M.Lesson("giant")
+			end
+			if t:FindFirstChild("Lightpillar") then
+				M.Lesson("pillar")
+			end
+			local crop = t:GetAttribute("Crop")
+			if crop and not lessonsSeen.loves and (t.Position - root.Position).Magnitude < 40 then
+				for _, pet in ipairs(s.pets or {}) do
+					if pet.equipped and pet.role == "Worker" and pet.crop == crop then
+						M.Lesson("loves", crop)
+						break
+					end
+				end
+			end
+		end
+		if level >= Config.Steal.minLevel and not lessonsSeen.steal then
+			local map = workspace:FindFirstChild("NightgardenMap")
+			local district = map and map:FindFirstChild("CropFarmDistrict")
+			for _, other in ipairs(district and district:GetChildren() or {}) do
+				if other ~= lot and other:GetAttribute("OwnerUserId") and other:GetAttribute("OwnerUserId") ~= player.UserId and other:GetAttribute("Shield") ~= true and FarmLand.Outside(other, root.Position) <= 0 then
+					M.Lesson("steal")
+				end
+			end
+		end
+		local z = Config.Combat.zones.wildsInner
+		if math.abs(root.Position.X) > z - 20 or math.abs(root.Position.Z) > z - 20 then
+			M.Lesson("wilds")
+		end
+	end
+end
+player:GetAttributeChangedSignal("Downed"):Connect(function()
+	if player:GetAttribute("Downed") == true then
+		M.Lesson("lostFight")
+	end
+end)
 
 -- "You were robbed": the moment someone picks up a crop of mine (their CarryingFrom is me).
 local function watchThief(p: Player)
@@ -900,6 +1240,10 @@ end
 -- Called with every state push from the server.
 function M.OnState(s: any)
 	coinsNow = tonumber(s.coins)
+	if not lastSeenState then
+		task.spawn(watchMoments)
+	end
+	lastSeenState = s
 	local w = s.pullWindow
 	if type(w) == "table" and type(w[1]) == "number" and type(w[2]) == "number" and w[1] < w[2] then
 		pullFrom, pullTo = w[1], w[2]
@@ -919,6 +1263,8 @@ function M.OnState(s: any)
 		for id, seen in pairs(s.settings.lessons) do
 			if seen == true then
 				lessonsSeen[id] = true
+				toSave[id] = nil
+				player:SetAttribute("LessonSeen_" .. id, true)
 			end
 		end
 		if not lessonsKnown then

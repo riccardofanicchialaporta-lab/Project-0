@@ -59,7 +59,7 @@ local function mirrored(keys: Keys): Keys
 	return made
 end
 
-local function define(name: string, keys: Keys)
+local function define(name: string, keys: Keys, plant: number?)
 	names[name] = true
 	BodyPose.Define(name, {
 		seconds = 0.2,
@@ -69,6 +69,7 @@ local function define(name: string, keys: Keys)
 		fadeOut = BACK,
 		lag = { Body = -0.05, Waist = -0.025, Head = 0.02 },
 		keys = keys,
+		plant = plant,
 	})
 end
 
@@ -241,7 +242,7 @@ define("Hit3", HOOK)
 define("Hit4", BODY)
 define("Hit5", PALM)
 define("PalmPush", PALMS)
-define("DashPunch", LUNGE)
+define("DashPunch", LUNGE, 0.66) -- it stands in its long step until the fist has landed
 
 -- step 1 to 5; seconds until it lands
 function FightMoves.Play(model: Model, step: number, seconds: number)

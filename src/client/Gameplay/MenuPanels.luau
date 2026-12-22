@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gameplay"):WaitForChild("Config")) :: any
 local ClientSettings = require(script.Parent:WaitForChild("ClientSettings"))
+local Icons = require(script.Parent:WaitForChild("Icons")) :: any
 
 local M = {}
 
@@ -18,18 +19,18 @@ local SOFT = Color3.fromRGB(200, 210, 225)
 
 -- Pictures first (TUTORIAL.md: "Pictures for sound, shaking, easy pull and duel offers").
 local TOGGLES = {
-	{ name = "easyPull", picture = "🎯", label = "Easy pull (no timing, +10%)" },
-	{ name = "cameraShake", picture = "📳", label = "Camera shake in fights" },
-	{ name = "reduceFlashing", picture = "😎", label = "Fewer flashes" },
-	{ name = "lowEffects", picture = "🌙", label = "Low effects (slow phones)" },
-	{ name = "largeText", picture = "🔠", label = "Bigger text and buttons" },
-	{ name = "keyGuide", picture = "⌨️", label = "Key guide on screen" },
-	{ name = "duelOffers", picture = "⚔️", label = "Ask me to fight 1v1" },
-	{ name = "farmInvites", picture = "🤝", label = "Farm invites from players" },
+	{ name = "easyPull", picture = "hand", label = "Easy pull (no timing, +10%)" },
+	{ name = "cameraShake", picture = "shake", label = "Camera shake in fights" },
+	{ name = "reduceFlashing", picture = "eye", label = "Fewer flashes" },
+	{ name = "lowEffects", picture = "sprout", label = "Low effects (slow phones)" },
+	{ name = "largeText", picture = "text", label = "Bigger text and buttons" },
+	{ name = "keyGuide", picture = "keys", label = "Key guide on screen" },
+	{ name = "duelOffers", picture = "arena", label = "Ask me to fight 1v1" },
+	{ name = "farmInvites", picture = "farmcrew", label = "Farm invites from players" },
 }
 local VOLUMES = {
-	{ name = "soundVolume", picture = "🔊", label = "Sound" },
-	{ name = "musicVolume", picture = "🎵", label = "Music (coming soon)" },
+	{ name = "soundVolume", picture = "sound", label = "Sound" },
+	{ name = "musicVolume", picture = "music", label = "Music (coming soon)" },
 }
 
 local ctx: any = nil
@@ -52,10 +53,11 @@ local function toggleRow(list: Instance, order: number, def: any)
 		Text = "",
 	}, list)
 	ctx.corner(b, 8)
-	make("UIPadding", { PaddingLeft = UDim.new(0, 10) }, b)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 54) }, b)
+	Icons.Make(b, def.picture, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, -48, 0.5, 0), Size = UDim2.fromOffset(40, 40) })
 	local function refresh()
 		local on = ClientSettings.Get(def.name) == true
-		b.Text = string.format("%s  %s: %s", def.picture, def.label, on and "ON" or "OFF")
+		b.Text = string.format("%s: %s", def.label, on and "ON" or "OFF")
 		b.BackgroundColor3 = on and ON or OFF
 	end
 	b.Activated:Connect(function()
@@ -68,9 +70,10 @@ end
 local function volumeRow(list: Instance, order: number, def: any)
 	local frame = make("Frame", { Name = "Set_" .. def.name, LayoutOrder = order, Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = OFF }, list)
 	ctx.corner(frame, 8)
+	Icons.Make(frame, def.picture, { Position = UDim2.fromOffset(6, 2), Size = UDim2.fromOffset(40, 40) })
 	local label = make("TextLabel", {
-		Position = UDim2.fromOffset(10, 0),
-		Size = UDim2.new(1, -120, 1, 0),
+		Position = UDim2.fromOffset(54, 0),
+		Size = UDim2.new(1, -164, 1, 0),
 		BackgroundTransparency = 1,
 		TextColor3 = Color3.new(1, 1, 1),
 		Font = Enum.Font.GothamBold,
@@ -100,7 +103,7 @@ local function volumeRow(list: Instance, order: number, def: any)
 	step("Up", "+", -2, 1)
 	local function refresh()
 		local v = tonumber(ClientSettings.Get(def.name)) or 0
-		label.Text = string.format("%s  %s: %d", def.picture, def.label, v)
+		label.Text = string.format("%s: %d", def.label, v)
 	end
 	refresh()
 	table.insert(refreshers, refresh)
@@ -122,7 +125,7 @@ local function renderHelp()
 		local def = Config.Lessons[id]
 		local row = make("Frame", { Name = "Lesson_" .. id, LayoutOrder = i, Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = Color3.fromRGB(40, 46, 60) }, helpList)
 		ctx.corner(row, 8)
-		make("TextLabel", { Position = UDim2.fromOffset(6, 4), Size = UDim2.fromOffset(40, 40), BackgroundTransparency = 1, TextScaled = true, Text = def.picture }, row)
+		Icons.Make(row, def.icon, { Position = UDim2.fromOffset(6, 3), Size = UDim2.fromOffset(42, 42) })
 		make("TextLabel", {
 			Position = UDim2.fromOffset(52, 0),
 			Size = UDim2.new(1, -124, 1, 0),

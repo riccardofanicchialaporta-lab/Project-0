@@ -70,6 +70,7 @@ local function fire(ult)
 	return act("moonbond")
 end
 for _, petId in ipairs(C.allPets) do
+	if C.ultimates[C.pets[petId].ultimate].surprise then continue end -- the 12 surprises: surprises_server.luau
 	local pet = C.pets[petId]
 	local ult = C.ultimates[pet.ultimate]
 	local dist = ult.kind == "Flurry" and 6 or 10

@@ -11,6 +11,7 @@ local Bridge = require(Gameplay.Data.PlayerDataBridge)
 local Clock = require(Gameplay.Data.Clock)
 local Net = require(Gameplay.Net)
 local Analytics = require(Gameplay.Analytics)
+local Cosmetics = require(Gameplay.Economy.Cosmetics)
 local Progression = require(Gameplay.Progression.Progression)
 local Traits = require(Gameplay.Progression.Traits)
 local Economy = require(Gameplay.Economy.Economy)
@@ -381,6 +382,7 @@ function Crops.TryPlant(player: Player, plotId: any, tileIndex: any, cropId: any
 	local now = Clock.Now()
 	local effects = WorkerEffects.For(player, crop.id) -- decided now and saved with the crop
 	local growSeconds = Crops.GrowSeconds(crop, Progression.IsBoostActive(player), effects.growth, Traits.Value(player, "GreenHands"))
+	growSeconds = math.max(1, math.floor(growSeconds / Cosmetics.GrowSpeed(player))) -- the growth boost (season, Farmer Pack)
 	local override = Crops.PlantSecondsOverride and Crops.PlantSecondsOverride(player)
 	if override then
 		growSeconds = math.min(growSeconds, override)

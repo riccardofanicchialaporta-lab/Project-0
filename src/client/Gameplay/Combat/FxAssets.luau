@@ -111,7 +111,8 @@ local function soundDef(name: string): SoundDef?
 		volume = if type(def.volume) == "number" then def.volume else 0.6,
 		speed = if type(def.speed) == "number" then def.speed else 1,
 		pitchJump = if type(def.pitchJump) == "number" then def.pitchJump else nil,
-	}
+		from = if type(def.from) == "number" then def.from else nil,
+	} :: any
 end
 
 local function poolFor(name: string, parent: BasePart): SoundPool?
@@ -132,6 +133,7 @@ local function poolFor(name: string, parent: BasePart): SoundPool?
 		s.Name = name
 		s.SoundId = def.ids[(i - 1) % #def.ids + 1]
 		s.Volume = def.volume
+		s.TimePosition = (def :: any).from or 0 -- every Play starts here: silence at the start is skipped
 		s.SoundGroup = game:GetService("SoundService"):FindFirstChild("NG_Effects") :: SoundGroup? -- Settings volume (Stage 24A)
 		s.RollOffMode = Enum.RollOffMode.InverseTapered
 		s.RollOffMinDistance = 12

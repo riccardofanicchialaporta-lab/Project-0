@@ -87,8 +87,12 @@ function KeyGuide.Start()
 			shown += if text ~= "" then 1 else 0
 		end
 		list.Size = UDim2.fromOffset(WIDTH, shown * (ROW_HEIGHT + 4))
-		gui.Enabled = input ~= Enum.PreferredInput.Touch and ClientSettings.Get("keyGuide") ~= false
+		-- not in the first lessons (they show one key at a time) and not beside an open panel
+		local busy = Players.LocalPlayer:GetAttribute("InTutorial") == true or Players.LocalPlayer:GetAttribute("PanelOpen") == true
+		gui.Enabled = input ~= Enum.PreferredInput.Touch and ClientSettings.Get("keyGuide") ~= false and not busy
 	end
+	Players.LocalPlayer:GetAttributeChangedSignal("InTutorial"):Connect(refresh)
+	Players.LocalPlayer:GetAttributeChangedSignal("PanelOpen"):Connect(refresh)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refresh)
 	ClientSettings.Changed:Connect(function(name)
 		if name == "keyGuide" then

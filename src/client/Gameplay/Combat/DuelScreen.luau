@@ -20,6 +20,7 @@ local player = Players.LocalPlayer
 local Gameplay = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gameplay")
 local Config = require(Gameplay:WaitForChild("Config")) :: any
 local UiKit = require(script.Parent.Parent:WaitForChild("UiKit")) :: any
+local Sounds = require(script.Parent.Parent:WaitForChild("Sounds"))
 local D = Config.Duel
 
 local DuelScreen = {}
@@ -66,14 +67,6 @@ local function words(parent: Instance, props: { [string]: any }): TextLabel
 	end
 	label.Parent = parent
 	return label
-end
-
-local function tick(speed: number, volume: number)
-	local s = make("Sound", { SoundId = "rbxasset://sounds/volume_slider.ogg", PlaybackSpeed = speed, Volume = volume }, SoundService)
-	s:Play()
-	task.delay(2, function()
-		s:Destroy()
-	end)
 end
 
 local gui: ScreenGui
@@ -146,7 +139,7 @@ local function setOffer(o: any)
 		offerNote.Text = if o.first then "You will be moved to a small arena. If you lose, you only lose this crop." else "Winner takes the crop!"
 		offerRing.Size = UDim2.new(1, -28, 0, 8)
 		pop(offerCard)
-		tick(1.2, 0.7)
+		Sounds.Play("round", 1.15)
 	end
 end
 
@@ -280,7 +273,7 @@ local function roundOver(m: any)
 	count.Text = ""
 	versus.Visible = true
 	pop(versus)
-	tick(if m.won == true then 1.6 else 0.7, 0.8)
+	Sounds.Play(if m.won == true then "chime" else "lose", 1)
 end
 
 local function finishArena(r: any)
@@ -355,7 +348,10 @@ local function finish(r: any)
 		layout()
 		resultCard.Visible = true
 		pop(resultCard)
-		tick(if r.won == true then 1.8 else 0.8, 0.8)
+		Sounds.Play(if r.won == true then "win" else "lose")
+		if r.won == true then
+			Sounds.Play("cheer")
+		end
 		return
 	end
 	local won = r.won == true
@@ -392,7 +388,7 @@ local function finish(r: any)
 	layout()
 	resultCard.Visible = true
 	pop(resultCard)
-	tick(if won then 1.8 else 0.6, 0.8)
+	Sounds.Play(if won then "win" else "lose")
 end
 
 local function over()
@@ -449,14 +445,14 @@ local function step()
 			if versus.Visible and n ~= shownCount and n <= D.countdownSeconds then
 				shownCount = n
 				count.Text = tostring(n)
-				tick(1, 0.8)
+				Sounds.Play("count")
 			end
 		else
 			if shownCount ~= 0 then
 				shownCount = 0
 				showBars(true)
 				count.Text = "FIGHT!"
-				tick(1.7, 1)
+				Sounds.Play("round")
 			end
 			versus.Visible = untilLive > -0.7
 			for _, s in ipairs(sides) do
@@ -471,7 +467,7 @@ local function step()
 			elseif t < d.closedAt then
 				if not overtimeShown then
 					overtimeShown = true
-					tick(0.5, 1)
+					Sounds.Play("round", 1.3) -- overtime
 					pop(clock)
 				end
 				clock.Text = "OVERTIME! The walls close in"
@@ -591,7 +587,7 @@ local function onMessage(m: any)
 			againButton.Text = tostring(m.name) .. " wants a rematch!" .. keyHint(YES)
 			againButton.BackgroundColor3 = Color3.fromRGB(190, 130, 30)
 			pop(resultCard)
-			tick(1.4, 0.8)
+			Sounds.Play("pop")
 		end
 	elseif m.kind == "back" then
 		if result then

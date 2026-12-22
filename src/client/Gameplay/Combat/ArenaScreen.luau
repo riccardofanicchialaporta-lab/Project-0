@@ -18,6 +18,7 @@ local player = Players.LocalPlayer
 local Gameplay = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gameplay")
 local Config = require(Gameplay:WaitForChild("Config")) :: any
 local UiKit = require(script.Parent.Parent:WaitForChild("UiKit")) :: any
+local Sounds = require(script.Parent.Parent:WaitForChild("Sounds"))
 local A = Config.Arena
 
 local ArenaScreen = {}
@@ -97,13 +98,6 @@ local function button(parent: Instance, name: string, position: UDim2, size: UDi
 	round(b, 10)
 	b.Activated:Connect(onPress)
 	return b
-end
-local function tick(speed: number, volume: number)
-	local s = make("Sound", { SoundId = "rbxasset://sounds/volume_slider.ogg", PlaybackSpeed = speed, Volume = volume }, SoundService)
-	s:Play()
-	task.delay(2, function()
-		s:Destroy()
-	end)
 end
 local function pop(card: GuiObject)
 	local s = card:FindFirstChildOfClass("UIScale") :: UIScale?
@@ -252,7 +246,7 @@ local function setFound(f: any)
 		else
 			foundTitle.Text = if f.challenge then tostring(f.name) .. " wants to fight!" else "Opponent found: " .. tostring(f.name)
 			foundInfo.Text = string.format("Level %d · %s\nFriendly 1v1, best of 3. You lose nothing.", tonumber(f.level) or 1, if type(f.pet) == "string" then f.pet .. " (" .. tostring(f.class) .. ")" else "no fighting pet")
-			tick(1.4, 0.8)
+			Sounds.Play("round", 1.15) -- an opponent!
 		end
 		pop(foundCard)
 	end
@@ -354,7 +348,7 @@ local function onMessage(m: any)
 		if m.queued and not status.queued then
 			queuedAt = os.clock()
 			if board.Visible then
-				tick(1.5, 0.6)
+				Sounds.Play("pop")
 			end
 		end
 		status = m

@@ -41,6 +41,8 @@ local CharacterAnimations = require(Gameplay.CharacterAnimations)
 local Analytics = require(Gameplay.Analytics)
 local Shop = require(Gameplay.Economy.Shop) -- Stage 24B
 local Codes = require(Gameplay.Social.Codes) -- Stage 24B
+local Cosmetics = require(Gameplay.Economy.Cosmetics) -- finish plan part 7: looks
+local Season = require(Gameplay.Economy.Season) -- finish plan part 7
 local Log = require(Gameplay.Log)
 
 local SERVICE_PROMPT_RANGE = 12
@@ -263,6 +265,8 @@ local function snapshot(player: Player): { [string]: any }?
 		end)(),
 		pullWindow = { Pull.Window(Traits.Value(player, "SteadyPull")) },
 		store = Shop.Snapshot(player), -- Stage 24B: the Robux shop
+		looks = Cosmetics.Snapshot(player),
+		season = Season.Snapshot(player),
 		grabFaster = Steal.GrabFaster(player),
 	}
 end
@@ -404,7 +408,9 @@ local function onPlayerAdded(player: Player)
 	Tutorial.OnJoin(player)
 	if not readOnly then
 		Shop.OnJoin(player) -- Stage 24B: a fifth-slot pass bought elsewhere is applied now
+		Season.Step(player) -- a season that ended while away: its open rewards are given now
 	end
+	Cosmetics.Show(player)
 	rescueIfStuck(player)
 	-- Stages 9C-11: roles shown to every client, level and sign, friends, leaderboards
 	FarmRoles.RefreshAttributes()
@@ -511,6 +517,7 @@ Players.PlayerRemoving:Connect(function(player)
 	Analytics.Forget(player)
 	moonSeen[player] = nil
 	Shop.Forget(player)
+	Cosmetics.Forget(player)
 	lastRescue[player] = nil
 	Net.Forget(player)
 	markEveryoneDirty()
@@ -701,7 +708,7 @@ end
 -- D-130, free planting: the client names a farm place; Crops.PlantAt checks all of it. Stage 11: a
 -- Helper plants with the OWNER's seeds, so the owner's seed choice is used.
 Net.Plant.OnServerEvent:Connect(function(player, plotId, x, z)
-	if not joined[player] or not Net.IsInt(plotId, 1, 1000) then
+	if not joined[player] or not Net.IsInt(plotId, 1, 1000) or not Net.Allow(player, "plantAsk") then
 		return
 	end
 	local owner = FarmPlots.OwnerOf(plotId)
@@ -753,7 +760,28 @@ end)
 Net.TutorialAction.OnServerEvent:Connect(function(player, action)
 	if joined[player] and action == "skip" then
 		Tutorial.Skip(player)
+	elseif joined[player] and action == "help" then
+		Tutorial.Help(player)
 	end
+end)
+
+-- The Sell button of the bag: the same sale as the prompt at a Market counter.
+Net.SellAll.OnServerEvent:Connect(function(player)
+	if not joined[player] then
+		return
+	end
+	if Steal.IsCarrying(player) then
+		Net.Tell(player, CARRYING_REASON)
+		return
+	end
+	for _, name in ipairs({ "SellingMarket_West", "SellingMarket_East" }) do
+		local pad = servicePad(name)
+		if pad and Net.IsNear(player, pad.Position, SERVICE_PROMPT_RANGE + 6) then
+			report(player, Economy.SellAll(player))
+			return
+		end
+	end
+	Net.Tell(player, "Walk to the Market to sell.")
 end)
 
 local SETTINGS = { -- on/off settings
@@ -930,6 +958,11 @@ Net.Store.OnServerEvent:Connect(function(player, action, a, b)
 		end
 	elseif action == "code" then
 		report(player, Codes.Redeem(player, a))
+	elseif action == "usePick" or action == "wear" or action == "claim" or action == "claimAll" then
+		local result = if action == "usePick" then Shop.UsePick(player, a, b) elseif action == "wear" then Cosmetics.Wear(player, a, b) elseif action == "claim" then Season.Claim(player, a, b) else Season.ClaimAll(player)
+		if result.message ~= "" then
+			report(player, result)
+		end
 	end
 end)
 
@@ -1005,6 +1038,7 @@ local lastDay = Social.Today()
 local lastNotesFlush = os.clock()
 local lastCountsFlush = os.clock()
 Shop.Init() -- Stage 24B: the one ProcessReceipt handler
+Season.Init()
 task.spawn(function()
 	while true do
 		task.wait(1)
@@ -1018,6 +1052,8 @@ task.spawn(function()
 		lastShopWindow = shopWindow
 		for player in pairs(joined) do
 			Progression.TickBoost(player, dt)
+			safely("season", Season.Step, player)
+			safely("looks", Cosmetics.Step, player, dt)
 			Crops.ApplyWorld(player, world, dt) -- online owners only (A5.4)
 			if not harvesterHold[player] then
 				safely("harvester", Harvesters.Step, player, world.night) -- Stage 16: online owners only
@@ -1498,6 +1534,18 @@ if RunService:IsStudio() then
 		elseif action == "TutorialSkip" then
 			Tutorial.Skip(player)
 			return true
+		elseif action == "TutorialHelp" then -- the "Help me!" button, without its waiting time
+			Tutorial.Help(player, true)
+			return true
+		elseif action == "SetTutorial" then -- (step)
+			Bridge.GetWritable(player).tutorial.step = a
+			return true
+		elseif action == "HelpHarvest" then -- (tile): a pull that counts for the first session, from anywhere
+			local r = Crops.TryHarvest(player, FarmPlots.PlotOf(player), a, { skipNear = true })
+			if r.ok then
+				Tutorial.OnHarvested(player)
+			end
+			return r
 		elseif action == "SetTileReadyNow" then
 			local profile = Bridge.GetWritable(player)
 			local t = profile and profile.farming.tiles[tostring(a)]
@@ -1569,6 +1617,8 @@ if RunService:IsStudio() then
 			return Steal.Strike(player)
 		elseif action == "CombatAct" then -- (action, aim): the same path as the Combat remote
 			return Combat.Act(player, a, b)
+		elseif action == "Surprise" then -- what the last Legendary or Mythic surprise told the screens
+			return require(script.Parent.Combat.Surprises).Told
 		elseif action == "CombatState" then
 			return Combat.Debug(player)
 		elseif action == "CombatSet" then -- ("health" | "bond" | "class" | "pet" | "cooldowns", value)
@@ -1622,6 +1672,15 @@ if RunService:IsStudio() then
 			return Crops.TryPlant(player, a, b, c, {})
 		elseif action == "Shop" then -- Stage 24B: (what, a, b) see Shop.TestApi
 			return Shop.TestApi(a, player, b, c)
+		elseif action == "Season" then -- (what, a, b) see Season.TestApi
+			return Season.TestApi(a, player :: Player, b, c)
+		elseif action == "Wear" then -- (slot, lookId): the real request path
+			return Cosmetics.Wear(player :: Player, a, b)
+		elseif action == "GiveLook" then
+			local profile = Bridge.GetWritable(player :: Player)
+			return profile and Cosmetics.Give(player :: Player, profile, a)
+		elseif action == "GrowSpeed" then
+			return Cosmetics.GrowSpeed(player :: Player)
 		elseif action == "Code" then -- (text): the real redeem path
 			return Codes.Redeem(player :: Player, a)
 		elseif action == "CodeAdd" then -- (name, def): a test-only code

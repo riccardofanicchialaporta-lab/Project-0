@@ -1,19 +1,23 @@
 --!strict
--- How moving looks (D-104), for every character on this screen. Looks only; MovementInput moves.
+-- How moving looks (D-104), for every character on this screen, Arena bots too. Looks only;
+-- MovementInput moves. The poses are in MovePoses, walking and running in Gait.
 --   * Running: the body leans the way it goes and banks into turns.
---   * Jump: a white ring on the ground, thin streaks under the feet, arms out on the way up and
---     raised on the way down, a ring on landing.
+--   * Jump: a white ring on the ground, thin streaks under the feet, a knee driven up, the arms
+--     floating out on the way down, a ring on landing.
 --   * Double jump: arms swing up, knees wide and feet together, a ring of air around the body and
 --     a bigger one under the feet.
 --   * Side dash: the body leans over and slides to that side (D-127). Dash back: a backflip.
 -- Everything is worked out from how the body moves, so nothing extra goes over the network.
 --   * Dash ahead: low and long, the arms left behind; with a punch at the end FightMoves draws it.
 -- Started by MovementInput. The poses are our own (BodyPose).
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gameplay"):WaitForChild("Config")) :: any
 local BodyPose = require(script.Parent:WaitForChild("BodyPose"))
+local Gait = require(script.Parent:WaitForChild("Gait"))
+local MINE = require(script.Parent:WaitForChild("MovePoses"))
 local Shapes = require(script.Parent:WaitForChild("Combat"):WaitForChild("FxShapes")) :: any
 
 local M = Config.Movement
@@ -28,7 +32,7 @@ type Body = {
 	model: Model,
 	root: BasePart,
 	hum: Humanoid,
-	player: Player,
+	player: Instance, -- who carries "Downed" and the like: the player, or the bot itself
 	joint: any,
 	params: RaycastParams,
 	standing: number, -- from the root's middle down to the ground
@@ -37,8 +41,9 @@ type Body = {
 	fallSpeed: number,
 	jumped: boolean,
 	yaw: number,
-	pitch: number, -- the lean shown now (radians)
-	roll: number,
+	gait: Gait.State,
+	busyArms: boolean, -- a block or an attack clip moves the upper body
+	lookAt: number, -- when that was looked up last
 	spin: Spin?,
 	calmUntil: number, -- just dashed: the turn after it is not a bend to lean into
 	base: CFrame?,
@@ -55,126 +60,6 @@ local started = false
 local function flat(v: Vector3): Vector3
 	return Vector3.new(v.X, 0, v.Z)
 end
-
-----------------------------------------------------------------------------------------------
--- The poses. Both sides are mirrored from the right one.
-----------------------------------------------------------------------------------------------
-local function deg(x: number, y: number, z: number): CFrame
-	return CFrame.Angles(math.rad(x), math.rad(y), math.rad(z))
-end
-
--- a limb swung out to its side by `out`, raised forward by `forward`, turned about itself by `twist`
-local function limb(side: number, forward: number, out: number, twist: number): CFrame
-	return deg(0, 0, side * out) * deg(forward, 0, 0) * deg(0, side * twist, 0)
-end
-
-local function both(joint: string, forward: number, out: number, twist: number, into: { [string]: CFrame })
-	into["Right" .. joint] = limb(1, forward, out, twist)
-	into["Left" .. joint] = limb(-1, forward, out, twist)
-end
-
-type Pose = { arms: { number }, elbows: number, hips: { number }, knees: number, waist: number? }
-local function pose(p: Pose): { [string]: CFrame }
-	local made: { [string]: CFrame } = {}
-	both("Shoulder", p.arms[1], p.arms[2], p.arms[3], made)
-	both("Elbow", p.elbows, 0, 0, made)
-	both("Hip", p.hips[1], p.hips[2], p.hips[3], made)
-	both("Knee", -p.knees, 0, 0, made)
-	made.Waist = deg(-(p.waist or 0), 0, 0)
-	return made
-end
-
-local RISE = pose({ arms = { 0, 78, 0 }, elbows = 12, hips = { 4, 5, 0 }, knees = 12 })
-local FALL = pose({ arms = { 0, 128, 0 }, elbows = 14, hips = { 14, 10, 0 }, knees = 28 })
-BodyPose.Define("JumpRise", {
-	seconds = 0.22,
-	hold = true,
-	fadeIn = 0.16,
-	keys = { { t = 0, pose = pose({ arms = { 0, 30, 0 }, elbows = 10, hips = { 0, 3, 0 }, knees = 4 }) }, { t = 1, pose = RISE } },
-})
-BodyPose.Define("JumpFall", { seconds = 0.3, hold = true, fadeIn = 0.34, fadeOut = 0.18, keys = { { t = 0, pose = FALL }, { t = 1, pose = FALL } } })
--- The knees give way to the landing and come up again; the feet stay on the floor (and whoever runs on, runs on).
-local function landing(drop: number, lean: number, out: number, elbows: number): { [string]: CFrame }
-	local made: { [string]: CFrame } = { Body = CFrame.new(0, -drop, 0), Waist = deg(-lean, 0, 0) }
-	both("Shoulder", 8, out, 0, made)
-	both("Elbow", elbows, 0, 0, made)
-	made.RightFoot, made.LeftFoot = CFrame.new(0.12, 0, 0) * deg(0, -8, 0), CFrame.new(-0.12, 0, 0) * deg(0, 8, 0)
-	return made
-end
-BodyPose.Define("JumpLand", {
-	seconds = 0.26,
-	fadeIn = 0.09,
-	fadeOut = 0.24,
-	keys = { { t = 0, pose = landing(0.2, 4, 60, 10) }, { t = 0.36, pose = landing(0.55, 15, 42, 20) }, { t = 1, pose = landing(0.2, 6, 20, 12) } },
-})
--- Ahead on the ground, as fast as it goes: the body low and long, the arms left behind.
-local function dashing(lean: number, back: number, stride: number): { [string]: CFrame }
-	local made: { [string]: CFrame } = { Body = deg(-lean, 0, 0) + Vector3.new(0, -0.25, 0), Waist = deg(-12, -10, 0), Head = deg(-4, 0, 0) }
-	both("Shoulder", -back, 22, 0, made)
-	both("Elbow", 20, 0, 0, made)
-	made.RightHip, made.RightKnee = limb(1, stride + lean, 4, 0), deg(-70, 0, 0)
-	made.LeftHip, made.LeftKnee = limb(-1, lean - 50, 4, 0), deg(-25, 0, 0)
-	return made
-end
-BodyPose.Define("DashAhead", {
-	seconds = 0.24,
-	fadeIn = 0.1,
-	fadeOut = 0.22,
-	keys = { { t = 0, pose = dashing(26, 40, 50) }, { t = 0.5, pose = dashing(32, 62, 42) }, { t = 1, pose = dashing(22, 48, 25) } },
-})
--- To the side, still looking ahead: the body leans into it, the leading foot reaches out, the other one
--- pushes off and trails, the trailing arm is left behind. side: 1 to the right, -1 to the left.
-local function sliding(side: number, tilt: number, reach: number, trail: number, arm: number): { [string]: CFrame }
-	local lead, other = if side > 0 then "Right" else "Left", if side > 0 then "Left" else "Right"
-	local made: { [string]: CFrame } = {
-		Body = deg(-10, 0, -side * tilt) + Vector3.new(0, -0.45, 0),
-		Waist = deg(-8, side * 10, side * tilt * 0.4),
-		Head = deg(4, -side * 6, side * tilt * 0.4),
-	}
-	made[lead .. "Hip"], made[lead .. "Knee"] = limb(side, 34, reach, 0), deg(-58, 0, 0)
-	made[other .. "Hip"], made[other .. "Knee"] = limb(-side, -4, trail, 0), deg(-16, 0, 0)
-	made[lead .. "Shoulder"], made[lead .. "Elbow"] = limb(side, 48, 14, 0), deg(88, 0, 0)
-	made[other .. "Shoulder"], made[other .. "Elbow"] = limb(-side, 6, arm, 0), deg(26, 0, 0)
-	return made
-end
-for name, side in pairs({ DashRight = 1, DashLeft = -1 }) do
-	BodyPose.Define(name, {
-		seconds = 0.22,
-		fadeIn = 0.08,
-		fadeOut = 0.16,
-		keys = {
-			{ t = 0, pose = sliding(side, 12, 30, 30, 50) },
-			{ t = 0.45, pose = sliding(side, 20, 42, 44, 78) },
-			{ t = 1, pose = sliding(side, 8, 26, 22, 45) },
-		},
-	})
-end
--- The user's own double jump, from the video: arms up, then knees wide with the feet together.
-local TUCK = pose({ arms = { 10, 82, 0 }, elbows = 35, hips = { 20, 62, -70 }, knees = 98, waist = 4 })
-BodyPose.Define("DoubleJump", {
-	seconds = 0.62,
-	hold = true,
-	fadeIn = 0.14,
-	keys = {
-		{ t = 0, pose = pose({ arms = { 150, 12, 0 }, elbows = 25, hips = { 5, 12, 0 }, knees = 18, waist = -4 }) },
-		{ t = 0.18, pose = pose({ arms = { 165, 14, 0 }, elbows = 20, hips = { 0, 16, 0 }, knees = 10, waist = -6 }) },
-		{ t = 0.5, pose = TUCK },
-		{ t = 0.78, pose = TUCK },
-		{ t = 1, pose = pose({ arms = { 5, 60, 0 }, elbows = 20, hips = { 14, 24, -20 }, knees = 40 }) },
-	},
-})
--- Rolled up small for the flips.
-BodyPose.Define("FlipTuck", {
-	seconds = L.flipSeconds,
-	fadeIn = 0.16,
-	fadeOut = 0.2,
-	keys = {
-		{ t = 0, pose = pose({ arms = { 60, 25, 0 }, elbows = 40, hips = { 50, 8, 0 }, knees = 70, waist = 10 }) },
-		{ t = 0.4, pose = pose({ arms = { 70, 15, 0 }, elbows = 70, hips = { 95, 8, 0 }, knees = 115, waist = 18 }) },
-		{ t = 1, pose = pose({ arms = { 20, 40, 0 }, elbows = 20, hips = { 25, 10, 0 }, knees = 40, waist = 4 }) },
-	},
-})
-local MINE: { [string]: boolean } = { JumpRise = true, JumpFall = true, JumpLand = true, DoubleJump = true, FlipTuck = true, DashAhead = true, DashLeft = true, DashRight = true }
 
 ----------------------------------------------------------------------------------------------
 -- Rings and streaks
@@ -230,16 +115,8 @@ end
 ----------------------------------------------------------------------------------------------
 -- One character
 ----------------------------------------------------------------------------------------------
--- Hit, down, carrying a crop or in the middle of an attack: the jump poses keep out of the way.
-local function posesOff(b: Body): boolean
-	local p = b.player
-	if p:GetAttribute("Downed") == true or p:GetAttribute("Stunned") == true or p:GetAttribute("CarryingFrom") ~= nil then
-		return true
-	end
-	local now = BodyPose.Playing(b.model)
-	if now and not MINE[now] then
-		return true -- a fight pose
-	end
+-- A clip of a fight is on: a block, an attack, getting up.
+local function fightClip(b: Body): boolean
 	local animator = b.hum:FindFirstChildOfClass("Animator")
 	if animator then
 		for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
@@ -251,6 +128,19 @@ local function posesOff(b: Body): boolean
 		end
 	end
 	return false
+end
+
+-- Hit, down, carrying a crop or in the middle of an attack: the jump poses keep out of the way.
+local function posesOff(b: Body): boolean
+	local p = b.player
+	if p:GetAttribute("Downed") == true or p:GetAttribute("Stunned") == true or p:GetAttribute("CarryingFrom") ~= nil then
+		return true
+	end
+	local now = BodyPose.Playing(b.model)
+	if now and not MINE[now] then
+		return true -- a fight pose
+	end
+	return fightClip(b)
 end
 
 local function dropPose(b: Body, fade: number?)
@@ -323,29 +213,34 @@ local function jumpLooks(b: Body, now: number, v: Vector3)
 	end
 end
 
-local function leanAndSpin(b: Body, now: number, dt: number, v: Vector3)
+-- Before the poses: the walk and the leans, worked out from how the body really moves.
+local function walk(b: Body, now: number, dt: number)
 	local look = flat(b.root.CFrame.LookVector)
 	local yaw = math.atan2(-look.X, -look.Z)
 	local turn = (yaw - b.yaw + math.pi) % (2 * math.pi) - math.pi
 	b.yaw = yaw
-	local player = b.player
-	local goalPitch, goalRoll = 0, 0
-	if not b.hum.Sit and player:GetAttribute("Downed") ~= true and player:GetAttribute("Stunned") ~= true then
-		local own = b.root.CFrame:VectorToObjectSpace(flat(v))
-		local full = M.sprintSpeed
-		local ahead = math.clamp(-own.Z / full, -0.5, 1.2)
-		local side = math.clamp(own.X / full, -1.2, 1.2)
-		local share = math.clamp(own.Magnitude / full, 0, 1)
-		local max = if now < b.calmUntil then 0 else math.rad(L.bankDegrees)
-		goalPitch = -math.rad(L.leanDegrees) * ahead
-		goalRoll = -math.rad(L.leanDegrees) * side + math.clamp(turn / math.max(dt, 1e-3) * L.bankPerTurn, -max, max) * share
+	local owner = b.player
+	local free = not b.hum.Sit and not b.root.Anchored and owner:GetAttribute("Downed") ~= true and owner:GetAttribute("Stunned") ~= true
+		and b.model:GetAttribute("Ragdoll") ~= true and (owner ~= b.model or b.model:GetAttribute("Pose") == "stand")
+	if now - b.lookAt > 0.05 then
+		b.lookAt = now
+		b.busyArms = fightClip(b)
 	end
-	local ease = 1 - math.exp(-L.leanEase * dt)
-	b.pitch += (goalPitch - b.pitch) * ease
-	b.roll += (goalRoll - b.roll) * ease
+	Gait.Step(b.model, b.gait, {
+		velocity = b.root.CFrame:VectorToObjectSpace(flat(b.root.AssemblyLinearVelocity)) * Vector3.new(1, 0, 1),
+		turn = math.clamp(turn / math.max(dt, 1e-3), -12, 12),
+		on = free and not b.air and b.spin == nil and BodyPose.Walks(b.model),
+		arms = not b.busyArms,
+		lean = free,
+		bank = now >= b.calmUntil,
+		looks = L,
+		full = M.sprintSpeed,
+	}, dt)
+end
 
+local function drawWhole(b: Body, now: number)
+	local turned = CFrame.identity
 	local spin = b.spin
-	local turned = CFrame.Angles(b.pitch, 0, b.roll)
 	if spin then
 		local t = (now - spin.startedAt) / spin.seconds
 		if t >= 1 then
@@ -369,25 +264,45 @@ local function leanAndSpin(b: Body, now: number, dt: number, v: Vector3)
 	if pose then
 		turned = turned * pose
 	end
-	local out = base * turned
+	local out = Gait.Whole(b.gait, base) * turned
 	joint.Transform = out
 	b.base, b.wrote = base, out
 end
 
-local function update(dt: number)
-	local now = os.clock()
+local function seen(b: Body): boolean
 	local camera = workspace.CurrentCamera
-	for model, b in pairs(bodies) do
+	return b.model == me.Character or (camera ~= nil and (camera.CFrame.Position - b.root.Position).Magnitude <= L.seeStuds)
+end
+
+local function first(dt: number)
+	local now = os.clock()
+	for _, b in pairs(bodies) do
+		if b.root.Parent and b.hum.Health > 0 and seen(b) then
+			walk(b, now, dt)
+		else
+			b.gait.on, b.gait.pitch, b.gait.roll, b.gait.whole = 0, 0, 0, CFrame.identity
+		end
+	end
+end
+
+local function last()
+	for _, b in pairs(bodies) do
+		Gait.Done(b.gait)
+	end
+end
+
+local function update(_dt: number)
+	local now = os.clock()
+	for _, b in pairs(bodies) do
 		if not b.root.Parent or b.hum.Health <= 0 then
 			streaks(b, false)
 			if b.spin then
 				b.spin = nil
 				torsoSolid(b, true)
 			end
-		elseif model == me.Character or (camera and (camera.CFrame.Position - b.root.Position).Magnitude <= L.seeStuds) then
-			local v = b.root.AssemblyLinearVelocity
-			jumpLooks(b, now, v)
-			leanAndSpin(b, now, dt, v)
+		elseif seen(b) then
+			jumpLooks(b, now, b.root.AssemblyLinearVelocity)
+			drawWhole(b, now)
 		end
 	end
 end
@@ -409,30 +324,42 @@ local function rootJoint(model: Model): Instance?
 	return nil
 end
 
+local function addBody(model: Model, owner: Instance)
+	local root = model:WaitForChild("HumanoidRootPart", 15)
+	local hum = model:WaitForChild("Humanoid", 15)
+	if not root or not root:IsA("BasePart") or not hum or not hum:IsA("Humanoid") or (owner:IsA("Player") and owner.Character ~= model) then
+		return
+	end
+	local joint = rootJoint(model)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { model }
+	params.RespectCanCollide = true
+	if not model.Parent then
+		return
+	end
+	bodies[model] = {
+		model = model, root = root, hum = hum, player = owner, joint = joint, params = params,
+		standing = root.Size.Y / 2 + hum.HipHeight,
+		air = false, airSince = 0, fallSpeed = 0, jumped = false, yaw = 0, gait = Gait.New(), busyArms = false, lookAt = 0, spin = nil, calmUntil = 0, base = nil, wrote = nil,
+		streaks = makeStreaks(model),
+	}
+	model.Destroying:Once(function()
+		bodies[model] = nil
+	end)
+end
+
+-- An Arena bot moves on its own feet like a player (the straw dummies are pulled about by the server).
+local function watchBot(item: Instance)
+	if item:IsA("Model") and item:GetAttribute("Bot") ~= nil then
+		BodyPose.Adopt(item)
+		addBody(item, item)
+	end
+end
+
 local function watch(player: Player)
 	local function onCharacter(model: Model)
-		local root = model:WaitForChild("HumanoidRootPart", 15)
-		local hum = model:WaitForChild("Humanoid", 15)
-		if not root or not root:IsA("BasePart") or not hum or not hum:IsA("Humanoid") or player.Character ~= model then
-			return
-		end
-		local joint = rootJoint(model)
-		local params = RaycastParams.new()
-		params.FilterType = Enum.RaycastFilterType.Exclude
-		params.FilterDescendantsInstances = { model }
-		params.RespectCanCollide = true
-		if not model.Parent then
-			return
-		end
-		bodies[model] = {
-			model = model, root = root, hum = hum, player = player, joint = joint, params = params,
-			standing = root.Size.Y / 2 + hum.HipHeight,
-			air = false, airSince = 0, fallSpeed = 0, jumped = false, yaw = 0, pitch = 0, roll = 0, spin = nil, calmUntil = 0, base = nil, wrote = nil,
-			streaks = makeStreaks(model),
-		}
-		model.Destroying:Once(function()
-			bodies[model] = nil
-		end)
+		addBody(model, player)
 	end
 	player.CharacterAdded:Connect(onCharacter)
 	player.CharacterRemoving:Connect(function(model)
@@ -491,6 +418,11 @@ function MoveLooks.Start()
 	for _, player in ipairs(Players:GetPlayers()) do
 		task.spawn(watch, player)
 	end
+	CollectionService:GetInstanceAddedSignal("CombatDummy"):Connect(watchBot)
+	for _, item in ipairs(CollectionService:GetTagged("CombatDummy")) do
+		task.spawn(watchBot, item)
+	end
+	BodyPose.Around(first, last)
 	BodyPose.Between(update) -- every frame, after the poses of the upper body and before the legs
 end
 

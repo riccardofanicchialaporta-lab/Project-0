@@ -22,6 +22,7 @@ local Sounds = require(Here:WaitForChild("Sounds"))
 local Looks = Here:WaitForChild("Looks")
 local PetKit = require(Looks:WaitForChild("PetKit"))
 local PetLooks = require(Looks:WaitForChild("PetLooks"))
+local Cosmetics = require(script.Parent:WaitForChild("Looks"):WaitForChild("Cosmetics"))
 local EggLooks = require(Looks:WaitForChild("EggLooks"))
 
 local player = Players.LocalPlayer
@@ -696,6 +697,16 @@ function M.Play(info: any, options: any): any
 		bits(V(9, 2, 3), 14 + rank * 7, party, 30, 0.9)
 		steps.spin = function(dt)
 			img.Rotation += dt * 14
+		end
+		local look = player:GetAttribute("Look_hatch") -- the hatching look this player wears
+		if Cosmetics.HasShow(look) then
+			local show, from = Cosmetics.Show(look, world, low), clock
+			steps.look = function(_, t)
+				show(t - from, O)
+				if t - from > Cosmetics.ShowSeconds then
+					steps.look = nil
+				end
+			end
 		end
 		cam.pos, cam.look, cam.fov, cam.k = V(3, 5.6, 17 * math.max(1, size)), V(0, 2.6 * size, 0), 58, 9
 		kick = 16

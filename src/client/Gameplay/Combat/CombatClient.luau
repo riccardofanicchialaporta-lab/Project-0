@@ -645,6 +645,9 @@ local function refresh()
 		if hudOn and not wasHud then
 			Hud.Lesson("combo")
 		end
+		if hudOn and view.hasPet and view.petWait <= 0 then
+			Hud.Lesson("petMove")
+		end
 		if view.moonReady and view.hasPet then
 			Hud.Lesson("moonbond")
 		end
@@ -1020,6 +1023,9 @@ function Combat.Start(ctx: any)
 			return
 		end
 		local fxRemote = remotes:WaitForChild("CombatFx", 3)
+		if fxRemote and fxRemote:IsA("RemoteEvent") then
+			(require(script.Parent:WaitForChild("FxSurprises")) :: any).Init(fxRemote) -- Legendary and Mythic ultimates
+		end
 		local stateRemote = remotes:WaitForChild("CombatState", 3)
 		local ok, err = pcall(begin, ctx, combat, fxRemote, stateRemote)
 		if not ok then

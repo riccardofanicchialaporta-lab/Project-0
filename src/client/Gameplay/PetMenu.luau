@@ -2,7 +2,8 @@
 -- D-122, D-123: the big window with three tabs (the user's approved "seventh look").
 --   Eggs   the 12 eggs. Point at one: it wobbles, opens, and shows its rarest pet and the chance.
 --   Pets   your own pets, and the list of every egg (black shapes for pets not found yet).
---   Shop   pick your fighter (cards that turn through the pets), Harvesters, the fifth pet slot.
+--   Season the 30 levels of the season (SeasonPage).
+--   Shop   packs, looks, pets (cards that turn through them) and the fifth pet slot (ShopPage).
 -- Display only: the server checks every hatch, purchase and pet action.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,6 +21,9 @@ local UiKit = require(Here:WaitForChild("UiKit"))
 local Sounds = require(Here:WaitForChild("Sounds"))
 local ClientSettings = require(Here:WaitForChild("ClientSettings"))
 local EggLooks = require(Here:WaitForChild("Looks"):WaitForChild("EggLooks"))
+local ShopPage = require(Here:WaitForChild("ShopPage")) :: any
+local SeasonPage = require(Here:WaitForChild("SeasonPage")) :: any
+local ShopMoments = require(Here:WaitForChild("ShopMoments"))
 
 local player = Players.LocalPlayer
 local M = {}
@@ -48,6 +52,7 @@ local picking: string? = nil -- in Shop: "FighterRare", "HarvesterEpic", ...
 local TABS = {
 	{ id = "Eggs", color = rgb(255, 98, 56), floor = rgb(255, 160, 44) },
 	{ id = "Pets", color = rgb(36, 196, 92), floor = rgb(52, 128, 246) },
+	{ id = "Season", color = rgb(16, 178, 170), floor = rgb(24, 146, 164) },
 	{ id = "Shop", color = rgb(152, 92, 250), floor = rgb(142, 70, 240) },
 }
 -- the window takes the colour of the egg you point at
@@ -622,6 +627,9 @@ local function about(def: any, pet: any?): { any }
 	end
 	if ultimate then
 		table.insert(lines, { "Ultimate: " .. ultimate.name, UiKit.GOLD })
+		if ultimate.surprise then
+			table.insert(lines, { ultimate.surprise .. ".", UiKit.GOLD })
+		end
 	end
 	if def.harvest then
 		table.insert(lines, { string.format("Pulls %s. %s.", def.harvest.pace, def.harvest.special) })
@@ -957,24 +965,52 @@ local function turner(parent: Instance, key: string, title: string, order: numbe
 	end
 end
 
-local shopScroll = 0
-local function buyButton(key: string, species: string, need: number, robux: number): any
-	local s = store()
-	local credit = type(s.credits) == "table" and tonumber(s.credits[key]) or 0
-	if owned(species) then
-		return { text = "Owned", color = UiKit.GREY }
-	elseif level() < need then
-		return { text = "Level " .. need, color = UiKit.GREY }
-	elseif credit > 0 then
-		return { text = "Take it (paid)", color = UiKit.GOLD, fn = function()
-			StoreRemote:FireServer("buy", key, species)
-		end }
-	elseif not available(key) then
-		return { text = robux .. "  Soon", color = UiKit.GREY, icon = "robux" }
+-- the cheapest paid pick that may become a pet of this price
+local function pickFor(robux: number): (string?, number)
+	local best, price = nil, math.huge
+	for key, n in pairs(store().credits or {}) do
+		local p = Config.Shop.products[key]
+		if p and (p.kind == "fighter" or p.kind == "harvester") and n > 0 and p.robux >= robux and p.robux < price then
+			best, price = key, p.robux
+		end
 	end
-	return { text = tostring(robux), color = UiKit.GREEN, icon = "robux", fn = function()
-		StoreRemote:FireServer("buy", key, species)
-	end }
+	return best, price
+end
+local pickSure = 0
+local function buyButtons(key: string, species: string, need: number, robux: number): { any }
+	if level() < need then
+		return { { text = if owned(species) then "Owned" else "Level " .. need, color = UiKit.GREY } }
+	end
+	local list = {}
+	local pick, worth = pickFor(robux)
+	if pick then -- already paid: this pet, also a second one, or anything cheaper (D-119)
+		local plain = worth == robux and not owned(species)
+		table.insert(list, { name = "Pick", text = if plain then "Take it (paid)" elseif owned(species) then "Second one (paid)" else "Use my pick", color = UiKit.GOLD, fn = function()
+			if not plain and os.clock() - pickSure > 5 then
+				pickSure = os.clock() -- a dearer pick or a second copy: ask once more
+				local b = detail and detail.words and detail.words:FindFirstChild("Pick")
+				local l = b and b:FindFirstChild("Label", true)
+				if l then
+					l.Text = "Sure?"
+				end
+				return
+			end
+			pickSure = 0
+			StoreRemote:FireServer("usePick", pick, species)
+		end })
+		if plain then
+			return list
+		end
+	end
+	if owned(species) then
+		table.insert(list, { text = "Owned", color = UiKit.GREY })
+	else
+		local sells = available(key)
+		table.insert(list, { text = if sells then tostring(robux) else robux .. "  Soon", color = if sells then UiKit.GREEN else UiKit.GREY, icon = "robux", fn = function()
+			StoreRemote:FireServer("buy", key, species) -- not on sale: the server says so
+		end })
+	end
+	return list
 end
 
 local function pagePick(key: string)
@@ -1009,7 +1045,9 @@ local function pagePick(key: string)
 					PetAction:FireServer("buyHarvester", item.species)
 				end })
 			end
-			table.insert(buttons, buyButton(key, item.species, price.level, product.robux))
+			for _, x in ipairs(buyButtons(key, item.species, price.level, product.robux)) do
+				table.insert(buttons, x)
+			end
 		else
 			local need = Config.FighterBuyLevel(item.species)
 			for _, eggId in ipairs(Config.EggOrder) do
@@ -1019,7 +1057,9 @@ local function pagePick(key: string)
 					end
 				end
 			end
-			table.insert(buttons, buyButton(key, item.species, need, product.robux))
+			for _, x in ipairs(buyButtons(key, item.species, need, product.robux)) do
+				table.insert(buttons, x)
+			end
 		end
 		return { key = item.species, species = item.species, title = def.name, lines = lines, buttons = buttons }
 	end)
@@ -1030,50 +1070,8 @@ local function pagePick(key: string)
 	back.Name = "Back"
 end
 
-local function pageShop()
-	local h, room = pageHolder.Size.Y.Offset, pageHolder.Size.X.Offset
-	local list = scroller(pageHolder, { Name = "ShopList", Position = UDim2.fromOffset(-14, -12), Size = UDim2.new(1, 32, 1, 104), AutomaticCanvasSize = Enum.AutomaticSize.Y })
-	new("UIPadding", { PaddingTop = UDim.new(0, 12), PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 26), PaddingBottom = UDim.new(0, 26) }, list)
-	new("UIListLayout", { Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }, list)
-	list:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
-		shopScroll = list.CanvasPosition.Y
-	end)
-	local w = room - 14
-	-- paid picks that still wait for a pet
-	for key, n in pairs(store().credits or {}) do
-		local def = Config.Shop.products[key]
-		if def and (tonumber(n) or 0) > 0 then
-			Text(list, string.format("You have %d paid pick%s: %s. Choose your pet!", n, if n == 1 then "" else "s", def.name), 24, { LayoutOrder = 0, TextColor3 = rgb(255, 232, 110) }, true)
-		end
-	end
-	-- the supporter pack (looks only; not on sale yet, so it says so)
-	local bh = if SMALL then 190 else 236
-	local banner, inside = Card(list, UiKit.GOLD, { Name = "Supporter", LayoutOrder = 1, Size = UDim2.fromOffset(w, bh), Selectable = false })
-	inside.BackgroundColor3 = rgb(84, 40, 170)
-	local rays = new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.72, 0.6), Size = UDim2.fromOffset(w, w), BackgroundTransparency = 1, Image = UiKit.RAYS, ImageColor3 = rgb(255, 200, 255), ImageTransparency = 0.72 }, inside)
-	local stars = { { "EmbercrestRooster", 0.44 }, { "WildcrownLynx", 0.6 }, { "LanternFox", 0.76 } }
-	local actors = {}
-	for i, s in ipairs(stars) do
-		local pic = UiKit.Picture(inside, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(s[2] :: number, 0, 0, 0), Size = UDim2.fromOffset(bh * 1.05, bh - 26), ZIndex = 2 })
-		pic.Show("pet", s[1], { level = 1, angle = 0.5 - i * 0.2, zoom = 1.05 })
-		actors[i] = pic
-	end
-	local tick = 0
-	live.banner = function(dt, t)
-		tick += dt
-		if tick > 0.05 then
-			tick = 0
-			rays.Rotation = t * 6 % 360
-			for i, p in ipairs(actors) do
-				p.Pose(t + i * 1.7, math.max(0, math.sin(t * 1.1 + i * 2.1)) * 0.8)
-			end
-		end
-	end
-	local soon = Config.Shop.comingSoon
-	Text(inside, "Supporter Pack", 44, { Position = UDim2.fromOffset(24, 14), Size = UDim2.new(0.5, 0, 0, 52), TextColor3 = rgb(255, 222, 100), ZIndex = 4 }, true)
-	Text(inside, "Title, trail and decorations.\nLooks only. Never stronger in a fight.", 23, { Position = UDim2.fromOffset(26, 70), Size = UDim2.new(0.5, 0, 0, 60), ZIndex = 4 })
-	Button(inside, "249  Soon", UiKit.GREY, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -14, 1, -8), Size = UDim2.fromOffset(230, 62), ZIndex = 5 }, nil, "robux")
-
+-- the Pets part of the shop, inside the list of ShopPage
+local function petShop(list: ScrollingFrame, w: number)
 	Text(list, "Pick your fighter", 34, { LayoutOrder = 2 }, true)
 	Text(list, "You choose the pet. No luck needed. Every one can also be hatched with Coins.", 21, { LayoutOrder = 3, TextColor3 = rgb(200, 255, 170) })
 	local columns = if w < 1000 then 3 else 4
@@ -1116,18 +1114,25 @@ local function pageShop()
 	for _, f in ipairs(starts) do
 		f()
 	end
-	local more = {}
-	for i = 1, #soon do
-		if not string.find(soon[i].name, "Supporter") then
-			table.insert(more, string.format("%s (%s)", soon[i].name, soon[i].note:lower()))
-		end
-	end
-	Text(list, "Coming soon: " .. table.concat(more, ", ") .. ".", 19, { LayoutOrder = 7, TextWrapped = true, Size = UDim2.fromOffset(w, 26) })
-	Text(list, "We never sell Coins, luck, random eggs or wins. " .. Config.Shop.privateServerNote, 19, { LayoutOrder = 8, TextWrapped = true, Size = UDim2.fromOffset(w, 26) })
-	task.defer(function()
-		list.CanvasPosition = Vector2.new(0, shopScroll)
-	end)
-	foot.Visible = false
+end
+
+-- what the Shop and Season pages borrow from this window
+local function lend(): any
+	return {
+		page = pageHolder, foot = foot, small = SMALL, live = live, refresh = refresh,
+		state = function() return state end, store = store, level = level, low = low, available = available,
+		scroller = scroller, whenSeen = whenSeen, later = UiKit.Later,
+		scale = function() return scale.Scale end,
+		render = M.Render,
+		go = function(id: string, keepLook: boolean?)
+			if not keepLook then
+				ShopPage.Open(nil, nil)
+			end
+			M.Go(id)
+		end,
+		close = function() ctx.togglePanel(nil) end,
+		pets = petShop,
+	}
 end
 
 ------------------------------------------------------------------------------------------
@@ -1151,7 +1156,10 @@ local function signature(): string
 	if tab == "Pets" then
 		add(luck(), type(state.harvester) == "table" and state.harvester.state)
 		return table.concat(parts, "|")
+	elseif tab == "Season" then
+		return tab .. tostring(W) .. tostring(H) .. SeasonPage.Signature(state)
 	end
+	add(ShopPage.Signature(state))
 	local s = store()
 	add(s.slot, level())
 	local extra = {}
@@ -1200,12 +1208,15 @@ function M.Render(force: boolean?)
 		flood(if view == "mine" then TABS[2].floor else EGG_COLOR[view]:Lerp(rgb(40, 90, 200), 0.25))
 		buildFoot()
 		pagePets()
-	else
+	elseif tab == "Season" then
 		flood(TABS[3].floor)
+		SeasonPage.Render(lend())
+	else
+		flood(TABS[4].floor)
 		if picking then
 			pagePick(picking)
 		else
-			pageShop()
+			ShopPage.Render(lend())
 		end
 	end
 	local again = pageHolder:FindFirstChild("Grid")
@@ -1302,7 +1313,11 @@ function M.Toggle(which: string, open: boolean?)
 		view = "mine"
 	end
 	if which == "Harvesters" then
-		shopScroll = 0
+		ShopPage.Open("Pets", nil)
+	elseif id == "Shop" and not root.Visible then
+		ShopPage.Open("Packs", nil)
+	elseif id == "Season" then
+		SeasonPage.Reset()
 	end
 	if root.Visible then
 		M.Render(true)
@@ -1326,6 +1341,9 @@ end
 
 function M.OnState(s: any)
 	state = s
+	if ctx.hot then
+		ctx.hot("shop", SeasonPage.Ready(s.season) > 0)
+	end
 	M.Render()
 end
 
@@ -1336,6 +1354,7 @@ end
 -- ctx = { togglePanel, register(frame), rarityColor, commas, lesson, preferredInput, openChoice, openFighterChoice }
 function M.Init(c: any)
 	ctx = c
+	ShopMoments.Init()
 	gui = new("ScreenGui", { Name = "PetMenuGui", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 8, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, player:WaitForChild("PlayerGui"))
 	root = new("Frame", { Name = "PetMenu", Size = UDim2.fromScale(1, 1), BackgroundColor3 = INK, BackgroundTransparency = 0.6, Visible = false }, gui)
 	local holder = new("Frame", { Name = "Holder", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 26), Size = UDim2.fromOffset(10, 10), BackgroundTransparency = 1 }, root)

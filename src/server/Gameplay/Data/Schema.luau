@@ -13,7 +13,7 @@
 -- normalizers in PlayerDataBridge, which rebuild them from known fields only.
 local Schema = {}
 
-Schema.Version = 13
+Schema.Version = 14
 
 function Schema.NewData(now: number): { [string]: any }
 	return { meta = { createdAt = now } }
@@ -144,6 +144,17 @@ Schema.Migrations = {
 	-- would drop both, so it must open these records read-only. PlayerDataBridge fills in the rest;
 	-- land bought before is turned into the new steps there (farming.landVersion).
 	[12] = function(data: { [string]: any }): { [string]: any }
+		return data
+	end,
+	-- v13 -> v14 (finish plan part 7): looks (owned, worn, growth boost) and the season. Both start empty.
+	-- Raising the version keeps older servers from dropping looks that were paid for.
+	[13] = function(data: { [string]: any }): { [string]: any }
+		if type(data.looks) ~= "table" then
+			data.looks = { version = 1, owned = {}, worn = {}, boost = 0 }
+		end
+		if type(data.season) ~= "table" then
+			data.season = { version = 1, id = 0, points = 0, pass = false, free = {}, paid = {}, day = 0, today = {} }
+		end
 		return data
 	end,
 } :: { [number]: ({ [string]: any }) -> { [string]: any } }

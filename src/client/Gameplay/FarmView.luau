@@ -236,7 +236,7 @@ local function remove(tile: Instance)
 		return
 	end
 	local at = item.home.Position
-	if item.ripe and (at - eye()).Magnitude < 130 then
+	if item.ripe and (at - eye()).Magnitude < 130 and item.lot:GetAttribute("OwnerUserId") ~= nil then
 		-- pulled: up out of the soil and to the farmer
 		local crop = Config.Crops[item.crop]
 		M.Burst(at + Vector3.new(0, 0.6, 0), rgb(122, 80, 48), "dirt", 18)
@@ -471,8 +471,22 @@ function M.Start()
 					end
 				end)
 			end
+			if folder then -- a field out of sight does not keep its wild plants
+				folder.ChildRemoved:Connect(function(soil)
+					local bed = tonumber(string.match(soil.Name, "^Bed_(%d+)$"))
+					local set = wilds[lot]
+					local wild = bed and set and set[bed]
+					if wild then
+						set[bed] = nil
+						wild:Destroy()
+					end
+				end)
+			end
+			local had = lot:GetAttribute("Beds") or FarmLand.startBeds
 			lot:GetAttributeChangedSignal("Beds"):Connect(function()
-				fields(lot, true)
+				local n = lot:GetAttribute("Beds") or FarmLand.startBeds
+				fields(lot, n == had + 1) -- one more = bought; all at once = somebody joined
+				had = n
 			end)
 		end)
 		local function plants(folder: Instance)

@@ -124,8 +124,10 @@ function M.Start()
 			local e = s.nextExpansion
 			local key = string.format("%s|%s|%s|%s", tostring(e and e.tier), tostring(e and state.level >= e.level), tostring(e and state.coins >= e.coins), tostring(player:GetAttribute("CropPlotId")))
 			if key ~= last then
-				last = key
 				M.Refresh()
+				if sign or not e then -- not shown yet (the farm is still loading): try again with the next state
+					last = key
+				end
 			end
 		end
 	end)

@@ -70,13 +70,14 @@ local PANELS = {
 	settings = "Settings", help = "HelpBook",
 	shop = "PetMenu", codes = "Codes", -- Stage 24B
 }
-local IN_MORE = { daily = true, guide = true, farmcrew = true, top = true, settings = true, help = true, shop = true, codes = true }
+local IN_MORE = { daily = true, guide = true, farmcrew = true, top = true, settings = true, help = true, codes = true, level = true }
 
 if not LAYOUT_ONLY then
 	-- 0. a new player sees only the tiles for things already met (TUTORIAL.md 3, rule 4)
 	if not row.Btn_farm.Visible then
 		local ids = table.concat(visibleTiles(), ",")
-		check("tutorial: only Bag, Pets and More are shown", ids == "bag,pets,more", ids)
+		-- Part 8: the Bag comes after the first crop (step 2), Pets after the first pet (step 6)
+		check("tutorial: only what the player has met is shown", ids == "more" or ids == "bag,more" or ids == "bag,pets,more", ids)
 		local moreIds = {}
 		for _, b in ipairs(more:GetChildren()) do if b:IsA("GuiButton") and b.Visible then table.insert(moreIds, b.Name) end end
 		check("tutorial: More holds only Settings", table.concat(moreIds, ",") == "Btn_settings", table.concat(moreIds, ","))
@@ -84,18 +85,18 @@ if not LAYOUT_ONLY then
 	else
 		table.insert(out, "SKIP tutorial view: this profile has finished the tutorial")
 	end
-	check("after the tutorial the full row shows", waitFor(function() return row.Btn_farm.Visible and row.Btn_level.Visible end, 10))
+	check("after the tutorial the full row shows", waitFor(function() return row.Btn_farm.Visible and row.Btn_shop.Visible end, 10))
 
-	-- 1. the row: at most 8 tiles, touch-sized, keys on a computer
+	-- 1. the row: at most 7 tiles, touch-sized, keys on a computer
 	local ids = table.concat(visibleTiles(), ",")
-	check("row: 8 tiles in order", ids == "farm,spawn,market,arena,bag,pets,level,more", ids)
+	check("row: 7 tiles in order", ids == "farm,market,arena,bag,pets,shop,more", ids)
 	local small = {}
 	for _, b in ipairs(row:GetChildren()) do
 		if b:IsA("GuiButton") and (b.Size.X.Offset < 44 or b.Size.Y.Offset < 44) then table.insert(small, b.Name) end
 	end
 	check("row: every tile is at least 44 x 44 (before screen scaling)", #small == 0, table.concat(small, ","))
 	local kb = game:GetService("UserInputService").PreferredInput == Enum.PreferredInput.KeyboardAndMouse
-	check("row: key badges show with a keyboard (I on Bag, K on Level)", not kb or (row.Btn_bag.Key.Visible and row.Btn_bag.Key.Text == "I" and row.Btn_level.Key.Text == "K"))
+	check("row: key badges show with a keyboard (I on Bag, P on Pets)", not kb or (row.Btn_bag.Key.Visible and row.Btn_bag.Key.Text == "I" and row.Btn_pets.Key.Text == "P"))
 	check("row: no Ranked tile (D-079)", hud:FindFirstChild("Btn_ranked", true) == nil)
 	check("row: sits under the Roblox top bar (top-bar inset kept)", hud.IgnoreGuiInset == false and row.AbsolutePosition.Y >= 0)
 
@@ -176,7 +177,7 @@ if not LAYOUT_ONLY then
 	for i, id in ipairs({ "spawn", "market", "arena", "farm" }) do
 		if i > 1 then task.wait(Config.Travel.cooldownSeconds + 0.5) end
 		local before = pos()
-		press(id)
+		press(id) -- (Spawn is in the More list; the hook presses it anyway)
 		local moved = waitFor(function() return (pos() - before).Magnitude > 15 end, 3)
 		spots[id] = pos()
 		check("teleport: " .. id .. " moves the player", moved, math.floor((pos() - before).Magnitude))
@@ -274,10 +275,9 @@ for id, name in pairs(PANELS) do
 		hook:Invoke("key", "Escape")
 		continue
 	end
-	check("layout: " .. name .. " is on screen and clear of the menu and the column", f and inside(f) and not overlap(f, row) and not overlap(f, column), f and tostring(f.AbsoluteSize))
-	if keyList and keys.Enabled and f then
-		check("layout: " .. name .. " is clear of the key guide", not overlap(f, keyList))
-	end
+	-- Part 8: panels open in the middle, over the farm screen, and stay clear of the menu row
+	check("layout: " .. name .. " is on screen and clear of the menu", f and inside(f) and not overlap(f, row), f and tostring(f.AbsoluteSize))
+	check("layout: " .. name .. " hides the key guide", not keys or not keys.Enabled)
 	hook:Invoke("key", "Escape")
 end
 press("more")

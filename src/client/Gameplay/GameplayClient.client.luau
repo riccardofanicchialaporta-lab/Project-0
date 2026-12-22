@@ -42,7 +42,11 @@ local MenuPanels = require(script.Parent:WaitForChild("MenuPanels"))
 local StorePanels = require(script.Parent:WaitForChild("StorePanels")) -- Stage 24B: Codes
 local PetMenu = require(script.Parent:WaitForChild("PetMenu")) :: any -- D-123: Eggs, Pets and Shop
 local UiKit = require(script.Parent:WaitForChild("UiKit"))
+local Sounds = require(script.Parent:WaitForChild("Sounds"))
+require(script.Parent:WaitForChild("Music")).Start()
 local HudColumn = require(script.Parent:WaitForChild("HudColumn")) -- D-124
+local BagPanel = require(script.Parent:WaitForChild("BagPanel")) :: any
+local Icons = require(script.Parent:WaitForChild("Icons")) :: any
 local PetBodies = require(script.Parent:WaitForChild("PetBodies")) -- D-123: real pets in the world
 -- Panels is new (Stages 9C-11). If it is missing or fails to load, the rest of the HUD (the
 -- core loop) still runs: a stand-in with the same functions does nothing.
@@ -140,24 +144,8 @@ end)
 ------------------------------------------------------------------------------------------
 -- Sounds and floating feedback
 ------------------------------------------------------------------------------------------
--- Built-in Studio sounds (placeholders until the final audio pass). Only files that ship
--- with Studio are used (content/sounds); the pitch makes each cue sound different.
-local SOUND_IDS: { [string]: { id: string, speed: number, volume: number } } = {
-	plant = { id = "rbxasset://sounds/volume_slider.ogg", speed = 0.8, volume = 0.6 },
-	harvest = { id = "rbxasset://sounds/volume_slider.ogg", speed = 1.4, volume = 0.6 },
-	coins = { id = "rbxasset://sounds/volume_slider.ogg", speed = 2, volume = 0.6 },
-	levelUp = { id = "rbxasset://sounds/action_get_up.mp3", speed = 1.35, volume = 0.6 },
-	hatch = { id = "rbxasset://sounds/action_get_up.mp3", speed = 1, volume = 0.6 },
-}
-local sounds: { [string]: Sound } = {}
-for name, def in pairs(SOUND_IDS) do
-	sounds[name] = make("Sound", { Name = "Fx_" .. name, SoundId = def.id, Volume = def.volume, PlaybackSpeed = def.speed }, SoundService)
-end
-local function play(name: string)
-	local s = sounds[name]
-	if s then
-		SoundService:PlayLocalSound(s)
-	end
+local function play(name: string, volume: number?)
+	Sounds.Play(name, 1, volume)
 end
 
 local fxLayer = make("Frame", {
@@ -271,7 +259,11 @@ local function refreshPrompts()
 	local steal = Config.Steal
 	local now = workspace:GetServerTimeNow()
 	local carrying = player:GetAttribute("CarryingFrom") ~= nil
+	local body = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	for _, lot in ipairs(d:GetChildren()) do
+		if body and FarmLand.Outside(lot, (body :: BasePart).Position) > 40 then
+			continue -- nothing here is in reach (up to 80 plants on each of 16 farms)
+		end
 		local plotId = lot:GetAttribute("PlotId")
 		local mine = myPlot ~= nil and plotId == myPlot
 		local role: string? = nil
@@ -329,7 +321,7 @@ local function refreshPrompts()
 		local trader = lot:FindFirstChild("TutorialTrader")
 		local tp = trader and trader:FindFirstChild("SellToTrader", true) :: ProximityPrompt?
 		if tp then
-			tp.Enabled = mine
+			tp.Enabled = mine and FirstFiveMinutes.Target() == "trader" -- his turn comes after the first harvest
 		end
 	end
 end
@@ -400,11 +392,11 @@ end)
 local column = make("Frame", {
 	Name = "Column",
 	Position = UDim2.new(0, 14, 0, 82), -- under the top-left menu
-	Size = UDim2.new(0, 290, 0, 0),
+	Size = UDim2.new(0, HudColumn.WIDTH, 0, 0),
 	AutomaticSize = Enum.AutomaticSize.Y,
 	BackgroundTransparency = 1,
 }, gui)
-make("UIListLayout", { Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }, column)
+make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, column)
 
 -- What is in it: HudColumn (D-124).
 
@@ -416,7 +408,7 @@ make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.Layo
 local function placeMenu()
 	local low = gui.AbsoluteSize.Y < 420
 	menu.Size = if low then UDim2.new(0, 200, 0, 0) else UDim2.new(1, 0, 0, 0)
-	menu.Position = UDim2.new(0, 316, 0, 82)
+	menu.Position = UDim2.new(0, HudColumn.WIDTH + 26, 0, 82)
 	menu.Parent = if low then gui else column
 end
 placeMenu()
@@ -432,7 +424,7 @@ local TravelRemote = Remotes:WaitForChild("Travel") :: RemoteEvent
 local travelReadyAt = 0
 local TRAVEL = {
 	{ id = "farm", icon = "🏡", label = "Farm", tip = "Go to my farm", order = 1 },
-	{ id = "spawn", icon = "⛲", label = "Spawn", tip = "Go to the plaza", order = 2 },
+	{ id = "spawn", icon = "⛲", label = "Spawn", tip = "Go to the plaza", order = 9, more = true },
 	{ id = "market", icon = "💰", label = "Market", tip = "Go sell crops", order = 3 },
 	{ id = "arena", icon = "🏟️", label = "Arena", tip = "Go fight for fun", order = 4 },
 }
@@ -443,6 +435,7 @@ for _, place in ipairs(TRAVEL) do
 		label = place.label,
 		tip = place.tip,
 		order = place.order,
+		more = place.more,
 		onClick = function()
 			TravelRemote:FireServer(place.id)
 			if os.clock() >= travelReadyAt then
@@ -465,42 +458,56 @@ task.spawn(function()
 	end
 end)
 
--- Side panels open under the top-left menu, right of the column, each with a close button.
--- Only one is open. Tall panels shrink to fit small screens (and scroll).
-local PANEL_TOP = 80 -- just under the top-left menu row
+-- Side panels open in the middle, under the top-left menu, each with a close button. Only one is
+-- open. They take the room there is: smaller on a phone (and scroll), bigger on a big screen.
+local PANEL_TOP = 74 -- just under the top-left menu row
+local PANEL_WIDTH = 640
 local sidePanels: { Frame } = {}
 local PANEL_COLOR = {
 	Inventory = Color3.fromRGB(64, 176, 84), Daily = Color3.fromRGB(255, 146, 50), FieldGuide = Color3.fromRGB(40, 176, 140),
 	FarmHelpers = Color3.fromRGB(64, 140, 246), Leaderboards = Color3.fromRGB(148, 88, 244), LevelPanel = Color3.fromRGB(240, 164, 36),
 	Settings = Color3.fromRGB(96, 112, 206), HelpBook = Color3.fromRGB(52, 164, 226), Codes = Color3.fromRGB(240, 84, 156),
 }
-local function panelSize(): UDim2 -- wider where there is room for it; else it ends above the key guide
-	local wide = gui.AbsoluteSize.X / math.max(0.01, uiScale.Scale) > 1080
-	local keys = not wide and preferredInput() ~= "Touch"
-	return UDim2.new(0, if wide then 470 else 340, 1, -(PANEL_TOP + (if keys then 136 else 12)))
+local PANEL_ICON = { Inventory = "bag", Daily = "daily", FieldGuide = "guide", FarmHelpers = "farmcrew", Leaderboards = "top", LevelPanel = "level", Settings = "settings", HelpBook = "help", Codes = "codes" }
+local function anyPanelOpen()
+	local open = false
+	for _, p in ipairs(sidePanels) do
+		open = open or p.Visible
+	end
+	player:SetAttribute("PanelOpen", open or nil) -- the key guide makes room
 end
-local function sidePanel(name: string, title: string, _color: Color3, height: number?): (Frame, ScrollingFrame)
+local function sidePanel(name: string, title: string, _color: Color3?, height: number?): (Frame, ScrollingFrame)
 	local frame = make("Frame", {
 		Name = name,
-		Position = UDim2.new(0, 316, 0, PANEL_TOP),
-		Size = panelSize(),
+		AnchorPoint = Vector2.new(0.5, 0),
 		Visible = false,
 		Active = true, -- a click on the panel is not a punch (Stage 13: the mouse strikes)
 	}, gui)
 	table.insert(sidePanels, frame)
-	make("UISizeConstraint", { MaxSize = Vector2.new(470, (height or 300) + 60) }, frame)
-	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-		frame.Size = panelSize()
-	end)
-	UiKit.Window(frame, PANEL_COLOR[name] or Color3.fromRGB(70, 104, 246))
 	local pop = make("UIScale", {}, frame)
+	local base = 1
+	local function fitPanel()
+		local s = math.max(0.01, uiScale.Scale)
+		local w, h = gui.AbsoluteSize.X / s, gui.AbsoluteSize.Y / s
+		base = math.clamp((h - PANEL_TOP) / 640, 1, 1.5)
+		local high = math.min((height or 300) + 70, (h - PANEL_TOP - 8) / base)
+		frame.Size = UDim2.fromOffset(math.min(PANEL_WIDTH, (w - 20) / base), high)
+		frame.Position = UDim2.new(0.5, 0, 0, PANEL_TOP + math.max(0, (h - PANEL_TOP - 8 - high * base) * 0.35))
+		pop.Scale = base
+	end
+	fitPanel()
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitPanel)
+	uiScale:GetPropertyChangedSignal("Scale"):Connect(fitPanel)
+	UiKit.Window(frame, PANEL_COLOR[name] or Color3.fromRGB(70, 104, 246))
 	frame:GetPropertyChangedSignal("Visible"):Connect(function()
+		anyPanelOpen()
 		if frame.Visible then
-			pop.Scale = 0.9
-			UiKit.Tween(pop, 0.22, { Scale = 1 }, Enum.EasingStyle.Back)
+			pop.Scale = base * 0.9
+			UiKit.Tween(pop, 0.22, { Scale = base }, Enum.EasingStyle.Back)
 		end
 	end)
-	UiKit.Text(frame, title, 25, { Position = UDim2.new(0, 20, 0, 8), Size = UDim2.new(1, -84, 0, BUTTON_H), TextTruncate = Enum.TextTruncate.AtEnd }, true):SetAttribute("Skinned", true)
+	Icons.Make(frame, PANEL_ICON[name] or "level", { Position = UDim2.fromOffset(10, -8), Size = UDim2.fromOffset(66, 66) })
+	UiKit.Text(frame, title, 27, { Position = UDim2.new(0, 82, 0, 8), Size = UDim2.new(1, -146, 0, BUTTON_H), TextTruncate = Enum.TextTruncate.AtEnd }, true):SetAttribute("Skinned", true)
 	local close = make("TextButton", {
 		Name = "Close",
 		AnchorPoint = Vector2.new(1, 0),
@@ -536,7 +543,7 @@ local function sidePanel(name: string, title: string, _color: Color3, height: nu
 	make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, list)
 	return frame, list
 end
-local invPanel, invList = sidePanel("Inventory", "Your crops", Color3.fromRGB(20, 26, 34))
+local invPanel = BagPanel.Init({ sidePanel = sidePanel, commas = commas })
 
 -- The Arena board (Combat/ArenaScreen) once it has started: closed when a menu panel opens.
 local arenaScreen: any = nil
@@ -698,21 +705,6 @@ OpenPanelRemote.OnClientEvent:Connect(function(which)
 	end
 end)
 
-local function rowButton(parent: Instance, text: string, x: number, w: number, color: Color3): TextButton
-	local b = make("TextButton", {
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(1, x, 0.5, 0),
-		Size = UDim2.new(0, w, 0, ROW_BUTTON_H),
-		BackgroundColor3 = color,
-		TextColor3 = Color3.new(1, 1, 1),
-		Font = Enum.Font.GothamBold,
-		TextSize = 14,
-		Text = text,
-	}, parent)
-	corner(b, 8)
-	return b
-end
-
 local function rarityColor(rarity: string): Color3
 	for _, r in ipairs(Config.PetRarities) do
 		if r.id == rarity then
@@ -746,67 +738,8 @@ local function note(list: ScrollingFrame, order: number, text: string, color: Co
 end
 
 ------------------------------------------------------------------------------------------
--- Pet collection (equip / unequip / lock, and Stage 10: merge and the Level 15 choice).
--- Rebuilt only when something it shows changes: state pushes arrive every second while the
--- Welcome Boost runs, and rebuilding each time would swallow clicks on the buttons.
+-- Crops in the bag: BagPanel. Pets, eggs, Harvesters and the Robux shop: PetMenu (D-123).
 ------------------------------------------------------------------------------------------
-local function plural(n: number, one: string, many: string): string
-	return n == 1 and one or many
-end
-
--- (Pets, eggs, Harvesters and the Robux shop are in PetMenu since D-123.)
-------------------------------------------------------------------------------------------
--- Crop inventory (same rebuild-only-on-change guard as the pet panel)
-------------------------------------------------------------------------------------------
-local lastInvSignature: string? = nil
-local function renderInventory(items: { any })
-	local parts = {}
-	for _, item in ipairs(items) do
-		table.insert(parts, string.format("%s:%d:%s", item.key, item.count, tostring(item.favorite)))
-	end
-	local signature = table.concat(parts, "|")
-	if signature == lastInvSignature then
-		return
-	end
-	lastInvSignature = signature
-	clearList(invList)
-	if #items == 0 then
-		note(invList, 0, "No crops yet. Harvest ripe crops on your farm, then sell them on the plaza.", Color3.fromRGB(200, 200, 200))
-		return
-	end
-	note(invList, 0, "★ = favourite: kept when you Sell All.", Color3.fromRGB(200, 210, 225))
-	for i, item in ipairs(items) do
-		local row = make("Frame", { LayoutOrder = i, Size = UDim2.new(1, 0, 0, ROW_BUTTON_H + 2), BackgroundTransparency = 1 }, invList)
-		local desc = item.crop
-		local extra = {}
-		if item.size ~= "Normal" then
-			table.insert(extra, item.size)
-		end
-		if item.mutation ~= "None" then
-			table.insert(extra, item.mutation)
-		end
-		if #extra > 0 then
-			desc ..= " (" .. table.concat(extra, ", ") .. ")"
-		end
-		make("TextLabel", {
-			Size = UDim2.new(1, -50, 1, 0),
-			BackgroundTransparency = 1,
-			TextColor3 = item.mutation ~= "None" and Color3.fromRGB(255, 225, 120) or Color3.new(1, 1, 1),
-			Font = Enum.Font.Gotham,
-			TextSize = 14,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextWrapped = true,
-			Text = string.format("%d× %s · %s each", item.count, desc, commas(item.unitValue)),
-		}, row)
-		local star = rowButton(row, item.favorite and "★" or "☆", -44, 42, item.favorite and Color3.fromRGB(200, 160, 30) or Color3.fromRGB(70, 70, 80))
-		star.TextSize = 18
-		local key = item.key
-		star.MouseButton1Click:Connect(function()
-			FavoriteRemote:FireServer(key)
-		end)
-	end
-end
-
 FirstFiveMinutes.Init({
 	gui = gui,
 	column = column,
@@ -817,7 +750,7 @@ FirstFiveMinutes.Init({
 	rarityColor = rarityColor,
 	-- Stage 24A: lessons about a menu button make that tile glow (a tile in More lights More)
 	onLesson = function(id: string)
-		local tile = ({ daily = "daily", guide = "guide", levels = "level", locked = "level", traits = "level", settings = "settings", helper = "farmcrew", crew = "farmcrew", arena = "arena", codes = "codes", shop = "shop" })[id]
+		local tile = ({ daily = "daily", guide = "guide", levels = "level", locked = "level", traits = "level", settings = "settings", helper = "farmcrew", crew = "farmcrew", arena = "arena", codes = "codes", shop = "shop", egg = "pets", twoPets = "pets", lock = "pets", merge = "pets", luck = "pets", tasks = "daily", friends = "farmcrew", fightBots = "arena" })[id]
 		if tile then
 			TopMenu.GlowOne(tile, 6)
 		end
@@ -841,6 +774,8 @@ FarmWorld.Init({
 	corner = corner,
 	commas = commas,
 	tutorialActive = FirstFiveMinutes.TutorialActive,
+	preferredInput = preferredInput,
+	myLot = myLot,
 })
 -- Stage 24A: the night and weather pill (FarmWorld) sits top right. It lives in a holder whose
 -- right padding keeps it clear of the phone's big HIT button, and on a narrow screen it wraps
@@ -945,6 +880,9 @@ do
 		rarityColor = rarityColor,
 		commas = commas,
 		lesson = FirstFiveMinutes.Lesson,
+		hot = function(id: string, on: boolean)
+			TopMenu.SetHot(id, on, if on then "A season gift is ready!" else nil)
+		end,
 		preferredInput = preferredInput,
 		openChoice = function(info: any)
 			Panels.OpenChoice(info)
@@ -958,7 +896,7 @@ do
 	end
 	PetBodies.Init()
 	-- D-129, D-130: the farms (plants, fields, planting, the sign at the next field) and the moving map
-	for _, name in ipairs({ "FarmView", "FieldSign", "WorldMotion", "FarmPlanting", "RecordCrop" }) do
+	for _, name in ipairs({ "CosmeticsWorld", "FarmView", "FieldSign", "WorldMotion", "FarmPlanting", "RecordCrop" }) do
 		task.spawn(function()
 			local ok, err = pcall(function()
 				local module = require(script.Parent:WaitForChild(name)) :: any
@@ -973,7 +911,7 @@ do
 			end
 		end)
 	end
-	TopMenu.Add({ id = "shop", icon = "🛍️", label = "Shop", tip = "Shop: pets and a fifth slot", more = true, order = 45, onClick = function()
+	TopMenu.Add({ id = "shop", icon = "🛍️", label = "Shop", tip = "Shop", order = 7, onClick = function()
 		PetMenu.Toggle("Shop")
 	end })
 	TopMenu.Add({ id = "codes", icon = "🎟️", label = "Codes", tip = "Use a code", more = true, order = 46, onClick = function()
@@ -1102,45 +1040,51 @@ HudColumn.Build(column, {
 	openEggs = function()
 		PetMenu.Toggle("Eggs", true)
 	end,
+	openLevel = function()
+		Panels.Toggle("Level")
+	end,
 })
 
-local function nextStep(s: { [string]: any }): string
+-- The next useful thing: a few words and a picture. From Level 10 on only what can be done right now.
+local function nextStep(s: { [string]: any }): (string, string)
 	local farm = s.farm or {}
 	local seeds = sum(s.seeds)
 	local crops = sum(s.inventory, "count")
-	local coins = s.coins or 0
+	local coins, level = s.coins or 0, s.level or 1
 	local seedPrice = Config.Crops[Config.FirstCrop].seedPrice
-	local beamHint = farmFar and " Follow the green path." or ""
 	if s.readOnly then
-		return "Your data didn't load, so changes are paused. Try rejoining."
+		return "Your data did not load. Please rejoin.", "alarm"
 	end
 	if not s.plotId then
-		return "Every farm on this server is taken. You can still explore."
+		return "All farms are taken. Look around!", "plaza"
 	end
 	if (farm.ready or 0) > 0 then
-		return string.format("Pull your %d ripe crop%s! Let go in the glow.%s", farm.ready, farm.ready == 1 and "" or "s", beamHint)
+		return string.format("Pull %d ripe crop%s!", farm.ready, farm.ready == 1 and "" or "s"), "hand"
 	end
 	local exp = s.nextExpansion
-	if exp and s.level >= exp.level and coins >= exp.coins then
-		return "Open a new field! Look for the sign on your farm."
+	if exp and level >= exp.level and coins >= exp.coins then
+		return "Open a new field!", "field"
 	end
 	if (farm.free or 0) > 0 and seeds > 0 then
-		return "Plant your seeds on your farm!" .. beamHint
+		return "Plant your seeds!", "sprout"
 	end
 	if crops > 0 and ((farm.planted or 0) == 0 or seeds == 0) then
-		return string.format("Sell your %d crop%s at the Market!", crops, crops == 1 and "" or "s")
+		return string.format("Sell %d crop%s!", crops, crops == 1 and "" or "s"), "market"
+	end
+	local egg = Config.Eggs[Config.FirstEgg].price
+	if coins >= egg + seedPrice * 4 and #(s.pets or {}) <= 1 then
+		return "Open an egg! A new friend!", "egg"
 	end
 	if seeds == 0 and (farm.free or 0) > 0 and coins >= seedPrice then
-		return "Buy seeds at the Seed Shop!"
+		return "Buy seeds at the Seed Shop!", "seeds"
 	end
-	if (farm.planted or 0) > 0 then
-		local tip = ""
-		if #(s.pets or {}) == 0 and coins >= Config.Eggs[Config.FirstEgg].price then
-			tip = " Go hatch an egg!"
-		end
-		return string.format("Growing! Next crop in %s.%s", mmss(farm.nextReadyIn or 0), tip)
+	if level >= 10 then
+		return "", "clock"
 	end
-	return "Buy seeds at the Seed Shop!"
+	if level >= 2 then
+		return "Growing! Fight a bot in the Arena.", "arena"
+	end
+	return string.format("Growing! Ripe in %s.", mmss(farm.nextReadyIn or 0)), "clock"
 end
 
 -- The Farm Expansion stall prompt shows the next tier's requirements before it is used.
@@ -1177,20 +1121,16 @@ local function feedback(prev: { [string]: any }, s: { [string]: any })
 	local prevCrops, crops = sum(prev.inventory, "count"), sum(s.inventory, "count")
 	if dCoins > 0 then
 		floatText("+" .. commas(dCoins) .. " Coins", Color3.fromRGB(255, 215, 90))
-		play("coins")
+		play("coins", if type(s.harvester) == "table" and dCoins < 5000 then 0.1 else nil)
 	elseif dCoins < 0 then
 		floatText("−" .. commas(-dCoins) .. " Coins", Color3.fromRGB(220, 220, 220))
 	end
 	if crops > prevCrops then
 		floatText("+" .. (crops - prevCrops) .. " crops", Color3.fromRGB(170, 255, 170))
-		play("harvest")
-	end
-	local prevFarm, farm = prev.farm or {}, s.farm or {}
-	if (farm.planted or 0) + (farm.ready or 0) > (prevFarm.planted or 0) + (prevFarm.ready or 0) then
-		play("plant")
+		play("harvest", if type(s.harvester) == "table" then 0.1 else nil) -- a Harvester pet works all day: softly
 	end
 	if (s.level or 0) > (prev.level or 0) then
-		floatText("LEVEL " .. s.level .. "!", Color3.fromRGB(130, 220, 255))
+		FirstFiveMinutes.LevelUp(prev.level or 0, s.level)
 		play("levelUp")
 	elseif (s.xp or 0) > (prev.xp or 0) then
 		floatText("+" .. ((s.xp or 0) - (prev.xp or 0)) .. " XP", Color3.fromRGB(130, 200, 255))
@@ -1211,25 +1151,9 @@ StateRemote.OnClientEvent:Connect(function(s)
 	FirstFiveMinutes.OnState(s)
 	FarmWorld.OnState(s)
 	local tutorialOn = FirstFiveMinutes.TutorialActive()
-	local nextText: string? = nil
-	-- Stage 22: the next goal, from the list of what each Level opens (the reward when nothing opens)
-	local nu = s.nextUnlock
-	if type(nu) == "table" and type(nu.items) == "table" and #nu.items > 0 then
-		local names = {}
-		for _, u in ipairs(nu.items) do
-			table.insert(names, tostring(u.text))
-		end
-		nextText = string.format("Lv %d: %s", tonumber(nu.level) or 0, names[1])
-	elseif s.nextRewardLevel then
-		nextText = string.format("Lv %d: %s", s.nextRewardLevel, s.nextRewardText or "a gift")
-	end
 	local exp = s.nextExpansion
-	HudColumn.State(s, {
-		goal = nextStep(s),
-		tutorial = tutorialOn,
-		canGrow = exp ~= nil and s.level >= exp.level and (s.coins or 0) >= exp.coins,
-		nextText = nextText,
-	})
+	local goal, goalIcon = nextStep(s)
+	HudColumn.State(s, { goal = goal, icon = goalIcon, tutorial = tutorialOn })
 	if #cachedExpansionPrompts == 0 then
 		cachedExpansionPrompts = expansionPrompts()
 	end
@@ -1241,6 +1165,9 @@ StateRemote.OnClientEvent:Connect(function(s)
 	for _, id in ipairs({ "farm", "spawn", "market", "arena", "help", "shop", "codes" }) do -- shop, codes: Stage 24B
 		TopMenu.SetShown(id, not tutorialOn)
 	end
+	local step = type(s.tutorial) == "table" and tonumber(s.tutorial.step) or 0
+	TopMenu.SetShown("bag", not tutorialOn or step >= 2) -- after the first crop
+	TopMenu.SetShown("pets", not tutorialOn or step >= 6) -- after the first pet
 	local pending = FirstFiveMinutes.LessonPending("topMenu")
 	if not tutorialOn and not menuTaught and pending ~= nil then
 		menuTaught = true
@@ -1251,7 +1178,7 @@ StateRemote.OnClientEvent:Connect(function(s)
 			end)
 		end
 	end
-	renderInventory(s.inventory or {})
+	BagPanel.OnState(s.inventory or {})
 	local okPets, errPets = pcall(PetMenu.OnState, s)
 	if not okPets then
 		warn("[GameplayClient] PetMenu.OnState failed: " .. tostring(errPets))

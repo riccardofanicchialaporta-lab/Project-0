@@ -28,6 +28,7 @@ end
 local GIFT_SECONDS = 7 -- time to enjoy the egg reveal before the next step
 local LOOP_SECONDS = 8 -- time the "whole game in one picture" stays up
 local TRADER_RANGE = 14
+local stepAt: { [Player]: number } = {} -- when the step began, or the last help (only for the Help button)
 
 export type Result = { ok: boolean, code: string, message: string }
 
@@ -169,13 +170,13 @@ function Tutorial.State(player: Player): { [string]: any }
 		return { done = true }
 	end
 	local t = profile.tutorial
-	if t.done or t.step == 0 or Bridge.IsReadOnly(player) then
-		return { done = true }
+	if t.done or t.step == 0 or Bridge.IsReadOnly(player) or not FarmPlots.PlotOf(player) then
+		return { done = true } -- without a farm (a full server) there is nothing to teach: next visit
 	end
 	local s = Config.TutorialSteps[t.step]
 	local text, hint, target = s.text, s.hint, s.target
 	if s.id == "grow" and Crops.FarmSummary(player).ready > 0 then
-		text, hint, target = "Pull them all!", "Hold on a ripe crop. Let go in the glow.", "ripe"
+		text, hint, target = "Pull them all!", "Keep it pressed. Let go in the glow!", "ripe"
 	end
 	return {
 		done = false,
@@ -212,53 +213,90 @@ local function finish(player: Player, t: Bridge.TutorialData, why: string)
 	Net.MarkStateDirty(player)
 end
 
-local function setStep(player: Player, t: Bridge.TutorialData, n: number)
-	if t.step == n then
-		return
-	end
-	t.step = n
-	Bridge.MarkDirty(player)
-	Log.Info("Tutorial", "u%d reached step %d (%s)", player.UserId, n, Config.TutorialSteps[n].id)
-	track(player, n)
-	Tutorial.Push(player)
+-- The two steps that only show something end by themselves (also after a rejoin).
+local function waitOut(player: Player, step: number, seconds: number, after: (Bridge.TutorialData) -> ())
+	task.delay(seconds, function()
+		local _, now = writable(player)
+		if now and now.step == step then
+			after(now)
+		end
+	end)
+end
+
+local setStep
+local function runStep(player: Player, n: number)
 	if n == STEP.gift then
-		task.delay(GIFT_SECONDS, function()
-			local _, now = writable(player)
-			if now and now.step == STEP.gift then
-				setStep(player, now, STEP.shop)
-			end
+		waitOut(player, n, GIFT_SECONDS, function(now)
+			setStep(player, now, STEP.shop)
+			Tutorial.Evaluate(player)
 		end)
 	elseif n == STEP.loop then
-		task.delay(LOOP_SECONDS, function()
-			local _, now = writable(player)
-			if now and now.step == STEP.loop then
-				finish(player, now, "completed")
-			end
+		waitOut(player, n, LOOP_SECONDS, function(now)
+			finish(player, now, "completed")
 		end)
 	end
 end
 
--- Moves the player on when their farm shows the current step is done.
-function Tutorial.Evaluate(player: Player)
-	local profile, t = writable(player)
-	if not profile or not t then
+function setStep(player: Player, t: Bridge.TutorialData, n: number)
+	if t.step == n then
 		return
 	end
+	local further = n > t.step
+	t.step = n
+	stepAt[player] = os.clock()
+	Bridge.MarkDirty(player)
+	Log.Info("Tutorial", "u%d reached step %d (%s)", player.UserId, n, Config.TutorialSteps[n].id)
+	if further then
+		track(player, n)
+	end
+	Tutorial.Push(player)
+	runStep(player, n)
+end
+
+-- The step this player should be on now. Written so that no order of doing things leaves anybody
+-- without a next step: too few seeds, no Coins, everything planted, things sold elsewhere.
+local function nextStep(player: Player, profile: Bridge.Profile, t: Bridge.TutorialData): number
 	local farm = Crops.FarmSummary(player)
 	local seeds = 0
 	for _, n in pairs(profile.farming.seeds) do
 		seeds += n
 	end
-	if t.step == STEP.pull and farm.ready == 0 and t.harvests >= 1 then
-		setStep(player, t, STEP.plant)
-	elseif t.step == STEP.plant and (farm.planted + farm.ready >= Config.Tutorial.firstPlantCount or farm.free == 0 or (seeds == 0 and farm.planted > 0)) then
-		setStep(player, t, STEP.grow)
-	elseif t.step == STEP.grow then
-		if farm.planted == 0 and farm.ready == 0 then
-			setStep(player, t, t.traderPaid and STEP.shop or STEP.sell)
-		else
-			Tutorial.Push(player) -- "Watch it grow!" becomes "Pull them all!" when ripe
+	local empty = farm.planted == 0 and farm.ready == 0
+	local step = t.step
+	if step == STEP.pull and farm.ready == 0 and (t.harvests >= 1 or farm.planted == 0) then
+		return STEP.plant
+	elseif step == STEP.plant and (farm.planted + farm.ready >= Config.Tutorial.firstPlantCount or farm.free == 0 or seeds == 0) then
+		return STEP.grow
+	elseif step == STEP.grow and (empty or (farm.ready == 0 and t.harvests >= 2 and (farm.nextReadyIn or 0) > Config.Tutorial.firstPlantSeconds + 3)) then
+		-- the fast ones are pulled; seeds planted after them may go on growing
+		return if t.traderPaid then STEP.shop else STEP.sell
+	elseif step == STEP.sell and t.traderPaid then
+		return STEP.shop
+	elseif step == STEP.shop and profile.economy.coins < Config.Crops[Config.FirstCrop].seedPrice then
+		return if seeds > 0 or farm.free == 0 then STEP.home else step -- (no seeds and no Coins: the rescue seeds come)
+	elseif step == STEP.home and farm.free == 0 then
+		return STEP.loop -- no room left: planting is something this player knows
+	elseif step == STEP.home and seeds == 0 and profile.economy.coins >= Config.Crops[Config.FirstCrop].seedPrice then
+		return STEP.shop
+	end
+	return step
+end
+
+-- Moves the player on when their farm shows the current step is done.
+function Tutorial.Evaluate(player: Player)
+	for _ = 1, #Config.TutorialSteps do
+		local profile, t = writable(player)
+		if not profile or not t or t.step == 0 then
+			return
 		end
+		local n = nextStep(player, profile, t)
+		if n == t.step then
+			if n == STEP.grow then
+				Tutorial.Push(player) -- "Watch it grow!" becomes "Pull them all!" when ripe
+			end
+			return
+		end
+		setStep(player, t, n)
 	end
 end
 
@@ -293,6 +331,8 @@ function Tutorial.OnJoin(player: Player)
 	if not t.traderPaid then
 		buildTrader(plotId)
 	end
+	stepAt[player] = os.clock()
+	runStep(player, t.step) -- "A present!" and "You did it!" go on after a rejoin
 	Tutorial.Evaluate(player)
 	Tutorial.Push(player)
 end
@@ -384,6 +424,84 @@ function Tutorial.Skip(player: Player)
 	finish(player, t, "skipped")
 end
 
+local function put(character: Model, at: Vector3, look: Vector3)
+	character:PivotTo(CFrame.lookAt(at, Vector3.new(look.X, at.Y, look.Z)))
+end
+
+-- "Help me!" (shown after half a minute without progress): Glim takes the player to the right place
+-- and does the step with them. Only inside the first session, and not again and again.
+function Tutorial.Help(player: Player, test: boolean?)
+	if not test and not Net.Allow(player, "tutorial") then
+		return
+	end
+	local profile, t = writable(player)
+	local plotId = FarmPlots.PlotOf(player)
+	local lot = plotId and FarmPlots.GetLot(plotId)
+	local character = player.Character
+	local hum = character and character:FindFirstChildOfClass("Humanoid")
+	if not profile or not t or not plotId or not lot or not character or not character.PrimaryPart or not hum or hum.Health <= 0 then
+		return
+	end
+	if player:GetAttribute("Downed") == true or player:GetAttribute("CarryingFrom") ~= nil then
+		return
+	end
+	if not test and os.clock() - (stepAt[player] or 0) < Config.Tutorial.helpWaitSeconds then
+		return
+	end
+	stepAt[player] = os.clock()
+	local id = Config.TutorialSteps[t.step].id
+	if id == "pull" or id == "grow" then
+		local now = Clock.Now()
+		for key, tile in pairs(profile.farming.tiles) do
+			if now >= tile.readyAt then
+				local x, z = Crops.PlaceOf(tonumber(key) :: number, tile)
+				local at = FarmLand.World(lot, x, z)
+				if at then
+					put(character, (at * CFrame.new(0, 3, -7)).Position, at.Position)
+					local r = Crops.TryHarvest(player, plotId, tonumber(key))
+					if r.ok then
+						Tutorial.OnHarvested(player)
+					end
+				end
+				return
+			end
+		end
+	elseif id == "plant" or id == "home" then
+		local seed = Economy.SeedToPlant(player)
+		local index = Crops.FreeIndex(player)
+		if seed and index then
+			local x, z = FarmLand.Spot(index)
+			local at = FarmLand.World(lot, x, z)
+			if at then
+				put(character, (at * CFrame.new(0, 3, -7)).Position, at.Position)
+				local r = Crops.TryPlant(player, plotId, index, seed)
+				if r.ok then
+					Tutorial.OnPlanted(player)
+				end
+			end
+		end
+	elseif id == "sell" then
+		local trader = traderOf(plotId)
+		if not trader then
+			buildTrader(plotId)
+			trader = traderOf(plotId)
+		end
+		if trader and trader.PrimaryPart then
+			put(character, (trader.PrimaryPart.CFrame * CFrame.new(0, 0.5, 7)).Position, trader.PrimaryPart.Position)
+		end
+	elseif id == "shop" then
+		local map = workspace:FindFirstChild("NightgardenMap")
+		local row = map and map:FindFirstChild("ServiceRow")
+		local stall = row and row:FindFirstChild("SeedShop")
+		local pad = stall and stall:FindFirstChild("ServicePoint_Reserved")
+		if pad and pad:IsA("BasePart") then
+			put(character, (pad.CFrame * CFrame.new(0, 3, 4)).Position, pad.Position)
+			Net.OpenPanel:FireClient(player, "Shop")
+		end
+	end
+	Tutorial.Evaluate(player)
+end
+
 -- First-time players start on their own farm, facing the ripe crop.
 function Tutorial.PlaceOnFarm(player: Player, character: Model)
 	local _, t = writable(player)
@@ -394,12 +512,41 @@ function Tutorial.PlaceOnFarm(player: Player, character: Model)
 		return
 	end
 	local spot = Config.TileLayout[Config.Tutorial.ripeSpot].offset
-	local from = (starter.CFrame * CFrame.new(spot.X, 4, spot.Z - 9.3)).Position -- in reach of the crop
+	-- a few steps away the first time, so walking is learned first; later in reach of the crops
+	local back = if t.step <= STEP.pull then 23 else 13
+	local from = (starter.CFrame * CFrame.new(spot.X, 4, spot.Z - back)).Position
 	local look = (starter.CFrame * CFrame.new(spot.X, 4, spot.Z)).Position
 	character:PivotTo(CFrame.lookAt(from, look))
 end
 
+-- Every few seconds: what changed without planting, pulling or buying (Coins spent on an egg, a full
+-- farm, crops that ripened) must not leave a new player behind.
+task.spawn(function()
+	while true do
+		task.wait(3)
+		for player in pairs(stepAt) do
+			local profile, t = writable(player)
+			if profile and t and t.step > 0 then
+				local ok, err = pcall(function()
+					if t.step == STEP.shop and profile.economy.coins < Config.Crops[Config.FirstCrop].seedPrice and not Economy.SeedToPlant(player) then
+						for cropId, n in pairs(Config.RescueSeeds) do -- no seeds and no Coins: a few free ones
+							profile.farming.seeds[cropId] = (profile.farming.seeds[cropId] or 0) + n
+						end
+						Bridge.MarkDirty(player)
+						Net.MarkStateDirty(player)
+					end
+					Tutorial.Evaluate(player)
+				end)
+				if not ok then
+					Log.Warn("Tutorial", "check failed: %s", tostring(err))
+				end
+			end
+		end
+	end
+end)
+
 function Tutorial.Forget(player: Player)
+	stepAt[player] = nil
 	removeTrader(player)
 end
 

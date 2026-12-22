@@ -118,8 +118,14 @@ local function ensureTasks(player: Player, social: Bridge.SocialData): boolean
 	return true
 end
 
+-- Finish plan part 7: Season listens here to what players do (set there: no require loop).
+Social.OnActivity = nil :: ((player: Player, what: string, amount: number) -> ())?
+
 -- Counts progress on a daily task ("plant", "harvest", "perfect", "earn", "sell", "hatch").
 function Social.Task(player: Player, id: string, amount: number)
+	if Social.OnActivity then
+		Social.OnActivity(player, id, amount)
+	end
 	local profile = Bridge.GetWritable(player)
 	if not profile or amount <= 0 then
 		return
@@ -201,6 +207,9 @@ function Social.ClaimTask(player: Player, id: any): Result
 	grant(player, profile, def.reward)
 	Log.Info("daily", "%d claimed task %s", player.UserId, id)
 	Analytics.Event(player, "DailyTaskClaimed", 1, "Task - " .. id)
+	if Social.OnActivity then
+		Social.OnActivity(player, "daily", 1)
+	end
 	return { ok = true, code = "claimed", message = "Task reward: " .. Social.Describe(def.reward) }
 end
 

@@ -4,7 +4,7 @@
 
 **Where the ids go:** `src/shared/Gameplay/Config.luau`, the block `Config.Shop`. Each item has `id = 0`. Replace the 0 with the number Roblox gives. Nothing else in the code needs to change.
 
-## The 11 items to create
+## The 19 items to create
 
 All prices are B9's starting prices (PROVISIONAL, D-114). Keep the names short and plain. Pick a simple icon for each (a pet picture or a plain symbol). Do not use another game's names or art.
 
@@ -21,33 +21,49 @@ All prices are B9's starting prices (PROVISIONAL, D-114). Keep the names short a
 | 9 | Harvester pet (Epic) | Developer product | 699 | Same, Epic | `Config.Shop.products.HarvesterEpic` |
 | 10 | Harvester pet (Legendary) | Developer product | 1199 | Same, Legendary | `Config.Shop.products.HarvesterLegendary` |
 | 11 | Harvester pet (Mythic) | Developer product | 1999 | Same, Mythic | `Config.Shop.products.HarvesterMythic` |
+| 12 | Look (79) | Developer product | 79 | One look the player picks: Spark Trail, Flower Steps, Gold Rain, Bow Ties, White Fence, Pumpkin Guard | `Config.Shop.products.Look79` |
+| 13 | Look (149) | Developer product | 149 | One look the player picks: Sunset Trail, Storm Ring, Fireworks, Royal Crowns, Golden Fence, Flower Gate, Knight Guard | `Config.Shop.products.Look149` |
+| 14 | Look (249) | Developer product | 249 | One look the player picks: Fountain | `Config.Shop.products.Look249` |
+| 15 | Starter Pack | Developer product | 149 | Spark Trail, Bow Ties, Pumpkin Guard (one by one: 237) | `Config.Shop.products.BundleStarter` |
+| 16 | Farmer Pack | Developer product | 349 | Fountain, Flower Gate, White Fence (one by one: 477) and 2 hours of 25% faster crops | `Config.Shop.products.BundleFarmer` |
+| 17 | Fighter Look | Developer product | 299 | Storm Ring, Knight Guard, Fireworks (one by one: 447). Looks only | `Config.Shop.products.BundleFighter` |
+| 18 | Supporter Pack | Developer product | 249 | The title Supporter (only here), Golden Fence, Sunset Trail (one by one: 298) | `Config.Shop.products.BundleSupporter` |
+| 19 | Season Pass | Developer product | 399 | The pass row of the season that runs now: 5 looks and 12 growth boosts | `Config.Shop.products.SeasonPass` |
+
+Prices 12 to 19 are PROVISIONAL (finish plan, part 7). The price of a "Look" product stands in three places that must stay equal: its key (`Look79`), its `robux`, and the `price` of its looks in `src/shared/Gameplay/Cosmetics.luau`.
+
+**Before launch, set the season's first day:** `Config.Seasons[1].start` (Unix seconds, UTC). It is now Monday 21 December 2026. The season lasts 8 weeks. For the next season add a new line with `id = 2` there and its rewards in `Cosmetics.Rewards[2]`. Never delete an old season: players who come back later still get what they earned.
+
+**The Season Pass is a developer product, not a game pass,** because every season is bought again.
 
 **Why one product per rarity:** the player picks the exact pet in the game first. The server writes that choice down, then shows the Roblox window. When Roblox confirms the payment, the server gives that pet. So 10 products cover all 60 fighters and all 16 Harvesters.
 
-**Not to create now:** cosmetics (effects, Supporter pack, decoration sets). They show as "coming soon" because no cosmetic system exists yet. Private servers are switched on from the game's own settings page, not as a product (B9: 100 Robux a month).
+**Private servers** are switched on from the game's own settings page, not as a product (B9: 100 Robux a month).
 
 **Never create:** anything that sells Coins, random eggs, luck, theft, protection, Bond speed, rating or trait cards (B9, D-073, D-086).
 
 ## Two safety rules (from the security review)
 
 1. **Create the items "off sale" first if the Dashboard allows it.** Paste the ids into `Config.Shop`, sync, test, and publish the game. Only then put the items on sale. Before the new version is live, the running servers do not know the ids, so a purchase there would wait unpaid (Roblox keeps asking until a server with the ids grants it).
-2. **Keep the 10 pet products off the experience's Store tab** (the "show in Store" or similar option, if there is one: off). A pet product needs a pick inside the game first. Bought from outside the game, the player gets a "pick" of that rarity and must choose the pet in the Shop later. The fifth pet slot pass can be shown on the Store tab.
+2. **Keep the 18 developer products off the experience's Store tab** (the "show in Store" or similar option, if there is one: off). A pet or look product needs a pick inside the game first, and the game checks what a player already owns before it offers a pack. Bought from outside the game, the player gets a "pick" of that rarity and must choose the pet in the Shop later. The fifth pet slot pass can be shown on the Store tab.
 
 ## Steps
 
 1. `git pull --ff-only`, add a row in `docs/ACTIVE_WORK.md` and a START line in `CLAUDE_WORK_LOG.md` as usual.
-2. **Create the 11 items.** Two ways; either is fine.
-   - **(a) Creator Dashboard** (by hand, Riccardo signed in): open create.roblox.com, the game, then **Monetization**. Under **Passes** create item 1. Under **Developer Products** create items 2–11. Set each price as in the table and copy each id.
-   - **(b) Studio MCP:** load the skill `rbx-open-cloud-usage` with `get_roblox_skill` and follow it with `open_cloud_invoke` to create the game pass and the 10 developer products on the game's universe. The skill explains the permissions it needs (skill `rbx-permissions` if a 403 appears). Riccardo must approve any permission prompt himself.
+2. **Create the 19 items.** Two ways; either is fine.
+   - **(a) Creator Dashboard** (by hand, Riccardo signed in): open create.roblox.com, the game, then **Monetization**. Under **Passes** create item 1. Under **Developer Products** create items 2–19. Set each price as in the table and copy each id.
+   - **(b) Studio MCP:** load the skill `rbx-open-cloud-usage` with `get_roblox_skill` and follow it with `open_cloud_invoke` to create the game pass and the 18 developer products on the game's universe. The skill explains the permissions it needs (skill `rbx-permissions` if a 403 appears). Riccardo must approve any permission prompt himself.
 3. Check each item: the right type, the right price, the creator is the game's owner, it is on sale (for the pass: "On sale" switched on).
 4. Paste each id into `Config.Shop` in `src/shared/Gameplay/Config.luau`, in place of the `0` next to the matching key. Keep the comments.
 5. Sync to Studio with the `studio-sync` skill (only Config changed) and check the digest.
 6. **Test in Studio.** Studio buy windows are test purchases: no real Robux is spent. Turn on the in-memory store first (`ServerStorage.UseTestStore = true`, then back to nil after).
    - Open More, then Shop. Every row with an id now shows its Robux price instead of "Not available yet".
    - Buy the fifth slot: the pet panel shows 5 slots, and the Shop row says "Owned".
+   - Shop, then Packs: buy the Starter Pack, all three looks arrive at once and the card says "Owned".
+   - Season: buy the pass, the bottom row opens.
    - Pick a fighter and buy it: that exact pet arrives, Normal kind, and the row says "Owned".
    - Pick a Harvester at its Level and buy it.
-   - Run `tools/tests/stage24_shop_codes_server.luau` again (it should still pass; it uses its own fake ids and puts the real ones back at the end).
+   - Run `tools/tests/stage24_shop_codes_server.luau` and `tools/tests/shop_season_server.luau` again (they should still pass; they use their own fake ids and put the real ones back at the end).
    - Report what really happened.
 7. Update the top of `docs/PROJECT_STATUS.md` (remove the "shop ids missing" item), mark this file **DONE** at the top with the date, log COMPLETE, commit and push.
 

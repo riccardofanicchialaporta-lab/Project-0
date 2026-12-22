@@ -13,11 +13,12 @@ local GuiService = game:GetService("GuiService")
 local TweenService = game:GetService("TweenService")
 
 local UiKit = require(script.Parent:WaitForChild("UiKit")) :: any
+local Icons = require(script.Parent:WaitForChild("Icons")) :: any
 
 local M = {}
 
 M.TILE = 54 -- width; height is TILE + 4. Still 44 px on a small phone (HUD scale 0.82).
-M.GAP = 8
+M.GAP = 6
 M.MAX_IN_ROW = 8
 
 export type Def = {
@@ -162,15 +163,12 @@ local function tile(def: Def, parent: Instance, wide: boolean): Item
 	}, parent)
 	round(b, 14)
 	make("UIStroke", { Name = "Edge", Thickness = 3.5, Color = TILE_STROKE, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
-	local icon = make("TextLabel", {
+	Icons.Make(b, if def.id == "spawn" then "plaza" elseif Icons.Has(def.id) then def.id else def.icon, {
 		Name = "Icon",
-		BackgroundTransparency = 1,
-		TextScaled = true,
-		Text = def.icon,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = if wide then UDim2.fromOffset(25, 23) else UDim2.new(0.5, 0, 0, 22),
-		Size = if wide then UDim2.fromOffset(34, 34) else UDim2.fromOffset(37, 37),
-	}, b)
+		Position = if wide then UDim2.fromOffset(25, 23) else UDim2.new(0.5, 0, 0, 21),
+		Size = if wide then UDim2.fromOffset(38, 38) else UDim2.fromOffset(42, 42),
+	})
 	local caption = make("TextLabel", {
 		Name = "Caption",
 		BackgroundTransparency = 1,
@@ -435,8 +433,10 @@ function M.SetDim(id: string, dim: boolean)
 	local item = items[id]
 	if item then
 		item.button.BackgroundTransparency = if dim then 0.55 else 0
-		local icon = item.button:FindFirstChild("Icon") :: TextLabel?
-		if icon then
+		local icon = item.button:FindFirstChild("Icon") :: any
+		if icon and icon:IsA("ViewportFrame") then
+			icon.ImageTransparency = if dim then 0.45 else 0
+		elseif icon then
 			icon.TextTransparency = if dim then 0.45 else 0
 		end
 	end

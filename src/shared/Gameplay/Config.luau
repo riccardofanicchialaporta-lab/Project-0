@@ -789,7 +789,8 @@ Config.FarmRoles = {
 
 -- Minimum seconds between requests of each kind, per player (anti-spam).
 Config.RateLimits = {
-	plant = 0.25,
+	plant = 0.2,
+	plantAsk = 0.1, -- every request, also the ones that are refused
 	harvest = 0.25,
 	buy = 0.3,
 	sell = 1,
@@ -818,6 +819,7 @@ Config.RateLimits = {
 	code = 2, -- Stage 24B: one code try every 2 seconds
 	shopBuy = 1, -- Stage 24B: one purchase prompt a second
 	shopOpen = 0.5,
+	wear = 0.15,
 }
 
 -- Stage 9A: Perfect Pull (SUCCESS_PLAN A2). Hold to pull; let go inside the glow.
@@ -851,9 +853,9 @@ Config.Reveal = {
 -- Stage 9A: the first five minutes (TUTORIAL.md section 4). Words are at most 7 per line.
 -- target: where Glim and the arrow point. kind "tile" = a tile of the player's own farm.
 Config.TutorialSteps = {
-	{ id = "pull", text = "Pull it out!", hint = "Walk to the glowing crop. Hold, then let go.", target = "ripe" },
-	{ id = "plant", text = "Plant a seed!", hint = "Stand on your soil and plant where you like.", target = "empty" },
-	{ id = "grow", text = "Watch it grow!", hint = "Your seeds grow fast this first time.", target = "growing" },
+	{ id = "pull", text = "Pull it out!", hint = "Keep it pressed. Let go in the glow!", target = "ripe" },
+	{ id = "plant", text = "Plant a seed!", hint = "Stand on the brown soil and press.", target = "empty" },
+	{ id = "grow", text = "Watch it grow!", hint = "Plant more seeds while you wait.", target = "growing" },
 	{ id = "sell", text = "Sell them!", hint = "The trader at your gate buys your crops.", target = "trader" },
 	{ id = "gift", text = "A present!", hint = "The trader gave you an egg.", target = "none" },
 	{ id = "shop", text = "Let's buy seeds!", hint = "Follow the golden light to the Seed Shop.", target = "shop" },
@@ -868,6 +870,8 @@ Config.Tutorial = {
 	ripeSpot = 4, -- where it stands: the usual place number 4, next to the path and the gate
 	stuckHintSeconds = 10,
 	stuckHelpSeconds = 20,
+	helpButtonSeconds = 30, -- then a "Help me!" button: Glim takes you there and does it with you
+	helpWaitSeconds = 12, -- (server) not before the step is this old, and this long between two helps
 }
 
 Config.ExpansionOfferSeconds = 30
@@ -875,36 +879,73 @@ Config.ExpansionOfferSeconds = 30
 -- Glim's short lessons for later features (TUTORIAL.md sections 3 and 5, D-088): one picture
 -- and at most 7 words, shown once, the first time it matters. Seen ones are saved in the
 -- player's settings (settings.lessons).
+-- icon: client Icons. how: a moving picture of the keys (client HowTo) instead. rank: the highest one
+-- waiting comes first (nothing = 10). target: Glim and the arrow show the place for a while.
 Config.Lessons = {
-	daily = { picture = "🎁", words = "A gift every day!" },
-	guide = { picture = "📖", words = "Collect them all!" },
-	ward = { picture = "🛡️", words = "Shield up! Nobody gets in!" },
-	robbed = { picture = "🏃", words = "You can win it back!" },
-	merge = { picture = "✨", words = "Two the same? Make one stronger!" },
-	helper = { picture = "🤝", words = "They can help on your farm!" },
-	harvester = { picture = "🧺", words = "It pulls crops for you!" },
-	guardian = { picture = "🐕", words = "It fights thieves at your farm!" },
-	defend = { picture = "🚨", words = "Press Defend! Go fight the thief!" },
+	-- the farm
+	newSeed = { picture = "🌱", icon = "seeds", words = "New seed! Try it!", rank = 80, target = "shop" },
+	big = { picture = "🥕", icon = "big", words = "Bigger means more Coins!", rank = 40 },
+	mutation = { picture = "✨", icon = "glow", words = "Lucky! Worth much more!", rank = 60 },
+	giant = { picture = "🥕", icon = "big", words = "So big! Pull three times!", rank = 75, target = "giant" },
+	pillar = { picture = "💡", icon = "pillar", words = "Something rare grew there!", rank = 30, target = "pillar" },
+	field = { picture = "🟫", icon = "field", words = "Make your farm bigger!", rank = 70, target = "sign" },
+	glow = { picture = "✨", icon = "glow", words = "Glow Time! Lucky crops!", rank = 35 },
+	weather = { picture = "⛈", icon = "storm", words = "Weather! It changes your crops!", rank = 34 },
+	-- pets
+	egg = { picture = "🥚", icon = "egg", words = "Get a new friend!", rank = 65 },
+	twoPets = { picture = "🐾", icon = "pets", words = "Four can help you!", rank = 36 },
+	loves = { picture = "❤️", icon = "heart", words = "It loves this crop!", rank = 20 },
+	lock = { picture = "🔒", icon = "lock", words = "Lock it. Keep it forever!", rank = 32 },
+	-- moving and fighting
+	fightBots = { picture = "🥊", icon = "arena", words = "Crops grow. Go fight a bot!", rank = 50 },
+	doubleJump = { picture = "⬆️", icon = "jump", how = "jump", words = "Jump again in the air!", rank = 25 },
+	sideDash = { picture = "👟", icon = "run", how = "side", words = "Tap twice: dash aside!", rank = 24 },
+	steal = { picture = "🏃", icon = "run", words = "Take one. Run home!", rank = 55 },
+	lostFight = { picture = "❤️", icon = "heart", words = "You keep all your things!", rank = 85 },
+	wilds = { picture = "⚔️", icon = "arena", words = "Players can fight in here!", rank = 95 },
+	friends = { picture = "🤝", icon = "farmcrew", words = "Together you earn more!", rank = 28 },
+	tasks = { picture = "📋", icon = "daily", words = "Three small jobs. Nice prizes!", rank = 15 },
+	-- shown by the fight screen itself (client CombatHud), remembered here
+	combo = { picture = "🥊", icon = "fist", words = "Keep hitting: hit 6 is BOOM!" },
+	block = { picture = "🛡️", icon = "shield", words = "Hold to block!" },
+	slam = { picture = "⬆️", icon = "jump", words = "He blocks? Jump and hit!" },
+	breakout = { picture = "⬆️", icon = "jump", words = "Roll up fast!" },
+	moonbond = { picture = "🐾", icon = "pets", words = "Your pet is ready. GO BIG!" },
+	petMove = { picture = "🐾", icon = "pets", words = "Your pet can help!" },
+	endStand = { picture = "🥊", icon = "fist", words = "Last hit standing: air ball!" },
+	endJump = { picture = "⬆️", icon = "jump", words = "Hold Jump, last hit: up they go!" },
+	endAir = { picture = "🥊", icon = "fist", words = "Last hit in the air: SMASH!" },
+	bloom = { picture = "✨", icon = "glow", words = "Wait for the glint, then hit!" },
+	-- the first ones
+	daily = { picture = "🎁", icon = "daily", words = "A gift every day!", rank = 22 },
+	guide = { picture = "📖", icon = "guide", words = "Collect them all!", rank = 18 },
+	ward = { picture = "🛡️", icon = "shield", words = "Shield up! Nobody gets in!", rank = 72 },
+	robbed = { picture = "🏃", icon = "run", words = "You can win it back!", rank = 90 },
+	merge = { picture = "✨", icon = "merge", words = "Two the same? Make one stronger!", rank = 30 },
+	helper = { picture = "🤝", icon = "farmcrew", words = "They can help on your farm!", rank = 50 },
+	harvester = { picture = "🧺", icon = "basket", words = "It pulls crops for you!", rank = 40 },
+	guardian = { picture = "🐕", icon = "shield", words = "It fights thieves at your farm!", rank = 40 },
+	defend = { picture = "🚨", icon = "alarm", words = "Press Defend! Go fight the thief!", rank = 100 },
 	-- Stage 15. These two are cards of their own (client Combat/DuelScreen), only remembered here.
-	duelRules = { picture = "⚔️", words = "Steal? They can fight you 1v1!" },
-	duelOffer = { picture = "⚔️", words = "Fight 1v1! Winner takes the crop!" },
-	arena = { picture = "🏟️", words = "Fight for fun. Lose nothing!" }, -- Stage 17
+	duelRules = { picture = "⚔️", icon = "arena", words = "Steal? They can fight you 1v1!" },
+	duelOffer = { picture = "⚔️", icon = "arena", words = "Fight 1v1! Winner takes the crop!" },
+	arena = { picture = "🏟️", icon = "arena", words = "Fight for fun. Lose nothing!", rank = 60 }, -- Stage 17
 	-- Stage 22 (TUTORIAL.md section 5)
-	levels = { picture = "⭐", words = "You grew! New things open!" },
-	traits = { picture = "🃏", words = "Pick a power!" },
-	locked = { picture = "🔒", words = "Locked! Reach its Level first." },
-	luck = { picture = "👊", words = "Fight to fill your Luck! Then open an egg." }, -- D-123
+	levels = { picture = "⭐", icon = "level", words = "You grew! New things open!" },
+	traits = { picture = "🃏", icon = "card", words = "Pick a power!", rank = 66 },
+	locked = { picture = "🔒", icon = "lock", words = "Locked! Reach its Level first.", rank = 12 },
+	luck = { picture = "👊", icon = "luck", words = "Fights fill your Luck. Open an egg!", rank = 64 }, -- D-123
 	-- Stage 23 (D-112)
-	crew = { picture = "🌱", words = "Plant and pull for your friend!" },
-	blockInvites = { picture = "🚫", words = "Don't want invites? Tap Block." },
+	crew = { picture = "🌱", icon = "farmcrew", words = "Plant and pull for your friend!", rank = 70 },
+	blockInvites = { picture = "🚫", icon = "stop", words = "Don't want invites? Tap Block.", rank = 70 },
 	-- Stage 24A (D-113)
-	topMenu = { picture = "👆", words = "Your buttons are up here!" },
-	settings = { picture = "⚙️", words = "Make the game feel right for you!" },
+	topMenu = { picture = "👆", icon = "hand", words = "Your buttons are up here!", rank = 99 },
+	settings = { picture = "⚙️", icon = "settings", words = "Make the game feel right for you!" },
 	-- Stage 24B (D-114). No lesson sells anything (TUTORIAL.md rule 9).
-	codes = { picture = "🎟️", words = "Got a code? Put it here!" },
-	harvestMoon = { picture = "🎉", words = "Harvest Festival! Crops go wild!" },
-	shop = { picture = "🛍️", words = "You can earn it all by playing!" },
-} :: { [string]: { picture: string, words: string } }
+	codes = { picture = "🎟️", icon = "codes", words = "Got a code? Put it here!", rank = 8 },
+	harvestMoon = { picture = "🎉", icon = "party", words = "Harvest Festival! Crops go wild!", rank = 45 },
+	shop = { picture = "🛍️", icon = "shop", words = "You can earn it all by playing!" },
+} :: { [string]: { picture: string, icon: string, words: string, rank: number?, target: string?, how: string? } }
 
 -- Stage 9C (SUCCESS_PLAN A4, A5, A8, A9). ALL PLACEHOLDERS (D-093).
 -- Daily gift: seven gifts in a row; a missed day pauses the row and never resets it.
@@ -1262,16 +1303,45 @@ Config.Shop = {
 		HarvesterEpic = { id = 0, robux = Config.HarvesterPrices.Epic.robux, kind = "harvester", rarity = "Epic", name = "Harvester pet (Epic)" },
 		HarvesterLegendary = { id = 0, robux = Config.HarvesterPrices.Legendary.robux, kind = "harvester", rarity = "Legendary", name = "Harvester pet (Legendary)" },
 		HarvesterMythic = { id = 0, robux = Config.HarvesterPrices.Mythic.robux, kind = "harvester", rarity = "Mythic", name = "Harvester pet (Mythic)" },
+		-- looks (Shared/Gameplay/Cosmetics): one product per price, the player picks the exact look first
+		Look79 = { id = 0, robux = 79, kind = "look", name = "Look (79)" },
+		Look149 = { id = 0, robux = 149, kind = "look", name = "Look (149)" },
+		Look249 = { id = 0, robux = 249, kind = "look", name = "Look (249)" },
+		-- bundles: what is inside stands in Cosmetics.Bundles
+		BundleStarter = { id = 0, robux = 149, kind = "bundle", name = "Starter Pack" },
+		BundleFarmer = { id = 0, robux = 349, kind = "bundle", name = "Farmer Pack" },
+		BundleFighter = { id = 0, robux = 299, kind = "bundle", name = "Fighter Look" },
+		BundleSupporter = { id = 0, robux = 249, kind = "bundle", name = "Supporter Pack" },
+		SeasonPass = { id = 0, robux = 399, kind = "season", name = "Season Pass" }, -- for the season that runs now
 	} :: { [string]: ShopProduct },
-	-- looks-only items: no effect or decoration system exists yet, so they are only shown
-	comingSoon = {
-		{ picture = "💥", name = "Ultimate and hit effects", price = "149–399 Robux", note = "Looks only" },
-		{ picture = "🎖️", name = "Supporter pack: title, decorations, trail", price = "249 Robux", note = "Looks only" },
-		{ picture = "🏮", name = "Decoration sets", price = "99–199 Robux", note = "Looks only" },
-	},
 	privateServerNote = "Private servers: 100 Robux a month, from the game page.",
 	maxReceipts = 500, -- purchase ids kept in a save to refuse a second grant
 	pendingSeconds = 600, -- a chosen pet waits this long for its receipt
+}
+
+-- The season pass (part 7 of the finish plan). PROVISIONAL numbers. Times are Unix seconds (UTC), read
+-- on the server. Never remove an old season: players who come back later still get what they earned.
+-- What each level gives: Shared/Gameplay/Cosmetics (Rewards).
+export type SeasonDef = { id: number, name: string, start: number, weeks: number }
+Config.Seasons = {
+	{ id = 1, name = "First Harvest", start = 1797811200, weeks = 8 }, -- Monday 2026-12-21 00:00 UTC: SET TO THE LAUNCH DAY
+} :: { SeasonDef }
+Config.SeasonRules = {
+	levels = 30,
+	perLevel = 600, -- about 20 minutes of play and the three daily tasks: a level a day
+	-- points for one action, and the most points a day from it
+	points = {
+		harvest = { 5, 500 },
+		plant = { 1, 100 },
+		perfect = { 3, 150 },
+		sell = { 10, 100 },
+		hatch = { 20, 200 },
+		fight = { 25, 300 }, -- a finished fight: a player, an Arena bot or a Guardian
+		daily = { 100, 300 }, -- a claimed daily task
+	} :: { [string]: { number } },
+	stopSellingDays = 3, -- the pass is not sold in the last days: too little time to enjoy it
+	growBoost = 0.25, -- crops planted while a growth boost runs are ready this much faster
+	maxBoostSeconds = 24 * 3600,
 }
 
 -- PROVISIONAL (D-114): buying a fighter needs the Player Level that opens its egg, as with
@@ -1355,6 +1425,9 @@ export type CombatUltimate = {
 	coneDegrees: number?, -- Howl
 	safeRadius: number?, -- Eclipse: the spot of light
 	safeDistance: number?,
+	-- Legendary and Mythic (server Combat/Surprises): what is special about it, for the player
+	surprise: string?,
+	staySeconds: number?, -- Age of Ice: how long the wall stands
 }
 Config.Combat = {
 	maxHealth = 110,
@@ -1576,7 +1649,7 @@ Config.Combat = {
 -- Stage 22: the ultimates of the last eight eggs. Each copies the numbers of one model per kind
 -- (so every kind keeps the same timing, damage and way out) with its own id and name. Six kinds
 -- are new here: Swarm, Cage, Beam, Howl, Eruption, Eclipse (PET_CATALOGUE.md section 3).
--- PROVISIONAL numbers. The Legendary and Mythic surprises are not built yet.
+-- PROVISIONAL numbers. The Legendary and Mythic ones change below the list.
 do
 	local U = Config.Combat.ultimates
 	local function base(kind: string, extra: { [string]: any }): CombatUltimate
@@ -1654,6 +1727,26 @@ do
 		{ "ConstellationCage", "Constellation Cage", "Cage"},
 	}) do
 		ult(row[1], row[2], row[3])
+	end
+	-- The twelve surprises (PET_CATALOGUE.md section 3; the server's Combat/Surprises runs them). The same 25
+	-- damage in all, a warning for the whole wind-up, over within 2.5 s. PROVISIONAL numbers.
+	for id, change in pairs({
+		SpiritHunt = { gap = 0.64, lead = 0.4, laneHalfWidth = 3.5, show = 1.77, avoid = "Dodge or block the one that glows", surprise = "Three spirits. Only the one that glows is real" },
+		AgeOfIce = { staySeconds = 3, avoid = "Step sideways", surprise = "The ice stays 3 s as a wall to hide behind" },
+		RideOfShadows = { speed = 54, gap = 0.12, beatDamage = { 12, 13 }, show = 1.46, avoid = "Keep blocking: it comes back", surprise = "The wave comes back once" },
+		RiddleOfLight = { windup = 1.3, speed = 40, lead = 0.35, show = 1.06, avoid = "Don't hit her. Step out of the slow beam", surprise = "Hit her while she waits and the beam answers at once" },
+		TotalEclipse = { windup = 1.5, show = 0.3, avoid = "Reach the light that does not flicker", surprise = "Two lights. The one that flickers is false" },
+		ConstellationCage = { gap = 0.25, show = 1.1, avoid = "Step where the first star fell", surprise = "Five stars fall in the order they lit up" },
+		ThunderCharge = { gap = 0.35, radius = 7, show = 1.2, avoid = "Dodge sideways, away from its end", surprise = "Lightning strikes where the charge ends" },
+		KingsBlaze = { gap = 0.7, show = 0.8, avoid = "Get to its side", surprise = "It roars twice: in front, then behind" },
+		DiamondCoil = { windup = 1.6, show = 0.3, avoid = "Go to the sparkle: the gap moves there", surprise = "The gap in the ring moves once" },
+		DesertSting = { gap = 0.75, show = 1.2, avoid = "Stand between the cracks, then swap", surprise = "The cracks open twice and the safe places swap" },
+		FirstLight = { windup = 1.9, show = 0.3, avoid = "Follow the light", surprise = "The safe light crosses the floor" },
+		LunarPasses = { lead = 0.45, radius = 7, show = 1.7, avoid = "Block two, then dodge the shadow", surprise = "The last pass comes from above" },
+	}) do
+		for key, value in pairs(change) do
+			(U[id] :: any)[key] = value
+		end
 	end
 end
 

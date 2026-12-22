@@ -176,6 +176,13 @@ function BattlePet.Set(key: any, def: Config.CombatPet?, ownerRoot: BasePart?, a
 	end
 	BattlePet.Dress(parts, variant)
 	BattlePet.Mark(body, def.id, variant, k, false)
+	if type(key) == "table" and typeof(key.inst) == "Instance" then
+		-- whose pet this is, for the screens (its attacks are drawn there)
+		local owner = Instance.new("ObjectValue")
+		owner.Name = "Owner"
+		owner.Value = key.inst
+		owner.Parent = body
+	end
 
 	model.Parent = home()
 	pcall(function()

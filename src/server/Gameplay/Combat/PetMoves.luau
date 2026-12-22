@@ -18,6 +18,7 @@ local TweenService = game:GetService("TweenService")
 
 local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Config)
 local BattlePet = require(script.Parent.BattlePet)
+local Surprises = require(script.Parent.Surprises)
 
 local PetMoves = {}
 
@@ -47,6 +48,27 @@ local running: { (now: number) -> boolean } = {}
 local walls: { BasePart } = {} -- the Wall move: standing walls, newest last
 local folder: Folder? = nil
 
+-- The looks are drawn on each player's screen (client Combat/UltLooks and Combat/PetMoveLooks),
+-- from the messages of `look` below. GREY = true shows the old grey boxes too (for finding errors).
+-- Without it those boxes still exist, but in a folder that no player gets.
+local GREY = false
+local unseen = Instance.new("Folder")
+unseen.Name = "CombatEffectsUnseen"
+unseen.Parent = game:GetService("ServerStorage")
+
+-- Tells every screen near by where and when a part of a move happens. what: "run" (a sweep starts at
+-- `at` in `direction` after `duration`), "fall", "hunt", "lock", "drop", "ring", "quake", "whirl", "slash",
+-- "cage" (direction = the way to the gap), "howl", "dark" (safe = the light), "spot", "stop", "end".
+-- `duration` is always the time until it can hit, so the drawing and the hit agree.
+local function look(core: any, f: any, move: string, what: string, at: Vector3, duration: number, more: { [string]: any }?)
+	local fx: { [string]: any } = { kind = "look", what = what, attacker = f.inst, position = at, move = move, duration = duration }
+	for k, v in pairs(more or {}) do
+		fx[k] = v
+	end
+	core.Fx(fx)
+end
+PetMoves.Look = look
+
 local function ghost(name: string, size: Vector3, cf: CFrame, color: Color3, transparency: number): Part
 	local f = folder
 	if not f or not f.Parent then
@@ -66,7 +88,7 @@ local function ghost(name: string, size: Vector3, cf: CFrame, color: Color3, tra
 	p.Color = color
 	p.Material = Enum.Material.Neon
 	p.Transparency = transparency
-	p.Parent = f
+	p.Parent = if GREY then f else unseen
 	return p
 end
 
@@ -204,6 +226,7 @@ BLOCKS.guard = function(core: any, f: any, move: Config.CombatMove, _dir: Vector
 			if f.guard == mine then
 				f.guard = nil
 			end
+			look(core, f, move.id, "end", root.Position, 0)
 			shell:Destroy()
 			return true
 		end
@@ -228,6 +251,10 @@ BLOCKS.barrier = function(core: any, f: any, move: Config.CombatMove, dir: Vecto
 		local wall = ghost("PetWall", Vector3.new(14, 8, 1.6), CFrame.lookAt(at, at + dir), Color3.fromRGB(150, 130, 110), 0.1)
 		wall.Material = Enum.Material.Slate
 		wall.CanCollide, wall.CanQuery = true, true
+		if not GREY then
+			wall.Transparency = 1 -- the screen draws a finished one in the same place
+			wall.Parent = folder or workspace
+		end
 		table.insert(walls, wall)
 		core.After(seconds, function()
 			local i = table.find(walls, wall)
@@ -419,6 +446,7 @@ BLOCKS.buff = function(core: any, f: any, move: Config.CombatMove, _dir: Vector3
 	table.insert(running, function(now: number): boolean
 		local r: BasePart? = core.Root(f)
 		if now >= f.flareUntil or not r or not here(core, f) then
+			look(core, f, move.id, "end", root.Position, 0)
 			glow:Destroy()
 			return true
 		end
@@ -516,6 +544,7 @@ BLOCKS.upheaval = function(core: any, f: any, move: Config.CombatMove, dir: Vect
 		local spot = feet(tRoot)
 		local delay = move.seconds or 0.6
 		marker(spot, move.radius or 4, Color3.fromRGB(255, 120, 60), delay)
+		look(core, f, move.id, "spot", spot, delay)
 		core.After(delay, function()
 			if here(core, f) then
 				core.Fx({ kind = "petMove", attacker = f.inst, position = spot, move = move.id })
@@ -578,6 +607,7 @@ local function addSweep(core: any, f: any, ult: Config.CombatUltimate, origin: V
 		fake = fake,
 	}
 	table.insert(sweeps, sweep)
+	look(core, f, sweep.moveName, "run", Vector3.new(origin.X, feetY, origin.Z), startIn, { direction = dir, fake = fake, later = quiet })
 end
 
 -- Who the ultimate is aimed at, and where they stand (or a spot in front if there is nobody).
@@ -661,6 +691,7 @@ KINDS.Crash = function(core, f, ult, root, dir)
 	local body = ghost(ult.id, Vector3.new(4, 4, 6), CFrame.new(spot + Vector3.new(0, 34, 0)), color, 0.15)
 	TweenService:Create(body, TweenInfo.new(ult.windup, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { CFrame = CFrame.new(spot + Vector3.new(0, 2, 0)) }):Play()
 	Debris:AddItem(body, ult.windup + 0.3)
+	look(core, f, "ult:" .. ult.id, "fall", spot, ult.windup)
 	core.After(ult.windup, function()
 		if here(core, f) then
 			shown(core, f, ult, spot)
@@ -675,8 +706,10 @@ KINDS.Dive = function(core, f, ult, root, dir)
 	local lockAt = os.clock() + ult.windup - (ult.gap or 0.45)
 	local shadow = marker(spot, ult.radius or 7, Color3.fromRGB(25, 25, 40), ult.windup + 0.2)
 	shadow.Material = Enum.Material.SmoothPlastic
+	look(core, f, "ult:" .. ult.id, "hunt", spot, ult.windup, { target = target and target.inst })
 	table.insert(running, function(now: number): boolean
 		if now >= lockAt or not here(core, f) then
+			look(core, f, "ult:" .. ult.id, "lock", spot, ult.gap or 0.45)
 			shadow.Color = Color3.fromRGB(255, 80, 80)
 			return true
 		end
@@ -709,6 +742,7 @@ KINDS.Rain = function(core, f, ult, root, dir)
 			local tRoot: BasePart? = target and core.Root(target)
 			local spot = if tRoot then feet(tRoot) else first + Vector3.new(math.random(-8, 8), 0, math.random(-8, 8))
 			marker(spot, ult.radius or 5, Color3.fromRGB(255, 110, 80), lead)
+			look(core, f, "ult:" .. ult.id, "drop", spot, lead, { beat = i })
 			core.After(lead, function()
 				if here(core, f) then
 					if i == 1 then
@@ -727,6 +761,7 @@ end
 KINDS.Ring = function(core, f, ult, root, _dir)
 	local centre = feet(root)
 	marker(centre, 4, Color3.fromRGB(120, 200, 255), ult.windup)
+	look(core, f, "ult:" .. ult.id, "ring", centre, ult.windup)
 	core.After(ult.windup, function()
 		if not here(core, f) then
 			return
@@ -764,6 +799,7 @@ end
 
 KINDS.Quake = function(core, f, ult, root, _dir)
 	local centre = feet(root)
+	look(core, f, "ult:" .. ult.id, "quake", centre, ult.windup)
 	for i, damage in ipairs(ult.beatDamage or { ult.damage }) do
 		local at = ult.windup + (i - 1) * (ult.gap or 0.7)
 		core.After(at - 0.35, function()
@@ -789,6 +825,7 @@ KINDS.Pull = function(core, f, ult, root, dir)
 	local radius = ult.radius or 8
 	marker(spot, radius, Color3.fromRGB(255, 110, 80), ult.windup)
 	marker(spot, radius * 2, Color3.fromRGB(90, 150, 200), ult.windup).Transparency = 0.8
+	look(core, f, "ult:" .. ult.id, "whirl", spot, ult.windup)
 	local nextPull, burstAt = os.clock() + 0.35, os.clock() + ult.windup
 	table.insert(running, function(now: number): boolean
 		if now >= burstAt - 0.2 or not here(core, f) then
@@ -819,8 +856,9 @@ KINDS.Pull = function(core, f, ult, root, dir)
 end
 
 -- Flurry: slashes in front of you. If the first one is blocked or dodged, it is over.
-KINDS.Flurry = function(core, f, ult, _root, dir)
+KINDS.Flurry = function(core, f, ult, startRoot, dir)
 	local damages = ult.beatDamage or { ult.damage }
+	look(core, f, "ult:" .. ult.id, "slash", startRoot.Position, ult.windup, { direction = dir })
 	local over = false
 	for i, damage in ipairs(damages) do
 		core.After(ult.windup + (i - 1) * (ult.gap or 0.2), function()
@@ -836,6 +874,9 @@ KINDS.Flurry = function(core, f, ult, _root, dir)
 			local target = core.FindTarget(f, dir, ult.range or 12, 60)
 			if not target then
 				over = i == 1
+				if over then
+					look(core, f, "ult:" .. ult.id, "stop", root.Position, 0)
+				end
 				return
 			end
 			local last = i == #damages
@@ -851,6 +892,7 @@ KINDS.Flurry = function(core, f, ult, _root, dir)
 			})
 			if i == 1 and result ~= "hit" then
 				over = true
+				look(core, f, "ult:" .. ult.id, "stop", root.Position, 0)
 			end
 		end)
 	end
@@ -877,6 +919,7 @@ KINDS.Cage = function(core, f, ult, root, dir)
 		end
 	end
 	marker(centre + gapWay * radius, 2.5, Color3.fromRGB(120, 255, 140), ult.windup).Transparency = 0.4
+	look(core, f, "ult:" .. ult.id, "cage", centre, ult.windup, { direction = gapWay })
 	core.After(ult.windup, function()
 		if not here(core, f) then
 			return
@@ -900,6 +943,7 @@ end
 KINDS.Howl = function(core, f, ult, root, dir)
 	local from = feet(root)
 	local half = math.rad(ult.coneDegrees or 45)
+	look(core, f, "ult:" .. ult.id, "howl", from, ult.windup, { direction = dir })
 	for step = 1, 4 do
 		marker(from + dir * step * (ult.radius or 24) / 4, step * 2, Color3.fromRGB(255, 160, 90), ult.windup).Transparency = 0.7
 	end
@@ -931,6 +975,7 @@ KINDS.Eclipse = function(core, f, ult, root, dir)
 	local safeRadius = ult.safeRadius or 6
 	marker(centre, ult.radius or 30, Color3.fromRGB(20, 15, 35), ult.windup).Transparency = 0.6
 	marker(safe, safeRadius, Color3.fromRGB(255, 240, 170), ult.windup + 0.2).Transparency = 0.1
+	look(core, f, "ult:" .. ult.id, "dark", centre, ult.windup, { safe = safe })
 	core.After(ult.windup, function()
 		if not here(core, f) then
 			return
@@ -957,6 +1002,10 @@ function PetMoves.Ultimate(core: any, f: any, ult: Config.CombatUltimate, dir: V
 		return
 	end
 	core.Fx({ kind = "windup", attacker = f.inst, position = root.Position, move = "ult:" .. ult.id, direction = dir, duration = ult.windup })
+	if ult.surprise and Surprises.Has(ult.id) then
+		Surprises.Run({ running = running, walls = walls }, core, f, ult, root, dir) -- Legendary and Mythic
+		return
+	end
 	kind(core, f, ult, root, dir)
 end
 

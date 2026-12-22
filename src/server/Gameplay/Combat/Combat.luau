@@ -1386,6 +1386,7 @@ local function startAttack(f: Fighter, aim: Vector3?, now: number, pressedAt: nu
 	if attack.step == LAST and type(marked.markUntil) == "number" and now < marked.markUntil and not safe then
 		attack.damage += C.markBonus -- Stage 22: the Mark pet move
 		marked.markUntil = nil
+		PetMoves.Look(Combat, f, "Mark", "end", root.Position, 0) -- the sign over the head goes out
 	end
 	f.pending = attack
 	f.busyUntil = now + attack.windup

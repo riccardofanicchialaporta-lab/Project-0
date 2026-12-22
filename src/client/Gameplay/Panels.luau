@@ -19,6 +19,8 @@ local FarmLand = require(Shared:WaitForChild("FarmLand")) :: any
 local Remotes = Shared:WaitForChild("Remotes")
 local FightScreen = require(script.Parent:WaitForChild("Combat"):WaitForChild("FightScreen"))
 local UiKit = require(script.Parent:WaitForChild("UiKit")) :: any
+local Icons = require(script.Parent:WaitForChild("Icons")) :: any
+local Sounds = require(script.Parent:WaitForChild("Sounds")) :: any
 
 local M = {}
 local ctx: any = nil
@@ -178,6 +180,68 @@ local function describeReward(r: any): string
 	return table.concat(parts, ", ")
 end
 
+-- A chunky coloured box in a list (UiKit.Skin leaves it alone). Returns the box and its inside.
+local function box(parent: Instance, order: number, height: number, color: Color3, props: any?): (Frame, Frame)
+	local b = make("Frame", { LayoutOrder = order, Size = UDim2.new(1, 0, 0, height), BackgroundColor3 = UiKit.INK }, nil)
+	for k, v in pairs(props or {}) do
+		b[k] = v
+	end
+	b:SetAttribute("Skip", true)
+	UiKit.Round(b, 16)
+	local face = make("Frame", { Name = "Face", Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 1, -9), BackgroundColor3 = color }, b)
+	UiKit.Round(face, 13)
+	make("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, Color3.fromRGB(188, 186, 206)) }, face)
+	b.Parent = parent
+	return b, face
+end
+local function words(parent: Instance, text: string, size: number, x: number, y: number, w: UDim, h: number, props: any?, big: boolean?): TextLabel
+	local l = UiKit.Text(parent, text, size, { Position = UDim2.fromOffset(x, y), Size = UDim2.new(w.Scale, w.Offset, 0, h), TextWrapped = true, TextScaled = true }, big)
+	make("UITextSizeConstraint", { MaxTextSize = size }, l)
+	for k, v in pairs(props or {}) do
+		l[k] = v
+	end
+	return l
+end
+local function meter(parent: Instance, x: number, y: number, w: UDim, fraction: number, text: string, color: Color3)
+	local back = make("Frame", { Position = UDim2.fromOffset(x, y), Size = UDim2.new(w.Scale, w.Offset, 0, 20), BackgroundColor3 = UiKit.INK }, parent)
+	UiKit.Round(back, 10)
+	local inner = make("Frame", { Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 1, -6), BackgroundTransparency = 1 }, back)
+	local fill = make("Frame", { Size = UDim2.fromScale(math.clamp(fraction, 0, 1), 1), BackgroundColor3 = color, Visible = fraction > 0 }, inner)
+	UiKit.Round(fill, 7)
+	UiKit.Text(back, text, 15, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center })
+end
+-- A reward as a picture: Coins, seeds of a crop or a pet, and how much of it.
+local function rewardPicture(parent: Instance, r: any, size: number, at: UDim2)
+	if type(r) ~= "table" then
+		return
+	end
+	local list = {}
+	for _, id in ipairs(Config.CropOrder) do
+		if type(r.seeds) == "table" and r.seeds[id] then
+			table.insert(list, { crop = id, text = "x" .. r.seeds[id] })
+		end
+	end
+	if r.coins then
+		table.insert(list, { coins = true, text = ctx.commas(r.coins) })
+	end
+	if r.pet then
+		local def = Config.GetPet(r.pet)
+		table.insert(list, { pet = r.pet, text = def and def.name or "" })
+	end
+	for i, it in ipairs(list) do
+		local cell = make("Frame", { Position = at + UDim2.fromOffset((i - 1) * (size + 8), 0), Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1 }, parent)
+		if it.crop then
+			UiKit.CropPicture(cell, { Size = UDim2.fromScale(1, 0.82) }).Show(it.crop)
+		elseif it.pet then
+			UiKit.Picture(cell, { Size = UDim2.fromScale(1, 0.82) }).Show("pet", it.pet, { level = 1 })
+		else
+			UiKit.Coin(cell, size * 0.56).Position = UDim2.fromScale(0.22, 0.12)
+		end
+		words(cell, it.text, 17, -6, 0, UDim.new(1, 12), 20, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, -6, 1, 2), TextXAlignment = Enum.TextXAlignment.Center }, true)
+	end
+end
+local GREENER, DULL = Color3.fromRGB(58, 190, 62), Color3.fromRGB(86, 84, 118)
+
 -- A centred dialog with a text and two buttons. The ScreenGui uses global ZIndex, so every
 -- part of a dialog gets its own ZIndex to stay above the side panels.
 local function modal(name: string, height: number, z: number): (Frame, TextLabel, TextButton, TextButton)
@@ -263,7 +327,7 @@ local function refreshDailyTimers()
 	local left = secondsToTomorrow()
 	local g = giftTimer
 	if g and g.Parent then
-		g.Text = string.format("Today's gift is taken ✔\nNext: Day %d (%s) in %s", tonumber(social.dailyDay) or 1, tostring(social.dailyNext or ""), hms(left))
+		g.Text = "Next gift in " .. hms(left)
 	end
 	local t = taskTimer
 	if t and t.Parent then
@@ -291,49 +355,76 @@ local function renderDaily()
 		ctx.note(dailyList, 0, "Daily gifts are not ready yet. Try again in a moment.", SOFT)
 		return
 	end
-	ctx.note(dailyList, 1, "A gift every day!", GOLD, true)
+	-- the seven gifts in a row; the bright one is next
+	local week = make("Frame", { LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 104), BackgroundTransparency = 1 }, dailyList)
+	week:SetAttribute("Skip", true)
+	local today = tonumber(social.dailyDay) or 1
+	for i, gift in ipairs(Config.DailyGifts) do
+		local on, past = i == today, i < today
+		local cell, face = box(week, i, 104, if on then (if social.dailyReady then UiKit.GOLD else Color3.fromRGB(120, 108, 190)) elseif past then DULL else Color3.fromRGB(64, 124, 236), { Position = UDim2.new((i - 1) / 7, 2, 0, 0), Size = UDim2.new(1 / 7, -4, 0, 104) })
+		words(face, "Day " .. i, 16, 0, 3, UDim.new(1, 0), 18, { TextXAlignment = Enum.TextXAlignment.Center })
+		local both = gift.coins and gift.seeds
+		if both then
+			rewardPicture(face, { seeds = gift.seeds }, 44, UDim2.new(0.5, -22, 0, 20))
+			words(face, ctx.commas(gift.coins), 14, 0, 72, UDim.new(1, 0), 18, { TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = GOLD })
+		else
+			rewardPicture(face, gift, 58, UDim2.new(0.5, -29, 0, 26))
+		end
+		if past then
+			for _, d in ipairs(face:GetDescendants()) do
+				if d:IsA("ViewportFrame") then
+					d.ImageTransparency = 0.6
+				end
+			end
+			UiKit.Sticker(cell, "OK", GREENER, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.55), Size = UDim2.fromOffset(0, 26) })
+		end
+	end
+	local line = make("Frame", { LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 58), BackgroundTransparency = 1 }, dailyList)
+	line:SetAttribute("Skip", true)
 	if social.dailyReady then
-		actionRow(dailyList, 2, string.format("Day %d gift: %s", tonumber(social.dailyDay) or 1, tostring(social.dailyNext or "")), "Claim gift", GREEN, function()
+		UiKit.Button(line, "Take my gift!", UiKit.GREEN, { Name = "ClaimDaily", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(280, 58) }, function()
+			Sounds.Play("cash")
 			fire("Claim", "daily")
 		end)
 	else
-		giftTimer = actionRow(dailyList, 2, "", nil, nil, nil):FindFirstChild("Text") :: TextLabel?
+		giftTimer = words(line, "", 22, 0, 14, UDim.new(1, 0), 30, { TextXAlignment = Enum.TextXAlignment.Center })
 	end
-	ctx.note(dailyList, 3, "Three small jobs. Nice prizes!", GOLD, true)
+	local TASK_ICON = { perfect = "glow", harvest = "hand", plant = "sprout", earn = "market", sell = "market", hatch = "egg" }
 	for i, t in ipairs(social.tasks or {}) do
 		local goal = math.max(1, tonumber(t.goal) or 1)
 		local progress = math.clamp(tonumber(t.progress) or 0, 0, goal)
-		local text = string.format("%s\n%s / %s · Prize: %s", tostring(t.text), ctx.commas(progress), ctx.commas(goal), tostring(t.reward or ""))
-		local id = t.id
+		local id, full = t.id, progress >= goal
+		local _, face = box(dailyList, 10 + i, 74, if t.claimed then DULL else Color3.fromRGB(64, 124, 236))
+		Icons.Make(face, TASK_ICON[tostring(t.kind or t.id)] or "flag", { Position = UDim2.fromOffset(8, 4), Size = UDim2.fromOffset(56, 56) })
+		words(face, tostring(t.text), 19, 72, 6, UDim.new(1, -206), 24)
+		meter(face, 72, 36, UDim.new(1, -206), progress / goal, string.format("%s / %s", ctx.commas(progress), ctx.commas(goal)), Color3.fromRGB(120, 230, 96))
+		local coins = string.match(tostring(t.reward or ""), "[%d,]+") or ""
 		if t.claimed then
-			actionRow(dailyList, 10 + i * 2, "✔ " .. text, nil, nil, nil)
-		elseif progress >= goal then
-			actionRow(dailyList, 10 + i * 2, text, "Claim prize", GREEN, function()
+			words(face, "Done!", 22, 0, 18, UDim.new(0, 110), 28, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 18), TextXAlignment = Enum.TextXAlignment.Center }, true)
+		elseif full then
+			UiKit.Button(face, coins, UiKit.GREEN, { Name = "ClaimTask", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(116, 54) }, function()
+				Sounds.Play("cash")
 				fire("Claim", "task", id)
-			end)
+			end, "coin")
 		else
-			actionRow(dailyList, 10 + i * 2, text, nil, nil, nil)
+			UiKit.Coin(face, 26).Position = UDim2.new(1, -110, 0, 19)
+			words(face, coins, 21, 0, 18, UDim.new(0, 74), 28, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 18) }, true)
 		end
-		progressBar(dailyList, 11 + i * 2, progress / goal, t.claimed and GREY or Color3.fromRGB(120, 200, 255))
 	end
 	taskTimer = make("TextLabel", {
 		LayoutOrder = 40,
-		Size = UDim2.new(1, 0, 0, 20),
+		Size = UDim2.new(1, 0, 0, 22),
 		BackgroundTransparency = 1,
-		TextColor3 = SOFT,
+		TextColor3 = WHITE,
 		Font = Enum.Font.Gotham,
 		TextSize = 14,
-		TextXAlignment = Enum.TextXAlignment.Left,
 		Text = "",
 	}, dailyList)
 	local boost = tonumber(social.friendBoost) or 0
 	local per = Config.FriendBoost and Config.FriendBoost.perFriend or 0.1
-	local max = Config.FriendBoost and Config.FriendBoost.max or 0.3
-	if boost > 0 then
-		ctx.note(dailyList, 41, string.format("Friends here: +%d%% Coins when you sell. Together you earn more!", math.floor(boost * 100 + 0.5)), Color3.fromRGB(140, 255, 160))
-	else
-		ctx.note(dailyList, 41, string.format("Play with a friend: +%d%% Coins when you sell, for each friend here (up to +%d%%).", math.floor(per * 100 + 0.5), math.floor(max * 100 + 0.5)), SOFT)
-	end
+	local _, face = box(dailyList, 41, 54, if boost > 0 then GREENER else Color3.fromRGB(96, 92, 150))
+	Icons.Make(face, "farmcrew", { Position = UDim2.fromOffset(8, 1), Size = UDim2.fromOffset(42, 42) })
+	words(face, if boost > 0 then string.format("Friends here: +%d%% Coins!", math.floor(boost * 100 + 0.5)) else string.format("+%d%% Coins for each friend who plays with you", math.floor(per * 100 + 0.5)), 18, 58, 10, UDim.new(1, -66), 24)
 	refreshDailyTimers()
 end
 
@@ -405,27 +496,30 @@ local function guideClaimable(): boolean
 	return false
 end
 
--- Reward rows for one kind ("crop" or "pet"): every reward that can be claimed now, plus the
--- next two that are still locked. Claimed rewards are not listed again. Returns the last order.
-local function rewardRows(order: number, kind: string, word: string, rewards: any, have: number, claimed: any): number
-	local locked = 0
+-- Rewards of one kind ("crop" or "pet") as cells: what can be claimed now and what comes next.
+local function rewardCells(order: number, kind: string, rewards: any, have: number, claimed: any)
+	local row = make("Frame", { LayoutOrder = order, Size = UDim2.new(1, 0, 0, 118), BackgroundTransparency = 1 }, guideList)
+	row:SetAttribute("Skip", true)
+	local n = 0
 	for _, m in ipairs(rewards or {}) do
 		local key = kind .. ":" .. tostring(m.at)
-		local text = string.format("Find %d %s: %s", m.at, word, describeReward(m.reward))
-		if claimed[key] then
-			continue
-		elseif have >= m.at then
-			order += 1
-			actionRow(guideList, order, text, "Claim", GREEN, function()
-				fire("Claim", "guide", key)
-			end)
-		elseif locked < 2 then
-			locked += 1
-			order += 1
-			actionRow(guideList, order, string.format("%s\n%d / %d found", text, have, m.at), nil, nil, nil)
+		if not claimed[key] and n < 4 then
+			local open = have >= m.at
+			local _, face = box(row, n, 118, if open then UiKit.GOLD else Color3.fromRGB(64, 124, 236), { Position = UDim2.new(n / 4, 2, 0, 0), Size = UDim2.new(1 / 4, -4, 0, 118) })
+			local both = type(m.reward.seeds) == "table" and m.reward.coins ~= nil
+			rewardPicture(face, m.reward, 50, UDim2.new(0.5, if both then -54 else -25, 0, 4))
+			if open then
+				UiKit.Button(face, "Take", UiKit.GREEN, { Name = "Claim", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -3), Size = UDim2.fromOffset(104, 46) }, function()
+					Sounds.Play("cash")
+					fire("Claim", "guide", key)
+				end)
+			else
+				meter(face, 8, 74, UDim.new(1, -16), have / m.at, string.format("%d / %d", have, m.at), Color3.fromRGB(120, 230, 96))
+			end
+			n += 1
 		end
 	end
-	return order
+	row.Visible = n > 0
 end
 
 local function renderGuide()
@@ -452,12 +546,16 @@ local function renderGuide()
 	local cropCount, petCount = countKeys(crops), countKeys(pets)
 	local perCropTotal = #Config.Sizes * (#Config.Mutations + 1)
 	local cropTotal = tonumber(guide.cropTotal) or (#Config.CropOrder * perCropTotal)
-	ctx.note(guideList, 1, "Collect them all!", GOLD, true)
-	ctx.note(guideList, 2, "Every new kind of crop (size and mutation count) and every new pet is one find.", SOFT)
-
-	-- crops
-	ctx.note(guideList, 10, string.format("Crops found: %d / %d", cropCount, cropTotal), WHITE, true)
-	progressBar(guideList, 11, cropCount / math.max(1, cropTotal), Color3.fromRGB(120, 220, 140))
+	local function head(order: number, icon: string, title: string, have: number, all: number, color: Color3)
+		local row = make("Frame", { LayoutOrder = order, Size = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1 }, guideList)
+		row:SetAttribute("Skip", true)
+		Icons.Make(row, icon, { Size = UDim2.fromOffset(44, 44) })
+		words(row, title, 24, 52, 8, UDim.new(0.45, -52), 30, nil, true)
+		local holder = make("Frame", { Position = UDim2.new(0.45, 0, 0, 12), Size = UDim2.new(0.55, 0, 0, 20), BackgroundTransparency = 1 }, row)
+		meter(holder, 0, 0, UDim.new(1, 0), have / math.max(1, all), string.format("%d / %d", have, all), color)
+	end
+	head(1, "seeds", "Crops", cropCount, cropTotal, Color3.fromRGB(120, 230, 96))
+	rewardCells(2, "crop", Config.FieldGuide.cropRewards, cropCount, claimed)
 	local perCrop: { [string]: number } = {}
 	for key in pairs(crops) do
 		local cropId = string.match(tostring(key), "^([^|]+)")
@@ -465,44 +563,45 @@ local function renderGuide()
 			perCrop[cropId] = (perCrop[cropId] or 0) + 1
 		end
 	end
-	local lines = {}
-	for _, cropId in ipairs(Config.CropOrder) do
-		local crop = Config.Crops[cropId]
-		table.insert(lines, string.format("%s %d / %d", crop and crop.displayName or cropId, perCrop[cropId] or 0, perCropTotal))
+	-- each crop comes in many sizes and looks: how many of them you had
+	local grid = make("Frame", { LayoutOrder = 3, Size = UDim2.new(1, 0, 0, 256), BackgroundTransparency = 1 }, guideList)
+	grid:SetAttribute("Skip", true)
+	for i, cropId in ipairs(Config.CropOrder) do
+		local crop, n = Config.Crops[cropId], perCrop[cropId] or 0
+		local _, face = box(grid, i, 124, if n > 0 then UiKit.Vivid(crop.matureColor):Lerp(UiKit.INK, 0.3) else Color3.fromRGB(58, 54, 88), { Position = UDim2.new((i - 1) % 4 / 4, 2, 0, (i - 1) // 4 * 130), Size = UDim2.new(1 / 4, -4, 0, 124) })
+		local pic = UiKit.CropPicture(face, { Position = UDim2.fromOffset(8, 4), Size = UDim2.new(1, -16, 0, 68) })
+		pic.Show(cropId)
+		if n == 0 then
+			pic.frame.ImageColor3 = Color3.fromRGB(16, 12, 28)
+		end
+		words(face, if n > 0 then crop.displayName else "???", 16, 4, 70, UDim.new(1, -8), 18, { TextXAlignment = Enum.TextXAlignment.Center })
+		meter(face, 8, 90, UDim.new(1, -16), n / perCropTotal, string.format("%d / %d", n, perCropTotal), Color3.fromRGB(255, 208, 58))
 	end
-	ctx.note(guideList, 12, table.concat(lines, "  ·  "), SOFT)
-	local order = rewardRows(20, "crop", "different crops", Config.FieldGuide.cropRewards, cropCount, claimed)
-
-	-- pets
-	order += 10
-	ctx.note(guideList, order, string.format("Pets found: %d / %d", petCount, countKeys(Config.Pets)), WHITE, true)
-	progressBar(guideList, order + 1, petCount / math.max(1, countKeys(Config.Pets)), Color3.fromRGB(200, 150, 255))
-	order += 1
+	-- pets: the pictures of every egg are in the Pets window
+	head(10, "pets", "Pets", petCount, countKeys(Config.Pets), Color3.fromRGB(255, 140, 200))
+	rewardCells(11, "pet", Config.FieldGuide.petRewards, petCount, claimed)
+	local order = 12
 	for _, id in ipairs(eggIds()) do
 		local egg = Config.Eggs[id]
-		local names = {}
-		for _, o in ipairs(egg.odds) do
-			local def = Config.GetPet(o.pet)
-			table.insert(names, pets[o.pet] and (def and def.name or o.pet) or "???")
-		end
 		local found = eggFound(egg, pets)
 		local key = "egg:" .. id
-		local text = string.format("%s: %d / %d\n%s", egg.name, found, #egg.odds, table.concat(names, ", "))
-		order += 1
-		if claimed[key] then
-			actionRow(guideList, order, "✔ " .. text, nil, nil, nil)
-		elseif found >= #egg.odds then
-			actionRow(guideList, order, text .. "\nAll found: " .. describeReward(Config.FieldGuide.eggSetReward), "Claim", GREEN, function()
-				fire("Claim", "guide", key)
-			end)
-		else
-			actionRow(guideList, order, text .. "\nFind them all: " .. describeReward(Config.FieldGuide.eggSetReward), nil, nil, nil)
+		if found > 0 and not claimed[key] then
+			order += 1
+			local full = found >= #egg.odds
+			local _, face = box(guideList, order, 66, if full then UiKit.GOLD else Color3.fromRGB(64, 124, 236))
+			Icons.Make(face, "egg", { Position = UDim2.fromOffset(8, 3), Size = UDim2.fromOffset(48, 48) })
+			words(face, egg.name, 19, 64, 4, UDim.new(1, -210), 22)
+			meter(face, 64, 30, UDim.new(1, -210), found / #egg.odds, string.format("%d / %d", found, #egg.odds), Color3.fromRGB(255, 140, 200))
+			if full then
+				UiKit.Button(face, ctx.commas(Config.FieldGuide.eggSetReward.coins), UiKit.GREEN, { Name = "Claim", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(124, 50) }, function()
+					Sounds.Play("cash")
+					fire("Claim", "guide", key)
+				end, "coin")
+			else
+				UiKit.Coin(face, 26).Position = UDim2.new(1, -118, 0, 15)
+				words(face, ctx.commas(Config.FieldGuide.eggSetReward.coins), 21, 0, 14, UDim.new(0, 82), 28, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 14) }, true)
+			end
 		end
-	end
-	order = rewardRows(order, "pet", "different pets", Config.FieldGuide.petRewards, petCount, claimed)
-	local claimedCount = countKeys(claimed)
-	if claimedCount > 0 then
-		ctx.note(guideList, order + 1, string.format("Rewards already claimed: %d", claimedCount), SOFT)
 	end
 end
 
@@ -517,10 +616,6 @@ local topsVersion = 0
 local topsWeek = true
 local topsSignature = ""
 
-local function escape(text: string): string
-	return (string.gsub(string.gsub(string.gsub(text, "&", "&amp;"), "<", "&lt;"), ">", "&gt;"))
-end
-
 local function renderTops()
 	local stats = type(state.social) == "table" and state.social.stats or nil
 	local parts = { tostring(topsVersion), tostring(topsWeek) }
@@ -534,67 +629,49 @@ local function renderTops()
 	end
 	topsSignature = signature
 	ctx.clearList(topsList)
-	ctx.note(topsList, 1, "See the best farmers!", GOLD, true)
-	local pick = make("Frame", { LayoutOrder = 2, Size = UDim2.new(1, 0, 0, BUTTON_H), BackgroundTransparency = 1 }, topsList)
+	local pick = make("Frame", { LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 52), BackgroundTransparency = 1 }, topsList)
+	pick:SetAttribute("Skip", true)
 	local function tab(text: string, left: boolean, week: boolean)
-		local b = make("TextButton", {
-			AnchorPoint = Vector2.new(left and 0 or 1, 0),
-			Position = UDim2.new(left and 0 or 1, 0, 0, 0),
-			Size = UDim2.new(0.5, -3, 1, 0),
-			BackgroundColor3 = topsWeek == week and BLUE or GREY,
-			TextColor3 = WHITE,
-			Font = Enum.Font.GothamBold,
-			TextSize = 14,
-			Text = (topsWeek == week and "✔ " or "Show ") .. text,
-		}, pick)
-		ctx.corner(b, 8)
-		b.Activated:Connect(function()
+		UiKit.Button(pick, text, if topsWeek == week then UiKit.BLUE else DULL, { AnchorPoint = Vector2.new(if left then 0 else 1, 0), Position = UDim2.fromScale(if left then 0 else 1, 0), Size = UDim2.new(0.5, -4, 0, 52) }, function()
 			if topsWeek ~= week then
 				topsWeek = week
 				renderTops()
 			end
 		end)
 	end
-	tab("this week", true, true)
-	tab("all time", false, false)
+	tab("This week", true, true)
+	tab("All time", false, false)
 	local available = type(tops) == "table" and tops.available ~= false
 	local lists = type(tops) == "table" and type(tops.lists) == "table" and tops.lists or {}
 	if not available then
-		ctx.note(topsList, 3, "The leaderboards are not available right now. Your own scores are still counted.", SOFT)
+		ctx.note(topsList, 3, "No lists right now. Your own scores still count.", SOFT)
 	end
+	local MEDAL = { Color3.fromRGB(255, 196, 46), Color3.fromRGB(196, 206, 226), Color3.fromRGB(226, 146, 84) }
+	local BOARD_ICON = { coinsEarned = "market", bestCrop = "big", recovered = "shield" }
 	for i, b in ipairs(boards) do
-		local order = 10 + i * 3
-		ctx.note(topsList, order, tostring(b.name), WHITE, true)
-		local list = lists[b.id .. (topsWeek and "_week" or "_all")]
-		local lines = {}
-		if type(list) == "table" then
-			for rank, entry in ipairs(list) do
-				local name = tostring(entry.name)
-				local line = string.format("%d. %s  %s", rank, escape(name), ctx.commas(tonumber(entry.value) or 0))
-				if name == player.Name then
-					line = "<b><font color='#ffd75a'>► " .. line .. " (you)</font></b>"
-				end
-				table.insert(lines, line)
-			end
-		end
-		if #lines == 0 then
-			table.insert(lines, available and "Nobody yet. Be the first!" or "No list right now.")
-		end
-		make("TextLabel", {
-			LayoutOrder = order + 1,
-			Size = UDim2.new(1, 0, 0, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
-			BackgroundTransparency = 1,
-			TextColor3 = SOFT,
-			Font = Enum.Font.Gotham,
-			TextSize = 14,
-			TextWrapped = true,
-			RichText = true,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			Text = table.concat(lines, "\n"),
-		}, topsList)
+		local order = 10 + i * 20
+		local head = make("Frame", { LayoutOrder = order, Size = UDim2.new(1, 0, 0, 42), BackgroundTransparency = 1 }, topsList)
+		head:SetAttribute("Skip", true)
+		Icons.Make(head, BOARD_ICON[b.id] or "top", { Size = UDim2.fromOffset(42, 42) })
+		words(head, tostring(b.name), 22, 50, 6, UDim.new(1, -170), 30, nil, true)
 		if type(stats) == "table" and stats[b.id] ~= nil then
-			ctx.note(topsList, order + 2, "Your score (all time): " .. ctx.commas(tonumber(stats[b.id]) or 0), Color3.fromRGB(140, 255, 160))
+			words(head, "You: " .. ctx.commas(tonumber(stats[b.id]) or 0), 18, 0, 8, UDim.new(0, 116), 26, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 8), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = GOLD })
+		end
+		local list = lists[b.id .. (topsWeek and "_week" or "_all")]
+		local n = 0
+		for rank, entry in ipairs(type(list) == "table" and list or {}) do
+			n += 1
+			local name = tostring(entry.name)
+			local me = name == player.Name
+			local _, face = box(topsList, order + rank, 40, if me then GREENER else Color3.fromRGB(74, 80, 150))
+			local medal = make("Frame", { Position = UDim2.fromOffset(6, 1), Size = UDim2.fromOffset(28, 28), BackgroundColor3 = MEDAL[rank] or DULL }, face)
+			UiKit.Round(medal, 9)
+			words(medal, tostring(rank), 17, 0, 4, UDim.new(1, 0), 20, { TextXAlignment = Enum.TextXAlignment.Center }, true)
+			words(face, name, 18, 44, 4, UDim.new(1, -190), 23)
+			words(face, ctx.commas(tonumber(entry.value) or 0), 19, 0, 4, UDim.new(0, 130), 23, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 4), TextXAlignment = Enum.TextXAlignment.Right }, true)
+		end
+		if n == 0 then
+			ctx.note(topsList, order + 1, available and "Nobody yet. Be the first!" or "No list right now.", SOFT)
 		end
 	end
 end
@@ -608,7 +685,7 @@ local farmButton: TextButton
 local farmSignature = ""
 
 local ROLE_ORDER = { "Visitor", "Helper", "Manager" }
-local ROLE_ICON = { Visitor = "👀", Helper = "🌱", Manager = "🛡️" }
+local ROLE_ICON = { Visitor = "", Helper = "", Manager = "" } -- (pictures: the three boxes on top of the panel)
 local ROLE_CAN = {
 	Visitor = "may stay on the farm while its Ward is up",
 	Helper = "may plant and pull crops there. The crops go to the owner",
@@ -681,7 +758,7 @@ local function inviteRow(order: number, other: Player, currentRole: string?, own
 			Font = Enum.Font.GothamBold,
 			TextSize = 13,
 			TextWrapped = true,
-			Text = (currentRole == role and "✔ " or ROLE_ICON[role] .. " ") .. role,
+			Text = role,
 		}, row)
 		ctx.corner(b, 8)
 		b.Activated:Connect(function()
@@ -700,7 +777,7 @@ local function inviteRow(order: number, other: Player, currentRole: string?, own
 			Font = Enum.Font.GothamBold,
 			TextSize = 13,
 			TextWrapped = true,
-			Text = "🚪 Send away",
+			Text = "Send away",
 		}, row)
 		ctx.corner(away, 8)
 		away.Activated:Connect(function()
@@ -774,8 +851,15 @@ local function renderFarm()
 	end
 	farmSignature = signature
 	ctx.clearList(farmList)
-	ctx.note(farmList, 1, "🤝 They can help on your farm!", GOLD, true)
-	ctx.note(farmList, 2, "👀 Visitor: may stay when your Ward is up.\n🌱 Helper: also plants with your seeds and pulls crops into your bag.\n🛡️ Manager: also raises your Ward and invites Helpers.\nOnly you can spend your Coins, sell, buy, hatch or change pets.", SOFT)
+	local three = make("Frame", { LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 112), BackgroundTransparency = 1 }, farmList)
+	three:SetAttribute("Skip", true)
+	for i, r in ipairs({ { "Visitor", "eye", "May stay inside", Color3.fromRGB(64, 160, 236) }, { "Helper", "sprout", "Plants and pulls for you", GREENER }, { "Manager", "shield", "Also shield and invites", Color3.fromRGB(148, 92, 244) } }) do
+		local _, face = box(three, i, 112, r[4], { Position = UDim2.new((i - 1) / 3, 2, 0, 0), Size = UDim2.new(1 / 3, -4, 0, 112) })
+		Icons.Make(face, r[2], { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(52, 52) })
+		words(face, r[1], 20, 0, 50, UDim.new(1, 0), 22, { TextXAlignment = Enum.TextXAlignment.Center }, true)
+		words(face, r[3], 14, 4, 72, UDim.new(1, -8), 30, { TextXAlignment = Enum.TextXAlignment.Center })
+	end
+	ctx.note(farmList, 2, "Only you spend Coins, sell, hatch or change pets.", SOFT)
 	if state.plotId == nil then
 		ctx.note(farmList, 3, "You need a farm on this server to invite helpers.", WHITE)
 	else
@@ -791,7 +875,7 @@ local function renderFarm()
 			end)
 		end
 		if #away > 0 then
-			ctx.note(farmList, 60, "🚪 Sent away", WHITE, true)
+			ctx.note(farmList, 60, "Sent away", WHITE, true)
 			for i, a in ipairs(away) do
 				local userId = tonumber(a.userId)
 				actionRow(farmList, 60 + i, string.format("%s · %d min left", tostring(a.name), math.ceil((tonumber(a.seconds) or 0) / 60)), "Let back", BLUE, function()
@@ -800,7 +884,7 @@ local function renderFarm()
 			end
 		end
 		if #log > 0 then
-			ctx.note(farmList, 80, "📜 What happened", WHITE, true)
+			ctx.note(farmList, 80, "What happened", WHITE, true)
 			local lines = {}
 			for _, line in ipairs(log) do
 				table.insert(lines, string.format("%s (%s)", tostring(line.text), agoText(line.at)))
@@ -880,6 +964,8 @@ local function traitValue(def: any, rank: number): string
 	return string.format("+%s s", tostring(v))
 end
 
+local TRAIT_ICON = { QuickFeet = "run", StrongBack = "bag", GreenHands = "sprout", SteadyPull = "glow", FairPrice = "market", LongWard = "shield", LoyalGuard = "pets", LightFingers = "hand", SecondWind = "heart", PetBond = "luck" }
+local UNLOCK_ICON = { ["🥚"] = "egg", ["🧺"] = "basket", ["🃏"] = "card", ["🧱"] = "field", ["👊"] = "luck", ["🏃"] = "run", ["🐕"] = "shield" }
 local function rankOf(id: string): number
 	local t = state.traits
 	if type(t) == "table" and type(t.owned) == "table" then
@@ -913,24 +999,29 @@ local function renderLevel()
 	levelSignature = signature
 	ctx.clearList(levelList)
 	local level = tonumber(state.level) or 1
-	ctx.note(levelList, 1, string.format("Level %d", level), GOLD, true)
-	if state.maxLevel then
-		ctx.note(levelList, 2, "Top Level reached!", GOLD)
-	else
-		local need = math.max(1, tonumber(state.xpToNext) or 1)
-		ctx.note(levelList, 2, string.format("XP: %s / %s", ctx.commas(tonumber(state.xp) or 0), ctx.commas(need)), SOFT)
-		progressBar(levelList, 3, (tonumber(state.xp) or 0) / need, GOLD)
-	end
-	-- the trait cards first: they are the one thing to do here
+	local top = make("Frame", { LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 68), BackgroundTransparency = 1 }, levelList)
+	top:SetAttribute("Skip", true)
+	Icons.Make(top, "level", { Size = UDim2.fromOffset(68, 68) })
+	words(top, "Level " .. level, 32, 78, 0, UDim.new(1, -80), 38, nil, true)
+	local need = math.max(1, tonumber(state.xpToNext) or 1)
+	local xp = tonumber(state.xp) or 0
+	meter(top, 78, 42, UDim.new(1, -84), if state.maxLevel then 1 else xp / need, if state.maxLevel then "Top Level!" else string.format("%s / %s XP", ctx.commas(xp), ctx.commas(need)), Color3.fromRGB(74, 186, 255))
+	-- the power cards first: they are the one thing to do here
 	local order = 10
 	if type(t) == "table" and type(t.offer) == "table" then
-		ctx.note(levelList, order, string.format("🃏 Pick a power! (Level %d card)", tonumber(t.offer.level) or 0), GOLD, true)
+		ctx.note(levelList, order, "Pick a power!", GOLD, true)
+		local row = make("Frame", { LayoutOrder = order + 1, Size = UDim2.new(1, 0, 0, 206), BackgroundTransparency = 1 }, levelList)
+		row:SetAttribute("Skip", true)
 		for i, id in ipairs(t.offer.choices or {}) do
 			local def = Config.TraitCards.traits[id]
 			if def then
 				local rank = rankOf(id)
-				local label = string.format("%s %s%s\n%s: %s", def.picture, def.name, rank > 0 and string.format(" (rank %d to %d)", rank, rank + 1) or " (new)", def.says, traitValue(def, rank + 1))
-				actionRow(levelList, order + i, label, "Pick", GREEN, function()
+				local _, face = box(row, i, 206, Color3.fromRGB(148, 92, 244), { Position = UDim2.new((i - 1) / 3, 2, 0, 0), Size = UDim2.new(1 / 3, -4, 0, 206) })
+				Icons.Make(face, TRAIT_ICON[id] or "card", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 2), Size = UDim2.fromOffset(60, 60) })
+				words(face, def.name, 19, 4, 62, UDim.new(1, -8), 22, { TextXAlignment = Enum.TextXAlignment.Center }, true)
+				words(face, def.says, 15, 6, 86, UDim.new(1, -12), 34, { TextXAlignment = Enum.TextXAlignment.Center })
+				words(face, traitValue(def, rank + 1), 22, 4, 120, UDim.new(1, -8), 24, { TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = GOLD }, true)
+				UiKit.Button(face, if rank > 0 then "Rank " .. rank + 1 else "Pick", UiKit.GREEN, { Name = "Pick", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Size = UDim2.fromOffset(130, 48) }, function()
 					fire("Trait", "pick", i)
 				end)
 			end
@@ -939,38 +1030,59 @@ local function renderLevel()
 	end
 	-- what the next Level opens
 	if type(nu) == "table" and type(nu.items) == "table" then
-		ctx.note(levelList, order, string.format("Next: Level %d opens", tonumber(nu.level) or 0), GOLD, true)
-		for i, u in ipairs(nu.items) do
-			ctx.note(levelList, order + i, string.format("%s %s%s", tostring(u.picture), tostring(u.text), u.soon and " (later)" or ""), u.soon and SOFT or WHITE)
+		ctx.note(levelList, order, string.format("Level %d opens", tonumber(nu.level) or 0), GOLD, true)
+		local items = {}
+		for _, u in ipairs(nu.items) do
+			if not u.soon then
+				table.insert(items, u)
+			end
+		end
+		local row = make("Frame", { LayoutOrder = order + 1, Size = UDim2.new(1, 0, 0, math.ceil(#items / 3) * 104), BackgroundTransparency = 1 }, levelList)
+		row:SetAttribute("Skip", true)
+		for i, u in ipairs(items) do
+			local _, face = box(row, i, 98, Color3.fromRGB(64, 124, 236), { Position = UDim2.new((i - 1) % 3 / 3, 2, 0, (i - 1) // 3 * 104), Size = UDim2.new(1 / 3, -4, 0, 98) })
+			local crop: string? = nil
+			for _, id in ipairs(Config.CropOrder) do
+				if u.picture == "🌱" and string.find(tostring(u.text), Config.Crops[id].displayName, 1, true) then
+					crop = id
+				end
+			end
+			if crop then
+				UiKit.CropPicture(face, { Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, 0, 0, 52) }).Show(crop)
+			else
+				Icons.Make(face, UNLOCK_ICON[u.picture] or "level", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(54, 54) })
+			end
+			words(face, tostring(u.text), 15, 4, 54, UDim.new(1, -8), 32, { TextXAlignment = Enum.TextXAlignment.Center })
 		end
 		order += 10
 	end
-	-- traits owned
-	ctx.note(levelList, order, "Your traits", GOLD, true)
+	-- powers owned
 	local owned = type(t) == "table" and t.owned or {}
-	if #owned == 0 then
-		local first = Config.TraitCards.milestones[1]
-		ctx.note(levelList, order + 1, if type(t) == "table" and type(t.offer) == "table" then "None yet. Pick your first card above." else string.format("None yet. Your first card comes at Level %d.", first), SOFT)
+	if #owned > 0 then
+		ctx.note(levelList, order, "Your powers", GOLD, true)
 	end
 	for i, o in ipairs(owned) do
 		local def = Config.TraitCards.traits[o.id]
 		if def then
-			ctx.note(levelList, order + i, string.format("%s %s, rank %d of %d: %s", def.picture, def.name, o.rank, Config.TraitCards.maxRank, traitValue(def, o.rank)), WHITE)
+			local _, face = box(levelList, order + i, 50, Color3.fromRGB(116, 84, 190))
+			Icons.Make(face, TRAIT_ICON[o.id] or "card", { Position = UDim2.fromOffset(6, 0), Size = UDim2.fromOffset(40, 40) })
+			words(face, def.name, 18, 54, 9, UDim.new(0.5, -54), 22)
+			words(face, string.format("%s   %d / %d", traitValue(def, o.rank), o.rank, Config.TraitCards.maxRank), 18, 0, 9, UDim.new(0.5, 0), 22, { Position = UDim2.new(0.5, 0, 0, 9), TextColor3 = GOLD })
 		end
 	end
 	order += 20
-	if type(t) == "table" and t.nextMilestone then
-		ctx.note(levelList, order, string.format("Next trait card: Level %d.", t.nextMilestone), SOFT)
+	if type(t) == "table" and t.nextMilestone and not t.offer then
+		ctx.note(levelList, order, string.format("Next power card: Level %d", t.nextMilestone), SOFT)
 	end
 	if #owned > 0 and type(t) == "table" then
 		local price = tonumber(t.resetPrice) or 0
-		actionRow(levelList, order + 1, price > 0 and string.format("Reset all traits: %s Coins", ctx.commas(price)) or "Reset all traits: free once", "Reset", RED, function()
-			resetText.Text = price > 0 and string.format("Take back all your traits and pick again? It costs %s Coins.", ctx.commas(price))
-				or "Take back all your traits and pick again? Your first reset is free."
+		actionRow(levelList, order + 1, price > 0 and string.format("Pick again: %s Coins", ctx.commas(price)) or "Pick again: free once", "Reset", RED, function()
+			resetText.Text = price > 0 and string.format("Take back all your powers and pick again? It costs %s Coins.", ctx.commas(price))
+				or "Take back all your powers and pick again? The first time is free."
 			openModal(resetFrame, resetNo)
 		end)
+		ctx.note(levelList, order + 2, "Powers never count in a 1v1 or the Arena.", SOFT)
 	end
-	ctx.note(levelList, order + 2, "Traits never count in a 1v1 duel or the Arena.", SOFT)
 end
 
 local function levelHot(): boolean
@@ -1162,7 +1274,9 @@ local comebackShown = false
 local function buildComeback()
 	local frame, text, giftButton, closeButton = modal("Comeback", 260, 26)
 	frame.Position = UDim2.fromScale(0.5, 0.42)
-	giftButton.Text = "Open my gift"
+	text.Position, text.Size = UDim2.new(0, 14, 0, 96), UDim2.new(1, -28, 1, -176)
+	Icons.Make(frame, "sprout", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(92, 92), ZIndex = 27 })
+	giftButton.Text = "Daily gift"
 	closeButton.Text = "Go farm!"
 	closeButton.BackgroundColor3 = BLUE
 	closeButton.Activated:Connect(function()
@@ -1187,26 +1301,14 @@ local function buildComeback()
 		end
 		comebackShown = true
 		local lines = { "Welcome back!" }
-		local minutes = math.max(0, math.floor(tonumber(card.awayMinutes) or 0))
-		if minutes >= 60 then
-			table.insert(lines, string.format("You were away for %d h %d min.", minutes // 60, minutes % 60))
-		elseif minutes > 0 then
-			table.insert(lines, string.format("You were away for %d min.", minutes))
-		end
 		local ready = tonumber(card.ready) or 0
 		if ready > 0 then
-			table.insert(lines, string.format("%d crop%s ripe on your farm. Go pull %s!", ready, ready == 1 and " is" or "s are", ready == 1 and "it" or "them"))
+			table.insert(lines, string.format("%d crop%s grew while you were away!", ready, ready == 1 and "" or "s"))
+			if type(card.best) == "string" then
+				table.insert(lines, string.format("Best one: %s", card.best))
+			end
 		else
-			table.insert(lines, "No crops are ripe yet. Plant some seeds!")
-		end
-		if type(card.best) == "string" and ready > 0 then
-			table.insert(lines, string.format("Best one: %s (%s Coins each).", card.best, ctx.commas(tonumber(card.bestValue) or 0)))
-		end
-		if card.capped then
-			table.insert(lines, string.format("Crops grow for up to %d hours while you are away.", (tonumber(Config.OfflineGrowthCapSeconds) or 28800) // 3600))
-		end
-		if card.dailyReady then
-			table.insert(lines, "Your daily gift is waiting!")
+			table.insert(lines, "Plant some seeds: they grow while you are away!")
 		end
 		text.Text = table.concat(lines, "\n")
 		giftButton.Visible = card.dailyReady == true
@@ -1699,17 +1801,17 @@ local function refreshWard()
 	local key = input() == "KeyboardAndMouse" and " [V]" or ""
 	local text: string
 	if up > 0 then
-		text = "Ward is UP: nobody gets in · " .. mmss(up)
+		text = "Shield is up  " .. mmss(up)
 		wardButton.BackgroundColor3 = Color3.fromRGB(40, 150, 200)
 	elseif readyIn > 0 then
-		text = "Ward is recharging · " .. mmss(readyIn)
+		text = "Shield in " .. mmss(readyIn)
 		wardButton.BackgroundColor3 = GREY
 	else
-		text = string.format("Raise Ward: shield %s for %d s%s", managed and (lotOwnerName(managed) .. "'s farm") or "your farm", S.wardSeconds, key)
+		text = (if managed then "Shield " .. lotOwnerName(managed) else "Shield my farm") .. key
 		wardButton.BackgroundColor3 = BLUE
 	end
 	if protected > 0 then
-		text ..= "\nFarm protected from thieves · " .. mmss(protected)
+		text = "Safe from thieves  " .. mmss(protected)
 	end
 	wardButton.Text = text
 end
@@ -1730,10 +1832,12 @@ local function buildWard()
 		Font = Enum.Font.GothamBold,
 		TextSize = 14,
 		TextWrapped = true,
-		Text = "Raise Ward",
+		Text = "Shield my farm",
 		Visible = false,
 	}, ctx.menu)
 	ctx.corner(wardButton, 8)
+	Icons.Make(wardButton, "shield", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, -40, 0.5, 0), Size = UDim2.fromOffset(36, 36) })
+	make("UIPadding", { PaddingLeft = UDim.new(0, 44), PaddingRight = UDim.new(0, 6) }, wardButton)
 	wardButton.Activated:Connect(function()
 		M.Ward()
 	end)
@@ -2120,7 +2224,7 @@ function M.Init(c: any)
 	topsPanel, topsList = ctx.sidePanel("Leaderboards", "Leaderboards", Color3.fromRGB(30, 24, 38), 360)
 	levelPanel, levelList = ctx.sidePanel("LevelPanel", "Level and traits", Color3.fromRGB(38, 32, 18), 400)
 	-- Stage 24A (D-113): tiles of the top-left menu. Level is in the row; the rest in "More".
-	levelButton = ctx.topButton({ id = "level", icon = "⭐", label = "Level", tip = "Level and powers", key = Enum.KeyCode.K, order = 7, onClick = function()
+	levelButton = ctx.topButton({ id = "level", icon = "⭐", label = "Level", tip = "Level and powers", key = Enum.KeyCode.K, more = true, order = 8, onClick = function()
 		M.Toggle("Level")
 	end })
 	dailyButton = ctx.topButton({ id = "daily", icon = "🎁", label = "Daily gift", tip = "Daily gift and jobs", key = Enum.KeyCode.T, more = true, order = 10, onClick = function()

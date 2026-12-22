@@ -76,6 +76,7 @@ local tile = soil(lot, T)
 local centre = lot:FindFirstChild("Starter_60x60", true).Position
 local function onFarm(p) p.Character:PivotTo(tile.CFrame + Vector3.new(0, 4, -4)) task.wait(0.3) end
 local function flat(p) return ((root(p).Position - centre) * Vector3.new(1, 0, 1)).Magnitude end
+local function outside(p) return Land.Outside(lot, root(p).Position) end
 
 -- 1. invite and accept
 local r = role(a, "invite", b, "Helper")
@@ -211,16 +212,16 @@ call("SetLevel", b, 1) -- below Level 5: b could not steal here, so b is a plain
 onFarm(b)
 r = role(a, "kick", b)
 task.wait(0.2)
-check("send away: b loses the role and is moved off the farm", r.ok and roleOf(a, b) == nil and flat(b) > Config.Steal.homeRadius, code(r) .. " " .. math.floor(flat(b)))
+check("send away: b loses the role and is moved off the farm", r.ok and roleOf(a, b) == nil and outside(b) > 0, code(r) .. " " .. math.floor(outside(b)))
 onFarm(b)
 call("StealTick", a)
-check("send away: b is kept off while it lasts", flat(b) > Config.Steal.homeRadius, math.floor(flat(b)))
+check("send away: b is kept off while it lasts", outside(b) > 0, math.floor(outside(b)))
 check("send away: listed for the owner", snap(a).away[1] ~= nil and snap(a).away[1].userId == b.UserId)
 call("SetLevel", b, 10)
 call("StealReset", a)
 onFarm(b)
 call("StealTick", a)
-check("send away: fair stealing still works (Level 10, Ward down)", flat(b) < Config.Steal.homeRadius and call("StealBlocker", b, plot) == nil, call("StealBlocker", b, plot))
+check("send away: fair stealing still works (Level 10, Ward down)", outside(b) <= 0 and call("StealBlocker", b, plot) == nil, call("StealBlocker", b, plot))
 r = role(a, "letback", b)
 check("let back: b may visit again", r.ok and #snap(a).away == 0, code(r))
 check("let back twice is refused", is(role(a, "letback", b), "not_kicked"))
@@ -244,12 +245,12 @@ check("block: the farm's Manager cannot invite c either", is(role(b, "invite", c
 -- 8. joined / left the farm, as the owner sees it
 clearRoles()
 join(a, b, "Helper")
-b.Character:PivotTo(CFrame.new(centre + Vector3.new(0, 4, Config.Steal.homeRadius + 40))) task.wait(0.2)
+b.Character:PivotTo(CFrame.new(centre + Vector3.new(0, 4, 160))) task.wait(0.2)
 call("RoleTick", a)
 onFarm(b)
 call("RoleTick", a)
 local came = snap(a).log[1]
-b.Character:PivotTo(CFrame.new(centre + Vector3.new(0, 4, Config.Steal.homeRadius + 40))) task.wait(0.2)
+b.Character:PivotTo(CFrame.new(centre + Vector3.new(0, 4, 160))) task.wait(0.2)
 call("RoleTick", a)
 local left = snap(a).log[1]
 check("owner sees the helper come and go", came and came.text:find("came to your farm", 1, true) and left and left.text:find("left your farm", 1, true), (came and came.text or "?") .. " / " .. (left and left.text or "?"))

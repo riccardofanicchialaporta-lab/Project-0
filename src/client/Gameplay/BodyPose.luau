@@ -18,6 +18,7 @@
 --   land      0..1, the moment of the hit. Then `seconds` in Play is the time until the hit, and
 --   after     the seconds the rest takes: at full speed on from the hit, then slower and slower
 --   lag       { [name] = share }: this joint comes that much later (minus: earlier) than the keys say
+--   plant     0..1: up to this moment the legs are the pose's even while the body goes fast (a dash)
 -- Names in a pose: the R15 joints (Waist, Neck, LeftShoulder ... RightAnkle), never "Root", and
 --   Body      turn and shift of the whole body, at the hips. MoveLooks draws it for players
 --             (BodyPose.Body); on a dummy this module does. Studs are for legs of 2 studs.
@@ -41,6 +42,7 @@ export type Clip = {
 	land: number?,
 	after: number?,
 	lag: { [string]: number }?,
+	plant: number?,
 }
 -- One joint's curve: keys, and for every stretch three small turns (a, b, c) that follow each other.
 type Curve = {
@@ -150,6 +152,9 @@ local NONE: Curves = {}
 local clips: { [string]: Made } = {}
 local live: { [Model]: Live } = {}
 local between: ((number) -> ())? = nil
+local before: ((number) -> ())? = nil
+local afterAll: (() -> ())? = nil
+local adopted: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 local busy = false -- between the upper bodies and the legs: Play and Stop wait
 local waiting: { () -> () } = {}
 
@@ -514,6 +519,13 @@ local function watchWalking(entry: Live, dt: number)
 			fast = not (lunge and lunge:IsA("LinearVelocity") and lunge.Enabled)
 		end
 	end
+	local plant = entry.made.clip.plant
+	if plant and not entry.stopping then
+		fast = fast and share(entry, entry.clock) >= plant
+		if fast then
+			entry.movedFor = math.max(entry.movedFor, WALKS_AFTER) -- it was fast all along: walk on at once
+		end
+	end
 	entry.movedFor = if fast then math.min(entry.movedFor + dt, 1) else 0
 	local goal = if entry.movedFor >= WALKS_AFTER then 1 else 0
 	entry.moving = if entry.fresh then goal else entry.moving + (goal - entry.moving) * (1 - math.exp(-14 * dt))
@@ -813,7 +825,7 @@ local function newEntry(model: Model, name: string, made: Made, now: number): Li
 		joints = joints, legs = legs,
 		scale = if first then (first.upper + first.lower + first.high) / 2 else 1,
 		trunk = body, rootJoint = root, root0 = root0, root1 = root1, lean = lean,
-		mine = Players:GetPlayerFromCharacter(model) == nil, rootBase = nil, rootWrote = nil,
+		mine = Players:GetPlayerFromCharacter(model) == nil and not adopted[model], rootBase = nil, rootWrote = nil,
 		bodyTrack = newTrack(IDENTITY), body = nil,
 		chest1 = chest, chest0 = chest, pelvis1 = pelvis, pelvis0 = pelvis,
 		moving = 0, movedFor = if Vector3.new(v.X, 0, v.Z).Magnitude > WALKS then 1 else 0, -- already walking
@@ -894,6 +906,13 @@ function BodyPose.Body(model: Model): CFrame?
 	return if entry then entry.body else nil
 end
 
+-- Whether the feet are free to walk: no pose is on, or this body really walks under it (and is not just
+-- pushed or carried forward by a hit).
+function BodyPose.Walks(model: Model): boolean
+	local entry = live[model]
+	return entry == nil or entry.movedFor >= WALKS_AFTER or (entry.stopping and entry.moving > 0.5)
+end
+
 -- The name of the pose that is on (nil while fading out).
 function BodyPose.Playing(model: Model?): string?
 	local entry = model and live[model]
@@ -906,8 +925,28 @@ function BodyPose.Between(draw: (number) -> ())
 	between = draw
 end
 
+-- ... and before everything (the walk, Gait, which the poses are laid over) and after everything.
+function BodyPose.Around(first: (number) -> (), last: () -> ())
+	before, afterAll = first, last
+end
+
+-- MoveLooks draws the whole-body turn of this body too, like a player's (an Arena bot).
+function BodyPose.Adopt(model: Model)
+	adopted[model] = true
+end
+
+local function safely(run: ((number) -> ())?, dt: number)
+	if run then
+		local ok, problem = pcall(run, dt)
+		if not ok then
+			warn("[BodyPose] " .. tostring(problem))
+		end
+	end
+end
+
 RunService.PreSimulation:Connect(function(dt: number)
 	local now = os.clock()
+	safely(before, dt)
 	for model, entry in pairs(live) do
 		if not upperBody(model, entry, now, dt) then
 			release(entry)
@@ -915,18 +954,14 @@ RunService.PreSimulation:Connect(function(dt: number)
 		end
 	end
 	busy = true
-	if between then
-		local ok, problem = pcall(between, dt)
-		if not ok then
-			warn("[BodyPose] " .. tostring(problem))
-		end
-	end
+	safely(between, dt)
 	busy = false
 	for _, entry in pairs(live) do
 		if entry.body then -- (not one that was started this very moment)
 			lowerBody(entry)
 		end
 	end
+	safely(afterAll :: any, dt)
 	if #waiting > 0 then
 		local now2 = waiting
 		waiting = {}

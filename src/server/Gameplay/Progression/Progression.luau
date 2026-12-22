@@ -103,6 +103,8 @@ local function grantRewards(player: Player, profile: any): { string }
 	return granted
 end
 
+Progression.OnXp = nil :: ((player: Player, reason: string) -> ())? -- the season counts finished fights here
+
 -- Adds XP for a legitimate action. Applies the Welcome Boost. Anti-farming (Stage 9B, B1):
 -- each limited reason (plant, harvest, tug help) gives XP only so many times per minute, so
 -- long crops can give big XP without a flat XP-per-minute cap. Returns the XP actually added.
@@ -110,6 +112,9 @@ function Progression.AddXp(player: Player, base: number, reason: string): number
 	local profile = Bridge.GetWritable(player)
 	if not profile or type(base) ~= "number" or base <= 0 or base ~= base then
 		return 0
+	end
+	if Progression.OnXp then
+		Progression.OnXp(player, reason)
 	end
 	local amount = math.floor(base * (Progression.IsBoostActive(player) and Config.WelcomeBoost.xp or 1))
 	local now = os.clock()
