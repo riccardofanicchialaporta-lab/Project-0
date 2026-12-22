@@ -240,3 +240,9 @@ Task: movement and fighting as shown in the user's videos. Branch main, this wor
 - **Bugs found and fixed:** every hatch waited 1 s before its screen, the avatar could walk during it, confetti clumps, a head cut off on wide phones, the left column over the phone's thumbstick, the luck number on screen only followed Level changes.
 - **Not tested:** two real players (raid duel and Arena giving luck), stage13, 15, 17, 22, 23, 24 server tests since these changes, a controller, a real phone, frame rate on weak devices.
 - **Studio:** temporary test helpers are still in the place (ServerStorage.NG_DevRichM, NG_Tests, ReplicatedStorage.NG_DevUi), UseTestStore is on, not saved. ForgeGUI credits 0.
+
+## 2026-12-22T19:06:35+0100 [Europe/Rome] CHECKPOINT: no night, Studio tidied and saved (S28-finish-game, D-125)
+- **Done:** night became Glow Time (golden daylight, sparkles, same bonuses), Harvest Moon became the Harvest Festival, brighter day, no stars; all player texts changed.
+- **Tests really run in Studio:** Glow Time, Storm and Festival switch on and off (3/3), light, sparkles and the top-right line checked on screen; no console errors. The saved stage9b test was not run.
+- **Studio:** all temporary helpers removed, UseTestStore back to nil, digest equal to the repo, place saved, not published. ForgeGUI credits 0.
+- **Next:** the map and buildings in the approved style (finish plan, Part 1, last bullet), then Part 4 free planting.

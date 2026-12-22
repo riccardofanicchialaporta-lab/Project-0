@@ -350,7 +350,7 @@ function FightScreen.Init(o: Options)
 			elseif child.Name == "SeedBar" then
 				FightScreen.Slide(child, UDim2.new(0.5, 0, 1, 140))
 			elseif child:IsA("TextLabel") and math.abs(child.Position.Y.Scale - 0.22) < 0.001 then
-				-- the "Night falls!" line has no name of its own; it is the only text at this height
+				-- the "GLOW TIME!" line has no name of its own; it is the only text at this height
 				FightScreen.Slide(child, UDim2.fromScale(0.5, -0.6))
 			end
 		end

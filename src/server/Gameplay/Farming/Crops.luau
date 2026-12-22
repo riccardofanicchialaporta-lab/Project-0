@@ -145,7 +145,7 @@ local function labelFor(tile: Bridge.Tile, crop: Config.CropDef, stage: string, 
 		return (tile.fav and "♥ " or "") .. crop.displayName .. suffix .. " — Ready!"
 	end
 	local left = math.max(0, tile.readyAt - now)
-	return string.format("%s%s — %s, %d:%02d%s", tile.fav and "♥ " or "", crop.displayName, stage, left // 60, left % 60, if crop.nightOnly then " (ripens at night)" else "")
+	return string.format("%s%s — %s, %d:%02d%s", tile.fav and "♥ " or "", crop.displayName, stage, left // 60, left % 60, if crop.nightOnly then " (ripens in Glow Time)" else "")
 end
 
 -- Draws one saved tile (or clears it) on the owner's lot.

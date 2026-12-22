@@ -344,24 +344,69 @@ local function showBanner(text: string)
 	end)
 end
 
-local baseClock = Lighting.ClockTime
-local baseBrightness = Lighting.Brightness
-local baseAmbient, baseOutdoor = Lighting.Ambient, Lighting.OutdoorAmbient
--- a moonlit night: blue, but bright enough to farm and to see a punch coming (D-101)
-local NIGHT = { ClockTime = 0.5, Brightness = 1.8, Ambient = Color3.fromRGB(92, 98, 140), OutdoorAmbient = Color3.fromRGB(112, 120, 172) }
+-- D-125: no night. DAY is the normal light; GLOW is the golden light of Glow Time (the server
+-- still calls it "night": the same clock and the same mutation rolls) and of the Harvest Festival.
+local DAY = { ClockTime = 14.2, Brightness = 2.3, Ambient = Color3.fromRGB(112, 116, 134), OutdoorAmbient = Color3.fromRGB(142, 148, 170), ExposureCompensation = 0.12 }
+local GLOW = { ClockTime = 16.9, Brightness = 2.7, Ambient = Color3.fromRGB(142, 116, 128), OutdoorAmbient = Color3.fromRGB(176, 146, 140), ExposureCompensation = 0.16 }
+local lookNow: any = DAY
+local lookUntil = 0
+do -- clear air, a soft blue distance, a little more colour
+	local air = Lighting:FindFirstChildOfClass("Atmosphere")
+	if air then
+		air.Density, air.Offset, air.Haze, air.Glare = 0.27, 0.1, 0.9, 0.15
+		air.Color, air.Decay = Color3.fromRGB(206, 232, 255), Color3.fromRGB(150, 190, 236)
+	end
+	local sky = Lighting:FindFirstChildOfClass("Sky")
+	if sky then
+		sky.StarCount = 0
+	end
+	for k, v in pairs(DAY) do
+		(Lighting :: any)[k] = v
+	end
+end
 local colorFx = Instance.new("ColorCorrectionEffect")
 colorFx.Name = "NightgardenWeather"
 colorFx.Parent = Lighting
+
+-- golden motes that float up around the camera in Glow Time (fewer with Low effects)
+local motes: ParticleEmitter? = nil
+local motePart: Part? = nil
+local function glow(on: boolean)
+	if on and not motePart then
+		local p = Instance.new("Part")
+		p.Name = "NightgardenGlow"
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
+		p.Transparency = 1
+		p.Size = Vector3.new(90, 24, 90)
+		motes = UiKit.New("ParticleEmitter", {
+			Texture = UiKit.GLOW,
+			Lifetime = NumberRange.new(4, 7),
+			Speed = NumberRange.new(0.6, 2),
+			SpreadAngle = Vector2.new(50, 50),
+			Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.7), NumberSequenceKeypoint.new(1, 0) }),
+			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.1), NumberSequenceKeypoint.new(1, 1) }),
+			Color = ColorSequence.new(Color3.fromRGB(255, 226, 120), Color3.fromRGB(255, 150, 200)),
+			LightEmission = 1,
+			LightInfluence = 0,
+		}, p)
+		p.Parent = workspace.CurrentCamera
+		motePart = p
+	end
+	if motes then
+		motes.Rate = if state.settings and state.settings.lowEffects then 8 else 32
+		motes.Enabled = on
+	end
+end
 
 local function applyLook()
 	local night = workspace:GetAttribute("NG_Night") == true
 	local w = weatherDef(workspace:GetAttribute("NG_Weather"))
 	local info = TweenInfo.new(3)
-	TweenService:Create(Lighting, info, if night then NIGHT else { ClockTime = baseClock, Brightness = baseBrightness, Ambient = baseAmbient, OutdoorAmbient = baseOutdoor }):Play()
-	local tint = Color3.new(1, 1, 1)
-	if workspace:GetAttribute("NG_Moon") == true then
-		tint = Color3.fromRGB(225, 225, 255) -- Stage 24B: the Harvest Moon's silver light
-	end
+	lookNow = if night then GLOW else DAY
+	lookUntil = os.clock() + 3.5
+	TweenService:Create(Lighting, info, lookNow):Play()
+	local tint = if night then Color3.fromRGB(255, 240, 222) else Color3.new(1, 1, 1)
+	glow(night)
 	if w and w.id == "Storm" then
 		tint = Color3.fromRGB(170, 180, 210)
 	elseif w and w.id == "Frost" then
@@ -371,7 +416,7 @@ local function applyLook()
 	elseif w and w.id == "SoftRain" then
 		tint = Color3.fromRGB(200, 210, 220)
 	end
-	TweenService:Create(colorFx, info, { TintColor = tint }):Play()
+	TweenService:Create(colorFx, info, { TintColor = tint, Saturation = if night then 0.2 else 0.14, Contrast = 0.05 }):Play()
 	-- rain or snow that follows the camera (none with Low effects)
 	local low = state.settings and state.settings.lowEffects
 	local wantRain = w and (w.id == "Storm" or w.id == "SoftRain" or w.id == "Frost") and not low
@@ -437,7 +482,7 @@ local function buildWorldHud()
 		if night ~= lastNight then
 			lastNight = night
 			if not ctx.tutorialActive() then
-				showBanner(night and "🌙 Night falls! Crops may mutate." or "☀ Morning!")
+				showBanner(night and "✨ GLOW TIME! Crops may mutate!" or "Glow Time is over.")
 			end
 			applyLook()
 		end
@@ -449,7 +494,7 @@ local function buildWorldHud()
 		if moon ~= lastMoon then
 			lastMoon = moon
 			if not ctx.tutorialActive() then
-				showBanner(if moon then "🌕 Harvest Moon! More mutations for 30 minutes!" else "🌕 The Harvest Moon is over.")
+				showBanner(if moon then "🎉 HARVEST FESTIVAL! More mutations for 30 minutes!" else "🎉 The Harvest Festival is over.")
 			end
 			applyLook()
 		end
@@ -472,15 +517,15 @@ local function refreshPill()
 	local now = serverNow()
 	local night = workspace:GetAttribute("NG_Night") == true
 	local phaseEnds = workspace:GetAttribute("NG_PhaseEnds") or now
-	local text = night and ("🌙 Night · ends in " .. mmss(phaseEnds - now)) or ("☀ Day · night in " .. mmss(phaseEnds - now))
+	local text = night and ("✨ Glow Time! " .. mmss(phaseEnds - now)) or ("✨ Glow Time in " .. mmss(phaseEnds - now))
 	-- Stage 24B: the Harvest Moon, and a countdown in the hours before it
 	if workspace:GetAttribute("NG_Moon") == true then
-		text = "🌕 Harvest Moon · more mutations · ends in " .. mmss((workspace:GetAttribute("NG_MoonEnds") or now) - now)
+		text = "🎉 Harvest Festival · more mutations · " .. mmss((workspace:GetAttribute("NG_MoonEnds") or now) - now)
 	else
 		local moonAt = workspace:GetAttribute("NG_NextMoonAt")
 		if type(moonAt) == "number" and moonAt - now > 0 and moonAt - now <= Config.HarvestMoon.soonSeconds then
 			local left = math.floor(moonAt - now)
-			text ..= string.format("   🌕 Harvest Moon in %d:%02d:%02d", left // 3600, (left % 3600) // 60, left % 60)
+			text ..= string.format("   🎉 Festival in %d:%02d:%02d", left // 3600, (left % 3600) // 60, left % 60)
 		end
 	end
 	local w = weatherDef(workspace:GetAttribute("NG_Weather"))
@@ -507,6 +552,10 @@ function M.Init(c: any)
 		while true do
 			refreshPill()
 			refreshShop()
+			-- the hatch scene has its own light and gives back what it found: a change of light in between is redone
+			if os.clock() > lookUntil and math.abs(Lighting.ClockTime - lookNow.ClockTime) > 0.2 and not workspace:FindFirstChild("NG_HatchScene") then
+				applyLook()
+			end
 			-- close the shop when the player walks away from it
 			if panel.Visible then
 				local map = workspace:FindFirstChild("NightgardenMap")
@@ -523,6 +572,9 @@ function M.Init(c: any)
 	end)
 	RunService.RenderStepped:Connect(function()
 		local cam = workspace.CurrentCamera
+		if motePart and motes and motes.Enabled and cam then
+			motePart.CFrame = CFrame.new(cam.CFrame.Position + cam.CFrame.LookVector * 30)
+		end
 		if rainPart and emitter and emitter.Enabled and cam then
 			rainPart.CFrame = CFrame.new(cam.CFrame.Position + Vector3.new(0, 30, 0))
 		end

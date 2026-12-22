@@ -365,7 +365,7 @@ for _, def in ipairs({
 	harvester("LanternRaccoon", "Lantern Raccoon", "Epic", Color3.fromRGB(110, 110, 130), { interval = 2, tiles = 1, order = "oldest", replant = true, pace = "1 crop every 2 s", special = "Replants if you have the seed" }),
 	harvester("SickleCrane", "Sickle Crane", "Epic", Color3.fromRGB(235, 235, 245), { interval = 10, tiles = 3, order = "oldest", line = true, pace = "a whole row every 10 s", special = "Cuts the row in one sweep" }),
 	harvester("HoarderHamster", "Hoarder Hamster", "Epic", Color3.fromRGB(235, 185, 120), { interval = 2, tiles = 1, order = "oldest", seedBack = 0.10, pace = "1 crop every 2 s", special = "10% chance to bring the seed back" }),
-	harvester("TwilightLemur", "Twilight Lemur", "Epic", Color3.fromRGB(120, 90, 170), { interval = 2, tiles = 1, order = "oldest", nightSpeed = 2, pace = "1 crop every 2 s", special = "Twice as fast at night" }),
+	harvester("TwilightLemur", "Twilight Lemur", "Epic", Color3.fromRGB(120, 90, 170), { interval = 2, tiles = 1, order = "oldest", nightSpeed = 2, pace = "1 crop every 2 s", special = "Twice as fast in Glow Time" }),
 	harvester("GoldenfieldRetriever", "Goldenfield Retriever", "Legendary", Color3.fromRGB(240, 195, 90), { interval = 1, tiles = 1, order = "special", giants = true, replant = true, pace = "1 crop every second", special = "Mutated and Giant crops first, and replants" }),
 	harvester("SunsackPelican", "Sunsack Pelican", "Legendary", Color3.fromRGB(250, 235, 200), { interval = 1, tiles = 1, order = "oldest", sellShare = 0.9, pace = "1 crop every second", special = "Sells your normal crops for 90% of their price" }),
 	harvester("ScythewingEagle", "Scythewing Eagle", "Legendary", Color3.fromRGB(130, 100, 70), { interval = 4, tiles = 4, order = "big", giants = true, pace = "4 crops every 4 s", special = "Dives on Giant and Colossal crops first" }),
@@ -877,7 +877,7 @@ Config.Lessons = {
 	settings = { picture = "⚙️", words = "Make the game feel right for you!" },
 	-- Stage 24B (D-114). No lesson sells anything (TUTORIAL.md rule 9).
 	codes = { picture = "🎟️", words = "Got a code? Put it here!" },
-	harvestMoon = { picture = "🌕", words = "Big party tonight!" },
+	harvestMoon = { picture = "🎉", words = "Harvest Festival! Crops go wild!" },
 	shop = { picture = "🛍️", words = "You can earn it all by playing!" },
 } :: { [string]: { picture: string, words: string } }
 
@@ -951,10 +951,10 @@ function Config.CopiesForLevel(newLevel: number): number
 end
 -- Level 15: one permanent choice of three per kind of Worker (B2 table).
 Config.PetChoices = {
-	growth = { "Crops grow 10% faster at night", "Once a day, your next planting ripens at once", "First planting after joining grows twice as fast, once a day" },
+	growth = { "Crops grow 10% faster in Glow Time", "Once a day, your next planting ripens at once", "First planting after joining grows twice as fast, once a day" },
 	size = { "Colossal chance is 1.25 times higher", "Giant crops take 1 s longer to steal", "Small size never appears" },
 	yield = { "Extra-crop chance +5%", "10% chance to get the seed back", "Perfect Pulls have a 10% chance of +1 crop" },
-	mutation = { "Weather mutation chances are 1.25 times higher", "Night chance 2% becomes 3%", "One crop a day is sure to mutate" },
+	mutation = { "Weather mutation chances are 1.25 times higher", "Glow Time chance 2% becomes 3%", "One crop a day is sure to mutate" },
 	-- Stage 14 (farm raids only; never in a duel or the Arena)
 	guardian = { "Thieves must hold 0.5 s longer to grab your crops", "Back on guard twice as fast after losing", "25% more health when it guards your farm" },
 	raider = { "You carry stolen crops 5% faster", "You grab crops 0.3 s faster", "Your pet move is ready when you grab a crop" },
@@ -1718,7 +1718,7 @@ do
 	for _, id in ipairs(Config.CropOrder) do
 		local c = Config.Crops[id]
 		if c.level > 1 then
-			add(c.level, "🌱", c.displayName .. " seeds" .. (if c.nightOnly then " (ripens at night)" else ""))
+			add(c.level, "🌱", c.displayName .. " seeds" .. (if c.nightOnly then " (ripens in Glow Time)" else ""))
 		end
 	end
 	for _, id in ipairs(Config.EggOrder) do
