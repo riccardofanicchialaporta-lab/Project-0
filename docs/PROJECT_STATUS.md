@@ -16,10 +16,9 @@
 | **In progress** | Finishing the whole game: `docs/FINISH_PLAN.md` (the user's plan), `docs/MISSING_LIST.md` (what is missing, answers, progress). Nothing in the game changed yet |
 
 **Next steps**
-0. The user answers the questions and approves the style (`docs/look_v3/`). Then build Parts 1 to 11 of the finish plan in order.
+0. The user approves the menu style (`docs/look_v4/`) and decides about a paid ForgeGUI plan. Then build Parts 1 to 11 of the finish plan in order.
 1. Riccardo's Claude creates the shop products: `docs/CREATE_SHOP_PRODUCTS_TASK.md` (1 game pass, 10 developer products). Until then every shop item says "Not available yet".
 2. The user tries and approves the waiting stages, or lists changes.
-3. The user decides I1 from the shop review: what happens when a paid pet pick can no longer be spent.
 
 **Not tested yet**
 - Real people online, a real phone, a real controller, weak devices.

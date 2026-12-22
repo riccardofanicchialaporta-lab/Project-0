@@ -1,0 +1,42 @@
+-- datamodel: Client, during a playtest. Look sample only (D-119). Run after 9, which sets the light.
+-- NG_EGG_SCENES: four eggs in their own scenes (y=1700) and the timber and iron menu parts (y=1900)
+local rgb,V,CF,A=Color3.fromRGB,Vector3.new,CFrame.new,CFrame.Angles local M=Enum.Material local N=M.Neon local rnd=Random.new(8)
+local old=workspace:FindFirstChild("EggScenes") if old then old:Destroy() end local S=Instance.new("Folder") S.Name="EggScenes" S.Parent=workspace local cur:any=S
+local function P(size,cf,col,mat,opt) local p=Instance.new("Part") p.Anchored=true p.CanCollide=false p.CanQuery=false p.Size=size p.CFrame=cf p.Color=col p.Material=mat or M.SmoothPlastic if opt then for k,v in opt do (p::any)[k]=v end end p.Parent=cur return p end
+local function R(t) return math.sin(math.pi*math.clamp(t,.03,.985)^.8)^.66 end
+local function shell(b,seam,col,mat) local H0,W0=15,5.5 local ts={0.02,.14,.31,.5,.68,.84,.965}
+	for r=1,6 do local t0,t1=ts[r],ts[r+1] local r0,r1,y0,y1=R(t0)*W0,R(t1)*W0,t0*H0,t1*H0 local dy,dr=y1-y0,r0-r1 local len=math.sqrt(dy*dy+dr*dr) for k=0,7 do local q=b*A(0,(k+(r%2)*.5)*math.pi/4,0)*CF(0,(y0+y1)/2-H0/2,-(r0+r1)/2)*A(math.atan2(dr,dy),0,0) local c,mt=col(r,k),mat P(V(2*math.max(r0,r1)*.414*.965,len*.95,1.5),q*CF(0,0,.5+rnd:NextNumber(-.12,.12)),c,type(mt)=="function" and mt(r,k) or mt) end end
+	for r=1,7 do local t=(r-.5)/7*.94+.03 local w=R(t)*W0*1.72*.92*(r>5 and .62 or .88) for j=0,1 do P(V(w,H0/7*1.02,w),b*CF(0,t*H0-H0/2,0)*A(0,j*math.pi/4,0),seam,N,{CastShadow=false}) end end
+	P(V(2.6,.8,2.6),b*CF(0,H0/2-.2,0),col(6,0),type(mat)=="function" and mat(6,0) or mat) end
+local function blade(cf,len,w,c) P(V(w,len*.6,.45),cf*CF(0,len*.3,0),c) P(V(w*.62,len*.45,.4),cf*CF(0,len*.58,0)*A(.32,0,0)*CF(0,len*.2,0),c:Lerp(rgb(150,190,80),.3)) end
+local function scene(i,name,wall,floor,fm) local m=Instance.new("Model") m.Name=name m.Parent=S cur=m local c=CF((i-2.5)*22,1700,0) P(V(22,34,1),c*CF(0,13,-18),wall,nil,{CastShadow=false}) P(V(22,2,34),c*CF(0,-1,-2),floor,fm) return c end
+local function plinth(c,col) P(V(9.5,1.2,9.5),c*CF(0,.6,0),col,M.Slate) P(V(7.6,1,7.6),c*CF(0,1.6,0),col:Lerp(rgb(255,255,255),.08),M.Slate) return c*CF(0,9.9,0)*A(.04,.3,0) end
+-- Meadow
+local c=scene(1,"Meadow",rgb(126,190,224),rgb(104,160,62),M.Grass) P(V(16,8,3),c*CF(-6,3,-14)*A(0,0,.12),rgb(96,150,66),M.Grass) P(V(16,6,3),c*CF(7,2.5,-12)*A(0,0,-.1),rgb(116,170,72),M.Grass) for k=0,2 do P(V(5-k,1.6,1),c*CF(-6+k*6,19+k%2*3,-16),rgb(250,250,250),nil,{CastShadow=false}) P(V(3,1.4,1),c*CF(-5+k*6,20+k%2*3,-16),rgb(250,250,250),nil,{CastShadow=false}) end
+for k=0,15 do local x,z=rnd:NextNumber(-10,10),rnd:NextNumber(-9,-4) P(V(.3,2.6,.3),c*CF(x,1.3,z),rgb(86,140,54)) P(V(1.1,1,1.1),c*CF(x,2.9,z)*A(0,k,0),k%3==0 and rgb(255,214,90) or k%3==1 and rgb(250,246,236) or rgb(236,120,130)) end
+local b=plinth(c,rgb(140,138,126)) shell(b,rgb(255,190,60),function(r,k) return ((r+k)%3==0 or r==6) and rgb(84,128,58):Lerp(rgb(104,150,66),rnd:NextNumber()) or rgb(128,126,112):Lerp(rgb(150,146,130),rnd:NextNumber()) end,function(r,k) return ((r+k)%3==0 or r==6) and M.Grass or M.Slate end) for i=1,7 do blade(b*CF(0,7.2,0)*A(0,i*.9,0)*A(.35+i%2*.45,0,0),4+i%3,1.1,rgb(62,128,52)) end
+-- Dusk
+c=scene(2,"Dusk",rgb(232,128,72),rgb(70,48,58),M.Slate) P(V(22,9,.6),c*CF(0,22,-17.2),rgb(178,84,84),nil,{CastShadow=false}) P(V(22,7,.6),c*CF(0,28,-17.1),rgb(120,64,92),nil,{CastShadow=false}) P(V(9,9,.5),c*CF(4,9,-17)*A(0,0,.785),rgb(255,214,120),N) for k=0,6 do local h=rnd:NextNumber(5,14) P(V(3.2,h,3),c*CF(-9.5+k*3.2,h/2,-13+k%2*2)*A(0,.4,0),rgb(58,40,54):Lerp(rgb(86,54,58),rnd:NextNumber()),M.Slate) end for k=0,9 do P(V(.45,.45,.45),c*CF(rnd:NextNumber(-9,9),rnd:NextNumber(2,20),rnd:NextNumber(-9,-3))*A(k,k,0),rgb(255,150,60),N) end
+b=plinth(c,rgb(74,54,64)) shell(b,rgb(255,112,40),function(r) return rgb(52,34,58):Lerp(rgb(112,58,48),(r-1)/5):Lerp(rgb(30,24,34),rnd:NextNumber()*.4) end,M.Slate) for i=0,4 do local q=b*A(0,i*1.257,0)*CF(0,6.2,-1.9)*A(-.45,0,0) P(V(1.5,2.6,1.5),q*CF(0,1,0),rgb(40,28,44),M.Slate) P(V(1,2.4,1),q*CF(0,2.9,.25)*A(.25,0,0),rgb(86,46,48),M.Slate) P(V(.6,1.5,.6),q*CF(0,4.4,.7)*A(.4,0,0),rgb(255,150,60),N) end
+-- Thicket
+c=scene(3,"Thicket",rgb(62,92,66),rgb(82,120,56),M.Grass) for k=0,5 do P(V(1.6+k%2*1.1,34,1.8),c*CF(-9.5+k*3.8,14,-14+k%2*2.6),rgb(84,62,46):Lerp(rgb(66,50,42),k%2),M.Wood) end for k=0,11 do P(V(rnd:NextNumber(4,7),rnd:NextNumber(3,5),3),c*CF(-10+k%6*4,24.5+math.floor(k/6)*2.4+rnd:NextNumber(-1,1),-12+k%3*2),rgb(58,104,52):Lerp(rgb(92,146,64),rnd:NextNumber()),M.Grass,{CastShadow=false}) end for k=0,9 do blade(c*CF(rnd:NextNumber(-10,10),0,rnd:NextNumber(-10,-5))*A(rnd:NextNumber(-.3,.3),k,0),rnd:NextNumber(2,4),.6,rgb(92,152,60)) end
+b=plinth(c,rgb(96,98,84)) shell(b,rgb(80,235,80),function(r,k) return (r*3+k)%4==0 and rgb(66,112,48) or rgb(96,66,42):Lerp(rgb(66,46,32),rnd:NextNumber()) end,function(r,k) return (r*3+k)%4==0 and M.Grass or M.Wood end) for _,s in {-1,1} do local h=b*CF(0,6.6,0) P(V(1,4.6,1),h*CF(s*1.7,1.9,0)*A(0,0,s*-.42),rgb(112,80,52),M.Wood) P(V(.8,3,.8),h*CF(s*3.7,4,0)*A(0,0,s*-1),rgb(112,80,52),M.Wood) P(V(.8,3.2,.8),h*CF(s*2.7,5.1,0)*A(0,0,s*.12),rgb(112,80,52),M.Wood) P(V(.7,2.2,.7),h*CF(s*5,5.4,0)*A(0,0,s*.1),rgb(112,80,52),M.Wood) for _,q in {{2.6,6.9},{5.1,6.7}} do P(V(1.6,1.1,1.6),h*CF(s*q[1],q[2],0)*A(.4,.5,0),rgb(98,156,62),M.Grass) end end
+-- Tide
+c=scene(4,"Tide",rgb(28,104,138),rgb(214,190,140),M.Sand) P(V(22,12,.6),c*CF(0,25,-17.2),rgb(62,152,178),nil,{CastShadow=false}) for k=0,2 do P(V(2,40,.4),c*CF(-6+k*6,14,-16.6)*A(0,0,.35),rgb(120,200,214),nil,{CastShadow=false,Transparency=.6}) end for k=0,6 do local x,z=-9+k*3,-11+k%2*3 local h=rnd:NextNumber(4,10) local col=k%2==0 and rgb(214,96,88) or rgb(228,150,84) P(V(1.4,h,1.4),c*CF(x,h/2,z),col,M.Slate) P(V(1,h*.5,1),c*CF(x+1.4,h*.6,z)*A(0,0,-.6),col,M.Slate) P(V(1,h*.4,1),c*CF(x-1.3,h*.75,z)*A(0,0,.6),col,M.Slate) end for k=0,8 do local s=rnd:NextNumber(.4,1) P(V(s,s,s),c*CF(rnd:NextNumber(-9,9),rnd:NextNumber(5,24),rnd:NextNumber(-9,-4)),rgb(190,236,244),M.Glass,{Transparency=.3}) end
+b=plinth(c,rgb(70,98,110)) shell(b,rgb(80,220,255),function(r,k) return rgb(18,48,84):Lerp(rgb(52,128,150),(r-1)/5):Lerp(rgb(14,34,60),rnd:NextNumber()*.25) end,M.Slate) for i=0,3 do local q=b*A(0,i*math.pi/2+.4,0) for j=0,2 do P(V(.7,3.6-j*.8,2.2-j*.4),q*CF(0,2.4-j*3.1,-R(.66-j*.2)*5.6-.5)*A(-.5,0,0),rgb(206,92,84):Lerp(rgb(236,150,120),j/3),M.Slate) end end for i=0,4 do P(V(.9,3+i%2*1.2,.9),b*A(0,i*1.257,0)*CF(0,7.6,-1.1)*A(-.4,0,0),rgb(214,104,92),M.Slate) end
+-- Menu parts: window 66 x 43 studs (1 stud = 20 px)
+local m=Instance.new("Model") m.Name="Frame" m.Parent=S cur=m local f=CF(0,1900,0) local TW,IR=rgb(92,56,38),rgb(40,46,58)
+P(V(300,200,1),f*CF(0,0,-12),rgb(255,0,255),N,{CastShadow=false})
+P(V(64,41,1),f*CF(0,0,-1.6),rgb(34,33,36),M.Slate)
+P(V(66,1.7,2.4),f*CF(0,-20.65,0),TW,M.Wood) P(V(1.7,40,2.2),f*CF(-32.15,0,0),TW,M.Wood) P(V(1.7,40,2.2),f*CF(32.15,0,0),TW,M.Wood)
+P(V(66,5,2.6),f*CF(0,19,0),rgb(112,68,44),M.Wood) P(V(66,.4,2.9),f*CF(0,16.5,0),IR,M.Metal)
+for _,x in {-1,1} do P(V(2.6,5.6,3.2),f*CF(x*31.9,19,0),IR,M.Metal) P(V(2.6,2.6,3),f*CF(x*31.9,-20.4,0),IR,M.Metal) for _,y in {17.4,20.6,-20.4} do P(V(.7,.7,.5),f*CF(x*31.9,y,1.7),rgb(96,104,118),M.Metal) end end
+P(V(15,3.4,1.4),f*CF(-20,-28,0),rgb(92,150,58),M.Wood) P(V(14.4,2.8,1.8),f*CF(-20,-28,0),rgb(108,170,66),M.SmoothPlastic) P(V(15,3.4,1.4),f*CF(0,-28,0),rgb(86,84,86),M.Wood)
+P(V(4,4,1.6),f*CF(16,-28,0),rgb(150,52,44),M.Wood)
+do
+local rgb=Color3.fromRGB local V=Vector3.new local N=Enum.Material.Neon
+local S=workspace.EggScenes
+for _,m in S:GetChildren() do if m.Name~="Frame" then for _,p in m:GetChildren() do if p.Material==N and p.Size.X>3 and p.Size.X==p.Size.Z then local y=p.Position.Y-1709.9 if y<4.2 then local k=y<-5.8 and 1 or 1.095 p.Size=V(p.Size.X*k,p.Size.Y,p.Size.Z*k) end elseif p.Size==V(9,9,.5) then p.Material=Enum.Material.SmoothPlastic p.Color=rgb(250,200,110) end end end end
+for _,p in S.Frame:GetChildren() do if p.Size.X==300 then p.Material=Enum.Material.SmoothPlastic p.Color=rgb(12,12,14) elseif p.Material==Enum.Material.Wood and p.Position.Y>1875 then p.Color=p.Color:Lerp(rgb(58,40,32),.45) elseif p.Material==Enum.Material.Metal and p.Size.X>.7 then p.Color=rgb(58,66,82) elseif p.Material==Enum.Material.SmoothPlastic and p.Position.Y<1875 then p.Color=rgb(88,142,56) end end
+workspace.CurrentCamera.FieldOfView=10.4 return "ok"
+end

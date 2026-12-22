@@ -1,8 +1,15 @@
 # UI redesign and new hatch (D-115, D-116)
 
-**Now:** the crops, pets, farm, plaza and stores of the second look are the base (D-118). Its menus were still too childish. A third look for the menus and better eggs is in `docs/look_v3/`, waiting for the user's OK. Nothing in the game has changed yet.
+**Now:** the crops, pets, farm, plaza and stores of the second look are the base (D-118). The third look's menus were too plain, like a website, with the wrong layout (D-119). The **fourth look** is in `docs/look_v4/`, waiting for the user's OK. Nothing in the game has changed yet.
 
-## Third look: menus and eggs (waiting for approval)
+## Fourth look (waiting for approval)
+- **Idea:** the feeling of Snipe for an Animal (picture cards, price on the card, a picture of every pet, black shapes for unknown ones, progress bar), made from our own world: the menu frame is the farm's timber with iron corners over dark slate.
+- **Egg shop:** one tall card per egg in its own scene, best rarity, how many found, Odds button, price button. Dice row below.
+- **Pets:** eggs on the left, nine pet cards with odds in the middle, the chosen pet large on the right, progress below.
+- **Not childish:** square corners, no rays, stripes or outlines around letters, rarity colour only on thin borders, calm type.
+- **Pets, eggs, scenes and frame are real Roblox parts** (`tools/look_samples/9` and `10`). The menu pictures are web pages (`docs/look_v4/source/`, some pictures not copied), not game code. Prices, odds and rarities match `Config.luau`; found counts are examples.
+
+## Third look: menus and eggs (menus not approved)
 - **What made the second look childish:** sunburst rays behind cards, fat slanted capitals, candy-coloured borders and headers, a rainbow row of cards, shine stripes, a huge red X, everything too big.
 - **New rules:** near-black flat panels with square corners, thin lines, calm upright text (Roblox's Builder Extended and Builder Sans), off-white for the one main button, the 3D model as the only big colour, rarity as a small muted stripe. No emoji.
 - **Pictures:** `main_screen.jpg`, `egg_menu.jpg`, `farm.jpg`. Menus are drawn as web pictures (`source/`), not game code. Farm, crops, Lynx and eggs are real Roblox parts (`tools/look_samples/7` and `8`). Names, prices, Levels, odds and dice match `Config.luau`.

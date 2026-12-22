@@ -207,3 +207,9 @@ Task: movement and fighting as shown in the user's videos. Branch main, this wor
 - **Checked by eye:** the three pictures. Egg names, price, Levels, odds and dice compared with `Config.luau`. No saved tests run (no `src/` change).
 - **Not done:** the video I03rQuIbzvI was not watched (only its advert). The stores were not improved yet.
 - **Studio:** playtest stopped, UseTestStore reset to nil, no sample objects left in the place, not saved. ForgeGUI credits 0.
+
+## 2026-12-22T15:22:47+0100 [Europe/Rome] CHECKPOINT: answers recorded, fourth look for the menus (S28-finish-game, D-119)
+- **Done:** the user's answers in `docs/MISSING_LIST.md` and D-119. New egg shop, pets menu and main screen pictures in `docs/look_v4/`; the nine Thicket pets, four egg scenes and a timber and iron menu frame as Roblox parts (`tools/look_samples/9`, `10`).
+- **ForgeGUI:** the user's second account shows 10,000 credits (free plan, refill 2027-01-22). 3D is refused without a paid plan. The plans page lists no commercial use rights on Free. Free creations can go into ForgeGUI's public catalogue. 0 credits used.
+- **Checked by eye:** the three pictures. No saved tests run (no `src/` change). Samples 9 and 10 were saved with their later tweaks joined in; not run again in that joined form.
+- **Studio:** playtest stopped, UseTestStore back to nil, no sample objects in the place, not saved.
