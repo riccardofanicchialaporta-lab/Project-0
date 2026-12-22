@@ -177,6 +177,180 @@ function M.Sticker(parent: Instance, text: string, color: Color3, props: any?): 
 end
 
 ------------------------------------------------------------------------------------------
+-- One look for every panel (D-124): Window dresses a frame, Skin dresses what is put in it.
+------------------------------------------------------------------------------------------
+function M.Window(frame: Frame, color: Color3): Frame
+	for _, c in ipairs(frame:GetChildren()) do
+		if c:IsA("UICorner") or c:IsA("UIStroke") then
+			c:Destroy()
+		end
+	end
+	frame.BackgroundColor3, frame.BackgroundTransparency = M.INK, 0
+	M.Round(frame, 22)
+	frame:SetAttribute("Plain", true)
+	local z = frame.ZIndex
+	local rim = new("Frame", { Name = "Rim", Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 1, -13), BackgroundColor3 = M.WHITE, ZIndex = z }, nil)
+	rim:SetAttribute("Plain", true)
+	M.Round(rim, 19)
+	local floor = new("Frame", { Name = "Floor", Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 1, -6), BackgroundColor3 = color, ZIndex = z }, rim)
+	floor:SetAttribute("Plain", true)
+	M.Round(floor, 16)
+	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(M.WHITE, rgb(172, 168, 190)) }, floor)
+	local paws = new("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = M.PAWS, ImageTransparency = 0.91, ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(170, 170), ZIndex = z }, floor)
+	M.Round(paws, 16)
+	rim.Parent = frame
+	return floor
+end
+
+-- dull colours become bright ones; greys become one grey; white stays white
+function M.Vivid(c: Color3): Color3
+	local h, s, v = c:ToHSV()
+	if s < 0.3 then
+		return if v > 0.75 then c else M.GREY
+	end
+	return Color3.fromHSV(h, math.max(s, 0.64), math.max(v, 0.8))
+end
+
+local HEAVY = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.ExtraBold)
+M.HEAVY = HEAVY
+local function plain(o: Instance, root: Instance): boolean
+	local x: Instance? = o
+	while x and x ~= root do
+		if x:GetAttribute("Skip") or (x == o and x:GetAttribute("Plain")) then
+			return true
+		end
+		x = x.Parent
+	end
+	return false
+end
+local function edge(o: Instance, thickness: number)
+	for _, c in ipairs(o:GetChildren()) do
+		if c:IsA("UIStroke") and c.ApplyStrokeMode == Enum.ApplyStrokeMode.Border then
+			return
+		end
+	end
+	new("UIStroke", { Color = M.INK, Thickness = thickness, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, o)
+end
+local function words(o: any, thickness: number)
+	if string.find(o.Font.Name, "Gotham") then
+		o.FontFace = HEAVY
+		if not o.TextScaled then
+			o.TextSize = math.floor(o.TextSize * 1.12 + 0.5)
+		end
+	end
+	local _, _, v = o.TextColor3:ToHSV()
+	if v < 0.4 or o.TextScaled then
+		return
+	end
+	o.TextStrokeTransparency = 1
+	local s = new("UIStroke", { Color = M.INK, Thickness = thickness, LineJoinMode = Enum.LineJoinMode.Round, Transparency = o.TextTransparency }, o)
+	o:GetPropertyChangedSignal("TextTransparency"):Connect(function() -- words that fade take their edge along
+		s.Transparency = o.TextTransparency
+	end)
+end
+local function bright(o: any)
+	o.BackgroundColor3 = M.Vivid(o.BackgroundColor3)
+	o:GetPropertyChangedSignal("BackgroundColor3"):Connect(function()
+		local c = M.Vivid(o.BackgroundColor3)
+		if c ~= o.BackgroundColor3 then
+			o.BackgroundColor3 = c
+		end
+	end)
+end
+local function skin(o: Instance, root: Instance)
+	if not o:IsDescendantOf(root) or o:GetAttribute("Skinned") or plain(o, root) then
+		return
+	end
+	if o:IsA("TextButton") then
+		o:SetAttribute("Skinned", true)
+		if o.BackgroundTransparency < 0.95 then
+			o.BackgroundTransparency = math.min(o.BackgroundTransparency, 0.05)
+			bright(o)
+			edge(o, 3)
+			new("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, M.WHITE), ColorSequenceKeypoint.new(0.48, rgb(240, 240, 246)), ColorSequenceKeypoint.new(0.52, rgb(214, 214, 224)), ColorSequenceKeypoint.new(1, rgb(200, 200, 212)) }) }, o)
+			local round = o:FindFirstChildOfClass("UICorner")
+			if round and round.CornerRadius.Offset < 12 then
+				round.CornerRadius = UDim.new(0, 12)
+			end
+		end
+		if o.Text ~= "" or not o:FindFirstChildOfClass("TextLabel") then
+			words(o, 1.8)
+		end
+		o.MouseEnter:Connect(function()
+			Sounds.Play("hover", 1.5, 0.15)
+		end)
+		o.Activated:Connect(function()
+			Sounds.Play("click")
+		end)
+	elseif o:IsA("TextLabel") then
+		o:SetAttribute("Skinned", true)
+		if o.BackgroundTransparency < 0.6 and o:FindFirstChildOfClass("UICorner") then
+			o.BackgroundTransparency = 0
+			bright(o)
+			edge(o, 3)
+		end
+		words(o, 1.5)
+	elseif o:IsA("Frame") and o.BackgroundTransparency < 0.6 and o:FindFirstChildOfClass("UICorner") then
+		o:SetAttribute("Skinned", true)
+		edge(o, 2.5)
+	end
+end
+-- Dresses everything inside root, now and later. An attribute "Skip" on a frame leaves all of it alone.
+function M.Skin(root: Instance)
+	root.DescendantAdded:Connect(function(o)
+		if o:IsA("GuiObject") then
+			task.defer(skin, o, root)
+		end
+	end)
+	for _, o in ipairs(root:GetDescendants()) do
+		if o:IsA("GuiObject") then
+			skin(o, root)
+		end
+	end
+end
+
+-- A big window in the middle for one question. live: functions run every frame while it is open.
+local popupGui: ScreenGui? = nil
+function M.Popup(name: string, w: number, h: number, color: Color3): any
+	if not popupGui then
+		popupGui = new("ScreenGui", { Name = "PopupGui", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 9, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui"))
+	end
+	local gui = popupGui :: ScreenGui
+	local root = new("Frame", { Name = name, Size = UDim2.fromScale(1, 1), BackgroundColor3 = M.INK, BackgroundTransparency = 0.5, Visible = false, Active = true }, gui)
+	local holder = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 10), Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1 }, root)
+	local fitScale = new("UIScale", {}, holder)
+	local window = new("Frame", { Name = "Window", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1) }, holder)
+	M.Window(window, color)
+	local popScale = new("UIScale", {}, window)
+	local function fit()
+		fitScale.Scale = math.min(gui.AbsoluteSize.X / (w + 50), gui.AbsoluteSize.Y / (h + 70), 1.3)
+	end
+	fit()
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	local pop = { root = root, window = window, live = {}, opened = nil :: any }
+	local loop: RBXScriptConnection? = nil
+	root:GetPropertyChangedSignal("Visible"):Connect(function()
+		if root.Visible then
+			popScale.Scale = 0.8
+			M.Tween(popScale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
+			Sounds.Play("pop", 1.1)
+			if pop.opened then
+				pop.opened()
+			end
+			loop = loop or RunService.RenderStepped:Connect(function(dt)
+				for _, f in pairs(pop.live) do
+					f(dt, os.clock())
+				end
+			end)
+		elseif loop then
+			loop:Disconnect()
+			loop = nil
+		end
+	end)
+	return pop
+end
+
+------------------------------------------------------------------------------------------
 -- 3D pictures. Models are built a few per frame, so opening a menu never freezes the game.
 ------------------------------------------------------------------------------------------
 local queue: { () -> () } = {}

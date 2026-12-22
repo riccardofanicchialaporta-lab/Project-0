@@ -26,6 +26,7 @@ local FightScreen = require(script.Parent:WaitForChild("Combat"):WaitForChild("F
 local ClientSettings = require(script.Parent:WaitForChild("ClientSettings"))
 local HatchScene = require(script.Parent:WaitForChild("HatchScene"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
+local UiKit = require(script.Parent:WaitForChild("UiKit")) :: any
 local PetAction = Remotes:WaitForChild("PetAction") :: RemoteEvent
 
 local M = {}
@@ -187,7 +188,7 @@ local pathBeam: Beam? = nil
 local stepShownAt = 0
 
 local function buildGuide()
-	guide = make("Frame", { Name = "Guide", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 56), Size = UDim2.new(0, 520, 0, 120), BackgroundTransparency = 1, Visible = false }, ctx.gui)
+	guide = make("Frame", { Name = "Guide", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 82), Size = UDim2.new(0, 460, 0, 120), BackgroundTransparency = 1, Visible = false }, ctx.gui)
 	guideText = make("TextLabel", {
 		Size = UDim2.new(1, 0, 0, 52),
 		BackgroundColor3 = Color3.fromRGB(20, 26, 34),
@@ -696,8 +697,7 @@ local function showLesson(id: string): boolean
 		Active = true, -- a click on the card is not a punch
 		ZIndex = 15,
 	}, ctx.gui)
-	ctx.corner(card, 14)
-	make("UIStroke", { Thickness = 3, Color = Color3.fromRGB(220, 255, 120) }, card)
+	UiKit.Window(card, Color3.fromRGB(148, 88, 244))
 	local scale = make("UIScale", { Scale = 0.6 }, card)
 	-- the picture comes first and is the biggest thing on the card
 	make("TextLabel", { Name = "Picture", Position = UDim2.new(0, 10, 0, 8), Size = UDim2.new(0, 80, 0, 80), BackgroundTransparency = 1, TextScaled = true, Text = def.picture, ZIndex = 16 }, card)

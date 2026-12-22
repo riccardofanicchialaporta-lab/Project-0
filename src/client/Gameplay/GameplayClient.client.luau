@@ -40,6 +40,8 @@ local TopMenu = require(script.Parent:WaitForChild("TopMenu"))
 local MenuPanels = require(script.Parent:WaitForChild("MenuPanels"))
 local StorePanels = require(script.Parent:WaitForChild("StorePanels")) -- Stage 24B: Codes
 local PetMenu = require(script.Parent:WaitForChild("PetMenu")) :: any -- D-123: Eggs, Pets and Shop
+local UiKit = require(script.Parent:WaitForChild("UiKit"))
+local HudColumn = require(script.Parent:WaitForChild("HudColumn")) -- D-124
 local PetBodies = require(script.Parent:WaitForChild("PetBodies")) -- D-123: real pets in the world
 -- Panels is new (Stages 9C-11). If it is missing or fails to load, the rest of the HUD (the
 -- core loop) still runs: a stand-in with the same functions does nothing.
@@ -396,63 +398,18 @@ task.spawn(function()
 end)
 
 ------------------------------------------------------------------------------------------
--- HUD (left side, vertically centred: clear of the chat window and the touch thumbstick)
+-- HUD (left side, under the menu; clear of the touch thumbstick)
 ------------------------------------------------------------------------------------------
 local column = make("Frame", {
 	Name = "Column",
-	AnchorPoint = Vector2.new(0, 0.5),
-	Position = UDim2.new(0, 12, 0.48, 0),
+	Position = UDim2.new(0, 14, 0, 82), -- under the top-left menu
 	Size = UDim2.new(0, 290, 0, 0),
 	AutomaticSize = Enum.AutomaticSize.Y,
 	BackgroundTransparency = 1,
 }, gui)
-make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, column)
+make("UIListLayout", { Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }, column)
 
-local panel = make("Frame", {
-	Name = "Panel",
-	LayoutOrder = 1,
-	Size = UDim2.new(1, 0, 0, 0),
-	AutomaticSize = Enum.AutomaticSize.Y,
-	BackgroundColor3 = Color3.fromRGB(20, 26, 34),
-	BackgroundTransparency = 0.2,
-	Active = true, -- a click on the HUD text is not a punch
-}, column)
-corner(panel, 8)
-make("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) }, panel)
-make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, panel)
-
-local function line(order: number, textSize: number?): TextLabel
-	return make("TextLabel", {
-		LayoutOrder = order,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundTransparency = 1,
-		TextColor3 = Color3.new(1, 1, 1),
-		Font = Enum.Font.GothamMedium,
-		TextSize = textSize or 15,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextWrapped = true,
-		Text = "",
-	}, panel)
-end
-
-local goalLabel = line(0, 15)
-goalLabel.Font = Enum.Font.GothamBold
-goalLabel.TextColor3 = Color3.fromRGB(130, 220, 255)
-local coinsLabel = line(1, 17)
-coinsLabel.Font = Enum.Font.GothamBold
-coinsLabel.TextColor3 = Color3.fromRGB(255, 215, 90)
-local seedsLabel = line(2)
-local levelLabel = line(3)
-local barBack = make("Frame", { LayoutOrder = 4, Size = UDim2.new(1, 0, 0, 8), BackgroundColor3 = Color3.fromRGB(60, 66, 80), BorderSizePixel = 0 }, panel)
-local barFill = make("Frame", { Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = Color3.fromRGB(120, 200, 255), BorderSizePixel = 0 }, barBack)
-local rewardLabel = line(5, 13)
-rewardLabel.TextColor3 = Color3.fromRGB(200, 210, 225)
-local boostLabel = line(6, 13)
-boostLabel.TextColor3 = Color3.fromRGB(140, 255, 160)
-local workerLabel = line(7, 13)
-workerLabel.TextColor3 = Color3.fromRGB(255, 200, 140)
-local expansionLabel = line(8, 13)
+-- What is in it: HudColumn (D-124).
 
 -- Menu: under the column only the context buttons that Panels adds (Ward). Every other
 -- button is a tile of the top-left menu (TopMenu, Stage 24A).
@@ -504,43 +461,52 @@ end)
 
 -- Side panels open under the top-left menu, right of the column, each with a close button.
 -- Only one is open. Tall panels shrink to fit small screens (and scroll).
-local PANEL_TOP = 76 -- just under the top-left menu row
+local PANEL_TOP = 80 -- just under the top-left menu row
 local sidePanels: { Frame } = {}
-local function sidePanel(name: string, title: string, color: Color3, height: number?): (Frame, ScrollingFrame)
+local PANEL_COLOR = {
+	Inventory = Color3.fromRGB(64, 176, 84), Daily = Color3.fromRGB(255, 146, 50), FieldGuide = Color3.fromRGB(40, 176, 140),
+	FarmHelpers = Color3.fromRGB(64, 140, 246), Leaderboards = Color3.fromRGB(148, 88, 244), LevelPanel = Color3.fromRGB(240, 164, 36),
+	Settings = Color3.fromRGB(96, 112, 206), HelpBook = Color3.fromRGB(52, 164, 226), Codes = Color3.fromRGB(240, 84, 156),
+}
+local function panelSize(): UDim2 -- wider where there is room for it; else it ends above the key guide
+	local wide = gui.AbsoluteSize.X / math.max(0.01, uiScale.Scale) > 1080
+	local keys = not wide and preferredInput() ~= "Touch"
+	return UDim2.new(0, if wide then 470 else 340, 1, -(PANEL_TOP + (if keys then 136 else 12)))
+end
+local function sidePanel(name: string, title: string, _color: Color3, height: number?): (Frame, ScrollingFrame)
 	local frame = make("Frame", {
 		Name = name,
-		Position = UDim2.new(0, 312, 0, PANEL_TOP),
-		Size = UDim2.new(0, 340, 1, -(PANEL_TOP + 12)),
-		BackgroundColor3 = color,
-		BackgroundTransparency = 0.12,
+		Position = UDim2.new(0, 316, 0, PANEL_TOP),
+		Size = panelSize(),
 		Visible = false,
 		Active = true, -- a click on the panel is not a punch (Stage 13: the mouse strikes)
 	}, gui)
 	table.insert(sidePanels, frame)
-	make("UISizeConstraint", { MaxSize = Vector2.new(340, height or 300) }, frame)
-	corner(frame, 8)
-	make("TextLabel", {
-		Position = UDim2.new(0, 12, 0, 0),
-		Size = UDim2.new(1, -64, 0, BUTTON_H),
-		BackgroundTransparency = 1,
-		TextColor3 = Color3.new(1, 1, 1),
-		Font = Enum.Font.GothamBold,
-		TextSize = 17,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Text = title,
-	}, frame)
+	make("UISizeConstraint", { MaxSize = Vector2.new(470, (height or 300) + 60) }, frame)
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		frame.Size = panelSize()
+	end)
+	UiKit.Window(frame, PANEL_COLOR[name] or Color3.fromRGB(70, 104, 246))
+	local pop = make("UIScale", {}, frame)
+	frame:GetPropertyChangedSignal("Visible"):Connect(function()
+		if frame.Visible then
+			pop.Scale = 0.9
+			UiKit.Tween(pop, 0.22, { Scale = 1 }, Enum.EasingStyle.Back)
+		end
+	end)
+	UiKit.Text(frame, title, 25, { Position = UDim2.new(0, 20, 0, 8), Size = UDim2.new(1, -84, 0, BUTTON_H), TextTruncate = Enum.TextTruncate.AtEnd }, true):SetAttribute("Skinned", true)
 	local close = make("TextButton", {
 		Name = "Close",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -4, 0, 2),
-		Size = UDim2.new(0, BUTTON_H - 4, 0, BUTTON_H - 4),
-		BackgroundColor3 = Color3.fromRGB(90, 60, 60),
+		Position = UDim2.new(1, -14, 0, 10),
+		Size = UDim2.new(0, BUTTON_H, 0, BUTTON_H - 2),
+		BackgroundColor3 = Color3.fromRGB(255, 64, 88),
 		TextColor3 = Color3.new(1, 1, 1),
 		Font = Enum.Font.GothamBold,
-		TextSize = 18,
+		TextSize = 20,
 		Text = "X",
 	}, frame)
-	corner(close, 8)
+	corner(close, 12)
 	close.Activated:Connect(function()
 		frame.Visible = false
 		local selected = GuiService.SelectedObject
@@ -550,15 +516,18 @@ local function sidePanel(name: string, title: string, color: Color3, height: num
 	end)
 	local list = make("ScrollingFrame", {
 		Name = "List",
-		Position = UDim2.new(0, 0, 0, BUTTON_H + 2),
-		Size = UDim2.new(1, 0, 1, -(BUTTON_H + 6)),
-		BackgroundTransparency = 1,
+		Position = UDim2.new(0, 16, 0, BUTTON_H + 16),
+		Size = UDim2.new(1, -32, 1, -(BUTTON_H + 36)),
+		BackgroundColor3 = UiKit.INK,
+		BackgroundTransparency = 0.45,
+		BorderSizePixel = 0,
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollBarThickness = 8,
 	}, frame)
-	make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 12) }, list)
-	make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, list)
+	corner(list, 14)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 14), PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10) }, list)
+	make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, list)
 	return frame, list
 end
 local invPanel, invList = sidePanel("Inventory", "Your crops", Color3.fromRGB(20, 26, 34))
@@ -991,7 +960,7 @@ do
 end
 
 -- D-100: during a fight the farm HUD slides away and popups wait (Combat/FightScreen).
-FightScreen.Slide(column, UDim2.new(0, -420, 0.48, 0), true)
+FightScreen.Slide(column, UDim2.new(0, -420, 0, 82), true)
 do -- the top-left menu goes up and away too (D-100, Stage 24A)
 	local row, more = TopMenu.Frames()
 	FightScreen.Slide(row, UDim2.new(0, 10, 0, -160), true)
@@ -1086,6 +1055,8 @@ task.spawn(function() -- Stage 15: the raid duel's cards, countdown and result
 	end
 end)
 
+UiKit.Skin(gui) -- one look for every panel, also the ones built later (D-124)
+
 ------------------------------------------------------------------------------------------
 -- "Next step" guidance, chosen from the player's own state
 ------------------------------------------------------------------------------------------
@@ -1102,13 +1073,21 @@ local function mmss(seconds: number): string
 	return string.format("%d:%02d", seconds // 60, seconds % 60)
 end
 
+HudColumn.Build(column, {
+	commas = commas,
+	mmss = mmss,
+	openEggs = function()
+		PetMenu.Toggle("Eggs", true)
+	end,
+})
+
 local function nextStep(s: { [string]: any }): string
 	local farm = s.farm or {}
 	local seeds = sum(s.seeds)
 	local crops = sum(s.inventory, "count")
 	local coins = s.coins or 0
 	local seedPrice = Config.Crops[Config.FirstCrop].seedPrice
-	local beamHint = farmFar and " Follow the green beam." or ""
+	local beamHint = farmFar and " Follow the green path." or ""
 	if s.readOnly then
 		return "Your data didn't load, so changes are paused. Try rejoining."
 	end
@@ -1116,29 +1095,29 @@ local function nextStep(s: { [string]: any }): string
 		return "Every farm on this server is taken. You can still explore."
 	end
 	if (farm.ready or 0) > 0 then
-		return string.format("Next: pull %d ripe crop%s on your farm. Let go in the glow!%s", farm.ready, farm.ready == 1 and "" or "s", beamHint)
+		return string.format("Pull your %d ripe crop%s! Let go in the glow.%s", farm.ready, farm.ready == 1 and "" or "s", beamHint)
 	end
 	local exp = s.nextExpansion
 	if exp and s.level >= exp.level and coins >= exp.coins then
-		return "You can expand your farm! Visit Farm Expansion, west side of the plaza."
+		return "Make your farm bigger at Farm Expansion!"
 	end
 	if (farm.free or 0) > 0 and seeds > 0 then
-		return "Next: plant seeds on your farm (hold E on empty soil)." .. beamHint
+		return "Plant your seeds on your farm!" .. beamHint
 	end
 	if crops > 0 and ((farm.planted or 0) == 0 or seeds == 0) then
-		return string.format("Next: sell your %d crop%s at the Market Square (north of the plaza).", crops, crops == 1 and "" or "s")
+		return string.format("Sell your %d crop%s at the Market!", crops, crops == 1 and "" or "s")
 	end
 	if seeds == 0 and (farm.free or 0) > 0 and coins >= seedPrice then
-		return "Next: buy seeds at the Seed Shop (west side of the plaza)."
+		return "Buy seeds at the Seed Shop!"
 	end
 	if (farm.planted or 0) > 0 then
 		local tip = ""
 		if #(s.pets or {}) == 0 and coins >= Config.Eggs[Config.FirstEgg].price then
-			tip = " Meanwhile: hatch a pet egg (south of the plaza)."
+			tip = " Go hatch an egg!"
 		end
-		return string.format("Crops growing: next one ready in %s.%s", mmss(farm.nextReadyIn or 0), tip)
+		return string.format("Growing! Next crop in %s.%s", mmss(farm.nextReadyIn or 0), tip)
 	end
-	return "Next: buy seeds at the Seed Shop (west side of the plaza)."
+	return "Buy seeds at the Seed Shop!"
 end
 
 -- The Farm Expansion stall prompt shows the next tier's requirements before it is used.
@@ -1190,11 +1169,6 @@ local function feedback(prev: { [string]: any }, s: { [string]: any })
 	if (s.level or 0) > (prev.level or 0) then
 		floatText("LEVEL " .. s.level .. "!", Color3.fromRGB(130, 220, 255))
 		play("levelUp")
-		local flash = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(130, 220, 255), BackgroundTransparency = 0.4, BorderSizePixel = 0 }, column)
-		TweenService:Create(flash, TweenInfo.new(1.2), { BackgroundTransparency = 1 }):Play()
-		task.delay(1.3, function()
-			flash:Destroy()
-		end)
 	elseif (s.xp or 0) > (prev.xp or 0) then
 		floatText("+" .. ((s.xp or 0) - (prev.xp or 0)) .. " XP", Color3.fromRGB(130, 200, 255))
 	end
@@ -1213,22 +1187,8 @@ StateRemote.OnClientEvent:Connect(function(s)
 	grabFast = math.clamp(tonumber(s.grabFaster) or 0, 0, 2)
 	FirstFiveMinutes.OnState(s)
 	FarmWorld.OnState(s)
-	goalLabel.Text = nextStep(s)
-	goalLabel.Visible = not FirstFiveMinutes.TutorialActive() -- one instruction at a time
-	coinsLabel.Text = "Coins: " .. commas(s.coins or 0)
-	local seedParts = {}
-	for crop, n in pairs(s.seeds or {}) do
-		table.insert(seedParts, string.format("%s seeds: %d", crop, n))
-	end
-	seedsLabel.Text = #seedParts > 0 and table.concat(seedParts, " · ") or "No seeds"
-	if s.maxLevel then
-		levelLabel.Text = string.format("Level %d (max)", s.level)
-		barFill.Size = UDim2.new(1, 0, 1, 0)
-	else
-		levelLabel.Text = string.format("Level %d · XP %d / %d", s.level, s.xp, s.xpToNext)
-		barFill.Size = UDim2.new(math.clamp(s.xp / math.max(1, s.xpToNext), 0, 1), 0, 1, 0)
-	end
-	rewardLabel.Visible = s.nextRewardLevel ~= nil
+	local tutorialOn = FirstFiveMinutes.TutorialActive()
+	local nextText: string? = nil
 	-- Stage 22: the next goal, from the list of what each Level opens (the reward when nothing opens)
 	local nu = s.nextUnlock
 	if type(nu) == "table" and type(nu.items) == "table" and #nu.items > 0 then
@@ -1236,29 +1196,17 @@ StateRemote.OnClientEvent:Connect(function(s)
 		for _, u in ipairs(nu.items) do
 			table.insert(names, tostring(u.text))
 		end
-		rewardLabel.Text = string.format("Next at Level %d: %s", tonumber(nu.level) or 0, table.concat(names, ", "))
-	else
-		rewardLabel.Text = s.nextRewardLevel and string.format("Next reward at Level %d: %s", s.nextRewardLevel, s.nextRewardText or "") or ""
+		nextText = string.format("Lv %d: %s", tonumber(nu.level) or 0, names[1])
+	elseif s.nextRewardLevel then
+		nextText = string.format("Lv %d: %s", s.nextRewardLevel, s.nextRewardText or "a gift")
 	end
-	local boost = s.boostRemaining or 0
-	boostLabel.Visible = boost > 0
-	if boost > 0 then
-		boostLabel.Text = string.format("Welcome Boost: %s left (2x growth & XP, +50%% harvests & sales)", mmss(boost))
-	end
-	local effects = s.workerEffects or {}
-	workerLabel.Text = #effects > 0 and ("Worker pets: " .. table.concat(effects, ", ")) or "Worker pets: none equipped"
-	local expansionReady = false
-	local farm = s.farm or {}
 	local exp = s.nextExpansion
-	if exp then
-		local ready = s.level >= exp.level and (s.coins or 0) >= exp.coins
-		expansionReady = ready
-		expansionLabel.Text = string.format("Next farm expansion: Level %d · %s Coins (%d → %d tiles)", exp.level, commas(exp.coins), farm.unlocked or 0, (farm.unlocked or 0) + exp.addedTiles)
-		expansionLabel.TextColor3 = ready and Color3.fromRGB(140, 255, 160) or Color3.fromRGB(190, 195, 210)
-	else
-		expansionLabel.Text = string.format("Farm fully expanded (%d tiles)", farm.unlocked or 0)
-		expansionLabel.TextColor3 = Color3.fromRGB(190, 195, 210)
-	end
+	HudColumn.State(s, {
+		goal = nextStep(s),
+		tutorial = tutorialOn,
+		canGrow = exp ~= nil and s.level >= exp.level and (s.coins or 0) >= exp.coins,
+		nextText = nextText,
+	})
 	if #cachedExpansionPrompts == 0 then
 		cachedExpansionPrompts = expansionPrompts()
 	end
@@ -1266,18 +1214,6 @@ StateRemote.OnClientEvent:Connect(function(s)
 		prompt.ObjectText = exp and string.format("Next: Level %d · %s Coins", exp.level, commas(exp.coins)) or "Fully expanded"
 	end
 	refreshMenuText(s)
-	-- Stage 24A: the left column keeps what is used every minute. Worker pets are listed in
-	-- the Pets panel; the next expansion shows here only once it can be bought.
-	workerLabel.Visible = false
-	local tutorialOn = FirstFiveMinutes.TutorialActive()
-	if tutorialOn then
-		-- one thing at a time (TUTORIAL.md section 3): only Coins, seeds and Level stay
-		for _, label in ipairs({ rewardLabel, boostLabel, workerLabel, expansionLabel }) do
-			label.Visible = false
-		end
-	else
-		expansionLabel.Visible = expansionReady
-	end
 	-- New players see only the tiles for things they have met (TUTORIAL.md section 3, rule 4).
 	for _, id in ipairs({ "farm", "spawn", "market", "arena", "help", "shop", "codes" }) do -- shop, codes: Stage 24B
 		TopMenu.SetShown(id, not tutorialOn)
@@ -1331,7 +1267,7 @@ local dialog = make("Frame", {
 	BackgroundColor3 = Color3.fromRGB(24, 30, 40),
 	Visible = false,
 }, gui)
-corner(dialog, 10)
+UiKit.Window(dialog, Color3.fromRGB(64, 176, 84))
 local dialogText = make("TextLabel", {
 	Position = UDim2.new(0, 14, 0, 12),
 	Size = UDim2.new(1, -28, 0, 110),

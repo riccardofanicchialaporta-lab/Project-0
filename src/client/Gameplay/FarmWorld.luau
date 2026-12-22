@@ -15,6 +15,7 @@ local RunService = game:GetService("RunService")
 local player = Players.LocalPlayer
 local Shared = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gameplay")
 local Config = require(Shared:WaitForChild("Config")) :: any
+local UiKit = require(script.Parent:WaitForChild("UiKit")) :: any
 local Remotes = Shared:WaitForChild("Remotes")
 local BuyRemote = Remotes:WaitForChild("BuySeeds") :: RemoteEvent
 local SettingRemote = Remotes:WaitForChild("SetSetting") :: RemoteEvent
@@ -72,7 +73,7 @@ local function buildShop()
 		Active = true, -- a click on the shop is not a punch
 		ZIndex = 10,
 	}, ctx.gui)
-	ctx.corner(panel, 14)
+	UiKit.Window(panel, Color3.fromRGB(64, 176, 84))
 	make("TextLabel", {
 		Text = "Seed Shop",
 		Font = Enum.Font.GothamBold,

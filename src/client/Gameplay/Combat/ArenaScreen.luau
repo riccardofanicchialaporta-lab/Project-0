@@ -17,6 +17,7 @@ local GuiService = game:GetService("GuiService")
 local player = Players.LocalPlayer
 local Gameplay = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gameplay")
 local Config = require(Gameplay:WaitForChild("Config")) :: any
+local UiKit = require(script.Parent.Parent:WaitForChild("UiKit")) :: any
 local A = Config.Arena
 
 local ArenaScreen = {}
@@ -263,13 +264,12 @@ local function build()
 	scale = make("UIScale", { Scale = 1 }, holder)
 	local function card(name: string, size: UDim2, position: UDim2, stroke: Color3): Frame
 		local f = make("Frame", { Name = name, AnchorPoint = Vector2.new(0.5, 0.5), Position = position, Size = size, BackgroundColor3 = NIGHT, Visible = false, Active = true }, holder)
-		round(f, 14)
-		make("UIStroke", { Color = stroke, Thickness = 3 }, f)
+		UiKit.Window(f, stroke)
 		make("UIScale", { Scale = 1 }, f)
 		return f
 	end
 
-	board = card("Board", UDim2.fromOffset(480, 432), UDim2.fromScale(0.5, 0.5), GOLD)
+	board = card("Board", UDim2.fromOffset(480, 438), UDim2.fromScale(0.5, 0.5), Color3.fromRGB(236, 74, 92))
 	words(board, { Position = UDim2.fromOffset(16, 10), Size = UDim2.new(1, -90, 0, 34), TextSize = 26, Font = Enum.Font.GothamBlack, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Text = "⚔️ ARENA 1v1" })
 	words(board, { Position = UDim2.fromOffset(16, 44), Size = UDim2.fromOffset(300, 24), TextSize = 17, TextXAlignment = Enum.TextXAlignment.Left, Text = "Fight for fun. Lose nothing!" })
 	winsText = words(board, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 60), Size = UDim2.fromOffset(150, 24), TextSize = 17, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Right })
@@ -305,7 +305,7 @@ local function build()
 	leave.TextSize = 15
 	round(leave, 22)
 
-	foundCard = card("Found", UDim2.fromOffset(460, 206), UDim2.fromScale(0.5, 0.3), GOLD)
+	foundCard = card("Found", UDim2.fromOffset(460, 212), UDim2.fromScale(0.5, 0.3), Color3.fromRGB(148, 88, 244))
 	foundTitle = words(foundCard, { Position = UDim2.fromOffset(12, 10), Size = UDim2.new(1, -24, 0, 34), TextSize = 23, TextTruncate = Enum.TextTruncate.AtEnd, TextWrapped = false })
 	foundInfo = words(foundCard, { Position = UDim2.fromOffset(12, 48), Size = UDim2.new(1, -24, 0, 48), TextSize = 16, Font = Enum.Font.GothamMedium, TextColor3 = SOFT })
 	yesButton = button(foundCard, "Yes", UDim2.fromOffset(14, 106), UDim2.new(0.58, -20, 0, 68), GREEN, "", function()
@@ -317,6 +317,7 @@ local function build()
 	noButton.TextSize = 16
 	foundRing = make("Frame", { Name = "TimeLeft", Position = UDim2.fromOffset(14, 186), Size = UDim2.new(1, -28, 0, 8), BackgroundColor3 = GOLD, BorderSizePixel = 0 }, foundCard)
 	round(foundRing, 4)
+	UiKit.Skin(gui) -- D-124
 	gui.Parent = player:WaitForChild("PlayerGui")
 	layout()
 end

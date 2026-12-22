@@ -372,7 +372,7 @@ end
 -- Other players' clients need each player's level to know whether stealing can be offered.
 local function refreshLevel(player: Player)
 	local profile = Bridge.Get(player)
-	if profile and player:GetAttribute("Level") ~= profile.progression.level then
+	if profile then -- (setting the same value again does nothing)
 		player:SetAttribute("Level", profile.progression.level)
 		player:SetAttribute("FightLuck", profile.pets.luck) -- D-123
 	end

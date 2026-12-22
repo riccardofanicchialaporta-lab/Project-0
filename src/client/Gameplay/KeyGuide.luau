@@ -10,6 +10,8 @@ local UserInputService = game:GetService("UserInputService")
 local FightScreen = require(script.Parent:WaitForChild("Combat"):WaitForChild("FightScreen"))
 local ClientSettings = require(script.Parent:WaitForChild("ClientSettings"))
 
+local UiKit = require(script.Parent:WaitForChild("UiKit")) :: any
+
 local KeyGuide = {}
 
 local ROWS = {
@@ -94,6 +96,7 @@ function KeyGuide.Start()
 		end
 	end)
 	refresh()
+	UiKit.Skin(gui)
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	FightScreen.Slide(list, UDim2.new(1, WIDTH + 40, 1, -12))
 end

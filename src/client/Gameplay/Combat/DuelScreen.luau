@@ -19,6 +19,7 @@ local UserInputService = game:GetService("UserInputService")
 local player = Players.LocalPlayer
 local Gameplay = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gameplay")
 local Config = require(Gameplay:WaitForChild("Config")) :: any
+local UiKit = require(script.Parent.Parent:WaitForChild("UiKit")) :: any
 local D = Config.Duel
 
 local DuelScreen = {}
@@ -464,8 +465,7 @@ local function build()
 
 	local function card(name: string, size: UDim2, position: UDim2, stroke: Color3): Frame
 		local f = make("Frame", { Name = name, AnchorPoint = Vector2.new(0.5, 0.5), Position = position, Size = size, BackgroundColor3 = NIGHT, Visible = false, Active = true }, holder)
-		round(f, 14)
-		make("UIStroke", { Color = stroke, Thickness = 3 }, f)
+		UiKit.Window(f, stroke)
 		make("UIScale", { Scale = 1 }, f)
 		return f
 	end
@@ -477,7 +477,7 @@ local function build()
 	end
 
 	-- the owner's choice: high on the screen, so the farm stays visible
-	offerCard = card("Offer", UDim2.fromOffset(460, 206), UDim2.fromScale(0.5, 0.3), RED)
+	offerCard = card("Offer", UDim2.fromOffset(460, 212), UDim2.fromScale(0.5, 0.3), Color3.fromRGB(148, 88, 244))
 	offerTitle = words(offerCard, { Position = UDim2.fromOffset(12, 10), Size = UDim2.new(1, -24, 0, 52), TextSize = 21 })
 	offerNote = words(offerCard, { Position = UDim2.fromOffset(12, 62), Size = UDim2.new(1, -24, 0, 40), TextSize = 15, Font = Enum.Font.GothamMedium, TextColor3 = Color3.fromRGB(215, 220, 240) })
 	yesButton = button(offerCard, "Fight", UDim2.fromOffset(14, 106), UDim2.new(0.58, -20, 0, 68), RED, function()
@@ -491,7 +491,7 @@ local function build()
 	round(offerRing, 4)
 
 	-- the thief's one card
-	rulesCard = card("Rules", UDim2.fromOffset(460, 270), UDim2.fromScale(0.5, 0.45), GOLD)
+	rulesCard = card("Rules", UDim2.fromOffset(460, 276), UDim2.fromScale(0.5, 0.45), Color3.fromRGB(64, 140, 246))
 	words(rulesCard, { Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -24, 0, 34), TextSize = 22, Text = "Stealing: how it works" })
 	for i, row in ipairs({ { "🥕", "Take a ripe crop and run home with it." }, { "⚔️", "The owner can challenge you to a 1v1." }, { "🏆", "Win: you keep the crop." }, { "↩️", "Lose: the crop goes back." } }) do
 		words(rulesCard, { Position = UDim2.fromOffset(16, 14 + i * 36), Size = UDim2.fromOffset(40, 32), TextSize = 24, Text = row[1] })
@@ -504,8 +504,7 @@ local function build()
 	make("UIScale", { Scale = 1 }, versus)
 	for i = 1, 2 do
 		local f = make("Frame", { AnchorPoint = Vector2.new(if i == 1 then 0 else 1, 0), Position = UDim2.fromScale(if i == 1 then 0 else 1, 0), Size = UDim2.fromOffset(210, 112), BackgroundColor3 = NIGHT, BackgroundTransparency = 0.1 }, versus)
-		round(f, 12)
-		make("UIStroke", { Color = if i == 1 then OWNER_BLUE else RED, Thickness = 3 }, f)
+		UiKit.Window(f, if i == 1 then OWNER_BLUE else RED)
 		sides[i] = {
 			name = words(f, { Position = UDim2.fromOffset(8, 8), Size = UDim2.new(1, -16, 0, 36), TextSize = 22, TextScaled = false, TextTruncate = Enum.TextTruncate.AtEnd, TextWrapped = false }),
 			info = words(f, { Position = UDim2.fromOffset(8, 46), Size = UDim2.new(1, -16, 0, 58), TextSize = 16, Font = Enum.Font.GothamMedium }),
@@ -518,7 +517,7 @@ local function build()
 	clock = words(gui, { Name = "Clock", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 122), Size = UDim2.fromOffset(420, 30), TextSize = 24, Font = Enum.Font.GothamBlack, TextStrokeTransparency = 0.2, Visible = false, ZIndex = 2 })
 	make("UIScale", { Scale = 1 }, clock)
 
-	resultCard = card("Result", UDim2.fromOffset(480, 220), UDim2.fromScale(0.5, 0.36), GOLD)
+	resultCard = card("Result", UDim2.fromOffset(480, 226), UDim2.fromScale(0.5, 0.36), Color3.fromRGB(148, 88, 244))
 	resultTitle = words(resultCard, { Position = UDim2.fromOffset(12, 12), Size = UDim2.new(1, -24, 0, 56), TextSize = 44, Font = Enum.Font.GothamBlack })
 	againButton = button(resultCard, "Rematch", UDim2.new(0, 14, 1, -72), UDim2.new(0.58, -20, 0, 58), GREEN, function()
 		choose("rematch")
@@ -528,6 +527,7 @@ local function build()
 	end)
 	againButton.Visible, leaveButton.Visible = false, false
 	resultText = words(resultCard, { Position = UDim2.fromOffset(16, 74), Size = UDim2.new(1, -32, 1, -84), TextSize = 18, Font = Enum.Font.GothamMedium, LineHeight = 1.15 })
+	UiKit.Skin(gui) -- D-124
 	gui.Parent = player:WaitForChild("PlayerGui")
 	layout()
 end

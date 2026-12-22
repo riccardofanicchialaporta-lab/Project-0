@@ -17,6 +17,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gameplay")
 local Config = require(Shared:WaitForChild("Config")) :: any
 local Remotes = Shared:WaitForChild("Remotes")
 local FightScreen = require(script.Parent:WaitForChild("Combat"):WaitForChild("FightScreen"))
+local UiKit = require(script.Parent:WaitForChild("UiKit")) :: any
 
 local M = {}
 local ctx: any = nil
@@ -189,8 +190,7 @@ local function modal(name: string, height: number, z: number): (Frame, TextLabel
 		Active = true, -- a click on the card is not a punch
 		ZIndex = z,
 	}, ctx.gui)
-	ctx.corner(frame, 10)
-	make("UIStroke", { Color = Color3.fromRGB(120, 200, 255), Thickness = 2 }, frame)
+	UiKit.Window(frame, Color3.fromRGB(64, 140, 246))
 	local text = make("TextLabel", {
 		Position = UDim2.new(0, 14, 0, 12),
 		Size = UDim2.new(1, -28, 1, -(BUTTON_H + 36)),
@@ -1278,8 +1278,7 @@ local function buildChoice()
 		Active = true, -- a click on the card is not a punch
 		ZIndex = z,
 	}, ctx.gui)
-	ctx.corner(choiceFrame, 10)
-	make("UIStroke", { Color = GOLD, Thickness = 2 }, choiceFrame)
+	UiKit.Window(choiceFrame, Color3.fromRGB(148, 88, 244))
 	choiceTitle = make("TextLabel", {
 		Position = UDim2.new(0, 14, 0, 10),
 		Size = UDim2.new(1, -28, 0, 56),
@@ -1372,55 +1371,40 @@ function M.OpenFighterChoice()
 end
 
 local function buildFighterChoice()
-	local z = 34
-	fighterFrame = make("Frame", {
-		Name = "FighterChoice",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.new(0, 430, 0, 290),
-		BackgroundColor3 = Color3.fromRGB(36, 24, 24),
-		Visible = false,
-		Active = true, -- a click on the card is not a punch
-		ZIndex = z,
-	}, ctx.gui)
-	ctx.corner(fighterFrame, 10)
-	make("UIStroke", { Color = GOLD, Thickness = 2 }, fighterFrame)
-	make("TextLabel", {
-		Position = UDim2.new(0, 14, 0, 10),
-		Size = UDim2.new(1, -28, 0, 50),
-		BackgroundTransparency = 1,
-		TextColor3 = WHITE,
-		Font = Enum.Font.GothamBold,
-		TextSize = 18,
-		TextWrapped = true,
-		Text = "Pick your fighter! It is free.\nIt fights beside you.",
-		ZIndex = z + 1,
-	}, fighterFrame)
-	local pictures = { Guardian = "🐕", Raider = "🐦" }
+	local pop = UiKit.Popup("FighterChoice", 800, 540, Color3.fromRGB(74, 96, 240)) -- D-124: real pets that move
+	fighterFrame = pop.root
+	local window = pop.window
+	UiKit.Text(window, "Pick your fighter!", 46, { Position = UDim2.fromOffset(0, 18), Size = UDim2.new(1, 0, 0, 56), TextXAlignment = Enum.TextXAlignment.Center }, true)
+	UiKit.Sticker(window, "FREE", Color3.fromRGB(255, 200, 40), { Position = UDim2.new(1, -120, 0, -16), Rotation = 10 })
+	local pictures = {}
 	for i, species in ipairs(Config.FreeFighter.choices) do
 		local def = Config.GetPet(species)
 		local move = def and Config.Combat.petMoves[def.move]
 		if def and move then
-			local b = make("TextButton", {
-				AnchorPoint = Vector2.new(i == 1 and 0 or 1, 0),
-				Position = UDim2.new(i == 1 and 0 or 1, i == 1 and 14 or -14, 0, 68),
-				Size = UDim2.new(0.5, -21, 0, 154),
-				BackgroundColor3 = def.role == "Guardian" and Color3.fromRGB(70, 100, 70) or Color3.fromRGB(80, 70, 115),
-				TextColor3 = WHITE,
-				Font = Enum.Font.GothamBold,
-				TextSize = 15,
-				TextWrapped = true,
-				RichText = true,
-				Text = string.format(
-					'<font size="34">%s</font>\n%s\n<font size="13">%s\n%s</font>',
-					pictures[def.role] or "⚔",
-					def.name,
-					move.says,
-					def.role == "Guardian" and "Also guards your farm" or "Good for stealing"
-				),
-				ZIndex = z + 1,
-			}, fighterFrame)
-			ctx.corner(b, 10)
+			local guard = def.role == "Guardian"
+			local b, inside = UiKit.Card(window, if guard then Color3.fromRGB(72, 196, 84) else Color3.fromRGB(176, 96, 250), {
+				Name = "Pick_" .. species,
+				Position = UDim2.fromOffset(if i == 1 then 34 else 411, 84),
+				Size = UDim2.fromOffset(355, 356),
+			})
+			local floor = UiKit.New("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 104), Size = UDim2.fromOffset(330, 330), BackgroundTransparency = 1, Image = UiKit.RAYS, ImageColor3 = if guard then Color3.fromRGB(150, 255, 150) else Color3.fromRGB(220, 170, 255), ImageTransparency = 0.45 }, inside)
+			local pic = UiKit.Picture(inside, { Size = UDim2.new(1, 0, 0, 206), ZIndex = 2 })
+			UiKit.Text(inside, def.name, 27, { Position = UDim2.fromOffset(0, 204), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3 }, true)
+			UiKit.Text(inside, move.says, 20, { Position = UDim2.fromOffset(10, 242), Size = UDim2.new(1, -20, 0, 44), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3 })
+			UiKit.Text(inside, if guard then "Also guards your farm" else "Good for stealing", 18, { Position = UDim2.fromOffset(0, 288), TextColor3 = Color3.fromRGB(255, 226, 96), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3 })
+			local over, mood, turn = false, 0, 0
+			UiKit.Lively(b, 1.05, function(on: boolean)
+				over = on
+			end)
+			table.insert(pop.live, function(dt: number, t: number)
+				mood += ((if over then 1 else 0) - mood) * math.min(1, dt * 8)
+				turn += dt * (0.4 + mood * 2.4)
+				floor.Rotation = t * 14
+				pic.Pose(t + i, mood, CFrame.Angles(0, if over then math.sin(turn) * 0.8 else math.sin(turn) * 0.45, 0))
+			end)
+			table.insert(pictures, function()
+				pic.Show("pet", species, { level = 2, angle = 0.4 })
+			end)
 			b.Activated:Connect(function()
 				closeModal(fighterFrame)
 				fire("PetAction", "freeFighter", species)
@@ -1428,19 +1412,12 @@ local function buildFighterChoice()
 			fighterFirst = fighterFirst or b
 		end
 	end
-	local later = make("TextButton", {
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -10),
-		Size = UDim2.new(0, 160, 0, BUTTON_H),
-		BackgroundColor3 = GREY,
-		TextColor3 = WHITE,
-		Font = Enum.Font.GothamBold,
-		TextSize = 15,
-		Text = "Not now",
-		ZIndex = z + 1,
-	}, fighterFrame)
-	ctx.corner(later, 8)
-	later.Activated:Connect(function()
+	pop.opened = function()
+		for _, show in ipairs(pictures) do
+			show()
+		end
+	end
+	UiKit.Button(window, "Not now", UiKit.GREY, { Name = "NotNow", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -26), Size = UDim2.fromOffset(220, 58) }, function()
 		closeModal(fighterFrame)
 	end)
 	FightScreen.OnChange(function(fighting)
