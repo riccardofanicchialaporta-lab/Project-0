@@ -170,7 +170,7 @@ function M.Play(info: any, options: any): any
 	if not keep then
 		keep = { type = camera.CameraType, cf = camera.CFrame, fov = camera.FieldOfView, subject = camera.CameraSubject, guis = {}, effects = {} }
 		for _, g in ipairs(player.PlayerGui:GetChildren()) do
-			if g:IsA("ScreenGui") and g.Enabled and g.Name ~= "TouchGui" then
+			if g:IsA("ScreenGui") and g.Enabled then
 				g.Enabled = false
 				table.insert(keep.guis, g)
 			end
@@ -182,10 +182,15 @@ function M.Play(info: any, options: any): any
 			end
 		end
 		keep.light = { ClockTime = Lighting.ClockTime, Brightness = Lighting.Brightness, Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient, ExposureCompensation = Lighting.ExposureCompensation }
-		pcall(function() -- the avatar stands still meanwhile
-			keep.controls = require(player.PlayerScripts:WaitForChild("PlayerModule", 1)):GetControls()
-			keep.controls:Disable()
-		end)
+		for _, holder in ipairs({ game:GetService("StarterPlayer") :: Instance, player:FindFirstChild("PlayerScripts") :: Instance }) do -- the avatar stands still meanwhile
+			local module = holder and holder:FindFirstChild("PlayerModule")
+			local contexts = module and module:FindFirstChild("InputContexts")
+			local walk = contexts and contexts:FindFirstChild("CharacterContext")
+			if walk and walk:IsA("InputContext") and walk.Enabled then
+				walk.Enabled = false
+				keep.walk = walk
+			end
+		end
 	end
 	self.keep = keep
 	camera.CameraType = Enum.CameraType.Scriptable
@@ -198,7 +203,7 @@ function M.Play(info: any, options: any): any
 	local ui = new("Frame", { Name = "Center", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = 1, Size = UDim2.fromOffset(1280, 720), ZIndex = 5 }, gui)
 	local uiScale = new("UIScale", {}, ui)
 	local tap = new("TextButton", { Name = "Tap", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, Modal = true, ZIndex = 1 }, gui)
-	local fade = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = if kept then WHITE else BLACK, BackgroundTransparency = 0, ZIndex = 20 }, gui)
+	local fade = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = theme[1], BackgroundTransparency = 0, ZIndex = 20 }, gui)
 	local function fit()
 		local s = camera.ViewportSize
 		uiScale.Scale = math.clamp(math.min(s.X / 1180, s.Y / 700), 0.42, 1.35)
@@ -276,7 +281,7 @@ function M.Play(info: any, options: any): any
 		end
 	end
 	local tiles: { { p: BasePart, home: CFrame, far: number } } = {}
-	do
+	local function buildPlace()
 		local n = 16
 		for i = 0, n - 1 do
 			local face = O * A(0, i * 2 * math.pi / n, 0) * CF(0, 34, -120)
@@ -340,20 +345,34 @@ function M.Play(info: any, options: any): any
 	local function wave(power: number)
 		waveAt, wavePower = clock, power
 	end
-	-- loose pieces: real falling parts, gone after a moment
+	-- loose pieces: thrown, turning, falling, gone after a moment (moved by hand, all in one go)
+	local loose: { any } = {}
 	local function fling(p: BasePart, dir: Vector3, life: number)
 		p.Parent = world
-		p.Anchored = false
-		p.CanCollide, p.CastShadow = false, false
-		p.AssemblyLinearVelocity = dir
-		p.AssemblyAngularVelocity = V(rng:NextNumber(-14, 14), rng:NextNumber(-14, 14), rng:NextNumber(-14, 14))
-		task.delay(life, function()
-			if p.Parent then
-				tween(p, 0.25, { Size = p.Size * 0.05 })
-				task.wait(0.25)
-				p:Destroy()
+		p.CastShadow = false
+		table.insert(loose, { p = p, from = p.CFrame.Position, rot = p.CFrame.Rotation, dir = dir, born = clock, life = life, turn = V(rng:NextNumber(-12, 12), rng:NextNumber(-12, 12), rng:NextNumber(-12, 12)) })
+	end
+	steps.loose = function()
+		if #loose == 0 then
+			return
+		end
+		local ps, cfs, stay = {}, {}, {}
+		for _, x in ipairs(loose) do
+			local t = clock - x.born
+			if t > x.life then
+				x.p:Destroy()
+			else
+				table.insert(stay, x)
+				table.insert(ps, x.p)
+				local at = x.from + x.dir * t - V(0, 34 * t * t, 0)
+				if (at - camera.CFrame.Position).Magnitude < 7 then
+					x.born = -100 -- never right in front of the eyes
+				end
+				table.insert(cfs, CF(at) * x.rot * A(x.turn.X * t, x.turn.Y * t, x.turn.Z * t))
 			end
-		end)
+		end
+		loose = stay
+		workspace:BulkMoveTo(ps, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 	local function bits(at: Vector3, count: number, colors: { Color3 }, power: number, size: number, material: any?)
 		if low then
@@ -382,6 +401,7 @@ function M.Play(info: any, options: any): any
 	}, spark)
 
 	--------------------------------------------------------------------------- the end
+	local ready: { [boolean]: Model } = {} -- the pets, built behind the cover at the start, so nothing stutters later
 	function self.Close(replaced: boolean?)
 		if not alive then
 			return
@@ -395,6 +415,9 @@ function M.Play(info: any, options: any): any
 			task.cancel(thread)
 		end
 		world:Destroy()
+		for _, pet in pairs(ready) do
+			pet:Destroy()
+		end
 		gui:Destroy()
 		color:Destroy()
 		bloom:Destroy()
@@ -408,10 +431,8 @@ function M.Play(info: any, options: any): any
 		c.CameraType = if keep.type == Enum.CameraType.Scriptable then Enum.CameraType.Custom else keep.type
 		c.FieldOfView = keep.fov
 		c.CFrame = keep.cf
-		if keep.controls then
-			pcall(function()
-				keep.controls:Enable()
-			end)
+		if keep.walk then
+			keep.walk.Enabled = true
 		end
 		for _, g in ipairs(keep.guis) do
 			if g.Parent then
@@ -469,8 +490,12 @@ function M.Play(info: any, options: any): any
 			return
 		end
 		clone.Name = "HatchHero"
+		local followers = clone:FindFirstChild("NightgardenPets")
+		if followers then
+			followers:Destroy() -- only the avatar, not the pets beside it
+		end
 		for _, i in ipairs(clone:GetDescendants()) do
-			if i:IsA("LuaSourceContainer") or i:IsA("Tool") or i:IsA("ForceField") or i:IsA("BillboardGui") or i:IsA("Highlight") or i:IsA("Sound") or i:IsA("Animator") or i:IsA("ProximityPrompt") or i:IsA("SurfaceGui") then
+			if i:IsA("LuaSourceContainer") or i:IsA("Tool") or i:IsA("ForceField") or i:IsA("BillboardGui") or i:IsA("Highlight") or i:IsA("Sound") or i:IsA("Animator") or i:IsA("ProximityPrompt") or i:IsA("SurfaceGui") or i:IsA("Trail") or i:IsA("Beam") or i:IsA("ParticleEmitter") then
 				i:Destroy()
 			elseif i:IsA("BasePart") then
 				i.CanCollide, i.CanQuery, i.CanTouch, i.Massless = false, false, false, true
@@ -513,13 +538,17 @@ function M.Play(info: any, options: any): any
 	local size = if info.huge == true then 1.25 else 0.86
 	local petAt = O * CF(0, 0, 0)
 	local mood, turn = 0, 0
-	local function addPet(black: boolean): Model
+	local function makePet(black: boolean)
 		local species = if type(info.species) == "string" and Config.GetPet(info.species) then info.species else "DuskRabbit"
 		local pet = PetLooks.Build(species, if low then 1 else 2, info.variant)
 		if black then
 			PetKit.Shadow(pet)
 		end
 		pet:ScaleTo(pet:GetScale() * size)
+		ready[black] = pet
+	end
+	local function addPet(black: boolean): Model
+		local pet = ready[black]
 		pet.Parent = world
 		steps.pet = function(_, t)
 			PetKit.Pose(pet, petAt * A(0, turn, 0), t, mood)
@@ -681,6 +710,17 @@ function M.Play(info: any, options: any): any
 	end
 
 	local function show()
+		-- cover first, then the building work, a piece per frame
+		RunService.RenderStepped:Wait()
+		RunService.RenderStepped:Wait()
+		buildPlace()
+		RunService.RenderStepped:Wait()
+		makePet(false)
+		if oneIn then
+			RunService.RenderStepped:Wait()
+			makePet(true)
+		end
+		RunService.RenderStepped:Wait()
 		if plain then
 			fade.BackgroundColor3 = WHITE
 			reveal({})
@@ -831,36 +871,13 @@ function M.Play(info: any, options: any): any
 			spark.CFrame = O * CF(0, 5, 2)
 			sparks:Emit(if low then 12 else 50)
 			-- the shell flies apart, past the camera (moved by hand: hundreds of real falling parts are slow)
-			local ps, from, dirs, turns = {}, {}, {}, {}
 			local middle = (O * CF(0, 5, 0)).Position
 			for i, p in ipairs(egg:GetDescendants()) do
 				if p:IsA("BasePart") and (not low or i % 3 == 0) then
 					local out = p.Position - middle
 					out = if out.Magnitude > 0.1 then out.Unit else Vector3.yAxis
-					p.CastShadow = false
-					p.Parent = world
-					table.insert(ps, p)
-					table.insert(from, p.CFrame)
-					table.insert(dirs, (out + V(0, 0.25, 0.3)) * rng:NextNumber(38, 95))
-					table.insert(turns, V(rng:NextNumber(-9, 9), rng:NextNumber(-9, 9), rng:NextNumber(-9, 9)))
+					fling(p, (out + V(0, 0.25, 0.3)) * rng:NextNumber(38, 95), rng:NextNumber(0.5, 0.8))
 				end
-			end
-			local born = os.clock()
-			steps.shell = function()
-				local t = os.clock() - born
-				if t > 0.75 then
-					steps.shell = nil
-					for _, p in ipairs(ps) do
-						p:Destroy()
-					end
-					return
-				end
-				local cfs = table.create(#ps)
-				for i, d_ in ipairs(dirs) do
-					local r = turns[i]
-					cfs[i] = CF(from[i].Position + d_ * t - V(0, 40 * t * t, 0)) * from[i].Rotation * A(r.X * t, r.Y * t, r.Z * t)
-				end
-				workspace:BulkMoveTo(ps, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 			end
 			task.wait()
 		end

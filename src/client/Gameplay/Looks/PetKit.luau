@@ -524,6 +524,7 @@ function M.Dress(model, variant)
 end
 -- all black, for the shape behind the reveal
 function M.Shadow(model)
+	model:SetAttribute("Cycle", nil) -- a Rainbow or Disco pet must not give itself away
 	for _, p in model:GetDescendants() do
 		if p:IsA("BasePart") then p.Color, p.Material, p.Reflectance, p.CastShadow = Color3.new(0, 0, 0), MAT.SmoothPlastic, 0, false end
 	end

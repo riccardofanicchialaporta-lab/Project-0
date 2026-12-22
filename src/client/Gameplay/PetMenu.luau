@@ -34,6 +34,8 @@ local window: Frame
 local floor: Frame -- the coloured inside
 local pageHolder: Frame
 local foot: Frame
+local footScale: UIScale
+local purseScale: UIScale
 local purse: TextLabel
 local tabs: { [string]: TextButton } = {}
 local scale: UIScale
@@ -98,7 +100,11 @@ local function wipe()
 	table.clear(refresh)
 	UiKit.ClearQueue()
 	pageHolder:ClearAllChildren()
-	foot:ClearAllChildren()
+	for _, c in ipairs(foot:GetChildren()) do
+		if c ~= footScale then
+			c:Destroy()
+		end
+	end
 end
 local function scroller(parent: Instance, props: any): ScrollingFrame
 	local s = new("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 12, ScrollBarImageColor3 = WHITE, ScrollBarImageTransparency = 0.15, CanvasSize = UDim2.new(), ElasticBehavior = Enum.ElasticBehavior.WhenScrollable }, nil)
@@ -153,7 +159,7 @@ local function buildFoot()
 	show()
 	refresh.luck = show
 	local total, have = 0, 0
-	local count = new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 8), Size = UDim2.fromOffset(if SMALL then 260 else 440, 54), BackgroundColor3 = INK }, foot)
+	local count = new("Frame", { Visible = not (SMALL and tab == "Pets" and state.fighterOffer), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 8), Size = UDim2.fromOffset(if SMALL then 260 else 440, 54), BackgroundColor3 = INK }, foot)
 	UiKit.Round(count, 27)
 	local cin = new("Frame", { Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 1, -12), BackgroundTransparency = 1 }, count)
 	local cfill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = UiKit.GOLD }, cin)
@@ -209,15 +215,16 @@ local function eggCard(list: ScrollingFrame, id: string, order: number, w: numbe
 	inside.BackgroundColor3 = color:Lerp(INK, 0.55)
 	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, rgb(110, 110, 130)) }, inside)
 	local rays = new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, h * 1.25, 0, h * 1.25), BackgroundTransparency = 1, Image = UiKit.RAYS, ImageColor3 = color:Lerp(WHITE, 0.4), ImageTransparency = 0.72 }, inside)
-	local pic = UiKit.Picture(inside, { Position = UDim2.new(0, 0, 0, h * 0.13), Size = UDim2.new(1, 0, 1, -h * 0.27), ZIndex = 2 })
-	pic.Aim(0.35, 0.98, 1.2)
-	local petPic = UiKit.Picture(inside, { Position = UDim2.new(0, 0, 0, h * 0.13), Size = UDim2.new(1, 0, 1, -h * 0.27), ZIndex = 3, Visible = false })
+	local top0, less = if SMALL then 22 else h * 0.13, if SMALL then 96 else h * 0.27
+	local pic = UiKit.Picture(inside, { Position = UDim2.new(0, 0, 0, top0), Size = UDim2.new(1, 0, 1, -less), ZIndex = 2 })
+	pic.Aim(0.35, 1.14, 0.9)
+	local petPic = UiKit.Picture(inside, { Position = UDim2.new(0, 0, 0, top0), Size = UDim2.new(1, 0, 1, -less), ZIndex = 3, Visible = false })
 	petPic.Aim(0.45, 0.98, 0.6)
 	local title = Text(inside, eggName(id), 34, { Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -24, 0, 40), ZIndex = 5 }, true)
 	title.TextScaled = true
-	new("UITextSizeConstraint", { MaxTextSize = 34 }, title)
-	local sub = Text(inside, "", 21, { Position = UDim2.fromOffset(15, 50), Size = UDim2.new(1, -24, 0, 26), ZIndex = 5 })
-	local chance = Text(inside, "", 66, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -112), Size = UDim2.new(1, 0, 0, 70), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 6, Visible = false }, true)
+	new("UITextSizeConstraint", { MaxTextSize = if SMALL then 27 else 34 }, title)
+	local sub = Text(inside, "", if SMALL then 18 else 21, { Position = UDim2.fromOffset(15, if SMALL then 42 else 50), Size = UDim2.new(1, -24, 0, 26), ZIndex = 5 })
+	local chance = Text(inside, "", if SMALL then 46 else 66, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -112), Size = UDim2.new(1, 0, 0, 70), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 6, Visible = false }, true)
 	local chanceSub = Text(inside, "", 19, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -90), Size = UDim2.new(1, 0, 0, 24), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 6, Visible = false })
 	-- one dot for every pet of this egg: lit when you have found it
 	local dots = new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -74), Size = UDim2.new(1, -28, 0, 10), BackgroundTransparency = 1, ZIndex = 6 }, inside)
@@ -478,7 +485,7 @@ local function pageEggs()
 			list.CanvasPosition += Vector2.new(-input.Position.Z * 160 * scale.Scale, 0)
 		end
 	end)
-	local q = Button(foot, "Chances", rgb(120, 84, 230), { Position = UDim2.fromOffset(if SMALL then 480 else 590, 6), Size = UDim2.fromOffset(170, 58) }, chances)
+	local q = Button(foot, "Chances", rgb(120, 84, 230), { Position = UDim2.fromOffset(if SMALL then 480 else 590, 6), Size = UDim2.fromOffset(170, if SMALL then 68 else 58) }, chances)
 	q.Name = "ChancesButton"
 	ctx.lesson("luck") -- "Fight first. Better pets!"
 end
@@ -495,7 +502,8 @@ local function showDetail(parent: Frame, w: number, h: number, spec: any)
 		parent:ClearAllChildren()
 		local b, inside, rim = Card(parent, color, { Size = UDim2.fromOffset(w, h), Active = false, Selectable = false })
 		local rays = new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.fromOffset(w * 1.5, w * 1.5), BackgroundTransparency = 1, Image = UiKit.RAYS, ImageTransparency = 0.6 }, inside)
-		local pic = UiKit.Picture(inside, { Size = UDim2.new(1, 0, 0, h * 0.46), Position = UDim2.fromOffset(0, 6), ZIndex = 2 })
+		-- on a phone the picture is at the left and the words at the right
+		local pic = UiKit.Picture(inside, { Size = if SMALL then UDim2.new(0.4, 0, 1, -76) else UDim2.new(1, 0, 0, h * 0.46), Position = UDim2.fromOffset(0, 6), ZIndex = 2 })
 		detail = { parent = parent, rim = rim, inside = inside, rays = rays, pic = pic, jump = 0 }
 	end
 	local d = detail
@@ -517,7 +525,7 @@ local function showDetail(parent: Frame, w: number, h: number, spec: any)
 	local words = new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 4 }, d.inside)
 	d.words = words
 	if spec.tag then
-		Text(words, spec.tag, 36, { Position = UDim2.new(0, 0, 0, 10), Size = UDim2.new(1, -16, 0, 42), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = color:Lerp(WHITE, 0.2), ZIndex = 5 }, true)
+		Text(words, spec.tag, if SMALL then 26 else 36, { Position = UDim2.new(0, 0, 0, if SMALL then 2 else 10), Size = UDim2.new(1, -16, 0, 42), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = color:Lerp(WHITE, 0.2), ZIndex = 5 }, true)
 	end
 	local buttons = spec.buttons or {}
 	local bh = if SMALL then 50 else 58
@@ -525,13 +533,13 @@ local function showDetail(parent: Frame, w: number, h: number, spec: any)
 	-- small buttons share a row; the big one is last, at the bottom
 	local small = {}
 	for _, x in ipairs(buttons) do
-		if x.small then
+		if x.small or SMALL then
 			table.insert(small, x)
 		end
 	end
 	for i = #buttons, 1, -1 do
 		local x = buttons[i]
-		if not x.small then
+		if not x.small and not SMALL then
 			Button(words, x.text, x.color, { Name = x.name or "Action", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(w - 44, bh + 6), ZIndex = 6 }, x.fn, x.icon)
 			y -= bh + 12
 		end
@@ -539,16 +547,16 @@ local function showDetail(parent: Frame, w: number, h: number, spec: any)
 	if #small > 0 then
 		local each = (w - 44 - (#small - 1) * 8) / #small
 		for i, x in ipairs(small) do
-			Button(words, x.text, x.color, { Name = x.name or "Small", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromOffset(10 + (i - 1) * (each + 8), y), Size = UDim2.fromOffset(each, bh - 4), ZIndex = 6 }, x.fn, x.icon)
+			Button(words, x.text, x.color, { Name = x.name or "Small", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromOffset(10 + (i - 1) * (each + 8), y), Size = UDim2.fromOffset(each, if SMALL then 62 else bh - 4), ZIndex = 6 }, x.fn, x.icon)
 		end
-		y -= bh + 4
+		y -= if SMALL then 66 else bh + 4
 	end
-	local topAt = h * 0.46
-	local box = scroller(words, { Position = UDim2.fromOffset(16, topAt), Size = UDim2.new(1, -26, 0, math.max(60, y - topAt - 4)), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 6, ZIndex = 5 })
+	local topAt = if SMALL then 28 else h * 0.46
+	local box = scroller(words, { Position = if SMALL then UDim2.new(0.4, 6, 0, topAt) else UDim2.fromOffset(16, topAt), Size = UDim2.new(if SMALL then 0.6 else 1, if SMALL then -14 else -26, 0, math.max(60, y - topAt - 4)), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 6, ZIndex = 5 })
 	new("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }, box)
-	Text(box, spec.title, if SMALL then 26 else 31, { LayoutOrder = 1, Size = UDim2.new(1, -10, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true, ZIndex = 6 }, true)
+	Text(box, spec.title, if SMALL then 23 else 31, { LayoutOrder = 1, Size = UDim2.new(1, -10, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true, ZIndex = 6 }, true)
 	for i, l in ipairs(spec.lines or {}) do
-		Text(box, l[1], l[3] or 20, { LayoutOrder = i + 1, Size = UDim2.new(1, -10, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true, TextColor3 = l[2] or WHITE, ZIndex = 6 })
+		Text(box, l[1], if SMALL then 17 else l[3] or 20, { LayoutOrder = i + 1, Size = UDim2.new(1, -10, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true, TextColor3 = l[2] or WHITE, ZIndex = 6 })
 	end
 end
 
@@ -558,12 +566,12 @@ local function cell(list: ScrollingFrame, item: any, order: number, size: number
 	inside.BackgroundColor3 = item.color:Lerp(INK, 0.62)
 	local pic = UiKit.Picture(inside, { Size = UDim2.new(1, 0, 1, -14), ZIndex = 2 })
 	pic.Aim(0.6, 1.02, 0.3)
-	local name = Text(inside, item.name, 19, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -4), Size = UDim2.new(1, -14, 0, 24), ZIndex = 4, TextTruncate = Enum.TextTruncate.AtEnd })
+	local name = Text(inside, item.name, if SMALL then 15 else 19, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -4), Size = UDim2.new(1, -14, 0, 24), ZIndex = 4, TextTruncate = Enum.TextTruncate.AtEnd })
 	if item.tag then
-		Text(inside, item.tag, 23, { Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, -8, 0, 28), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 4 }, true)
+		Text(inside, item.tag, if SMALL then 16 else 23, { Position = UDim2.fromOffset(0, if SMALL then 0 else 4), Size = UDim2.new(1, -8, 0, 28), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 4 }, true)
 	end
 	if item.mark then
-		Text(inside, item.mark, 24, { Position = UDim2.fromOffset(7, 4), Size = UDim2.new(0, 60, 0, 28), ZIndex = 4 })
+		Text(inside, item.mark, if SMALL then 16 else 24, { Position = UDim2.fromOffset(7, if SMALL then 0 else 4), Size = UDim2.new(0, 60, 0, 28), ZIndex = 4 })
 	end
 	UiKit.Lively(b, 1.05, function(on)
 		b.ZIndex = if on then 3 else 1
@@ -694,9 +702,9 @@ end
 -- the grid in the middle and the big card on the right, for any list of pets
 local function gridAndCard(left: number, items: { any }, current: any, specOf: (any) -> any?, empty: string?): ScrollingFrame
 	local h, room = pageHolder.Size.Y.Offset, pageHolder.Size.X.Offset
-	local dw = math.floor(math.clamp(room * 0.3, 300, 390))
+	local dw = math.floor(if SMALL then math.clamp(room * 0.48, 380, 480) else math.clamp(room * 0.3, 300, 390))
 	local gw = room - left - dw - 22
-	local columns = math.max(2, math.floor(gw / 215))
+	local columns = math.max(2, math.floor(gw / (if SMALL then 150 else 215)))
 	local size = math.floor((gw - 16 - (columns - 1) * 8) / columns)
 	local list = scroller(pageHolder, { Name = "Grid", Position = UDim2.fromOffset(left, -8), Size = UDim2.fromOffset(gw, h + 8), AutomaticCanvasSize = Enum.AutomaticSize.Y })
 	new("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingLeft = UDim.new(0, 4), PaddingBottom = UDim.new(0, 10) }, list)
@@ -737,7 +745,7 @@ end
 local petScroll = 0
 local function pagePets()
 	local h = pageHolder.Size.Y.Offset
-	local lw = if SMALL then 190 else 236
+	local lw = if SMALL then 176 else 236
 	local list = scroller(pageHolder, { Name = "Groups", Position = UDim2.fromOffset(-6, -8), Size = UDim2.fromOffset(lw, h + 8), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 8 })
 	new("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingLeft = UDim.new(0, 6), PaddingBottom = UDim.new(0, 8) }, list)
 	new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, list)
@@ -748,7 +756,7 @@ local function pagePets()
 	local pets = state.pets or {}
 	local function group(id: string, name: string, under: string, order: number, color: Color3)
 		local on = view == id
-		local b, inside = Card(list, if on then rgb(255, 214, 70) else color, { Name = "Group_" .. id, LayoutOrder = order, Size = UDim2.fromOffset(lw - 22, 132) })
+		local b, inside = Card(list, if on then rgb(255, 214, 70) else color, { Name = "Group_" .. id, LayoutOrder = order, Size = UDim2.fromOffset(lw - 22, if SMALL then 104 else 132) })
 		inside.BackgroundColor3 = color:Lerp(INK, 0.4)
 		local pic = UiKit.Picture(inside, { Position = UDim2.fromScale(0.36, 0), Size = UDim2.new(0.7, 0, 1, 10), ZIndex = 2 })
 		pic.Aim(0.4, 1.08)
@@ -798,7 +806,7 @@ local function pagePets()
 			return petSpec(byId[item.key])
 		end, "No pets yet. Open a Meadow Egg!")
 		if state.fighterOffer then
-			local b = Button(foot, "Free fighter!", UiKit.GOLD, { Position = UDim2.fromOffset(if SMALL then 480 else 590, 4), Size = UDim2.fromOffset(250, 62) }, function()
+			local b = Button(foot, "Free fighter!", UiKit.GOLD, { Position = UDim2.fromOffset(if SMALL then 480 else 590, 4), Size = UDim2.fromOffset(250, if SMALL then 68 else 62) }, function()
 				ctx.togglePanel(nil)
 				ctx.openFighterChoice()
 			end)
@@ -1214,16 +1222,27 @@ end
 local function fit()
 	local size = gui.AbsoluteSize
 	SMALL = size.Y < 560
-	local base = if SMALL then 640 else 1010
-	local s = math.min(size.Y / base, size.X / (if SMALL then 1060 else 1480))
+	local base = if SMALL then 530 else 1010
+	local s = math.min(size.Y / base, size.X / (if SMALL then 960 else 1480))
 	scale.Scale = s
-	W = math.floor(math.clamp(size.X / s - (if SMALL then 150 else 90), 880, 1400))
-	H = math.floor(math.clamp(size.Y / s - (if SMALL then 96 else 150), 480, 880))
+	W = math.floor(math.clamp(size.X / s - (if SMALL then 130 else 90), 820, 1400))
+	H = math.floor(math.clamp(size.Y / s - (if SMALL then 88 else 150), 420, 880))
 	window.Size = UDim2.fromOffset(W, H)
-	pageHolder.Position = UDim2.fromOffset(42, 44)
-	pageHolder.Size = UDim2.fromOffset(W - 84, H - 44 - 142)
-	foot.Position = UDim2.new(0, 42, 1, -118)
-	foot.Size = UDim2.new(1, -84, 0, 70)
+	pageHolder.Position = UDim2.fromOffset(42, if SMALL then 38 else 44)
+	pageHolder.Size = UDim2.fromOffset(W - 84, if SMALL then H - 38 - 104 else H - 44 - 142)
+	foot.Position = UDim2.new(0, 42, 1, if SMALL then -96 else -118)
+	-- the tabs and the purse share the top edge
+	local x = if SMALL then 34 else 56
+	for _, t in ipairs(TABS) do
+		local b = tabs[t.id]
+		b:SetAttribute("X", x)
+		b.Size = UDim2.fromOffset(if SMALL then 146 else 186, 88)
+		b.Position = UDim2.fromOffset(x, b.Position.Y.Offset)
+		x += if SMALL then 152 else 198
+	end
+	purseScale.Scale = if SMALL then 0.82 else 1
+	footScale.Scale = if SMALL then 0.84 else 1
+	foot.Size = UDim2.new(0, (W - 84) / footScale.Scale, 0, 70)
 	if root.Visible then
 		M.Render(true)
 	end
@@ -1327,6 +1346,7 @@ function M.Init(c: any)
 	UiKit.Round(pattern, 32)
 	pageHolder = new("Frame", { Name = "Page", BackgroundTransparency = 1, ZIndex = 2 }, window)
 	foot = new("Frame", { Name = "Foot", BackgroundTransparency = 1, ZIndex = 2 }, window)
+	footScale = new("UIScale", {}, foot)
 	local x = 56
 	for _, t in ipairs(TABS) do
 		local b = Button(window, t.id, t.color, { Name = "Tab_" .. t.id, Position = UDim2.fromOffset(x, -52), Size = UDim2.fromOffset(186, 88), ZIndex = 5 }, function()
@@ -1338,6 +1358,7 @@ function M.Init(c: any)
 	end
 	local bag = new("Frame", { Name = "Purse", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -118, 0, -40), Size = UDim2.fromOffset(0, 66), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = INK, ZIndex = 5 }, window)
 	UiKit.Round(bag, 33)
+	purseScale = new("UIScale", {}, bag)
 	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }, bag)
 	new("UIPadding", { PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 26) }, bag)
 	UiKit.Coin(bag, 38)

@@ -114,20 +114,13 @@ function M.Button(parent: Instance, text: string, color: Color3, props: any?, on
 	if icon then
 		M.Coin(row, math.max(18, h * 0.46), icon)
 	end
-	local l = M.Text(row, text, math.clamp(math.floor(h * 0.42), 15, 34), { Name = "Label", Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, TextXAlignment = Enum.TextXAlignment.Center }, true)
-	local fit = new("UIScale", {}, l)
-	local function squeeze() -- long words get smaller, never cut
-		local room = face.AbsoluteSize.X * 0.92 - (if icon then face.AbsoluteSize.Y * 0.8 else 0)
-		local want = l.TextBounds.X * (face.AbsoluteSize.X / math.max(1, face.Size.X.Offset + b.Size.X.Offset))
-		if b.Size.X.Scale == 0 and l.TextBounds.X > 0 then
-			fit.Scale = math.clamp((b.Size.X.Offset - 26 - (if icon then h * 0.6 else 0)) / l.TextBounds.X, 0.4, 1)
-		elseif room > 0 and want > 0 then
-			fit.Scale = 1
-		end
+	local size = math.clamp(math.floor(h * 0.42), 15, 34)
+	if b.Size.X.Offset > 0 then -- long words get smaller, never cut (a letter is about 0.7 of the text size wide)
+		local room = b.Size.X.Offset - 30 - (if icon then h * 0.46 + 10 else 0)
+		size = math.clamp(math.floor(room / (math.max(1, utf8.len(text) or #text) * 0.64)), 11, size)
 	end
-	l:GetPropertyChangedSignal("TextBounds"):Connect(squeeze)
+	M.Text(row, text, size, { Name = "Label", Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, TextXAlignment = Enum.TextXAlignment.Center }, true)
 	b.Parent = parent
-	squeeze()
 	M.Lively(b)
 	if onClick then
 		b.Activated:Connect(function()
