@@ -15,7 +15,7 @@ User, 2026-12-22 (D-119):
 - **Paid pet pick that can't be used:** it stays saved and also works for a second copy or any cheaper pet.
 
 ## Part 1: UI and visual style
-- [ ] All menus are still the old plain ones, with emoji as icons. New style: `docs/look_v6/` (D-121).
+- [ ] All menus are still the old plain ones, with emoji as icons. New style: `docs/look_v7/` (D-122).
 - [ ] The whole map is grey boxes with painted labels. Some stalls say "placeholder" or "LOCKED" (Animal shop, Battle Token shop, Animal merge).
 - [ ] The night mood is still there: the game starts at night. Lighting, sky and effects must change.
 - [ ] D-117: animation on everything, store menus and buildings, redesigned map.

@@ -225,3 +225,10 @@ Task: movement and fighting as shown in the user's videos. Branch main, this wor
 - **Tested in Chrome (page only):** fast mouse sweeps, buying once and six times fast (128,450 to 65,450), five shop buttons, nine fast page changes, close and open again; no page errors.
 - **Not tested:** nothing is in the game, so no saved tests were run. No sounds, phone size or controller. Speed of the detailed models on phones not measured. `tools/look_samples/12` was not run again in its joined form.
 - **Studio:** playtest stopped, UseTestStore back to nil, no sample objects, not saved. ForgeGUI credits 0.
+
+## 2026-12-22T16:52:48+0100 [Europe/Rome] CHECKPOINT: seventh look, no wooden board, full hatch scene and sounds (S28-finish-game, D-122)
+- **Done:** new window without timber and iron; the colour follows what you point at; a full hatch scene with Coins, dice, luck, rarity steps, special versions, NEW and the collection bar; Again and Keep; sounds made by code; one new picture (Rootback Tortoise in colour). Files in `docs/look_v7/`, page to try only on this Mac.
+- **Tested in Chrome (page only):** 24 fast mouse moves, three fast clicks buy one egg, Again, skipping, Keep, clicking Again while the pet flies away, too few Coins, 14 eggs in a row (Coins add up), 40,000 draws match the chances of Config.luau at luck x2.1, page changes, shop and pet buttons, sound off, close and open. 0 page errors, about 60 frames a second on this Mac.
+- **Bugs found and fixed:** Again during Keep broke the scene; the scene was slow while the shop kept moving behind it.
+- **Not tested:** nothing is in the game, so no saved tests were run. No phone size or controller. The sounds were checked by level, not by ear.
+- **Studio:** one short playtest for the picture (test store on, then back to nil), nothing left behind, not saved. ForgeGUI credits 0.

@@ -1,8 +1,19 @@
 # UI redesign and new hatch (D-115, D-116)
 
-**Now:** the direction is right (D-121). The world follows the second look (D-118); menus follow the timber and iron frame with the hover hatch. The **sixth look** in `docs/look_v6/` mixes in the user's new video and has better pets and eggs. Waiting for the go-ahead to build it in the game. Nothing in the game has changed yet.
+**Now:** the wooden board is out (D-122). The newest sample is the **seventh look** in `docs/look_v7/`. Waiting for the go-ahead to build it in the game. Nothing in the game has changed yet.
 
-## Sixth look (newest)
+## Seventh look (newest)
+- **Window:** no timber, iron or slate. A rounded window in one strong colour with a white rim and a thick dark outline, slow light rays and a faint pattern. Eggs red, Pets green, Shop purple. Tabs, Coins and the close button hang over the top edge.
+- **The colour follows you:** pointing at an egg floods the window (and tints the world) with that egg's colour; the reveal floods it purple or gold.
+- **Hover:** wobble, crack, hatch, rarest pet and its chance as before, plus rings, a shiny foil and a card that leans to the pointer.
+- **Buying opens a full hatch scene** (about 5 to 7 s, a tap makes it 4 times faster, "Again" plays faster each time): Coins fly in, the egg lands, two dice roll, "Luck x2.1", the rarity climbs only as far as the pet you really got, a held breath, burst, pet card, NEW, collection bar, then Again or Keep. Keep sends the pet to the Pets button with a counter.
+- **Special versions** (Shiny to Rainbow, Huge) get their own second hit with the farm bonus.
+- **Same rules as the game:** dice, luck, pet chances and special versions follow `Config.luau` (D-111). No fake near misses: the scene never teases a better pet than the one you got.
+- **Sounds:** hover, wobble, crack, Coins, dice, rarity steps, reveal, stamp, "not enough". All made by code in the page; a speaker button turns them off. The game needs real sound files (Part 9).
+- **For the game:** rays, foil and circles become pictures (Roblox has no such gradients); one white flash per hatch at most, and a setting for less motion.
+- **Sample only:** Meadow, Dusk and Tide always give their rarest pet, because their other pets are not drawn yet. Thicket uses the real chances.
+
+## Sixth look (its wooden frame was turned down, D-122)
 - **From the new video** (Snipe for an Animal, 74 s, on this Mac in `references/`): decorations that spill over the window's edge; one strong colour per menu; a wide banner on top of the shop; offer tiles that grow in size; window drops in, then its parts pop in one by one over about half a second; an index where every area has its own bar and reward; a side list of your animals with one "equip best" button; a season pass with a free and a paid row, tiers and quests.
 - **Used now:** leafy branch with a lantern and a harvest pile on the window's corners; painted headers (Eggs red, Pets green, Shop purple); a Robux shop page with a banner, tiles that grow, and pet cards by rarity.
 - **Left for later parts:** season pass and bundles (Part 7), a reward per egg group and the "best pets" button (Part 3). Both need the user's OK on what they give.
