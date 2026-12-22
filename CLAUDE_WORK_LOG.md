@@ -179,3 +179,13 @@ Task: movement and fighting as shown in the user's videos. Branch main, this wor
 - **Fixed:** `docs/RULES_FULL.md` told Claude to read every document at startup and allowed three helpers (now: only what the task needs, at most two); `START_HERE.md` pointed to a startup protocol and a "section 0" that `CLAUDE.md` no longer has; `docs/PROJECT_STATUS.md` had an old checklist path, an old helper line and an old changelog pointer, and its new top missed the failing stage13 check and the open Giant crop question.
 - **Not changed:** game code, tests, tools, Studio, game decisions. No Studio tests run. ForgeGUI credits 0.
 - **Rollback:** revert this commit.
+
+## 2026-12-22T12:59:13+0100 [Europe/Rome] START: S27-ui-redesign (Riccardo, Opus 5.6)
+- **Task:** redesign every screen and the egg hatch from scratch, from the user's reference videos. Step 1 only for now: three styles, ForgeGUI balance and estimate, then stop for the user's choice.
+- Branch main, this working tree. No other active session; origin/main equal to 2fc6e12.
+
+## 2026-12-22T13:07:40+0100 [Europe/Rome] CHECKPOINT: UI redesign step 1, three styles shown (S27-ui-redesign, D-115, D-116)
+- **Done:** studied the user's three new recordings and two screenshots (timings in `docs/UI_REDESIGN.md`); three styles, each with a main screen and an Egg Shop, in `docs/ui_styles/`; decisions D-115 and D-116 recorded; ledger filled.
+- **ForgeGUI:** 6,400 credits (4 images at 1,600). Then refused: 1,106 left, refill 2027-01-13. No more paid calls made. The icons and die in the pictures are ForgeGUI; panels, buttons and eggs are drawn by Claude as stand-ins.
+- **Studio:** one short playtest with the in-memory store for backdrops; UseTestStore reset to nil; no game code or place change, not saved.
+- **Not tested:** nothing to test yet; the pictures are not the real game. No phone-size picture made.

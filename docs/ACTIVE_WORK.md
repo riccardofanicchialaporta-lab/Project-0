@@ -6,6 +6,7 @@ This is the single shared register of work currently in progress across Claude s
 
 | Session label | Started (ISO-8601 with offset) | Status | Branch/worktree | Task scope | Intended files | Last update |
 |---|---|---|---|---|---|---|
+| S27-ui-redesign (Riccardo, Opus 5.6) | 2026-12-22T12:59:13+0100 | Waiting for the user (style choice, ForgeGUI credits) | main, this working tree | New UI look and layout, new hatch show; step 1: three styles to pick from | src/client/Gameplay/**, tools/tests/stage24_ui_client.luau, docs (DECISIONS, PROJECT_STATUS, FORGEGUI_ASSET_LEDGER, UI_REDESIGN) | 2026-12-22T13:07:40+0100 |
 
 **Important:** This empty package snapshot does not prove that no other Claude is currently working. Every new session must inspect the actual shared repository, Git state, remote, file modifications, and latest `CLAUDE_WORK_LOG.md` entries before editing.
 

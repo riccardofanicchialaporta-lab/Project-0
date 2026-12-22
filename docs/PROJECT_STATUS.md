@@ -12,9 +12,11 @@
 | **Next in the build order** | Stages 25 and 26 (full testing, Core Complete). Do not start before the user says so |
 | **Not before launch** | Stages 18–21 |
 | **Studio** | Place version 166, equal to the repo, **not published**. Save version 11 |
-| **ForgeGUI credits spent** | 0 |
+| **ForgeGUI credits spent** | 6,400 (4 images). Account 1 has 1,106 left until 2027-01-13; one image costs 1,600 |
+| **In progress** | New UI and new hatch (D-115, D-116): `docs/UI_REDESIGN.md`. Step 1 of 3 shown, nothing in the game changed yet |
 
 **Next steps**
+0. The user picks one of the three UI styles (`docs/ui_styles/overview.jpg`) and decides about ForgeGUI credits.
 1. Riccardo's Claude creates the shop products: `docs/CREATE_SHOP_PRODUCTS_TASK.md` (1 game pass, 10 developer products). Until then every shop item says "Not available yet".
 2. The user tries and approves the waiting stages, or lists changes.
 3. The user decides I1 from the shop review: what happens when a paid pet pick can no longer be spent.

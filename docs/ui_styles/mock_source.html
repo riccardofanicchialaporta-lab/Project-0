@@ -1,0 +1,193 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:Fred;src:url(fonts/Fredoka.ttf);font-weight:300 700}
+@font-face{font-family:Lucky;src:url(fonts/LuckiestGuy.ttf)}
+@font-face{font-family:Denk;src:url(fonts/DenkOne.ttf)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1920px;height:1080px;overflow:hidden;position:relative;background:#000;font-family:Fred;font-weight:700;color:#fff}
+.bg{position:absolute;inset:0;background:url(art/bg.jpg) center/cover}
+.menu .bg{inset:-30px;filter:blur(13px) brightness(.72) saturate(1.1)}
+.o{-webkit-text-stroke:var(--sw,8px) var(--ink);paint-order:stroke fill;stroke-linejoin:round}
+.abs{position:absolute}.row{display:flex;align-items:center}
+img{display:block}
+/* roblox own buttons, stand-ins */
+.rbx{position:absolute;left:18px;top:14px;display:flex;gap:10px;z-index:5}
+.rbx i{display:block;width:52px;height:52px;border-radius:26px;background:rgba(18,18,21,.82);position:relative}
+.rbx i:nth-child(1):before{content:"";position:absolute;left:16px;top:16px;width:20px;height:20px;background:#fff;transform:rotate(15deg)}
+.rbx i:nth-child(1):after{content:"";position:absolute;left:23px;top:23px;width:6px;height:6px;background:#222;transform:rotate(15deg)}
+.rbx i:nth-child(2):before{content:"";position:absolute;left:15px;top:17px;width:22px;height:18px;border-top:3px solid #fff;border-bottom:3px solid #fff;background:linear-gradient(#fff,#fff) center/100% 3px no-repeat}
+.rbx i:nth-child(3):before{content:"";position:absolute;left:14px;top:15px;width:24px;height:18px;border:3px solid #fff;border-radius:5px}
+.top{position:absolute;left:214px;top:14px;display:flex}
+.dot{position:absolute;right:-5px;top:-6px;min-width:23px;height:23px;border-radius:12px;background:#ff3b46;border:3px solid var(--ink);font-size:13px;line-height:17px;text-align:center}
+/* ---------- panel common ---------- */
+.panel{position:absolute;left:330px;top:126px;width:1260px;height:836px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.card{position:relative;height:352px;text-align:center}
+.card svg.egg{position:absolute;left:50%;transform:translateX(-50%);top:62px;height:186px;width:155px;filter:drop-shadow(0 8px 0 rgba(0,0,0,.28))}
+.rays{position:absolute;inset:0;border-radius:inherit;overflow:hidden}
+.rays:before{content:"";position:absolute;left:-40%;top:-32%;width:180%;aspect-ratio:1;background:repeating-conic-gradient(rgba(255,255,255,.17) 0 9deg,transparent 9deg 18deg);-webkit-mask:radial-gradient(#000 0,transparent 62%)}
+.card h3{position:absolute;left:0;right:0;top:13px;font-size:31px;line-height:36px}
+.odds{position:absolute;right:12px;top:58px;font-size:15px;padding:4px 10px;border-radius:9px;background:rgba(0,0,0,.55)}
+.buy{position:absolute;left:14px;right:14px;bottom:14px;height:64px;justify-content:center;gap:9px;font-size:33px}
+.buy img{width:42px;height:42px}
+.x{display:grid;place-items:center}
+.dice{display:flex;gap:9px;align-items:center}
+.d{width:58px;height:58px;position:relative}
+.d img{width:100%}
+.d.off img{filter:brightness(0) opacity(.42)}
+.d.off b{position:absolute;inset:0;display:grid;place-items:center;font-size:15px;--sw:5px}
+.vars{display:grid;grid-template-columns:repeat(8,1fr);gap:11px}
+.v{position:relative;height:142px;text-align:center;border-radius:16px}
+.v svg{height:74px;width:62px;margin:9px auto 0;display:block}
+.v b{display:block;font-size:19px;line-height:22px;margin-top:2px;--sw:5px}
+.v em{display:block;font-style:normal;font-size:19px;line-height:22px;--sw:5px}
+
+/* ================= A  TOY BOX ================= */
+.A{--ink:#15121d}
+.A .top{gap:9px}
+.A .t{position:relative;width:52px;height:52px;border-radius:26px;background:rgba(18,18,21,.82)}
+.A .t img{position:absolute;left:4px;top:2px;width:44px;height:44px;object-fit:contain}
+.A .coins{left:26px;bottom:26px;gap:12px;font-size:58px;color:#7dff4a;--sw:11px}
+.A .coins img{width:80px;height:80px}
+.A .lv{left:26px;bottom:122px;gap:12px}
+.A .lvb{width:80px;height:80px;border-radius:24px;border:6px solid var(--ink);background:linear-gradient(#ffd84d,#ff9a1f);display:grid;place-items:center;font-size:36px;--sw:7px;box-shadow:inset 0 5px 0 rgba(255,255,255,.5)}
+.A .bar{width:235px;height:30px;border-radius:15px;border:5px solid var(--ink);background:#2b2838;overflow:hidden;position:relative;font-size:16px;text-align:center;line-height:20px;--sw:4px}
+.A .bar u{position:absolute;left:0;top:0;bottom:0;width:62%;background:linear-gradient(#63e6ff,#1f9dff);z-index:0}.bar span{position:relative}
+.A .ev{right:30px;bottom:26px;gap:12px;font-size:36px;--sw:9px}.A .ev img{width:66px}
+.A .panel{background:#1b1d29;border:7px solid var(--ink);border-radius:32px;box-shadow:0 14px 0 rgba(0,0,0,.35)}
+.A .head{position:absolute;left:0;right:0;top:0;height:102px;border-radius:25px 25px 0 0;border-bottom:7px solid var(--ink);overflow:hidden;background:linear-gradient(#9b5cff,#6a22ee)}
+.A .head:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 11px 6px at 20px 20px,rgba(255,255,255,.13) 98%,transparent),radial-gradient(ellipse 6px 11px at 50px 48px,rgba(255,255,255,.13) 98%,transparent);background-size:62px 62px}
+.A .head:after{content:"";position:absolute;left:520px;top:-20px;width:70px;height:150px;background:rgba(255,255,255,.2);transform:skewX(-28deg);box-shadow:104px 0 0 -14px rgba(255,255,255,.2)}
+.A .head h1{position:absolute;left:112px;top:19px;font-size:56px;line-height:60px;--sw:11px}
+.A .hi{left:-26px;top:-42px;width:140px}
+.A .x{position:absolute;right:16px;top:13px;width:72px;height:72px;border-radius:20px;border:6px solid var(--ink);background:linear-gradient(#ff8a4c,#f0281e);font-size:44px;--sw:8px;box-shadow:inset 0 5px 0 rgba(255,255,255,.4)}
+.A .in{position:absolute;left:26px;right:26px;top:122px}
+.A .card{border-radius:24px;border:6px solid var(--ink);background:linear-gradient(var(--c1),var(--c2));box-shadow:inset 0 0 0 4px rgba(255,255,255,.3)}
+.A .card h3{--sw:8px}
+.A .odds{border-radius:10px}
+.A .buy{border-radius:18px;border:6px solid var(--ink);background:linear-gradient(#c9ff3f,#3fd512);--sw:8px;box-shadow:inset 0 5px 0 rgba(255,255,255,.55)}
+.A .buy.no{background:linear-gradient(#b7b9c6,#7d8092)}
+.A .mid{margin:18px 0 14px;height:86px;border-radius:20px;background:#282b3c;border:5px solid var(--ink);padding:0 18px;justify-content:space-between}
+.A .mid .l{font-size:31px;--sw:7px}.A .lk{color:#7dff4a;font-size:34px;--sw:8px}
+.A .v{border:5px solid var(--ink);background:var(--vb)}
+
+/* ================= B  MOONLIT ================= */
+.B{--ink:#0b0a24;font-family:Denk;font-weight:400}
+.B .top{height:56px;top:12px;padding:0 9px;gap:5px;border-radius:29px;background:linear-gradient(rgba(33,29,84,.93),rgba(15,13,48,.93));border:2px solid #d9a441;box-shadow:0 0 0 3px var(--ink),0 0 22px rgba(255,196,92,.25)}
+.B .t{position:relative;width:50px;height:52px}
+.B .t img{position:absolute;left:3px;top:3px;width:45px;height:45px;object-fit:contain}
+.B .t.on:after{content:"";position:absolute;inset:0;background:radial-gradient(rgba(255,205,96,.55),transparent 68%)}
+.B .sep{width:2px;background:rgba(217,164,65,.45);margin:12px 5px}
+.B .moon{left:26px;bottom:26px;width:118px;height:118px}
+.B .cbox{left:120px;bottom:36px;height:66px;padding:0 26px 0 40px;border-radius:0 33px 33px 0;gap:10px;background:linear-gradient(90deg,rgba(15,13,48,.94),rgba(33,29,84,.86));border:2px solid #d9a441;box-shadow:0 0 0 3px var(--ink);font-size:44px;color:#ffe39a;--sw:6px}
+.B .cbox img{width:56px}
+.B .ev{right:28px;bottom:32px;gap:12px;font-size:31px;padding:4px 24px 4px 10px;border-radius:34px;height:66px;background:linear-gradient(rgba(33,29,84,.9),rgba(15,13,48,.92));border:2px solid #8f86ff;box-shadow:0 0 0 3px var(--ink),0 0 24px rgba(143,134,255,.45);color:#dcd8ff}.B .ev img{width:62px;margin:-8px 0}
+.B .panel{border-radius:34px;background:radial-gradient(120% 70% at 50% 0,#4537a8 0,#221c66 46%,#110e38 100%);border:4px solid #e2ae4a;box-shadow:0 0 0 6px var(--ink),0 0 70px rgba(255,190,84,.32),0 26px 60px rgba(0,0,0,.5)}
+.B .panel:before{content:"";position:absolute;inset:8px;border-radius:25px;border:2px solid rgba(226,174,74,.42)}
+.B .stars{position:absolute;inset:0;background:radial-gradient(circle at 90px 60px,#fff 0 1.6px,transparent 2.4px),radial-gradient(circle at 260px 150px,#cfc8ff 0 1.3px,transparent 2px),radial-gradient(circle at 180px 230px,#ffe9b0 0 1.4px,transparent 2px),radial-gradient(circle at 330px 40px,#fff 0 1.1px,transparent 2px);background-size:360px 270px;opacity:.75}
+.B .head h1{position:absolute;left:0;right:0;text-align:center;top:26px;font-size:60px;line-height:62px;background:linear-gradient(#fff7d6 20%,#ffc84f 85%);-webkit-background-clip:text;color:transparent;filter:drop-shadow(0 0 0 #0b0a24) drop-shadow(0 4px 0 #0b0a24) drop-shadow(0 0 16px rgba(255,190,80,.55))}
+.B .hi{left:50%;transform:translateX(-50%);top:-98px;width:132px;filter:drop-shadow(0 0 22px rgba(255,214,128,.75))}
+.B .x{position:absolute;right:-20px;top:-20px;width:74px;height:74px;border-radius:50%;border:4px solid #e2ae4a;box-shadow:0 0 0 5px var(--ink);background:radial-gradient(circle at 35% 25%,#ff7a8e,#b3173f);font-size:40px;--sw:6px;font-family:Fred;font-weight:700}
+.B .in{position:absolute;left:30px;right:30px;top:112px}
+.B .card{border-radius:80px 80px 22px 22px;border:3px solid var(--bd);box-shadow:0 0 0 5px var(--ink),inset 0 0 44px var(--gl);background:linear-gradient(var(--c1),var(--c2) 70%)}
+.B .card h3{top:auto;bottom:88px;font-size:32px;--sw:7px}
+.B .card svg.egg{top:24px;height:204px;width:170px;filter:drop-shadow(0 0 20px var(--gl))}
+.B .rays:before{background:radial-gradient(circle at 50% 50%,var(--gl),transparent 52%);-webkit-mask:none;opacity:.8}
+.B .odds{right:12px;top:auto;bottom:128px;border:2px solid rgba(226,174,74,.7);border-radius:14px;display:none}
+.B .buy{border-radius:18px;border:3px solid #fff0b8;box-shadow:0 0 0 4px var(--ink);background:linear-gradient(#ffd867,#f0921d);--sw:7px;font-size:32px}
+.B .buy.no{background:linear-gradient(#5b55a0,#37326f);border-color:#8f86d8}
+.B .mid{margin:21px 0 14px;height:84px;border-radius:42px;background:rgba(9,8,34,.62);border:2px solid rgba(226,174,74,.6);padding:0 30px;justify-content:space-between}
+.B .mid .l{font-size:29px;color:#ffe9b8}.B .lk{color:#7ff3e2;font-size:33px;--sw:6px}
+.B .v{border:2px solid var(--vl);background:linear-gradient(rgba(9,8,34,.35),rgba(9,8,34,.8));box-shadow:inset 0 0 24px var(--vl)}
+.B .v b,.B .v em{font-size:18px}
+
+/* ================= C  MARKET ================= */
+.C{--ink:#4a2712}
+.C .top{gap:4px;top:8px}
+.C .t{position:relative;width:62px;height:62px}
+.C .t img{width:62px;height:62px;object-fit:contain;filter:drop-shadow(0 4px 0 rgba(60,30,10,.4))}
+.C .t:nth-child(odd){transform:rotate(-3deg)}.C .t:nth-child(even){transform:rotate(3deg)}
+.wood{background:repeating-linear-gradient(0deg,rgba(74,39,18,.16) 0 2px,transparent 2px 13px),repeating-linear-gradient(0deg,#b9743a 0 60px,#ad6a33 60px 64px,#c07d42 64px 122px,#a5632e 122px 126px)}
+.C .tag{left:26px;bottom:26px;height:118px;width:372px;border-radius:18px;border:5px solid var(--ink);box-shadow:0 7px 0 rgba(50,25,8,.55),inset 0 4px 0 rgba(255,225,170,.45)}
+.C .tag .c{left:14px;top:5px;gap:10px;font-size:48px;color:#ffe27a;--sw:9px;font-family:Lucky;font-weight:400}.C .tag .c img{width:66px}
+.C .tag .bar{left:18px;right:18px;bottom:11px;height:26px;border-radius:13px;background:#6a3a1c;border:4px solid var(--ink);overflow:hidden;font-size:15px;line-height:18px;text-align:center;--sw:4px}
+.C .tag .bar u{position:absolute;left:0;top:0;bottom:0;width:62%;background:linear-gradient(#a6df55,#5fae2d)}
+.C .ev{right:28px;bottom:28px;gap:8px;height:72px;font-size:31px;border-radius:16px;border:5px solid var(--ink);padding:0 20px 0 6px;color:#5a2f14;background:#fff3d6;box-shadow:0 6px 0 rgba(50,25,8,.55)}.C .ev img{width:78px;margin:-18px 0}
+.C .panel{border-radius:26px;border:7px solid var(--ink);box-shadow:0 14px 0 rgba(50,25,8,.5),inset 0 5px 0 rgba(255,225,170,.4)}
+.C .paper{position:absolute;left:20px;right:20px;top:70px;bottom:20px;border-radius:16px;border:5px solid var(--ink);background:radial-gradient(circle at 30% 20%,#fff8e4,#f7e4b9)}
+.C .awn{position:absolute;left:-30px;right:-30px;top:-34px;height:128px;filter:drop-shadow(0 7px 0 rgba(50,25,8,.35))}
+.C .head h1{position:absolute;left:0;right:0;text-align:center;top:-24px;font-family:Lucky;font-weight:400;font-size:68px;line-height:84px;--sw:14px;color:#fff6da}
+.C .hi{left:-52px;top:-74px;width:176px;transform:rotate(-8deg)}
+.C .x{position:absolute;right:-34px;top:-48px;width:80px;height:80px;border-radius:50%;border:6px solid var(--ink);background:linear-gradient(#ef5a45,#c22c22);box-shadow:inset 0 0 0 4px #ffe9c4;font-size:40px;--sw:7px}
+.C .in{position:absolute;left:46px;right:46px;top:116px}
+.C .card{height:340px;border-radius:14px;border:5px solid var(--ink);background:linear-gradient(var(--c1),var(--c2));box-shadow:0 6px 0 rgba(74,39,18,.45)}
+.C .card:after{content:"";position:absolute;left:-2px;right:-2px;top:-3px;height:10px;background:linear-gradient(135deg,#fff3d6 5px,transparent 0) 0 0/14px 10px,linear-gradient(-135deg,#fff3d6 5px,transparent 0) 0 0/14px 10px}
+.C .card svg.egg{top:62px;height:180px;width:150px}
+.C .card h3{font-family:Lucky;font-weight:400;font-size:30px;--sw:8px;top:18px}
+.C .buy{height:60px;border-radius:14px;border:5px solid var(--ink);background:linear-gradient(#ffcf4f,#f09a1e);box-shadow:inset 0 4px 0 rgba(255,255,255,.55);--sw:7px;font-size:31px}
+.C .buy.no{background:linear-gradient(#c9b490,#9d855f)}
+.C .odds{background:var(--ink);top:64px}
+.C .mid{margin:17px 0 13px;height:82px;border-radius:14px;border:5px solid var(--ink);padding:0 20px;justify-content:space-between}
+.C .mid .l{font-size:29px;--sw:7px}.C .lk{color:#c9f56b;font-size:33px;--sw:8px}
+.C .v{height:134px;border:4px solid var(--ink);background:var(--vb);border-radius:12px}
+.C .v svg{height:68px}.C .v b{font-size:18px}.C .v em{font-size:18px}
+
+/* round 2 */
+.d{width:66px;height:66px}.d img{position:absolute;left:50%;top:50%;width:84px;transform:translate(-50%,-50%)}
+.d.off b{font-size:17px}.dice{gap:12px}
+.vars{gap:12px}.v{height:206px!important}.v svg{height:126px!important;width:106px;margin-top:8px;filter:drop-shadow(0 5px 0 rgba(0,0,0,.25))}
+.v b{font-size:24px!important;line-height:27px;--sw:7px}.v em{font-size:25px!important;line-height:28px;--sw:7px}
+.v.huge svg{height:172px!important;width:146px;margin:-38px 0 0 -4px}
+.v:not(.huge){overflow:hidden}.v b,.v em{position:relative}
+.A .hi,.C .hi{width:auto}.hi svg{display:block;filter:drop-shadow(0 7px 0 rgba(0,0,0,.3))}
+.A .hi{left:-34px;top:-52px;transform:rotate(-12deg)}.A .hi svg{width:130px;height:150px}.A .head h1{left:118px}
+.C .hi{left:-64px;top:-42px;transform:rotate(-12deg)}.C .hi svg{width:140px;height:162px}
+.C h1,.C .card h3{text-transform:uppercase}.C .vars{margin-top:-2px}.C .v{height:196px!important}
+.C .awn{top:-18px}.C .head h1{top:-8px}.C .x{top:-34px}.C .in{top:128px}
+.A .coins{color:#ffe04a}
+.B .head h1{line-height:74px;top:20px;padding-bottom:6px}
+.B .odds{display:block;top:22px;right:-6px;bottom:auto;background:#1a1650;border-radius:14px;color:#ffe39a}
+.B .top{height:60px;top:10px;background:linear-gradient(rgba(74,66,160,.95),rgba(38,33,102,.95))}
+.B .t{width:54px;height:56px}.B .t img{left:2px;top:3px;width:50px;height:50px;filter:brightness(1.32) saturate(1.1) drop-shadow(0 0 5px rgba(190,180,255,.75))}
+.B .v svg{filter:drop-shadow(0 0 14px var(--vl))}
+.C .v svg{height:112px!important;width:94px;margin-top:9px}.C .v.huge svg{height:158px!important;width:133px;margin:-38px 0 0 1px}
+</style></head><body><script>
+{const q=new URLSearchParams(location.search),S=q.get('s')||'A',scene=q.get('v')||'main';
+const ink={A:'#15121d',B:'#0b0a24',C:'#4a2712'}[S];let uid=0;
+const P='M50 5C74 5 93 44 93 72C93 98 75 115 50 115C25 115 7 98 7 72C7 44 26 5 50 5Z';
+const deco={
+ Meadow:['#d8ff8e','#4fb52e','<g fill="#fff" opacity=".9"><circle cx="30" cy="62" r="8"/><circle cx="68" cy="50" r="6"/><circle cx="56" cy="86" r="9"/><circle cx="80" cy="82" r="5"/></g><g fill="#ffcf3a"><circle cx="30" cy="62" r="3.4"/><circle cx="68" cy="50" r="2.6"/><circle cx="56" cy="86" r="3.8"/></g>'],
+ Dusk:['#ffb25e','#6a2fc4','<path d="M0 78q16-16 33 0t34 0t33 0V120H0Z" fill="#43198f"/><path d="M60 34a15 15 0 1 0 9 25a17 17 0 0 1-9-25Z" fill="#fff0b0"/><g fill="#fff0b0"><circle cx="30" cy="92" r="3"/><circle cx="52" cy="100" r="2.4"/><circle cx="74" cy="90" r="3"/></g>'],
+ Thicket:['#8fdc6a','#2c6b3c','<g fill="none" stroke="#7a4a22" stroke-width="7" stroke-linecap="round"><path d="M4 50q30 26 52 4t42 8"/><path d="M2 94q26-22 50-2t48-10"/></g><g fill="#c9ff7a"><path d="M34 46q14-14 20 0q-10 10-20 0Z"/><path d="M66 74q14-14 20 0q-10 10-20 0Z"/><path d="M20 80q14-14 20 0q-10 10-20 0Z"/></g>'],
+ Tide:['#a6fbff','#1583d6','<path d="M0 60q12-14 25 0t25 0t25 0t25 0V120H0Z" fill="#0f62bd"/><path d="M0 84q12-14 25 0t25 0t25 0t25 0V120H0Z" fill="#0a3f8f"/><g fill="#e8ffff"><circle cx="62" cy="38" r="5"/><circle cx="44" cy="30" r="3"/></g>'],
+ Shiny:['#fffde0','#ffd98a','<g fill="#fff"><path id="s" d="M34 40l4 12 12 4-12 4-4 12-4-12-12-4 12-4Z"/><path d="M68 66l5 14 14 5-14 5-5 14-5-14-14-5 14-5Z"/></g>'],
+ Silver:['#ffffff','#7f8ca3','<path d="M-10 74L110 38V56L-10 92Z" fill="#fff" opacity=".85"/><path d="M-10 100L110 64V70L-10 106Z" fill="#fff" opacity=".6"/>'],
+ Gold:['#fff3a0','#e08a00','<path d="M-10 74L110 38V56L-10 92Z" fill="#fffbd6" opacity=".9"/><path d="M-10 100L110 64V70L-10 106Z" fill="#fffbd6" opacity=".6"/>'],
+ Diamond:['#e9feff','#46bdf2','<g stroke="#fff" stroke-width="2.5" stroke-opacity=".9"><path d="M50 5L26 48L50 70L76 48Z" fill="#fff" fill-opacity=".55"/><path d="M7 72L26 48L50 70L34 112Z" fill="#8fe4ff"/><path d="M93 72L76 48L50 70L68 112Z" fill="#2f9fe0"/><path d="M34 112L50 70L68 112Z" fill="#c8f6ff"/></g>'],
+ Ruby:['#ff8aa0','#a8062f','<g stroke="#ffc2cd" stroke-width="2.5" stroke-opacity=".8"><path d="M50 5L26 48L50 70L76 48Z" fill="#ffb3c0" fill-opacity=".7"/><path d="M7 72L26 48L50 70L34 112Z" fill="#f02a55"/><path d="M93 72L76 48L50 70L68 112Z" fill="#96062b"/><path d="M34 112L50 70L68 112Z" fill="#ff5c7c"/></g>'],
+ Disco:['#ff9df0','#5b2bd8',(()=>{let r='',c=['#ff5ad8','#7ce8ff','#ffe65c','#a56bff','#ffffff','#ff9d4d'];for(let y=0;y<9;y++)for(let x=0;x<8;x++)r+=`<rect x="${x*13-1}" y="${y*13+3}" width="11.6" height="11.6" rx="1.5" fill="${c[(x*3+y*5+x*y)%6]}"/>`;return r})()],
+ Rainbow:['#fff','#fff','<g><path d="M-10 30L110 -6V14L-10 50Z" fill="#ff4d5e"/><path d="M-10 48L110 12V32L-10 68Z" fill="#ff9f2e"/><path d="M-10 66L110 30V50L-10 86Z" fill="#ffe23a"/><path d="M-10 84L110 48V68L-10 104Z" fill="#53de55"/><path d="M-10 102L110 66V86L-10 122Z" fill="#35b6ff"/><path d="M-10 120L110 84V130L-10 150Z" fill="#a452ff"/></g>'],
+ Huge:['#d8ff8e','#4fb52e','<g fill="#fff" opacity=".9"><circle cx="30" cy="62" r="8"/><circle cx="68" cy="50" r="6"/><circle cx="56" cy="86" r="9"/></g>']};
+function egg(n,cls=''){const[d1,d2,x]=deco[n],i='e'+(uid++);return `<svg class="${cls}" viewBox="-5 -3 110 126"><defs><linearGradient id="g${i}" x2="0" y2="1"><stop stop-color="${d1}"/><stop offset="1" stop-color="${d2}"/></linearGradient><clipPath id="c${i}"><path d="${P}"/></clipPath></defs>${S=='C'?`<path d="${P}" fill="#fff6dd" stroke="#fff6dd" stroke-width="13" stroke-linejoin="round"/>`:''}<path d="${P}" fill="url(#g${i})"/><g clip-path="url(#c${i})">${x}<path d="M93 40Q96 116 40 118H100V40Z" fill="#000" opacity=".16"/><ellipse cx="34" cy="34" rx="8" ry="15" transform="rotate(28 34 34)" fill="#fff" opacity=".72"/></g><path d="${P}" fill="none" stroke="${ink}" stroke-width="6"/></svg>`}
+const ic=(n)=>`<img src="art/${S}_${n}.png">`;
+const tools=['farm','market','arena','|','shop','bag','pets','|','gear'];
+const top=`<div class="rbx"><i></i><i></i><i></i></div><div class="top">`+tools.map(t=>t=='|'?(S=='B'?'<span class="sep"></span>':''):`<div class="t">${ic(t)}${t=='gear'?'<span class="dot">1</span>':''}</div>`).join('')+`</div>`;
+let hud;
+if(S=='A')hud=`<div class="abs row lv"><div class="lvb o">14</div><div class="bar o"><u></u><span>620 / 1,000</span></div></div><div class="abs row coins o">${ic('coins')}128,450</div><div class="abs row ev o">${ic('moon')}<span style="color:#ffe14d">HARVEST MOON</span> 6:45</div>`;
+if(S=='B')hud=`<div class="abs row cbox o">${ic('coins')}128,450</div><svg class="abs moon" viewBox="0 0 118 118"><circle cx="59" cy="59" r="57" fill="#0b0a24"/><circle cx="59" cy="59" r="49" fill="none" stroke="#322c7a" stroke-width="11"/><circle cx="59" cy="59" r="49" fill="none" stroke="#ffd467" stroke-width="11" stroke-dasharray="191 400" stroke-linecap="round" transform="rotate(-90 59 59)"/><circle cx="59" cy="59" r="40" fill="#fff3cf"/><circle cx="43" cy="42" r="7" fill="#ead9a6"/><circle cx="78" cy="72" r="9" fill="#ead9a6"/><circle cx="74" cy="37" r="4" fill="#ead9a6"/><text x="59" y="74" text-anchor="middle" font-family="Denk" font-size="42" fill="#fff" stroke="#0b0a24" stroke-width="8" paint-order="stroke" stroke-linejoin="round">14</text></svg><div class="abs row ev">${ic('moon')}Harvest Moon 6:45</div>`;
+if(S=='C')hud=`<div class="abs tag wood"><div class="abs row c o">${ic('coins')}128,450</div><div class="abs bar o"><u></u><span>Level 14</span></div></div><div class="abs row ev">${ic('moon')}Harvest Moon 6:45</div>`;
+const eggs=[['Meadow','300',1],['Dusk','2,500',1],['Thicket','5,000',1],['Tide','Level 15',0]];
+const cc={A:{Meadow:['#8df04a','#1f9e3a'],Dusk:['#ff9a52','#8a2be0'],Thicket:['#3fd08a','#0f6b52'],Tide:['#5fe0ff','#1a63e0']},
+B:{Meadow:['#2f7a5c','#15264f','#8dffb4','rgba(120,255,170,.55)'],Dusk:['#7a3f8f','#241a5e','#ffb36b','rgba(255,160,90,.6)'],Thicket:['#2a6b60','#12264a','#6fe0b0','rgba(90,230,170,.5)'],Tide:['#2a6fb0','#141f5c','#7fd8ff','rgba(90,200,255,.6)']},
+C:{Meadow:['#d3e99a','#8dbf52'],Dusk:['#f6c08a','#b77bc0'],Thicket:['#b4d3a0','#5f9460'],Tide:['#bfe6ea','#5fa6c4']}}[S];
+const vb={Shiny:['#fff2a8','#ffb93a','#fff0a0'],Silver:['#dfe7f3','#7d8aa3','#d5deec'],Gold:['#ffe45c','#e78a00','#ffc53a'],Diamond:['#b6f4ff','#2b9be6','#8fe9ff'],Ruby:['#ff8197','#a30c33','#ff4a70'],Disco:['#ff7be4','#5426d6','#ff7be4'],Rainbow:['','','#ffffff'],Huge:['#a8ff63','#1c8f3c','#a8ff63']};
+const boost={Shiny:10,Silver:20,Gold:35,Diamond:50,Ruby:65,Disco:80,Rainbow:100,Huge:50};
+const rb='linear-gradient(120deg,#ff5a6a,#ffa53a 22%,#ffe84a 40%,#4fe06a 58%,#3ab8ff 76%,#b05cff)';
+const awn=(()=>{let w=1320,n=16,u=w/n,r='';for(let i=0;i<n;i++)r+=`<path d="M${i*u} 0H${(i+1)*u}V86a${u/2} 34 0 0 1-${u} 0Z" fill="${i%2?'#fff3d6':'#5da33a'}" stroke="#4a2712" stroke-width="5"/>`;return `<svg class="awn" viewBox="-4 -4 ${w+8} 128" preserveAspectRatio="none" width="${1246+60}" height="128">${r}<rect x="0" y="0" width="${w}" height="16" fill="#3f7a26" opacity=".35"/></svg>`})();
+const menu=`<div class="panel ${S=='C'?'wood':''}">${S=='B'?'<div class="stars"></div>':''}${S=='C'?'<div class="paper"></div>'+awn:''}
+<div class="head"><h1 class="${S=='B'?'':'o'}">Egg Shop</h1></div>${S=='B'?`<img class="abs hi" src="art/B_moon.png">`:`<div class="abs hi">${egg('Dusk')}</div>`}<div class="x o">✕</div>
+<div class="in"><div class="cards">${eggs.map(([n,p,ok])=>`<div class="card" style="--c1:${cc[n][0]};--c2:${cc[n][1]};--bd:${cc[n][2]||''};--gl:${cc[n][3]||''}"><div class="rays"></div>${egg(n,'egg')}<h3 class="o">${n} Egg</h3><div class="odds">ODDS</div><div class="row buy o ${ok?'':'no'}">${ok?ic('coins'):''}${p}</div></div>`).join('')}</div>
+<div class="row mid ${S=='C'?'wood':''}"><span class="l ${S=='B'?'':'o'}">Your dice</span><div class="dice">${[1,2,3,4,5,6].map(i=>`<div class="d ${i>2?'off':''}"><img src="art/dice_a1.png">${i>2?`<b class="o">Lv ${(i-1)*10}</b>`:''}</div>`).join('')}</div><span class="lk o">Luck up to x2.2</span></div>
+<div class="vars">${Object.keys(boost).map(k=>`<div class="v ${k=='Huge'?'huge':''}" style="--vb:${k=='Rainbow'?rb:`linear-gradient(${vb[k][0]},${vb[k][1]})`};--vl:${vb[k][2]}">${egg(k)}<b class="o">${k=='Huge'?'HUGE':k}</b><em class="o" style="color:${S=='B'?'#8dffb4':'#c8ff6a'}">+${boost[k]}%</em></div>`).join('')}</div></div></div>`;
+document.body.className=S+(scene=='menu'?' menu':'');
+document.body.innerHTML=`<div class="bg"></div>`+top+(scene=='menu'?menu:hud);
+}</script></body></html>
