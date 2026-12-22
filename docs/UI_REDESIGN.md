@@ -1,8 +1,13 @@
 # UI redesign and new hatch (D-115, D-116)
 
-**Now:** styles A, B and C (`docs/ui_styles/`) were too childish for the user (D-117). A second look is ready in `docs/look_v2/`, waiting for the user's OK. Nothing in the game has changed yet.
+**Now:** the crops, pets, farm, plaza and stores of the second look are the base (D-118). Its menus were still too childish. A third look for the menus and better eggs is in `docs/look_v3/`, waiting for the user's OK. Nothing in the game has changed yet.
 
-## Second look (D-117, waiting for approval)
+## Third look: menus and eggs (waiting for approval)
+- **What made the second look childish:** sunburst rays behind cards, fat slanted capitals, candy-coloured borders and headers, a rainbow row of cards, shine stripes, a huge red X, everything too big.
+- **New rules:** near-black flat panels with square corners, thin lines, calm upright text (Roblox's Builder Extended and Builder Sans), off-white for the one main button, the 3D model as the only big colour, rarity as a small muted stripe. No emoji.
+- **Pictures:** `main_screen.jpg`, `egg_menu.jpg`, `farm.jpg`. Menus are drawn as web pictures (`source/`), not game code. Farm, crops, Lynx and eggs are real Roblox parts (`tools/look_samples/7` and `8`). Names, prices, Levels, odds and dice match `Config.luau`.
+
+## Second look (D-117)
 - **Menus and hatch:** `docs/look_v2/ui_and_hatch.mp4` (26 s). Dark slabs with cut corners, heavy slanted white text, plain white icons, one colour per store (Sell gold, Seeds green, Eggs red). The colour comes from our own 3D crops, eggs and pets. It is a web animation, not game code; source in `docs/look_v2/source/` (needs `gsap.min.js` and the Montserrat fonts next to it; `snap.mjs` holds old scratch paths).
 - **Feedback on every action:** crops jump out with dirt and a name, Giant crops shake the screen, Level up gets a banner, sold crops become flying coins, seeds fly to the Bag, coins count up, dice raise the luck one by one, the egg shakes longer before each rarer step.
 - **Farm, crops and stores:** `docs/look_v2/before_after.jpg` (top left is the game now, the rest is the sample). Made with real Roblox parts by `tools/look_samples/` in a playtest, client only. Day light, wooden plots, eight crops with their own shape, four stores in a ring about 72 studs wide (they are 110 to 190 studs apart now).

@@ -13,10 +13,10 @@
 | **Not before launch** | Stages 18–21 |
 | **Studio** | Place version 166, equal to the repo, **not published**. Save version 11 |
 | **ForgeGUI credits spent** | 6,400 (4 images). Account 1 has 1,106 left until 2027-01-13; one image costs 1,600 |
-| **In progress** | New look for UI, hatch, stores, farm and map (D-115 to D-117): `docs/UI_REDESIGN.md`. Second look shown as samples, nothing in the game changed yet |
+| **In progress** | Finishing the whole game: `docs/FINISH_PLAN.md` (the user's plan), `docs/MISSING_LIST.md` (what is missing, answers, progress). Nothing in the game changed yet |
 
 **Next steps**
-0. The user approves or changes the second look (`docs/look_v2/`), decides about ForgeGUI credits, and says what happens to the night features (D-117). Then: main screen, one store and one full hatch in the real game.
+0. The user answers the questions and approves the style (`docs/look_v3/`). Then build Parts 1 to 11 of the finish plan in order.
 1. Riccardo's Claude creates the shop products: `docs/CREATE_SHOP_PRODUCTS_TASK.md` (1 game pass, 10 developer products). Until then every shop item says "Not available yet".
 2. The user tries and approves the waiting stages, or lists changes.
 3. The user decides I1 from the shop review: what happens when a paid pet pick can no longer be spent.

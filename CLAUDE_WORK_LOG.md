@@ -197,3 +197,13 @@ Task: movement and fighting as shown in the user's videos. Branch main, this wor
 - **Not tested:** nothing is in the game, so no saved tests were run. No sounds, no phone size, no controller.
 - **Studio:** playtests used the in-memory store; UseTestStore back to nil; no `src/` change, place not saved. ForgeGUI credits 0 (1,106 left).
 - **Privacy:** the repo is public, so the user's name is blurred in the picture and the map video stays on this Mac in `references/new_look/`.
+
+## 2026-12-22T13:52:18+0100 [Europe/Rome] START: S28-finish-game (Riccardo, Opus 5.6), takes over S27-ui-redesign
+- **Task:** finish the game after the user's prompt, saved word for word in `docs/FINISH_PLAN.md`. This step: study the references, list what is missing, ask all questions, show three style pictures. No game code changes before the user's answers.
+- Branch main, this working tree. No other active session; origin/main equal to 6a108b5.
+
+## 2026-12-22T14:19:42+0100 [Europe/Rome] CHECKPOINT: missing list and third look ready, waiting for the user's answers (S28-finish-game, D-118)
+- **Done:** `docs/FINISH_PLAN.md`, `docs/MISSING_LIST.md`, three pictures in `docs/look_v3/`, new samples `tools/look_samples/7` and `8`. The user rejected a realistic farm; the second look's world is the base, menus and eggs were redrawn.
+- **Checked by eye:** the three pictures. Egg names, price, Levels, odds and dice compared with `Config.luau`. No saved tests run (no `src/` change).
+- **Not done:** the video I03rQuIbzvI was not watched (only its advert). The stores were not improved yet.
+- **Studio:** playtest stopped, UseTestStore reset to nil, no sample objects left in the place, not saved. ForgeGUI credits 0.
