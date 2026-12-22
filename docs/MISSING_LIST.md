@@ -10,12 +10,12 @@ User, 2026-12-22 (D-119):
 - **Farm expansions:** Level and Coins.
 - **Night:** remove the night theme but keep the events (their rewards stay, in a daytime look).
 - **ForgeGUI:** use the user's other account, open in Chrome (about 10,000 credits, said by the user): create there, download, upload to Roblox.
-- **3D models:** test one pet and one egg from ForgeGUI against Claude's part-built ones; the user then chooses. *Tried 2026-12-22: ForgeGUI refuses 3D on the free plan ("Upgrade to generate 3D assets"), 0 credits used.*
+- **3D models:** made in code by Claude (D-121). ForgeGUI refuses 3D on the free plan.
 - **Name:** keep Nightgarden while building; show 10 names before launch.
 - **Paid pet pick that can't be used:** it stays saved and also works for a second copy or any cheaper pet.
 
 ## Part 1: UI and visual style
-- [ ] All menus are still the old plain ones, with emoji as icons. New style: `docs/look_v5/` (D-120).
+- [ ] All menus are still the old plain ones, with emoji as icons. New style: `docs/look_v6/` (D-121).
 - [ ] The whole map is grey boxes with painted labels. Some stalls say "placeholder" or "LOCKED" (Animal shop, Battle Token shop, Animal merge).
 - [ ] The night mood is still there: the game starts at night. Lighting, sky and effects must change.
 - [ ] D-117: animation on everything, store menus and buildings, redesigned map.

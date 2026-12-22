@@ -1,8 +1,17 @@
 # UI redesign and new hatch (D-115, D-116)
 
-**Now:** the crops, pets, farm, plaza and stores of the second look are the base (D-118). The timber and iron menus of the fourth look are the right direction but were too plain (D-120). The **fifth look** moves and reacts: `docs/look_v5/`, waiting for the user's OK. Nothing in the game has changed yet.
+**Now:** the direction is right (D-121). The world follows the second look (D-118); menus follow the timber and iron frame with the hover hatch. The **sixth look** in `docs/look_v6/` mixes in the user's new video and has better pets and eggs. Waiting for the go-ahead to build it in the game. Nothing in the game has changed yet.
 
-## Fifth look: the egg shop that plays with you (waiting for approval)
+## Sixth look (newest)
+- **From the new video** (Snipe for an Animal, 74 s, on this Mac in `references/`): decorations that spill over the window's edge; one strong colour per menu; a wide banner on top of the shop; offer tiles that grow in size; window drops in, then its parts pop in one by one over about half a second; an index where every area has its own bar and reward; a side list of your animals with one "equip best" button; a season pass with a free and a paid row, tiers and quests.
+- **Used now:** leafy branch with a lantern and a harvest pile on the window's corners; painted headers (Eggs red, Pets green, Shop purple); a Robux shop page with a banner, tiles that grow, and pet cards by rarity.
+- **Left for later parts:** season pass and bundles (Part 7), a reward per egg group and the "best pets" button (Part 3). Both need the user's OK on what they give.
+- **Not copied on purpose:** crossed-out prices and "great value" tags (only if they are true), random items for Robux (D-114: the player chooses the pet).
+- **Shop page:** prices come from `Config.Shop`. The Supporter Pack is still "coming soon" in the game.
+- **Models v2** (`tools/look_samples/12`): stepped soft edges, eyes with a pupil and a light spot, layered fur and feathers; eggs with ten sides, thin even glowing seams, a belt with a gem, a crown and feet. 280 to 390 parts each, so for the game they must be merged into meshes or simplified, and measured on a phone.
+- **Not done:** the other eight Thicket pets still have the first model; 8 eggs and the rest of the pets do not exist yet.
+
+## Fifth look: the egg shop that plays with you (praised, D-121)
 - **Hover on an egg:** three wobbles, each stronger, with a growing crack; flash; the top flies off; the rarest pet jumps out; the chance counts down from 100% to the real 2%. About 2.3 s. Moving away closes it in 0.2 s.
 - **Always something moving:** cards are dealt when the shop opens, Coins count up, eggs breathe, sparks rise, light runs over the price button, dice hop.
 - **Buying:** Coins burst out and count down, the dice roll one by one and the Luck number climbs (same rule as `Config.Dice`).

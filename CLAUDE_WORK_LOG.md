@@ -219,3 +219,9 @@ Task: movement and fighting as shown in the user's videos. Branch main, this wor
 - **Tested in Chrome (page only):** hover on one egg after 24 fast moves over all cards, leaving, buying once and six times fast (Coins right: 128,450 to 65,450), close and open again; no page errors. Fixed on the way: a card that stayed dark, a wrong last die face, wrong Coins after fast buying.
 - **Not tested:** nothing is in the game, so no saved tests were run. No sounds, phone size or controller. The joined file `tools/look_samples/11` was not run again.
 - **Studio:** playtest stopped, UseTestStore back to nil, no sample objects, not saved. ForgeGUI credits 0.
+
+## 2026-12-22T16:05:05+0100 [Europe/Rome] CHECKPOINT: sixth look, better pets and eggs, ideas from the new video (S28-finish-game, D-121)
+- **Done:** studied the user's new 74 s video (notes in `docs/UI_REDESIGN.md`); second version of four pets and four eggs; window decorations; painted headers; a Robux shop page next to Eggs and Pets. Pictures and video in `docs/look_v6/`.
+- **Tested in Chrome (page only):** fast mouse sweeps, buying once and six times fast (128,450 to 65,450), five shop buttons, nine fast page changes, close and open again; no page errors.
+- **Not tested:** nothing is in the game, so no saved tests were run. No sounds, phone size or controller. Speed of the detailed models on phones not measured. `tools/look_samples/12` was not run again in its joined form.
+- **Studio:** playtest stopped, UseTestStore back to nil, no sample objects, not saved. ForgeGUI credits 0.
