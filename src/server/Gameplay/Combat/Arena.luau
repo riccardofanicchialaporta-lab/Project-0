@@ -20,6 +20,7 @@ local Social = require(Gameplay.Social.Social)
 local Analytics = require(Gameplay.Analytics)
 local Log = require(Gameplay.Log)
 local DuelGrounds = require(script.Parent.DuelGrounds)
+local FightLuck = require(Gameplay.Pets.FightLuck)
 local Duels = require(script.Parent.Duels)
 local Zones = require(script.Parent.Zones)
 
@@ -362,6 +363,9 @@ local function prizes(match: Match): { [Side]: { coins: number, xp: number } }
 	local counts = (paidPair[key] or 0) <= now and (a.fought or b.fought)
 	if counts then
 		paidPair[key] = now + A.prizes.pairSeconds
+		if match.winner and a.fought and b.fought then -- D-123
+			FightLuck.Result(match.winner.player, if match.winner == a then b.player else a.player)
+		end
 	end
 	for _, side in ipairs(match.sides) do
 		out[side] = { coins = 0, xp = 0 }

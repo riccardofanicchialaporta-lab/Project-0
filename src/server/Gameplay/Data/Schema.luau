@@ -13,7 +13,7 @@
 -- normalizers in PlayerDataBridge, which rebuild them from known fields only.
 local Schema = {}
 
-Schema.Version = 11
+Schema.Version = 12
 
 function Schema.NewData(now: number): { [string]: any }
 	return { meta = { createdAt = now } }
@@ -130,6 +130,13 @@ Schema.Migrations = {
 	[10] = function(data: { [string]: any }): { [string]: any }
 		if type(data.store) ~= "table" then
 			data.store = { version = 1, codes = {}, receipts = {}, fighters = {}, credits = {} }
+		end
+		return data
+	end,
+	-- v11 -> v12 (D-123): the Fight Luck bar replaces the dice. Old players start with a full bar.
+	[11] = function(data: { [string]: any }): { [string]: any }
+		if type(data.pets) == "table" then
+			data.pets.luck = 1000
 		end
 		return data
 	end,

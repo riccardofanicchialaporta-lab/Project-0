@@ -1,0 +1,191 @@
+-- datamodel: Server (one player, test store on). Second half of hatch_variants_server.luau.
+-- datamodel: Server (during a playtest, one player). D-111, D-123: pet variants, Huge and hatching
+-- with the Fight Luck bar. Luck by Level and bar, a hatch empties the bar (a refused one keeps it),
+-- what fills it (hits stop at half, results fill it, the same two players count once in 10 minutes),
+-- the save step 11 -> 12, odds that add up and keep their
+-- floors, 100,000 simulated rolls at luck x1 and x4.6 (nothing saved), variant and Huge saved
+-- and migrated (version 9 -> 10), farm boost in full, fight boost capped at +35% (pet move on a
+-- dummy, Guardian health and bite), the merge rule, and refusals (bad egg, spam, Level, Coins,
+-- full collection). It RESETS the test player's data, so it stops unless the in-memory store is
+-- on (ServerStorage attribute UseTestStore = true before the playtest starts).
+local Players = game:GetService("Players")
+local H = game:GetService("HttpService")
+local hook = game:GetService("ServerStorage").GameplayTestHook
+local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Config)
+local V, F = Config.PetVariants, Config.FightLuck
+local p = Players:GetPlayers()[1]
+if hook:Invoke("Persistent") then
+	return "STOPPED: this playtest uses the real save. Set ServerStorage.UseTestStore = true first."
+end
+local out, pass, fail = {}, 0, 0
+local function check(name, ok, info)
+	if ok then pass += 1 else fail += 1 end
+	if not ok or info ~= nil then
+		table.insert(out, (ok and "PASS " or "FAIL ") .. name .. (info ~= nil and (": " .. tostring(info)) or ""))
+	end
+end
+local function data()
+	for _ = 1, 60 do
+		local ok, d = pcall(function() return H:JSONDecode(hook:Invoke("Data", p)) end)
+		if ok and type(d) == "table" and d.pets then return d end
+		task.wait(0.1)
+	end
+	error("the data did not load")
+end
+local function shown() data() return H:JSONDecode(hook:Invoke("State", p)) end
+local function code(r) return type(r) == "table" and r.code or tostring(r) end
+local function reset(record) hook:Invoke("ResetProfile", p, record) return data() end
+local function near(a, b, e) return type(a) == "number" and math.abs(a - b) < (e or 1e-6) end
+local function hatch(egg, forced) task.wait(1.05) return hook:Invoke("Hatch", p, egg, forced) end
+local function count(t) local n = 0 for _ in pairs(t) do n += 1 end return n end
+local function f2(n) return type(n) == "number" and string.format("%.3f", n) or tostring(n) end
+
+local d
+------------------------------------------------------------------------------------------
+-- 5. Farm: the whole boost (Worker), Harvester faster
+------------------------------------------------------------------------------------------
+d = reset()
+hook:Invoke("TutorialSkip", p)
+for _, id in ipairs(data().pets.equipped) do task.wait(0.25) hook:Invoke("Unequip", p, id) end
+local rabbit = hook:Invoke("GivePet", p, "DuskRabbit") -- growth 0.10
+task.wait(0.25)
+if not table.find(data().pets.equipped, rabbit) then hook:Invoke("Equip", p, rabbit) end
+local e0 = hook:Invoke("Effects", p, nil)
+hook:Invoke("SetPetVariant", p, rabbit, "Rainbow", true)
+local e1 = hook:Invoke("Effects", p, nil)
+check("farm: a Huge Rainbow Dusk Rabbit grows 2.5 times as much (+10% -> +25%)", near(e0.growth, 0.10) and near(e1.growth, 0.25), f2(e0.growth) .. " -> " .. f2(e1.growth))
+hook:Invoke("SetPetVariant", p, rabbit, "Gold", false)
+check("farm: Gold +35% (+10% -> +13.5%)", near(hook:Invoke("Effects", p, nil).growth, 0.135))
+-- Harvester: its wait between actions is shorter by the whole boost
+local hv = Config.HarvesterOrder[1]
+local hdef = Config.Pets[hv]
+hook:Invoke("SetLevel", p, Config.HarvesterPrices[hdef.rarity].level, false)
+hook:Invoke("SetCoins", p, Config.HarvesterPrices[hdef.rarity].coins * 2)
+hook:Invoke("Unequip", p, rabbit) task.wait(0.25)
+hook:Invoke("HarvesterHold", p, true)
+local bought = hook:Invoke("BuyHarvester", p, hv)
+local hid = bought and bought.pet
+if hid and not table.find(data().pets.equipped, hid) then task.wait(0.25) hook:Invoke("Equip", p, hid) end
+local plot = p:GetAttribute("CropPlotId")
+local tiles = {}
+for i, spot in ipairs(Config.TileLayout) do if spot.tier <= 0 then table.insert(tiles, i) end end
+local function ripeOne()
+	hook:Invoke("GiveSeeds", p, Config.FirstCrop, 20)
+	for _, i in ipairs(tiles) do
+		if not data().farming.tiles[tostring(i)] then hook:Invoke("AutoPlant", p, plot, i, Config.FirstCrop) end
+		hook:Invoke("SetTileMutation", p, i, "None", "Normal")
+		hook:Invoke("SetTileReadyNow", p, i)
+	end
+end
+ripeOne()
+local s0 = hook:Invoke("HarvesterStep", p, false, true)
+hook:Invoke("SetPetVariant", p, hid, "Diamond", false)
+ripeOne()
+local s1 = hook:Invoke("HarvesterStep", p, false, true)
+local interval = hdef.harvest.interval
+check(("Harvester (%s): a Diamond one waits 1.5 times less between pulls"):format(hdef.name), s0 and s1 and near(s0.nextIn, interval, 0.1) and near(s1.nextIn, interval / 1.5, 0.1), s0 and s1 and (f2(s0.nextIn) .. " -> " .. f2(s1.nextIn) .. " (" .. s0.state .. "/" .. s1.state .. ")") or "no harvester " .. code(bought))
+hook:Invoke("HarvesterHold", p, false)
+
+------------------------------------------------------------------------------------------
+-- 6. Merge: only Normal copies are used, the pet keeps its own variant
+------------------------------------------------------------------------------------------
+d = reset()
+hook:Invoke("TutorialSkip", p)
+hook:Invoke("SetCoins", p, 100000)
+local target = hook:Invoke("GivePet", p, "CloverHen")
+local copyGold = hook:Invoke("GivePet", p, "CloverHen")
+hook:Invoke("SetPetVariant", p, target, "Silver", false)
+hook:Invoke("SetPetVariant", p, copyGold, "Gold", true)
+for _, id in ipairs(data().pets.equipped) do task.wait(0.25) hook:Invoke("Unequip", p, id) end
+task.wait(0.6)
+local m = hook:Invoke("Merge", p, target)
+check("a Huge Gold copy is never used up: merging is refused while it is the only copy", code(m) == "no_copies" and data().pets.owned[copyGold] ~= nil, code(m))
+local plain = hook:Invoke("GivePet", p, "CloverHen")
+for _, id in ipairs(data().pets.equipped) do task.wait(0.25) hook:Invoke("Unequip", p, id) end
+task.wait(0.6)
+m = hook:Invoke("Merge", p, target)
+d = data()
+check("merge uses the Normal copy, keeps the Gold copy, the pet stays Silver at Level 2", m.ok and d.pets.owned[plain] == nil and d.pets.owned[copyGold] ~= nil and d.pets.owned[target].variant == "Silver" and d.pets.owned[target].level == 2, code(m))
+
+------------------------------------------------------------------------------------------
+-- 7. Fights: the boost is capped at +35%
+------------------------------------------------------------------------------------------
+-- 7a. the fighter's own numbers
+repeat task.wait(0.1) until p.Character and p.Character:FindFirstChild("HumanoidRootPart") and hook:Invoke("CombatState", p)
+hook:Invoke("CombatSet", p, "pet", "HarborSeal")
+hook:Invoke("CombatSet", p, "petVariant", { "Rainbow", true })
+local cs = hook:Invoke("CombatState", p)
+check("a Huge Rainbow fights with +35%, not +150%", near(cs.petBoost, 0.35), f2(cs.petBoost))
+hook:Invoke("CombatSet", p, "petVariant", { "Shiny", false })
+check("a Shiny fights with +10%", near(hook:Invoke("CombatState", p).petBoost, 0.10))
+hook:Invoke("CombatSet", p, "own", true)
+-- 7b. a pet move on a training dummy: Stomp, Normal and Huge Rainbow
+local yard = workspace:FindFirstChild("CombatTestYard")
+if yard then
+	local stand = yard.Dummy_Stand
+	local info = hook:Invoke("CombatYard", p)
+	local home = stand.Root.CFrame
+	local look = (home.LookVector * Vector3.new(1, 0, 1)).Unit
+	local function stomp(variant, huge)
+		hook:Invoke("CombatSet", p, "health", Config.Combat.maxHealth)
+		hook:Invoke("CombatSet", p, "pet", "HarborSeal")
+		hook:Invoke("CombatSet", p, "class", "Balanced")
+		hook:Invoke("CombatSet", p, "petVariant", { variant, huge })
+		hook:Invoke("CombatSet", p, "cooldowns", true)
+		local t = os.clock()
+		repeat task.wait(0.1) until (stand:GetAttribute("Health") or 0) >= 45 and not stand:GetAttribute("Stunned") or os.clock() - t > 10
+		task.wait(0.6)
+		local pos = Vector3.new(home.Position.X, info.door.Y, home.Position.Z) + look * 8
+		p.Character:PivotTo(CFrame.lookAt(pos, pos - look))
+		task.wait(0.35)
+		local lost, last = 0, stand:GetAttribute("Health")
+		local c = stand:GetAttributeChangedSignal("Health"):Connect(function()
+			local h = stand:GetAttribute("Health")
+			if h < last then lost += last - h end
+			last = h
+		end)
+		hook:Invoke("CombatAct", p, "petMove", -look)
+		task.wait(0.8)
+		c:Disconnect()
+		return lost
+	end
+	local plainHit = stomp("Normal", false)
+	local rainbowHit = stomp("Rainbow", true)
+		-- the dummy shows whole health points (rounded up), so 4 x 1.35 = 5.4 shows as a loss of 5;
+	-- without the cap (x2.5) it would be 10
+	check("Stomp on a dummy: a Huge Rainbow hits 1.35 times as hard (cap), not 2.5 times", plainHit > 0 and rainbowHit == math.floor(plainHit * 1.35 + 1e-6) and rainbowHit < math.floor(plainHit * 2.5), f2(plainHit) .. " -> " .. f2(rainbowHit))
+	hook:Invoke("CombatSet", p, "own", true)
+else
+	check("the training yard exists for the pet-move check", false)
+end
+-- 7c. the Guardian at home: health and bite
+d = reset()
+hook:Invoke("TutorialSkip", p)
+hook:Invoke("SetLevel", p, 10, false)
+for _, id in ipairs(data().pets.equipped) do task.wait(0.22) hook:Invoke("Unequip", p, id) end
+local hound = hook:Invoke("GivePet", p, "GravelHound") -- fights beside the player
+local badger = hook:Invoke("GivePet", p, "BarkBadger") -- stays home and guards
+hook:Invoke("TravelReset", p) hook:Invoke("Travel", p, "farm") task.wait(0.6)
+local function guardStats()
+	hook:Invoke("RaidReset", p)
+	task.wait(0.3)
+	hook:Invoke("CombatSet", p, "health", 110)
+	hook:Invoke("TheftCarry", p, 0)
+	hook:Invoke("Theft", p, "hold")
+	local t, st = os.clock(), nil
+	repeat task.wait(0.1) st = hook:Invoke("RaidState", p) until (st and st.pet and st.maxHealth) or os.clock() - t > 4
+	hook:Invoke("RaidReset", p)
+	return st
+end
+local g0 = guardStats()
+hook:Invoke("SetPetVariant", p, badger, "Rainbow", true)
+task.wait(0.3)
+local g1 = guardStats()
+check("Guardian: a Huge Rainbow has 1.35 times the health and bite (cap) and is bigger", g0 and g1 and g0.pet == badger and near(g1.maxHealth / g0.maxHealth, 1.35, 0.02) and near(g1.damage / g0.damage, 1.35, 1e-6) and near(g1.petBoost, 0.35) and g1.size.Magnitude > g0.size.Magnitude * 1.5,
+	g0 and g1 and string.format("hp %s -> %s, bite %s -> %s, boost %s, size %s -> %s", tostring(g0.maxHealth), tostring(g1.maxHealth), f2(g0.damage), f2(g1.damage), f2(g1.petBoost), f2(g0.size.Magnitude), f2(g1.size.Magnitude)) or "no guardian came")
+local _ = hound
+
+
+reset()
+table.insert(out, 1, string.format("hatch_boosts: %d passed, %d failed", pass, fail))
+return table.concat(out, "\n")

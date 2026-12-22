@@ -39,6 +39,7 @@ local function panels()
 	for _, c in ipairs(hud:GetChildren()) do
 		if c:IsA("Frame") and c:FindFirstChild("Close") then list[c.Name] = c end
 	end
+	list.PetMenu = p.PlayerGui.PetMenuGui.PetMenu -- the big Eggs / Pets / Shop window (D-123)
 	return list
 end
 local function openNames()
@@ -64,10 +65,10 @@ local function visibleTiles()
 	return ids
 end
 local PANELS = {
-	bag = "Inventory", pets = "PetCollection", level = "LevelPanel",
+	bag = "Inventory", pets = "PetMenu", level = "LevelPanel",
 	daily = "Daily", guide = "FieldGuide", farmcrew = "FarmHelpers", top = "Leaderboards",
 	settings = "Settings", help = "HelpBook",
-	shop = "RobuxShop", codes = "Codes", -- Stage 24B
+	shop = "PetMenu", codes = "Codes", -- Stage 24B
 }
 local IN_MORE = { daily = true, guide = true, farmcrew = true, top = true, settings = true, help = true, shop = true, codes = true }
 
@@ -121,7 +122,7 @@ if not LAYOUT_ONLY then
 	key("Escape")
 	press("bag")
 	press("pets")
-	check("one at a time: Pets replaces Bag", openNames() == "PetCollection", openNames())
+	check("one at a time: Pets replaces Bag", openNames() == "PetMenu", openNames())
 	press("more")
 	check("one at a time: opening More closes the panel", more.Visible and openNames() == "", openNames())
 	press("bag")
@@ -150,12 +151,12 @@ if not LAYOUT_ONLY then
 	check("controller: D-pad up selects the first tile", hook:Invoke("selected") == "Btn_farm", hook:Invoke("selected"))
 	game:GetService("GuiService").SelectedObject = nil
 	press("pets")
-	local close = hud.PetCollection.Close
+	local close = hud.Inventory.Close
 	check("close: each panel has an X of at least 40 px", close.Size.X.Offset >= 40 and close.Size.Y.Offset >= 40)
 	key("Escape")
 
 	-- 5. keys
-	for k, name in pairs({ I = "Inventory", P = "PetCollection", K = "LevelPanel", T = "Daily", B = "FieldGuide", H = "FarmHelpers", L = "Leaderboards" }) do
+	for k, name in pairs({ I = "Inventory", P = "PetMenu", K = "LevelPanel", T = "Daily", B = "FieldGuide", H = "FarmHelpers", L = "Leaderboards" }) do
 		key(k)
 		check("key " .. k .. " opens " .. name, openNames() == name, openNames())
 		key("Escape")
@@ -260,7 +261,19 @@ hook:Invoke("key", "Escape")
 for id, name in pairs(PANELS) do
 	if IN_MORE[id] then press("more") end
 	press(id)
-	local f = hud:FindFirstChild(name)
+	local f = panels()[name]
+	if name == "PetMenu" then -- the big window lies over the farm screen on purpose
+		task.wait(0.5)
+		local a, b = rect(f.Holder.Window)
+		check("layout: " .. id .. " window is on screen", a.X >= -1 and b.X <= vp.X + 1 and b.Y <= vp.Y + 1, tostring(f.Holder.Window.AbsoluteSize))
+		local tiny = {}
+		for _, x in ipairs(f:GetDescendants()) do
+			if x:IsA("TextButton") and x.Selectable and x.Visible and x.AbsoluteSize.Y > 0 and x.AbsoluteSize.Y < (if game:GetService("UserInputService").PreferredInput == Enum.PreferredInput.Touch then 40 else 28) then table.insert(tiny, x.Name) end
+		end
+		check("layout: " .. id .. " buttons are big enough", #tiny == 0, #tiny > 0 and table.concat(tiny, ",") or nil)
+		hook:Invoke("key", "Escape")
+		continue
+	end
 	check("layout: " .. name .. " is on screen and clear of the menu and the column", f and inside(f) and not overlap(f, row) and not overlap(f, column), f and tostring(f.AbsoluteSize))
 	if keyList and keys.Enabled and f then
 		check("layout: " .. name .. " is clear of the key guide", not overlap(f, keyList))

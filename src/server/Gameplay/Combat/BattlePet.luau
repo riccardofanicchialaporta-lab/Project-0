@@ -56,6 +56,16 @@ function BattlePet.Dress(parts: { BasePart }, variant: string?)
 	end
 end
 
+-- D-123: tells every screen which pet this body is; PetBodies (client) shows the real model there.
+-- follow: it walks behind its player by itself. size: 1, or bigger for a Huge pet.
+function BattlePet.Mark(body: BasePart, species: string, variant: string?, size: number, follow: boolean)
+	body:SetAttribute("Species", species)
+	body:SetAttribute("Variant", variant or "Normal")
+	body:SetAttribute("Size", size)
+	body:SetAttribute("Follow", follow or nil)
+	CollectionService:AddTag(body, "PetBody")
+end
+
 type Pet = {
 	model: Model,
 	body: BasePart,
@@ -148,7 +158,7 @@ function BattlePet.Set(key: any, def: Config.CombatPet?, ownerRoot: BasePart?, a
 
 	local bb = Instance.new("BillboardGui")
 	bb.Size = UDim2.fromOffset(130, 22)
-	bb.StudsOffset = Vector3.new(0, 2 * k, 0)
+	bb.StudsOffset = Vector3.new(0, 3.4 * k, 0)
 	bb.MaxDistance = 60
 	local t = Instance.new("TextLabel")
 	t.Size = UDim2.fromScale(1, 1)
@@ -167,6 +177,7 @@ function BattlePet.Set(key: any, def: Config.CombatPet?, ownerRoot: BasePart?, a
 		end
 	end
 	BattlePet.Dress(parts, variant)
+	BattlePet.Mark(body, def.id, variant, k, false)
 
 	model.Parent = home()
 	pcall(function()

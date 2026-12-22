@@ -16,6 +16,7 @@ local Steal = require(Gameplay.Stealing.Steal)
 local Analytics = require(Gameplay.Analytics)
 local Log = require(Gameplay.Log)
 local DuelGrounds = require(script.Parent.DuelGrounds)
+local FightLuck = require(Gameplay.Pets.FightLuck)
 
 local Duels = {}
 
@@ -285,6 +286,9 @@ local function finish(duel: Duel, ownerWon: boolean, why: string)
 	anchor(duel.thief, false)
 	local owner, thief = duel.owner.player, duel.thief.player
 	local out = Steal.EndDuel(thief, ownerWon)
+	if why == "ko" then -- D-123: somebody who leaves gives no luck
+		FightLuck.Result(if ownerWon then owner else thief, if ownerWon then thief else owner)
+	end
 	for _, side in ipairs({ duel.owner, duel.thief }) do
 		if side.player.Parent and not side.gone then
 			local isOwner = side == duel.owner

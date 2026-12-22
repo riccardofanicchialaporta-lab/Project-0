@@ -24,6 +24,9 @@ local SetSetting = Remotes:WaitForChild("SetSetting") :: RemoteEvent
 local PetHatched = Remotes:WaitForChild("PetHatched") :: RemoteEvent
 local FightScreen = require(script.Parent:WaitForChild("Combat"):WaitForChild("FightScreen"))
 local ClientSettings = require(script.Parent:WaitForChild("ClientSettings"))
+local HatchScene = require(script.Parent:WaitForChild("HatchScene"))
+local Sounds = require(script.Parent:WaitForChild("Sounds"))
+local PetAction = Remotes:WaitForChild("PetAction") :: RemoteEvent
 
 local M = {}
 
@@ -449,7 +452,7 @@ RunService.Heartbeat:Connect(function()
 end)
 
 ------------------------------------------------------------------------------------------
--- Egg reveal (SUCCESS_PLAN A3): shake, crack, coloured light by rarity, then the pet.
+-- Egg reveal (SUCCESS_PLAN A3): the 3D scene of HatchScene, one at a time.
 ------------------------------------------------------------------------------------------
 local revealing = false
 local closeReveal: (() -> ())? = nil
@@ -457,347 +460,51 @@ local revealInfo: any = nil
 local lastRevealEnd = -math.huge
 local pendingReveals: { any } = {} -- hatches that came in while one was showing (D-111)
 local queueReveal: (info: any) -> ()
-local GuiService = game:GetService("GuiService")
-local UserInputService = game:GetService("UserInputService")
+local coinsNow: number? = nil -- from the last state, for the Again button
 
--- D-111: how big a find is. 0 = plain, 1 = nice (Rare, Shiny, Silver), 2 = great (Epic, Gold,
--- Diamond), 3 = huge (Legendary, Mythic, Ruby, Disco, Rainbow or any Huge).
-local VARIANT_TIER = { Normal = 0, Shiny = 1, Silver = 1, Gold = 2, Diamond = 2, Ruby = 3, Disco = 3, Rainbow = 3 }
-local RARITY_TIER = { Common = 0, Uncommon = 0, Rare = 1, Epic = 2, Legendary = 3, Mythic = 3 }
-local function findTier(info: any): number
-	local t = math.max(RARITY_TIER[tostring(info.rarity)] or 0, VARIANT_TIER[tostring(info.variant)] or 0)
-	if info.huge == true then
-		t = 3
-	end
-	return t
-end
-
-local function variantColor(info: any): Color3?
-	local v = Config.GetVariant and Config.GetVariant(info.variant)
-	if v and v.id ~= "Normal" then
-		return v.color
-	end
-	return nil
-end
-
--- A rainbow sweep on a frame (Disco steps, Rainbow flows). Stops when the frame goes.
-local function cycleColors(frame: GuiObject, disco: boolean)
-	disco = disco and not ClientSettings.Get("reduceFlashing") -- fast colour flicker is a flash too
-	local g = make("UIGradient", {
-		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 80, 80)),
-			ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 220, 60)),
-			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(80, 255, 140)),
-			ColorSequenceKeypoint.new(0.75, Color3.fromRGB(80, 160, 255)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(230, 90, 255)),
-		}),
-	}, frame)
-	task.spawn(function()
-		local a = 0
-		while g.Parent and frame.Parent do
-			a = (a + (if disco then 45 else 6)) % 360
-			g.Rotation = a
-			task.wait(if disco then 0.18 else 0.03)
-		end
-	end)
-end
-
--- One die on the screen: a rounded square with its number.
-local function dieFrame(parent: Instance, x: number, y: number): (Frame, TextLabel)
-	local d = make("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, x, 0.5, y),
-		Size = UDim2.new(0, 58, 0, 58),
-		BackgroundColor3 = Color3.fromRGB(245, 240, 255),
-		ZIndex = 22,
-	}, parent)
-	make("UICorner", { CornerRadius = UDim.new(0, 12) }, d)
-	make("UIStroke", { Thickness = 3, Color = Color3.fromRGB(120, 110, 200) }, d)
-	local n = make("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 32, TextColor3 = Color3.fromRGB(60, 40, 110), Text = "?", ZIndex = 23 }, d)
-	return d, n
-end
-
--- Confetti-like bits that fly out from the centre and fall. Screen-space only.
-local function confetti(parent: Instance, count: number, colors: { Color3 })
-	for i = 1, count do
-		local c = colors[(i % #colors) + 1]
-		local bit = make("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.42),
-			Size = UDim2.new(0, math.random(6, 12), 0, math.random(10, 18)),
-			BackgroundColor3 = c,
-			Rotation = math.random(0, 360),
-			ZIndex = 25,
-		}, parent)
-		local angle = math.random() * math.pi * 2
-		local dist = 0.2 + math.random() * 0.35
-		local goal = UDim2.fromScale(0.5 + math.cos(angle) * dist, 0.42 + math.sin(angle) * dist * 0.8 + 0.25)
-		TweenService:Create(bit, TweenInfo.new(1.4 + math.random() * 0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Position = goal,
-			Rotation = bit.Rotation + math.random(-540, 540),
-			BackgroundTransparency = 1,
-		}):Play()
-	end
-end
-
--- Rings of light that grow from the pet.
-local function rings(parent: Instance, count: number, color: Color3)
-	for i = 1, count do
-		task.delay((i - 1) * 0.18, function()
-			if not parent.Parent then
-				return
-			end
-			local r = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.new(0, 60, 0, 60), BackgroundTransparency = 1, ZIndex = 22 }, parent)
-			circle(r)
-			local st = make("UIStroke", { Thickness = 8, Color = color, Transparency = 0.1 }, r)
-			TweenService:Create(r, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.new(0, 620, 0, 620) }):Play()
-			TweenService:Create(st, TweenInfo.new(0.9), { Transparency = 1, Thickness = 1 }):Play()
-		end)
-	end
-end
-
--- Returns the seconds it needs the screen.
--- Egg reveal (A3, D-111): (i) the dice tumble and land one by one, the total becomes "Luck x…";
--- (ii) the egg wobbles harder and harder, cracks, and waits a moment; (iii) a burst of light in
--- the rarity and variant colour, the pet and its name banner, and more for rarer finds.
--- Everything here is only a show: the server rolled the dice, the pet and the variant already.
+-- D-123: the 3D hatching scene (HatchScene). Returns the seconds it needs the screen.
 local function reveal(info: any): number
-	local rarity = tostring(info.rarity)
-	local color = rarityColor(rarity)
-	local vColor = variantColor(info)
-	local tier = findTier(info)
-	local low = settings.lowEffects
-	local dice = if type(info.dice) == "table" then info.dice else {}
-	-- quick: one hatch right after another, by someone who has seen a reveal before
-	local quick = settings.seenReveal and os.clock() - lastRevealEnd < 4
-	local speed = if quick then 0.5 else 1
-	local diceTime = if #dice > 0 then (0.5 + 0.32 * #dice + 0.9) * speed else 0
-	local eggTime = (Config.Reveal.eggSeconds[rarity] or 3) * (if low then 0.6 else 1) * speed
-	local hold = (if tier >= 3 then 3.2 elseif tier >= 2 then 2.4 else 1.6) * (if quick then 0.7 else 1)
-	local duration = diceTime + eggTime + hold
-	local overlay = make("TextButton", { Name = "EggReveal", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(8, 6, 22), BackgroundTransparency = 0.35, ZIndex = 20, Active = true, AutoButtonColor = false, Text = "" }, ctx.gui)
-	local egg = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.new(0, 150, 0, 190), BackgroundColor3 = Color3.fromRGB(240, 230, 200), ZIndex = 21 }, overlay)
-	circle(egg)
-	local eggStroke = make("UIStroke", { Thickness = 4, Color = Color3.fromRGB(200, 190, 255) }, egg)
-	local done = false
-	local function close()
-		if done then
-			return
-		end
-		done = true
-		revealing = false
-		closeReveal = nil
-		lastRevealEnd = os.clock()
-		overlay:Destroy()
-		if GuiService.SelectedObject and not GuiService.SelectedObject:IsDescendantOf(game) then
-			GuiService.SelectedObject = nil
-		end
-		local nextInfo = table.remove(pendingReveals, 1)
-		if nextInfo then
-			task.defer(queueReveal, nextInfo)
-		end
-		if not settings.seenReveal then
-			settings.seenReveal = true
-			SetSetting:FireServer("seenReveal", true)
-		end
-	end
-	if settings.seenReveal then
-		-- after the first reveal: a tap anywhere, the Skip button or a controller button skips
-		local skip = make("TextButton", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -40), Size = UDim2.new(0, 160, 0, 48), BackgroundColor3 = Color3.fromRGB(60, 60, 75), TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 16, Text = "Skip", ZIndex = 26 }, overlay)
-		ctx.corner(skip, 8)
-		skip.Activated:Connect(close)
-		overlay.Activated:Connect(close)
-		if UserInputService.GamepadEnabled then
-			GuiService.SelectedObject = skip
-		end
-	end
 	revealing = true
-	closeReveal = close
 	revealInfo = info
-	-- a pet that was bought (a Harvester) never came from an egg: it appears at once
-	local bought = info.bought == true
-	egg.Visible = not bought and #dice == 0
-	task.spawn(function()
-		------------------------------------------------------------------ (i) the dice
-		if #dice > 0 and not bought then
-			local n = #dice
-			local gap = 70
-			local frames = {}
-			for i = 1, n do
-				local x = (i - (n + 1) / 2) * gap
-				local d, label = dieFrame(overlay, x, -60)
-				d.Position = UDim2.new(0.5, x + math.random(-160, 160), 0, -80)
-				frames[i] = { frame = d, label = label, x = x }
-				TweenService:Create(d, TweenInfo.new(0.45 * speed, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, x, 0.5, -60) }):Play()
+	local scene = HatchScene.Play(info, {
+		low = settings.lowEffects,
+		reduceFlashing = ClientSettings.Get("reduceFlashing") == true,
+		shake = ClientSettings.Get("cameraShake") ~= false,
+		skip = settings.seenReveal, -- the first one ever plays to the end
+		quick = settings.seenReveal and os.clock() - lastRevealEnd < 4,
+		rarityColor = rarityColor,
+		coins = function(): number?
+			return coinsNow
+		end,
+		again = function(eggId: string)
+			PetAction:FireServer("hatch", eggId)
+		end,
+		closed = function()
+			revealing = false
+			closeReveal = nil
+			lastRevealEnd = os.clock()
+			local nextInfo = table.remove(pendingReveals, 1)
+			if nextInfo then
+				task.defer(queueReveal, nextInfo)
 			end
-			local caption = make("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 20), Size = UDim2.new(0, 520, 0, 40), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 26, TextColor3 = Color3.fromRGB(230, 225, 255), TextStrokeTransparency = 0.3, Text = if n == 1 then "🎲 Rolling for luck..." else string.format("🎲 Rolling %d dice for luck...", n), ZIndex = 23 }, overlay)
-			-- they tumble: numbers flicker and the dice spin
-			local landed = 0
-			local spinning = true
-			task.spawn(function()
-				while spinning and not done do
-					for i = landed + 1, n do
-						local fr = frames[i]
-						fr.label.Text = tostring(math.random(1, 6))
-						fr.frame.Rotation = math.random(-25, 25)
-					end
-					task.wait(0.06)
-				end
-			end)
-			task.wait(0.5 * speed)
-			local total = 0
-			for i = 1, n do
-				if done then
-					return
-				end
-				landed = i
-				local fr = frames[i]
-				local face = tonumber(dice[i]) or 1
-				total += face
-				fr.label.Text = tostring(face)
-				fr.frame.Rotation = 0
-				fr.frame.Size = UDim2.new(0, 72, 0, 72)
-				TweenService:Create(fr.frame, TweenInfo.new(0.2, Enum.EasingStyle.Back), { Size = UDim2.new(0, 58, 0, 58) }):Play()
-				if face == 6 then
-					fr.frame.BackgroundColor3 = Color3.fromRGB(255, 225, 110) -- a six shines
-				end
-				sound("rbxasset://sounds/action_footsteps_plastic.mp3", 1.2 + face * 0.08, 0.5)
-				caption.Text = string.format("Total %d", total)
-				task.wait(0.32 * speed)
-			end
-			spinning = false
-			local luck = tonumber(info.luck) or 1
-			caption.Text = string.format("Luck x%.1f!", luck)
-			caption.TextColor3 = if luck >= 3 then Color3.fromRGB(255, 215, 80) else Color3.fromRGB(170, 255, 190)
-			caption.TextSize = 40
-			TweenService:Create(caption, TweenInfo.new(0.25, Enum.EasingStyle.Back), { TextSize = 32 }):Play()
-			sound("rbxasset://sounds/electronicpingshort.wav", 1 + math.min(luck, 4.6) * 0.1, 0.5)
-			task.wait(0.9 * speed)
-			if done then
-				return
-			end
-			for _, fr in ipairs(frames) do
-				TweenService:Create(fr.frame, TweenInfo.new(0.25), { Position = fr.frame.Position + UDim2.new(0, 0, 0, -220), BackgroundTransparency = 1 }):Play()
-				local stroke = fr.frame:FindFirstChildOfClass("UIStroke")
-				if stroke then
-					TweenService:Create(stroke, TweenInfo.new(0.25), { Transparency = 1 }):Play()
-				end
-				fr.label.Visible = false
-				local f = fr.frame
-				task.delay(0.3, function() f:Destroy() end)
-			end
-			-- the luck stays small at the top while the egg opens
-			caption.Position = UDim2.new(0.5, 0, 0, 70)
-			caption.TextSize = 24
-			egg.Visible = true
-		end
-		------------------------------------------------------------------ (ii) the egg
-		local shakeTime = math.max(0.8, eggTime - 0.4)
-		local shakes = if bought then 0 else math.max(3, math.floor(shakeTime / 0.28))
-		for i = 1, shakes do
-			if done then
-				return
-			end
-			local angle = (i % 2 == 0 and 1 or -1) * (4 + 16 * (i / shakes) ^ 1.5)
-			TweenService:Create(egg, TweenInfo.new(shakeTime / shakes / 2), { Rotation = angle }):Play()
-			sound("rbxasset://sounds/action_footsteps_plastic.mp3", 0.7 + 0.5 * i / shakes, 0.25 + 0.2 * i / shakes)
-			if i == shakes - 2 or i == shakes then
-				-- a crack in the shell
-				make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.35 + math.random() * 0.3, 0.3 + math.random() * 0.3), Size = UDim2.new(0, 60, 0, 4), Rotation = math.random(-60, 60), BackgroundColor3 = Color3.fromRGB(70, 55, 40), BorderSizePixel = 0, ZIndex = 22 }, egg)
-			end
-			-- near the end the egg glows in a colour that hints at what is inside
-			if i > shakes * 0.6 then
-				eggStroke.Color = (vColor or color)
-				eggStroke.Thickness = 4 + 6 * (i / shakes)
-			end
-			task.wait(shakeTime / shakes)
-		end
-		if done then
-			return
-		end
-		if not bought then
-			egg.Rotation = 0
-			task.wait(0.4 * speed) -- the pause before it opens
-		end
-		if done then
-			return
-		end
-		------------------------------------------------------------------ (iii) the burst
-		local burstColor = vColor or color
-		local flash = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = if tier >= 3 then Color3.new(1, 1, 1) else burstColor, BackgroundTransparency = if low or ClientSettings.Get("reduceFlashing") then 0.75 else 0.05, ZIndex = 23 }, overlay)
-		TweenService:Create(flash, TweenInfo.new(if tier >= 3 then 1.1 else 0.6), { BackgroundTransparency = 1 }):Play()
-		egg.Visible = false
-		sound("rbxasset://sounds/action_get_up.mp3", 1.35, 0.6)
-		if tier >= 2 then
-			sound("rbxasset://sounds/electronicpingshort.wav", 0.8, 0.7)
-		end
-		if not low then
-			rings(overlay, 1 + tier, burstColor)
-			if tier >= 1 then
-				confetti(overlay, tier * 14, { burstColor, color, Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 230, 120) })
-			end
-		end
-		local size = if info.huge == true then 240 else 170
-		local pet = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.new(0, 10, 0, 10), BackgroundColor3 = if vColor then vColor:Lerp(typeof(info.color) == "Color3" and info.color or color, 0.3) else (typeof(info.color) == "Color3" and info.color or color), ZIndex = 24 }, overlay)
-		circle(pet)
-		make("UIStroke", { Thickness = 6, Color = burstColor }, pet)
-		if info.variant == "Rainbow" or info.variant == "Disco" then
-			pet.BackgroundColor3 = Color3.new(1, 1, 1)
-			cycleColors(pet, info.variant == "Disco")
-		end
-		TweenService:Create(pet, TweenInfo.new(0.5, Enum.EasingStyle.Back), { Size = UDim2.new(0, size, 0, size) }):Play()
-		local v = Config.GetVariant and Config.GetVariant(info.variant)
-		local top = {}
-		if info.huge == true then
-			table.insert(top, "HUGE")
-		end
-		if v and v.name ~= "" then
-			table.insert(top, string.upper(v.name))
-		end
-		local boostLine = ""
-		local farm, fight = tonumber(info.farmBoost) or 0, tonumber(info.fightBoost) or 0
-		if farm > 0 then
-			boostLine = string.format('<br/><font size="18" color="#DDEEFF">+%d%% farm · +%d%% fight</font>', math.floor(farm * 100 + 0.5), math.floor(fight * 100 + 0.5))
-		end
-		local banner = make("TextLabel", {
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.fromScale(0.5, 0.6),
-			Size = UDim2.new(0, 560, 0, 130),
-			BackgroundTransparency = 1,
-			TextColor3 = Color3.new(1, 1, 1),
-			TextStrokeTransparency = 0.2,
-			Font = Enum.Font.GothamBlack,
-			TextSize = 34,
-			TextWrapped = true,
-			RichText = true,
-			Text = string.format(
-				'%s%s<br/><font color="#%s" size="24">%s</font>%s',
-				if #top > 0 then string.format('<font color="#%s">%s</font> ', burstColor:ToHex(), table.concat(top, " ")) else "",
-				tostring(info.name),
-				color:ToHex(),
-				rarity,
-				boostLine
-			),
-			ZIndex = 24,
-		}, overlay)
-		banner.TextTransparency = 1
-		TweenService:Create(banner, TweenInfo.new(0.3), { TextTransparency = 0 }):Play()
-		if tier >= 3 and not low then
-			-- a big find: a second wave a moment later
-			task.delay(0.6, function()
-				if not done then
-					rings(overlay, 3, Color3.new(1, 1, 1))
-					confetti(overlay, 30, { burstColor, Color3.fromRGB(255, 255, 255) })
-				end
-			end)
-		end
-		task.wait(hold)
-		close()
-	end)
-	return duration + 0.5
+		end,
+	})
+	closeReveal = function()
+		scene.Close()
+	end
+	if not settings.seenReveal then
+		settings.seenReveal = true
+		SetSetting:FireServer("seenReveal", true)
+	end
+	return scene.Seconds + 0.5
 end
 
 function queueReveal(info: any)
+	if HatchScene.Waiting() then
+		lastRevealEnd = os.clock() -- "Again": the next egg falls into the same scene
+		reveal(info)
+		return
+	end
 	FightScreen.After("reveal:" .. tostring(info.name), function(): number
 		if revealing then
 			if #pendingReveals < 10 then
@@ -956,6 +663,7 @@ local refreshers: { () -> () } = {}
 function M.Init(context: any)
 	ctx = context
 	buildGuide()
+	Sounds.Preload()
 	task.spawn(watchTiles)
 end
 
@@ -1166,6 +874,7 @@ end
 
 -- Called with every state push from the server.
 function M.OnState(s: any)
+	coinsNow = tonumber(s.coins)
 	local w = s.pullWindow
 	if type(w) == "table" and type(w[1]) == "number" and type(w[2]) == "number" and w[1] < w[2] then
 		pullFrom, pullTo = w[1], w[2]

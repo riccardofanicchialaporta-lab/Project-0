@@ -617,19 +617,31 @@ Config.PetVariants = {
 	announce = { Disco = true, Rainbow = true },
 	announceHuge = true,
 }
--- The dice before an egg opens: 1 die, +1 every 10 Player Levels, at most 6 (user's choice).
--- Each die is a six-sided die rolled by the server. Luck = 1 + total x luckPerPip (PROVISIONAL):
--- 1 die gives x1.1 to x1.6, 6 dice x1.6 to x4.6. Luck multiplies the chance of every pet above
--- the egg's lowest rarity and of every variant and Huge. The pets of the egg's lowest rarity
--- keep at least lowestFloor of their normal share (PROVISIONAL).
-Config.Dice = { perLevels = 10, max = 6, sides = 6, luckPerPip = 0.1, lowestFloor = 0.5 }
+-- D-123: Fight Luck (replaces the dice of D-111). Fighting fills a bar (0 to 1000), and opening an
+-- egg uses the whole bar. A full bar is worth more every 10 Player Levels: x1.6 at Level 1 up to
+-- x4.6 at Level 50, the same highest luck as the dice had. Luck multiplies the chance of every pet
+-- above the egg's lowest rarity and of every variant and Huge. The pets of the egg's lowest rarity
+-- keep at least lowestFloor of their normal share. ALL NUMBERS ARE PROVISIONAL.
+-- Hits (dummies, thieves, Guardians) fill at most hitLimit of the bar; the rest needs the result of a
+-- real 1v1 (raid duel or Arena). The same two players count once per pairSeconds. Never sold.
+Config.FightLuck = {
+	full = 1000,
+	perLevels = 10, steps = 6, stepLuck = 0.6,
+	lowestFloor = 0.5,
+	hit = 15, dummyWin = 60, hitLimit = 500,
+	win = 500, lose = 200, pairSeconds = 600,
+}
 
-function Config.DiceCount(level: number): number
-	return math.clamp(1 + math.floor(math.max(0, level) / Config.Dice.perLevels), 1, Config.Dice.max)
+-- the luck of a full bar at this Player Level
+function Config.MaxLuck(level: number): number
+	local F = Config.FightLuck
+	return 1 + F.stepLuck * math.clamp(1 + math.floor(math.max(0, level) / F.perLevels), 1, F.steps)
 end
 
-function Config.DiceLuck(total: number): number
-	return 1 + math.max(0, total) * Config.Dice.luckPerPip
+-- the luck of this bar (0 to 1000), in steps of 0.1 so the number shown is the number used
+function Config.LuckOf(level: number, charge: number): number
+	local share = math.clamp(charge, 0, Config.FightLuck.full) / Config.FightLuck.full
+	return 1 + math.floor((Config.MaxLuck(level) - 1) * share * 10 + 0.5) / 10
 end
 
 function Config.GetVariant(id: any): VariantDef?
@@ -856,7 +868,7 @@ Config.Lessons = {
 	levels = { picture = "⭐", words = "You grew! New things open!" },
 	traits = { picture = "🃏", words = "Pick a power!" },
 	locked = { picture = "🔒", words = "Locked! Reach its Level first." },
-	dice = { picture = "🎲", words = "Roll dice. More luck!" }, -- D-111
+	luck = { picture = "👊", words = "Fight to fill your Luck! Then open an egg." }, -- D-123
 	-- Stage 23 (D-112)
 	crew = { picture = "🌱", words = "Plant and pull for your friend!" },
 	blockInvites = { picture = "🚫", words = "Don't want invites? Tap Block." },
@@ -1627,7 +1639,7 @@ end
 
 -- D-111: an egg's odds at this dice luck, as fractions that add up to 1 (in catalogue order).
 -- Every pet above the egg's lowest rarity gets luck times its chance; the pets of the lowest
--- rarity keep at least Config.Dice.lowestFloor of their normal share.
+-- rarity keep at least Config.FightLuck.lowestFloor of their normal share.
 function Config.EggOddsWithLuck(egg: EggDef, luck: number): { { pet: string, chance: number } }
 	local rank = {}
 	for i, r in ipairs(Config.PetRarities) do
@@ -1650,7 +1662,7 @@ function Config.EggOddsWithLuck(egg: EggDef, luck: number): { { pet: string, cha
 		end
 	end
 	local k = math.max(1, luck)
-	local f = Config.Dice.lowestFloor
+	local f = Config.FightLuck.lowestFloor
 	if a > 0 and b > 0 and a / (a + b * k) < f * a / (a + b) then
 		k = math.max(1, ((a + b) / f - a) / b)
 	end

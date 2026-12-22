@@ -305,7 +305,7 @@ hook:Invoke("SellAll", p)
 check("analytics: selling is a Coins source", spyHas("economy", "Source", "Shop"))
 task.wait(1.05)
 local hatch = hook:Invoke("Hatch", p, Config.FirstEgg)
-check("analytics: a hatch with dice, rarity and variant", code(hatch) == "hatched" and spyHas("event", "PetHatched") and spyHas("economy", "Sink", "Shop"), code(hatch))
+check("analytics: a hatch with luck, rarity and variant", code(hatch) == "hatched" and spyHas("event", "PetHatched") and spyHas("economy", "Sink", "Shop"), code(hatch))
 local lvl = data().progression.level
 hook:Invoke("AddXp", p, Config.XpToNext(lvl) + 1)
 check("analytics: LevelUp", spyHas("event", "LevelUp"))

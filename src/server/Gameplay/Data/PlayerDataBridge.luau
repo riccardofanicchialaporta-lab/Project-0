@@ -63,6 +63,7 @@ export type PetsData = {
 	extraSlots: number,
 	battle: string, -- pet id marked as the Battle Pet, "" = the first fighter that is out (Stage 14)
 	freeFighter: boolean, -- the free Level 5 fighter was given (once, ever)
+	luck: number, -- D-123: the Fight Luck bar, 0 to Config.FightLuck.full
 	-- pets of a species this server version doesn't know (added by a newer update): kept
 	-- untouched and saved back, so hopping to an older server never deletes them
 	unknown: { [string]: any },
@@ -320,10 +321,11 @@ local function normalizeProgression(raw: any): ProgressionData
 end
 
 local function normalizePets(raw: any): PetsData
-	local d: PetsData = { version = 1, nextId = 1, owned = {}, equipped = {}, unknown = {}, extraSlots = 0, battle = "", freeFighter = false }
+	local d: PetsData = { version = 1, nextId = 1, owned = {}, equipped = {}, unknown = {}, extraSlots = 0, battle = "", freeFighter = false, luck = 0 }
 	if type(raw) ~= "table" then
 		return d
 	end
+	d.luck = int(raw.luck, 0, Config.FightLuck.full, 0)
 	d.nextId = int(raw.nextId, 1, 2 ^ 40, 1)
 	local count, unknownCount = 0, 0
 	local function take(id: any, pet: any)

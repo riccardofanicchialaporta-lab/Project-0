@@ -19,7 +19,7 @@ local Pets = {}
 
 local rng = Random.new()
 
-export type Result = { ok: boolean, code: string, message: string, pet: string?, dice: { number }?, luck: number?, variant: string?, huge: boolean? }
+export type Result = { ok: boolean, code: string, message: string, pet: string?, charge: number?, luck: number?, variant: string?, huge: boolean? }
 local function fail(code: string, message: string): Result
 	return { ok = false, code = code, message = message }
 end
@@ -32,7 +32,7 @@ local function count(t: { [any]: any }): number
 	return n
 end
 
--- Pure: which pet an egg gives for a roll r in [0, 1), at a dice luck (D-111; nil = x1).
+-- Pure: which pet an egg gives for a roll r in [0, 1), at this luck (D-111; nil = x1).
 -- The first pet of the list comes first, so r = 0 always gives it.
 function Pets.RollEgg(egg: Config.EggDef, r: number, luck: number?): string
 	local odds = Config.EggOddsWithLuck(egg, luck or 1)
@@ -176,11 +176,12 @@ end
 ------------------------------------------------------------------------------------------
 -- one spot per slot (4 base slots + the Robux slot, D-073), so followers never overlap
 local FOLLOW_OFFSETS = {
-	Vector3.new(3.5, 0.5, 2.5),
-	Vector3.new(-3.5, 0.5, 2.5),
-	Vector3.new(0, 1.5, 4.5),
-	Vector3.new(5.5, 1.5, 5.5),
-	Vector3.new(-5.5, 1.5, 5.5),
+	-- beside the player, never straight behind: a pet there would fill the camera (D-123)
+	Vector3.new(4.4, 0.5, 1),
+	Vector3.new(-4.4, 0.5, 1),
+	Vector3.new(7.4, 0.5, 3.4),
+	Vector3.new(-7.4, 0.5, 3.4),
+	Vector3.new(10.2, 0.5, 1.2),
 }
 -- when each Worker effect takes hold (WorkerEffects header), said when the pet is equipped
 local EFFECT_TIMING = {
@@ -231,7 +232,7 @@ function Pets.RefreshFollowers(player: Player)
 			weld.Parent = ball
 			local bb = Instance.new("BillboardGui")
 			bb.Size = UDim2.fromOffset(120, 22)
-			bb.StudsOffset = Vector3.new(0, 1.6, 0)
+			bb.StudsOffset = Vector3.new(0, if pet.huge then 4.4 else 2.4, 0)
 			bb.MaxDistance = 60
 			bb.Parent = ball
 			local t = Instance.new("TextLabel")
@@ -244,6 +245,7 @@ function Pets.RefreshFollowers(player: Player)
 			t.Text = Config.PetTitle(def.name, pet.variant, pet.huge)
 			t.Parent = bb
 			BattlePet.Dress({ ball }, pet.variant)
+			BattlePet.Mark(ball, pet.species, pet.variant, if pet.huge then Config.PetVariants.huge.scale else 1, true)
 			ball.Parent = folder
 		end
 	end
@@ -253,10 +255,10 @@ end
 ------------------------------------------------------------------------------------------
 -- Hatching
 ------------------------------------------------------------------------------------------
--- D-111: the dice, the pet, its variant and Huge are all rolled here, by the server, in the
--- same step as the Coin charge (no yields), so one payment gives exactly one pet. The client
--- only gets the result to show it. `forced` exists for Studio tests only (the test hook): a
--- number fixes the pet roll (Normal, not Huge), a table fixes { pet, variant, huge, dice }.
+-- D-111, D-123: the pet, its variant and Huge are all rolled here, by the server, in the same step
+-- as the Coin charge and the use of the Fight Luck bar (no yields), so one payment gives exactly
+-- one pet. The client only gets the result to show it. `forced` exists for Studio tests only (the
+-- test hook): a number fixes the pet roll (Normal, not Huge), a table fixes { pet, variant, huge }.
 function Pets.Hatch(player: Player, eggId: any, forced: any?): Result
 	local egg = Config.GetEgg(eggId)
 	if not egg then
@@ -279,17 +281,10 @@ function Pets.Hatch(player: Player, eggId: any, forced: any?): Result
 		return fail("coins", string.format("The %s costs %d Coins. You have %d.", egg.name, egg.price, profile.economy.coins))
 	end
 
-	-- roll: the dice first, then the pet, its variant and Huge (all on the server)
+	-- roll: the pet, its variant and Huge, with the luck of the bar (all on the server)
 	local f = if type(forced) == "table" then forced else nil
-	local dice = {}
-	local total = 0
-	for i = 1, Config.DiceCount(profile.progression.level) do
-		local face = f and type(f.dice) == "table" and tonumber(f.dice[i]) or rng:NextInteger(1, Config.Dice.sides)
-		face = math.clamp(math.floor(face), 1, Config.Dice.sides)
-		dice[i] = face
-		total += face
-	end
-	local luck = Config.DiceLuck(total)
+	local charge = profile.pets.luck
+	local luck = Config.LuckOf(profile.progression.level, charge)
 	local petRoll = if type(forced) == "number" then forced elseif f and type(f.pet) == "number" then f.pet else rng:NextNumber()
 	local species = Pets.RollEgg(egg, petRoll, luck)
 	local variant: string
@@ -309,6 +304,9 @@ function Pets.Hatch(player: Player, eggId: any, forced: any?): Result
 	-- apply: charge and grant together (no yields)
 	local id = tostring(profile.pets.nextId)
 	profile.economy.coins -= egg.price
+	profile.pets.luck = 0
+	player:SetAttribute("FightLuck", 0)
+	local isNew = not profile.social.guide.pets[species]
 	profile.pets.nextId += 1
 	profile.pets.owned[id] = { species = species, level = 1, locked = false, obtainedAt = Clock.Now(), choice = 0, variant = variant, huge = huge }
 	Bridge.MarkDirty(player)
@@ -320,7 +318,10 @@ function Pets.Hatch(player: Player, eggId: any, forced: any?): Result
 		rarity = def.rarity,
 		color = def.color,
 		egg = egg.id,
-		dice = dice,
+		species = species,
+		price = egg.price,
+		isNew = isNew,
+		charge = charge,
 		luck = luck,
 		variant = variant,
 		huge = huge,
@@ -333,19 +334,19 @@ function Pets.Hatch(player: Player, eggId: any, forced: any?): Result
 	if Config.Reveal.announcePetRarities[def.rarity] or V.announce[variant] or (huge and V.announceHuge) then
 		Net.Announce(string.format("%s hatched a %s %s!", player.DisplayName, def.rarity, title))
 	end
-	Log.Info("Pets", "u%d hatched %s %s%s (%s) from %s, dice %s luck %.1f", player.UserId, variant, huge and "huge " or "", species, id, egg.id, table.concat(dice, ","), luck)
+	Log.Info("Pets", "u%d hatched %s %s%s (%s) from %s, bar %d luck %.1f", player.UserId, variant, huge and "huge " or "", species, id, egg.id, charge, luck)
 	if variant ~= "Normal" or huge then
 		Analytics.Event(player, "PetVariant", 1, "Variant - " .. variant, if huge then "Huge" else "Normal size")
 	end
-	-- Stage 24B: every hatch, with the dice count, rarity and variant, and the Coins spent
-	Analytics.Event(player, "PetHatched", 1, "Dice - " .. #dice, "Rarity - " .. def.rarity, "Variant - " .. variant .. (if huge then " Huge" else ""))
+	-- Stage 24B: every hatch, with the luck (whole numbers), rarity and variant, and the Coins spent
+	Analytics.Event(player, "PetHatched", 1, "Luck - " .. math.floor(luck), "Rarity - " .. def.rarity, "Variant - " .. variant .. (if huge then " Huge" else ""))
 	Analytics.Coins(player, "Sink", egg.price, profile.economy.coins, "Shop", "Egg-" .. egg.id)
 	return {
 		ok = true,
 		code = "hatched",
 		message = string.format("You hatched a %s %s!%s", def.rarity, title, if vdef.boost > 0 or huge then string.format(" (+%d%% farm)", math.floor(Config.PetBoost(variant, huge, "farm") * 100 + 0.5)) else ""),
 		pet = id,
-		dice = dice,
+		charge = charge,
 		luck = luck,
 		variant = variant,
 		huge = huge,
@@ -368,7 +369,7 @@ function Pets.GrantGift(player: Player, species: string): string?
 	end
 	Bridge.MarkDirty(player)
 	Net.MarkStateDirty(player)
-	Net.PetHatched:FireClient(player, { name = def.name, rarity = def.rarity, color = def.color, gift = true })
+	Net.PetHatched:FireClient(player, { name = def.name, species = def.id, rarity = def.rarity, color = def.color, gift = true })
 	Social.OnPet(player, species)
 	Pets.RefreshFollowers(player)
 	Log.Info("Pets", "u%d got gift %s (%s)", player.UserId, species, id)
@@ -500,7 +501,7 @@ function Pets.BuyHarvester(player: Player, species: any): Result
 	end
 	Bridge.MarkDirty(player)
 	Net.MarkStateDirty(player)
-	Net.PetHatched:FireClient(player, { name = def.name, rarity = def.rarity, color = def.color, bought = true })
+	Net.PetHatched:FireClient(player, { name = def.name, species = def.id, rarity = def.rarity, color = def.color, bought = true })
 	Social.OnPet(player, def.id)
 	Pets.RefreshFollowers(player)
 	if Config.Reveal.announcePetRarities[def.rarity] then

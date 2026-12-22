@@ -21,6 +21,7 @@ local FarmPlots = require(Gameplay.Farming.FarmPlots)
 local Crops = require(Gameplay.Farming.Crops)
 local Expansion = require(Gameplay.Farming.Expansion)
 local Pets = require(Gameplay.Pets.Pets)
+local FightLuck = require(Gameplay.Pets.FightLuck)
 local WorkerEffects = require(Gameplay.Pets.WorkerEffects)
 local Harvesters = require(Gameplay.Pets.Harvesters)
 local ProfileStore = require(Gameplay.Data.ProfileStore)
@@ -373,6 +374,7 @@ local function refreshLevel(player: Player)
 	local profile = Bridge.Get(player)
 	if profile and player:GetAttribute("Level") ~= profile.progression.level then
 		player:SetAttribute("Level", profile.progression.level)
+		player:SetAttribute("FightLuck", profile.pets.luck) -- D-123
 	end
 end
 
@@ -1273,6 +1275,19 @@ if RunService:IsStudio() then
 				Net.MarkStateDirty(player)
 			end
 			return pet ~= nil
+		elseif action == "FightLuck" then -- (what, value): the Egg Luck bar (D-123); returns it
+			local profile = Bridge.GetWritable(player)
+			if a == "set" and profile then
+				profile.pets.luck = math.clamp(tonumber(b) or 0, 0, Config.FightLuck.full)
+				FightLuck.Show(player)
+			elseif a == "hit" then
+				FightLuck.Hit(player, b == true)
+			elseif a == "win" then -- against a pretend player with user id b
+				FightLuck.Result(player, { UserId = b } :: any)
+			elseif a == "lose" then
+				FightLuck.Result({ UserId = b } :: any, player)
+			end
+			return player:GetAttribute("FightLuck")
 		elseif action == "SetPetVariant" then -- (petId, variant, huge): test pets only (D-111)
 			local profile = Bridge.GetWritable(player)
 			local pet = profile and profile.pets.owned[a]

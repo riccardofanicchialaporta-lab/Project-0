@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""Write to the repo what was installed in Studio with `_G.NG` (one write for both sides).
+
+A call to execute_luau holds operations: {"client","Looks/PetKit","new",[====[ source ]====]} replaces or
+adds a file, {"server","Pets/Pets","sub",[====[old]====],[====[new]====]} replaces one exact piece of text,
+and {.., "cut", start, end, new} replaces everything from start up to end.
+This tool reads the session transcript and applies the same operations to src/, once each.
+Usage: pull_ops.py <transcript.jsonl> <state file>. Then compare checksums (studio-sync skill).
+"""
+import json, pathlib, re, sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent / "src"
+log, state = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+done = set(json.loads(state.read_text())) if state.exists() else set()
+S = r'(?:\[====\[\n?(.*?)\]====\]|"")'
+OP = re.compile(r'\{"(client|server|shared)","([^"]+)","(new|sub|cut)",' + S + r"(?:," + S + r")?(?:," + S + r")?\}", re.S)
+
+
+def file_for(side, name):
+    folder = ROOT / side / "Gameplay"
+    for ext in (".server.luau", ".client.luau", ".luau"):
+        if (folder / (name + ext)).exists():
+            return folder / (name + ext)
+    return folder / (name + ".luau")
+
+
+ok = set()
+calls = []
+for line in log.open():
+    if "tool_use" not in line and "tool_result" not in line:
+        continue
+    try:
+        content = json.loads(line).get("message", {}).get("content")
+    except ValueError:
+        continue
+    for b in content if isinstance(content, list) else []:
+        if b.get("type") == "tool_use" and "_G.NG{" in str(b.get("input", {}).get("code", "")):
+            calls.append((b["id"], b["input"]["code"]))
+        elif b.get("type") == "tool_result" and "NG ok" in json.dumps(b.get("content")):
+            ok.add(b["tool_use_id"])
+for cid, code in calls:
+    if cid in done or cid not in ok:
+        continue
+    texts = {}  # written only when every operation of this call fits
+    count = 0
+    for side, name, kind, a, b, c in OP.findall(code):
+        path = file_for(side, name)
+        if kind == "new":
+            texts[path] = a
+        else:
+            text = texts.get(path) or path.read_text()
+            if text.count(a) != 1:
+                sys.exit(f"{name}: old text found {text.count(a)} times: {a[:80]!r}")
+            i = text.index(a)
+            if kind == "cut":  # from text a up to (not including) the next text b: becomes c
+                texts[path] = text[:i] + c + text[text.index(b, i + len(a)):]
+            else:
+                texts[path] = text.replace(a, b)
+        count += 1
+    if count != code.count('{"client","') + code.count('{"server","') + code.count('{"shared","'):
+        sys.exit(f"call {cid}: only {count} operations could be read")
+    for path, text in texts.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+    print(count, "operations in", ", ".join(p.name for p in texts))
+    done.add(cid)
+state.write_text(json.dumps(sorted(done)))

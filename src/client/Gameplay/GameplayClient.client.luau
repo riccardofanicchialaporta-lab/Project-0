@@ -38,7 +38,9 @@ local RagdollClient = require(script.Parent:WaitForChild("RagdollClient"))
 local ClientSettings = require(script.Parent:WaitForChild("ClientSettings"))
 local TopMenu = require(script.Parent:WaitForChild("TopMenu"))
 local MenuPanels = require(script.Parent:WaitForChild("MenuPanels"))
-local StorePanels = require(script.Parent:WaitForChild("StorePanels")) -- Stage 24B: Shop and Codes
+local StorePanels = require(script.Parent:WaitForChild("StorePanels")) -- Stage 24B: Codes
+local PetMenu = require(script.Parent:WaitForChild("PetMenu")) :: any -- D-123: Eggs, Pets and Shop
+local PetBodies = require(script.Parent:WaitForChild("PetBodies")) -- D-123: real pets in the world
 -- Panels is new (Stages 9C-11). If it is missing or fails to load, the rest of the HUD (the
 -- core loop) still runs: a stand-in with the same functions does nothing.
 local Panels: any = nil
@@ -560,10 +562,6 @@ local function sidePanel(name: string, title: string, color: Color3, height: num
 	return frame, list
 end
 local invPanel, invList = sidePanel("Inventory", "Your crops", Color3.fromRGB(20, 26, 34))
-local petPanel, petList = sidePanel("PetCollection", "Your pets", Color3.fromRGB(26, 20, 34))
--- Stage 16: opened by the Harvester Shop prompt at the Egg / Pet Shop
-local eggPanel, eggList = sidePanel("EggShop", "Pet eggs", Color3.fromRGB(20, 30, 36), 420) -- Stage 14
-local harvPanel, harvList = sidePanel("HarvesterShop", "Harvester pets", Color3.fromRGB(34, 28, 16), 420)
 
 -- The Arena board (Combat/ArenaScreen) once it has started: closed when a menu panel opens.
 local arenaScreen: any = nil
@@ -590,7 +588,7 @@ local function togglePanel(which: Frame?, open: boolean?)
 		-- put the controller's selection on the open panel (or take it off a closed one)
 		local close: Instance? = nil
 		if which and show then
-			close = which:FindFirstChild("Close")
+			close = which:FindFirstChild("Close") or (if which.Name == "PetMenu" then PetMenu.Close else nil)
 		end
 		if close and close:IsA("GuiObject") then
 			GuiService.SelectedObject = close
@@ -608,7 +606,7 @@ TopMenu.Add({ id = "bag", icon = "🎒", label = "Bag", tip = "My crops", key = 
 	togglePanel(invPanel)
 end })
 TopMenu.Add({ id = "pets", icon = "🐾", label = "Pets", tip = "My pets", key = Enum.KeyCode.P, order = 6, onClick = function()
-	togglePanel(petPanel)
+	PetMenu.Toggle("Pets")
 end })
 TopMenu.OnOpenMore(function()
 	togglePanel(nil) -- the More list is a panel too: one thing open at a time
@@ -643,7 +641,7 @@ local function onInput(key: Enum.KeyCode, inputType: Enum.UserInputType, process
 	end
 	if key == Enum.KeyCode.ButtonB then
 		local selected = GuiService.SelectedObject
-		if selected and selected:IsDescendantOf(gui) then
+		if selected and (selected:IsDescendantOf(gui) or selected:FindFirstAncestor("PetMenuGui")) then
 			closeTop()
 		end
 		return
@@ -662,7 +660,7 @@ local function onInput(key: Enum.KeyCode, inputType: Enum.UserInputType, process
 	if key == Enum.KeyCode.I then
 		togglePanel(invPanel)
 	elseif key == Enum.KeyCode.P then
-		togglePanel(petPanel)
+		PetMenu.Toggle("Pets")
 	elseif key == Enum.KeyCode.T then
 		Panels.Toggle("Daily")
 	elseif key == Enum.KeyCode.B then
@@ -714,11 +712,11 @@ OpenPanelRemote.OnClientEvent:Connect(function(which)
 		FarmWorld.OpenShop()
 		togglePanel(nil)
 	elseif which == "Pets" then
-		togglePanel(petPanel, true)
+		PetMenu.Toggle("Pets", true)
 	elseif which == "Eggs" then
-		togglePanel(eggPanel, true)
+		PetMenu.Toggle("Eggs", true)
 	elseif which == "Harvesters" then
-		togglePanel(harvPanel, true)
+		PetMenu.Toggle("Harvesters", true)
 	elseif which == "Arena" then
 		togglePanel(nil) -- the board is a card of its own (Combat/ArenaScreen)
 		TopMenu.ToggleMore(false)
@@ -781,516 +779,7 @@ local function plural(n: number, one: string, many: string): string
 	return n == 1 and one or many
 end
 
--- Stage 16: what the Harvester that is out is doing (state comes from the server)
-local HARVESTER_STATUS: { [string]: { text: string, color: Color3 } } = {
-	working = { text = "Working: pulling your ripe crops.", color = Color3.fromRGB(150, 255, 170) },
-	idle = { text = "Out: waiting for ripe crops.", color = Color3.fromRGB(225, 220, 240) },
-	left = { text = "Out: the ripe crops are yours to pull (favourite or Giant).", color = Color3.fromRGB(225, 220, 240) },
-	bagFull = { text = "Paused: your bag is full. Sell at the Market!", color = Color3.fromRGB(255, 200, 110) },
-	off = { text = "Paused: your farm is not ready.", color = Color3.fromRGB(255, 200, 110) },
-}
-
-local lastPetSignature = ""
-local function renderPets(s: { [string]: any })
-	local coins = s.coins or 0
-	local harvesterState = type(s.harvester) == "table" and tostring(s.harvester.state) or "-"
-	local workers = table.concat(s.workerEffects or {}, ", ")
-	local parts = { tostring(s.equippedCount), tostring(s.petSlots), tostring(s.maxPets), harvesterState, tostring(s.fighterOffer), workers }
-	for _, p in ipairs(s.pets or {}) do
-		local m = type(p.merge) == "table" and p.merge or nil
-		table.insert(
-			parts,
-			string.format(
-				"%s:%s:%s:%s:%s:%s:%s:%s:%s",
-				p.id,
-				tostring(p.title), -- D-111: variant and Huge are in the title
-				tostring(p.battle),
-				tostring((tonumber(p.restUntil) or 0) > 0),
-				tostring(p.level),
-				tostring(p.locked),
-				tostring(p.equipped),
-				tostring(p.name),
-				tostring(p.choice),
-				-- merge info, and whether the Coins are enough (not the Coins themselves)
-				m and string.format("%s/%s/%s/%s/%s", tostring(m.maxed), tostring(m.need), tostring(m.have), tostring(m.cost), tostring(coins >= (tonumber(m.cost) or 0))) or "-"
-			)
-		)
-	end
-	local signature = table.concat(parts, "|")
-	if signature == lastPetSignature then
-		return
-	end
-	lastPetSignature = signature
-	clearList(petList)
-	note(petList, 0, string.format("Equipped %d / %d · swap any pet at any time", s.equippedCount or 0, s.petSlots or 0), Color3.fromRGB(230, 210, 255), true)
-	-- Stage 24A: what the helping pets do now (was a line in the left column)
-	note(petList, 0, workers ~= "" and ("Helping now: " .. workers) or "No pet is helping yet. Tap Equip.", Color3.fromRGB(255, 200, 140))
-	if s.fighterOffer then
-		local offer = make("Frame", { LayoutOrder = 0, Size = UDim2.new(1, 0, 0, BUTTON_H), BackgroundTransparency = 1 }, petList)
-		local b = make("TextButton", {
-			Size = UDim2.fromScale(1, 1),
-			BackgroundColor3 = Color3.fromRGB(170, 125, 30),
-			TextColor3 = Color3.new(1, 1, 1),
-			Font = Enum.Font.GothamBold,
-			TextSize = 15,
-			Text = "Pick your free fighter!",
-		}, offer)
-		corner(b, 8)
-		b.Activated:Connect(function()
-			Panels.OpenFighterChoice()
-		end)
-	end
-	local pets = s.pets or {}
-	if #pets == 0 then
-		note(petList, 1, string.format("No pets yet. Buy and hatch a Meadow Egg (%s Coins) at the Egg / Pet Shop, south of the plaza.", commas(Config.Eggs[Config.FirstEgg].price)), Color3.fromRGB(200, 200, 200))
-		return
-	end
-	local levelBonus = Config.PetMerge and Config.PetMerge.levelBonus or 0
-	local showedMergeTip = false
-	for i, pet in ipairs(pets) do
-		local level = tonumber(pet.level) or 1
-		local merge = type(pet.merge) == "table" and pet.merge or nil -- nil on an older server
-		if merge and not showedMergeTip then
-			showedMergeTip = true
-			note(petList, 1, "Two the same? Make one stronger! Merging uses up spare Level 1 copies. Locked and equipped pets are never used.", Color3.fromRGB(200, 200, 215))
-		end
-		local row = make("Frame", { LayoutOrder = i + 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, petList)
-		make("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, row)
-		local top = make("Frame", { LayoutOrder = 1, Size = UDim2.new(1, 0, 0, ROW_BUTTON_H + 4), BackgroundTransparency = 1 }, row)
-		local effectName = Config.WorkerEffectNames[pet.effect] or pet.effect
-		-- each level above 1 adds levelBonus of the starting value (same sum as the server)
-		-- D-111: plus the whole variant boost (farm work counts all of it)
-		local farmBoost, fightBoost = tonumber(pet.farmBoost) or 0, tonumber(pet.fightBoost) or 0
-		local shownValue = pet.value * (1 + levelBonus * (level - 1)) * (1 + farmBoost)
-		local shownName = type(pet.title) == "string" and pet.title or pet.name
-		local variantDef = Config.GetVariant and Config.GetVariant(pet.variant)
-		local boostText = if farmBoost > 0 then string.format("\n✨ +%d%% farm · +%d%% fight", math.floor(farmBoost * 100 + 0.5), math.floor(fightBoost * 100 + 0.5)) else ""
-		-- Stage 16: a Harvester shows how it picks and what it is doing now
-		local petDef = type(pet.species) == "string" and Config.Pets[pet.species] or nil
-		local harvest = pet.role == "Harvester" and petDef and petDef.harvest or nil
-		-- Stage 14: a fighter shows its class, pet move and ultimate
-		local move = petDef and petDef.move and Config.Combat.petMoves[petDef.move] or nil
-		local ultimate = petDef and petDef.ultimate and Config.Combat.ultimates[petDef.ultimate] or nil
-		make("TextLabel", {
-			Size = UDim2.new(1, -140, 1, 0),
-			BackgroundTransparency = 1,
-			TextColor3 = rarityColor(pet.rarity),
-			Font = pet.equipped and Enum.Font.GothamBold or Enum.Font.Gotham,
-			TextSize = 13,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextWrapped = true,
-			RichText = true,
-			Text = (move and string.format("%s%s · %s · Lv %d\n%s · %s fighter", pet.equipped and "✔ " or "", shownName, pet.rarity, level, pet.role, petDef.class) or harvest and string.format("%s%s · %s · Harvester\nPulls %s", pet.equipped and "✔ " or "", shownName, pet.rarity, harvest.pace) or string.format(
-				"%s%s · %s · Lv %d\n+%d%% %s%s",
-				pet.equipped and "✔ " or "",
-				shownName,
-				pet.rarity,
-				level,
-				math.floor(shownValue * 100 + 0.5),
-				effectName,
-				(pet.crop and pet.crop ~= "") and string.format(" · ♥ %s ×%.1f", pet.crop, Config.WorkerFavoriteMult) or ""
-			)) .. (if variantDef and variantDef.id ~= "Normal" then string.format('<font color="#%s">%s</font>', variantDef.color:ToHex(), boostText) else boostText),
-		}, top)
-		local rest = math.ceil((tonumber(pet.restUntil) or 0) - workspace:GetServerTimeNow())
-		if rest > 0 then
-			local words = top:FindFirstChildOfClass("TextLabel")
-			if words then
-				words.Text ..= string.format("\n💤 Rests after a failed raid (%d min)", math.ceil(rest / 60))
-			end
-		end
-		local id = pet.id
-		local eq = rowButton(top, pet.equipped and "Unequip" or "Equip", -136, 86, pet.equipped and Color3.fromRGB(110, 70, 60) or Color3.fromRGB(50, 120, 70))
-		eq.MouseButton1Click:Connect(function()
-			PetActionRemote:FireServer(pet.equipped and "unequip" or "equip", id)
-		end)
-		local lock = rowButton(top, pet.locked and "🔒" or "🔓", -44, 42, pet.locked and Color3.fromRGB(160, 120, 30) or Color3.fromRGB(70, 70, 80))
-		lock.MouseButton1Click:Connect(function()
-			PetActionRemote:FireServer("lock", id)
-		end)
-		if move and ultimate then
-			local box = make("Frame", {
-				LayoutOrder = 2,
-				Size = UDim2.new(1, 0, 0, pet.equipped and ROW_BUTTON_H + 8 or 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
-				BackgroundColor3 = Color3.fromRGB(60, 34, 34),
-				BackgroundTransparency = 0.3,
-			}, row)
-			corner(box, 8)
-			make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) }, box)
-			make("TextLabel", {
-				Size = UDim2.new(1, pet.equipped and -100 or -4, 0, 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
-				BackgroundTransparency = 1,
-				TextColor3 = Color3.fromRGB(240, 220, 215),
-				Font = Enum.Font.Gotham,
-				TextSize = 13,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextWrapped = true,
-				Text = string.format("%s: %s.\nUltimate: %s.%s", move.name, move.says, ultimate.name, pet.role == "Guardian" and "\nGuards your farm when it is out." or ""),
-			}, box)
-			if pet.equipped then
-				local b = make("TextButton", {
-					AnchorPoint = Vector2.new(1, 0),
-					Position = UDim2.new(1, 0, 0, 0),
-					Size = UDim2.new(0, 92, 0, ROW_BUTTON_H),
-					BackgroundColor3 = pet.battle and Color3.fromRGB(170, 60, 50) or Color3.fromRGB(80, 84, 96),
-					TextColor3 = Color3.new(1, 1, 1),
-					Font = Enum.Font.GothamBold,
-					TextSize = 13,
-					TextWrapped = true,
-					Text = pet.battle and "⚔ With you" or "Fight with me",
-				}, box)
-				corner(b, 8)
-				b.Activated:Connect(function()
-					if not pet.battle then
-						PetActionRemote:FireServer("battle", id)
-					end
-				end)
-			end
-		end
-		if harvest then
-			local statusText, statusColor = "Resting. Put it out: it pulls ripe crops while you are in the game.", Color3.fromRGB(225, 220, 240)
-			if pet.equipped then
-				local status = HARVESTER_STATUS[harvesterState] or HARVESTER_STATUS.idle
-				statusText, statusColor = status.text, status.color
-			end
-			local box = make("Frame", {
-				LayoutOrder = 2,
-				Size = UDim2.new(1, 0, 0, 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
-				BackgroundColor3 = Color3.fromRGB(58, 48, 26),
-				BackgroundTransparency = 0.3,
-			}, row)
-			corner(box, 8)
-			make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) }, box)
-			make("TextLabel", {
-				Size = UDim2.new(1, -4, 0, 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
-				BackgroundTransparency = 1,
-				TextColor3 = statusColor,
-				Font = Enum.Font.Gotham,
-				TextSize = 13,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextWrapped = true,
-				Text = harvest.special .. ".\n" .. statusText,
-			}, box)
-		end
-		if merge then
-			-- Stage 10: what the next level costs and what is missing, or the Level 15 choice
-			local text: string
-			local buttonText: string? = nil
-			local buttonColor = Color3.fromRGB(80, 84, 96)
-			local onClick: (() -> ())? = nil
-			if merge.maxed then
-				local options = type(pet.choices) == "table" and pet.choices or {}
-				local chosen = tonumber(pet.choice) or 0
-				if options[chosen] then
-					text = "★ Level 15 power: " .. tostring(options[chosen])
-				elseif #options > 0 then
-					text = "Level 15! Pick its power. It stays forever."
-					buttonText = "Choose"
-					buttonColor = Color3.fromRGB(170, 125, 30)
-					onClick = function()
-						Panels.OpenChoice({ id = id, name = pet.name, choices = options })
-					end
-				else
-					text = "Level 15 (the highest level)"
-				end
-			else
-				local need, have, cost = tonumber(merge.need) or 0, tonumber(merge.have) or 0, tonumber(merge.cost) or 0
-				local missing = {}
-				if have < need then
-					table.insert(missing, string.format("%d more spare %s", need - have, plural(need - have, "copy", "copies")))
-				end
-				if coins < cost then
-					table.insert(missing, commas(cost - coins) .. " more Coins")
-				end
-				text = string.format("Level %d: %s Coins + %d spare %s (you have %d)", level + 1, commas(cost), need, plural(need, "copy", "copies"), have)
-				if #missing > 0 then
-					text ..= "\nMissing: " .. table.concat(missing, ", ")
-				end
-				buttonText = "Merge"
-				buttonColor = #missing == 0 and Color3.fromRGB(50, 120, 70) or Color3.fromRGB(80, 84, 96)
-				-- a grey Merge can still be pressed: the server then says exactly what is missing
-				onClick = function()
-					PetActionRemote:FireServer("merge", id)
-				end
-			end
-			local bottom = make("Frame", {
-				LayoutOrder = 3,
-				Size = UDim2.new(1, 0, 0, ROW_BUTTON_H + 8),
-				AutomaticSize = Enum.AutomaticSize.Y,
-				BackgroundColor3 = Color3.fromRGB(44, 36, 58),
-				BackgroundTransparency = 0.3,
-			}, row)
-			corner(bottom, 8)
-			make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) }, bottom)
-			make("TextLabel", {
-				Size = UDim2.new(1, buttonText and -94 or -4, 0, ROW_BUTTON_H),
-				AutomaticSize = Enum.AutomaticSize.Y,
-				BackgroundTransparency = 1,
-				TextColor3 = Color3.fromRGB(225, 220, 240),
-				Font = Enum.Font.Gotham,
-				TextSize = 13,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextWrapped = true,
-				Text = text,
-			}, bottom)
-			if buttonText then
-				local b = make("TextButton", {
-					AnchorPoint = Vector2.new(1, 0),
-					Position = UDim2.new(1, 0, 0, 0),
-					Size = UDim2.new(0, 86, 0, ROW_BUTTON_H),
-					BackgroundColor3 = buttonColor,
-					TextColor3 = Color3.new(1, 1, 1),
-					Font = Enum.Font.GothamBold,
-					TextSize = 14,
-					Text = buttonText,
-				}, bottom)
-				corner(b, 8)
-				local click = onClick
-				b.MouseButton1Click:Connect(function()
-					if click then
-						click()
-					end
-				end)
-			end
-		end
-	end
-end
-
-------------------------------------------------------------------------------------------
--- Stage 14: the egg shop. Every egg shows its price, its Level and the chance of every pet
--- before anyone buys. Display only: the server checks the Level, the Coins and the distance.
-------------------------------------------------------------------------------------------
-local lastEggSignature = ""
-local function renderEggShop(s: { [string]: any })
-	if eggPanel.Visible then
-		FirstFiveMinutes.Lesson("dice") -- D-111: "Roll dice. More luck!"
-	end
-	local level, coins = tonumber(s.level) or 0, tonumber(s.coins) or 0
-	local found = type(s.social) == "table" and type(s.social.guide) == "table" and s.social.guide.pets or {}
-	local parts = {}
-	for _, eggId in ipairs(Config.EggOrder) do
-		local egg = Config.Eggs[eggId]
-		local n = 0
-		for _, o in ipairs(egg.odds) do
-			n += found[o.pet] and 1 or 0
-		end
-		table.insert(parts, string.format("%s:%s:%d", tostring(level >= egg.level), tostring(coins >= egg.price), n))
-	end
-	table.insert(parts, tostring(Config.DiceCount and Config.DiceCount(level) or 0))
-	local signature = table.concat(parts, "|")
-	if signature == lastEggSignature then
-		return
-	end
-	lastEggSignature = signature
-	clearList(eggList)
-	note(eggList, 0, "Hatch a pet! Farm pets help your crops. Guardians and Raiders fight.", Color3.fromRGB(190, 230, 255), true)
-	-- D-111: the dice and the variant chances, before anyone buys
-	if Config.DiceCount and Config.PetVariants then
-		local n = Config.DiceCount(level)
-		local nextAt = if n < Config.Dice.max then (n * Config.Dice.perLevels) else nil
-		local V = Config.PetVariants
-		local chances = {}
-		for _, id in ipairs(V.order) do
-			local v = V.list[id]
-			if v.chance > 0 then
-				table.insert(chances, string.format("%s %s%% (+%d%%)", v.name, tostring(v.chance), math.floor(v.boost * 100 + 0.5)))
-			end
-		end
-		note(
-			eggList,
-			0,
-			string.format(
-				"🎲 You roll %d %s before an egg opens%s. Each die adds luck: rarer pets and variants come more often.\nVariants at luck x1: %s · Huge %s%% (+%d%%). Fights count at most +%d%%.",
-				n,
-				n == 1 and "die" or "dice",
-				nextAt and string.format(" (one more at Level %d)", nextAt) or "",
-				table.concat(chances, " · "),
-				tostring(V.huge.chance),
-				math.floor(V.huge.boost * 100 + 0.5),
-				math.floor(V.fightCap * 100 + 0.5)
-			),
-			Color3.fromRGB(230, 215, 255)
-		)
-	end
-	for i, eggId in ipairs(Config.EggOrder) do
-		local egg = Config.Eggs[eggId]
-		local levelOk, coinsOk = level >= egg.level, coins >= egg.price
-		local row = make("Frame", {
-			LayoutOrder = i,
-			Size = UDim2.new(1, 0, 0, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
-			BackgroundColor3 = Color3.fromRGB(34, 48, 58),
-			BackgroundTransparency = 0.3,
-		}, eggList)
-		corner(row, 8)
-		make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) }, row)
-		local lines = { string.format('<b><font size="16">%s</font></b>\n%s Coins%s', egg.name, commas(egg.price), levelOk and "" or string.format(" · Level %d", egg.level)) }
-		for _, o in ipairs(Config.EggPercents(egg)) do
-			local def = Config.GetPet(o.pet)
-			if def then
-				table.insert(lines, string.format('%s%.0f%%  <font color="#%s">%s</font> · %s', found[o.pet] and "✔ " or "", o.percent, rarityColor(def.rarity):ToHex(), def.name, def.role == "Worker" and "farm" or def.role))
-			end
-		end
-		make("TextLabel", {
-			Size = UDim2.new(1, -96, 0, BUTTON_H),
-			AutomaticSize = Enum.AutomaticSize.Y,
-			BackgroundTransparency = 1,
-			TextColor3 = Color3.fromRGB(230, 235, 240),
-			Font = Enum.Font.Gotham,
-			TextSize = 13,
-			RichText = true,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextWrapped = true,
-			Text = table.concat(lines, "\n"),
-		}, row)
-		local b = make("TextButton", {
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, 0, 0, 0),
-			Size = UDim2.new(0, 88, 0, BUTTON_H),
-			BackgroundColor3 = levelOk and coinsOk and Color3.fromRGB(50, 120, 70) or Color3.fromRGB(80, 84, 96),
-			TextColor3 = Color3.new(1, 1, 1),
-			Font = Enum.Font.GothamBold,
-			TextSize = 14,
-			TextWrapped = true,
-			Text = levelOk and "Hatch" or "Level " .. egg.level,
-		}, row)
-		corner(b, 8)
-		b.Activated:Connect(function()
-			PetActionRemote:FireServer("hatch", eggId) -- a grey button still asks: the server says what is missing
-		end)
-	end
-end
-
-------------------------------------------------------------------------------------------
--- Stage 16: the Harvester Shop (PET_CATALOGUE.md section 4). Every row says what the pet
--- does, its price and the Level it needs. Buying is asked twice (Buy, then Sure?), because
--- the prices are large. Display only: the server checks the Level, the Coins, the shop
--- distance and "one of each". Robux buying is in the Shop panel (Stage 24B, StorePanels).
-------------------------------------------------------------------------------------------
-local lastHarvSignature = ""
-local function renderHarvesterShop(s: { [string]: any })
-	local order = Config.HarvesterOrder
-	local prices = Config.HarvesterPrices
-	local rules = Config.Harvester
-	if type(order) ~= "table" or type(prices) ~= "table" or type(rules) ~= "table" then
-		return -- an older Config: no shop
-	end
-	local level, coins = tonumber(s.level) or 0, tonumber(s.coins) or 0
-	local owned: { [string]: boolean } = {}
-	for _, pet in ipairs(s.pets or {}) do
-		if type(pet.species) == "string" then
-			owned[pet.species] = true
-		end
-	end
-	local parts = {}
-	for _, id in ipairs(order) do
-		local def = Config.Pets[id]
-		local price = def and prices[def.rarity]
-		if def and price then
-			table.insert(parts, string.format("%s:%s:%s:%s", id, tostring(owned[id] == true), tostring(level >= price.level), tostring(coins >= price.coins)))
-		end
-	end
-	local signature = table.concat(parts, "|")
-	if signature == lastHarvSignature then
-		return
-	end
-	lastHarvSignature = signature
-	clearList(harvList)
-	note(harvList, 0, "It pulls crops for you!", Color3.fromRGB(255, 225, 150), true)
-	note(
-		harvList,
-		1,
-		string.format(
-			"You get the exact pet you pick. One Harvester works at a time, in a pet slot, while you are in the game. It stops when your bag holds %d crops. It leaves Giant crops and your favourite crops for you, and your own Perfect Pulls still pay more.",
-			tonumber(rules.bagLimit) or 0
-		),
-		Color3.fromRGB(215, 210, 195)
-	)
-	for i, id in ipairs(order) do
-		local def = Config.Pets[id]
-		local price = def and prices[def.rarity]
-		local harvest = def and def.harvest
-		if def and price and harvest then
-			local row = make("Frame", {
-				LayoutOrder = i + 1,
-				Size = UDim2.new(1, 0, 0, 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
-				BackgroundColor3 = Color3.fromRGB(52, 44, 26),
-				BackgroundTransparency = 0.3,
-			}, harvList)
-			corner(row, 8)
-			make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) }, row)
-			local levelOk, coinsOk = level >= price.level, coins >= price.coins
-			make("TextLabel", {
-				Size = UDim2.new(1, -96, 0, BUTTON_H),
-				AutomaticSize = Enum.AutomaticSize.Y,
-				BackgroundTransparency = 1,
-				TextColor3 = Color3.fromRGB(235, 230, 215),
-				Font = Enum.Font.Gotham,
-				TextSize = 13,
-				RichText = true,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextWrapped = true,
-				Text = string.format(
-					'<b><font color="#%s">%s · %s</font></b>\nPulls %s. %s.\n%s Coins · Level %d%s\n%s',
-					rarityColor(def.rarity):ToHex(),
-					def.name,
-					def.rarity,
-					harvest.pace,
-					harvest.special,
-					commas(price.coins),
-					price.level,
-					levelOk and "" or string.format(" (you are Level %d)", level),
-					if rules.robuxOnSale then string.format("or %d Robux in the Shop (More)", price.robux) else "Robux: coming later"
-				),
-			}, row)
-			local text, color = "Buy", Color3.fromRGB(50, 120, 70)
-			if owned[id] then
-				text, color = "Owned", Color3.fromRGB(70, 70, 80)
-			elseif not levelOk then
-				text, color = "Level " .. price.level, Color3.fromRGB(80, 84, 96)
-			elseif not coinsOk then
-				color = Color3.fromRGB(80, 84, 96) -- can still be pressed: the server says what is missing
-			end
-			local b = make("TextButton", {
-				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.new(1, 0, 0, 0),
-				Size = UDim2.new(0, 88, 0, BUTTON_H),
-				BackgroundColor3 = color,
-				TextColor3 = Color3.new(1, 1, 1),
-				Font = Enum.Font.GothamBold,
-				TextSize = 14,
-				TextWrapped = true,
-				Text = text,
-			}, row)
-			corner(b, 8)
-			if not owned[id] then
-				local armedAt = 0
-				b.Activated:Connect(function()
-					if levelOk and coinsOk and os.clock() - armedAt > 4 then
-						-- first press: ask once more, the price is large
-						armedAt = os.clock()
-						b.Text = "Sure?"
-						b.BackgroundColor3 = Color3.fromRGB(170, 125, 30)
-						task.delay(4, function()
-							if b.Parent and b.Text == "Sure?" then
-								b.Text, b.BackgroundColor3 = text, color
-							end
-						end)
-						return
-					end
-					armedAt = 0
-					b.Text, b.BackgroundColor3 = text, color
-					PetActionRemote:FireServer("buyHarvester", id)
-				end)
-			end
-		end
-	end
-end
-
+-- (Pets, eggs, Harvesters and the Robux shop are in PetMenu since D-123.)
 ------------------------------------------------------------------------------------------
 -- Crop inventory (same rebuild-only-on-change guard as the pet panel)
 ------------------------------------------------------------------------------------------
@@ -1469,15 +958,32 @@ do
 		clearList = clearList,
 		sidePanel = sidePanel,
 		togglePanel = togglePanel,
-		lesson = FirstFiveMinutes.Lesson,
-		rarityColor = rarityColor,
-		commas = commas,
 	})
 	if not okStore then
 		warn("[GameplayClient] StorePanels.Init failed: " .. tostring(errStore))
 	end
+	local okPets, errPets = pcall(PetMenu.Init, {
+		register = function(frame: Frame)
+			table.insert(sidePanels, frame)
+		end,
+		togglePanel = togglePanel,
+		rarityColor = rarityColor,
+		commas = commas,
+		lesson = FirstFiveMinutes.Lesson,
+		preferredInput = preferredInput,
+		openChoice = function(info: any)
+			Panels.OpenChoice(info)
+		end,
+		openFighterChoice = function()
+			Panels.OpenFighterChoice()
+		end,
+	})
+	if not okPets then
+		warn("[GameplayClient] PetMenu.Init failed: " .. tostring(errPets))
+	end
+	PetBodies.Init()
 	TopMenu.Add({ id = "shop", icon = "🛍️", label = "Shop", tip = "Shop: pets and a fifth slot", more = true, order = 45, onClick = function()
-		StorePanels.Toggle("Shop")
+		PetMenu.Toggle("Shop")
 	end })
 	TopMenu.Add({ id = "codes", icon = "🎟️", label = "Codes", tip = "Use a code", more = true, order = 46, onClick = function()
 		StorePanels.Toggle("Codes")
@@ -1787,10 +1293,10 @@ StateRemote.OnClientEvent:Connect(function(s)
 		end
 	end
 	renderInventory(s.inventory or {})
-	renderPets(s)
-	renderEggShop(s)
-	renderHarvesterShop(s)
-	pcall(StorePanels.OnState, s) -- Stage 24B
+	local okPets, errPets = pcall(PetMenu.OnState, s)
+	if not okPets then
+		warn("[GameplayClient] PetMenu.OnState failed: " .. tostring(errPets))
+	end
 	-- last, and guarded: the new snapshot keys (social, roles, ward, carrying) are optional
 	local ok, err = pcall(Panels.OnState, s)
 	if not ok then

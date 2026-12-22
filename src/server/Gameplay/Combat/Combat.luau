@@ -42,6 +42,7 @@ local Bridge = require(Gameplay.Data.PlayerDataBridge)
 local Pets = require(Gameplay.Pets.Pets)
 local WorkerEffects = require(Gameplay.Pets.WorkerEffects)
 local RaidRest = require(Gameplay.Pets.RaidRest)
+local FightLuck = require(Gameplay.Pets.FightLuck)
 local Traits = require(Gameplay.Progression.Traits)
 
 local Combat = {}
@@ -1143,6 +1144,11 @@ function Combat.DealHit(attacker: Fighter?, target: Fighter, spec: HitSpec): str
 		if dropped and attacker then
 			addBond(attacker, C.bond.stopThief)
 		end
+	end
+
+	-- D-123: a hit that lands fills the attacker's Fight Luck bar
+	if attacker and attacker.player and not blocked and attacker ~= target then
+		FightLuck.Hit(attacker.player, target.health <= 0)
 	end
 
 	if target.health <= 0 then
