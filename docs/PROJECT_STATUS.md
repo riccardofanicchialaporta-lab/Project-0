@@ -11,7 +11,7 @@
 | **Waiting for the user's approval** | Stages 2, 8, 9, 9A, 9B, 9C, 9D, 10–17, 22, 23, 24, map v2.1, D-111 |
 | **Next in the build order** | Stages 25 and 26 (full testing, Core Complete). Do not start before the user says so |
 | **Not before launch** | Stages 18–21 |
-| **Studio** | Saved, equal to the repo, **not published**. Save version 12 |
+| **Studio** | Saved, equal to the repo, **not published**. Save version 227 |
 | **ForgeGUI credits spent** | 6,400 (4 images). Account 1 has 1,106 left until 2027-01-13; one image costs 1,600 |
 | **In progress** | Finishing the whole game: `docs/FINISH_PLAN.md` (the user's plan), `docs/MISSING_LIST.md` (what is missing, progress). In the game: new interface, hatching, new map (D-129), free planting with ten fields (D-130), fight XP and five Arena bots with ranks (D-126 to D-128) |
 
@@ -28,7 +28,7 @@
 
 **Known gaps**
 - Not built: the Legendary and Mythic pet surprises, special Worker powers, the "New seed!" lesson.
-- No fight sounds or music; pets are placeholder blocks; nobody to fight in an empty Arena.
+- No final fight sounds or music. Free planting (D-130) has not had its fresh review yet.
 - Heavy's stun after a full combo is only 0.45 s. Damage numbers are provisional.
 - One stage13 combat check still failed on 2026-12-21 (78/79: the Grip hold against the helpless limit).
 - Max Players must be set to 16 by the user.

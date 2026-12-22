@@ -31,7 +31,7 @@ User, 2026-12-22 (D-119):
 ## Part 3: Missing features
 - [ ] Legendary and Mythic pet surprises (12) and special Worker powers (6).
 - [ ] "New seed!" lesson.
-- [ ] All pets are placeholder balls and blocks without animations. Crops are finished models now (8 crops, 6 looks each).
+- [x] All 120 pets have finished models (seen in the game 2026-12-22). Crops are finished models now (8 crops, 6 looks each).
 - [ ] Shop items marked "coming soon": effects, supporter pack, decorations, titles, trails.
 - [ ] Badges.
 - [ ] Carrying your own giant crop by hand (open decision).

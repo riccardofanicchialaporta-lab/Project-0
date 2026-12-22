@@ -252,3 +252,9 @@ Task: movement and fighting as shown in the user's videos. Branch main, this wor
 - **Tests really run in Studio (one player, test store):** arena_bots 26/26, bot_ranks 16/16, fight_rewards 20/20, stealing 20/20, guardian 22/22, harvester pets on the new farm (short version, 6 checks: 5 passed; the sixth was the test's own selling too fast, checked again alone and correct), free planting 28/30 (two test mistakes, the old-save part run again alone and passed). Seen on screen: planting by holding E, buying a field at its sign, plaza, bots, Arena board.
 - **Not tested:** two and three players on the new map, controller, phone layout of planting, the other saved tests since these changes, frame rate. No fresh review of free planting yet.
 - **Studio:** temporary helpers still in the place (ServerStorage.NG_Setup, NG_Tests, NG_OldMap, ReplicatedStorage.NG_Rec), UseTestStore on, not saved. ForgeGUI credits 0.
+
+## 2026-12-22T20:56:11+0100 [Europe/Rome] CHECKPOINT: stopped at the usage limit, place saved (S28-finish-game)
+- **Done:** all 120 pet models looked at side by side in the running game: all are built, none is a placeholder. An empty leftover script removed from Studio.
+- **Studio:** playtest stopped, UseTestStore back to nil, digest equal to the repo (102 1706031302), saved as version 227, not published. Still in the place, delete before launch: ServerStorage.NG_Tests (arena_bots, bot_ranks, fight_rewards, ready to run again) and ServerStorage.NG_OldMap.
+- **Not finished:** the fresh review of free planting (D-130) was started and stopped before any result: run it again first.
+- **Next:** that review; ultimates and pet attack looks; movement filming; Seed Shop with crop pictures; Robux shop; tutorial; sounds; 2 and 3 players, phone, controller; all saved tests again.
