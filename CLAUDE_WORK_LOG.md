@@ -213,3 +213,9 @@ Task: movement and fighting as shown in the user's videos. Branch main, this wor
 - **ForgeGUI:** the user's second account shows 10,000 credits (free plan, refill 2027-01-22). 3D is refused without a paid plan. The plans page lists no commercial use rights on Free. Free creations can go into ForgeGUI's public catalogue. 0 credits used.
 - **Checked by eye:** the three pictures. No saved tests run (no `src/` change). Samples 9 and 10 were saved with their later tweaks joined in; not run again in that joined form.
 - **Studio:** playtest stopped, UseTestStore back to nil, no sample objects in the place, not saved.
+
+## 2026-12-22T15:48:16+0100 [Europe/Rome] CHECKPOINT: moving egg shop with hover hatch (S28-finish-game, D-120)
+- **Done:** a page sample of the egg shop and pets menu that reacts to the mouse, a 17 s video, one picture of the Wildcrown Lynx with the Thicket Egg. New part-built pets: Lantern Fox, Embercrest Rooster, Lagoon Koi.
+- **Tested in Chrome (page only):** hover on one egg after 24 fast moves over all cards, leaving, buying once and six times fast (Coins right: 128,450 to 65,450), close and open again; no page errors. Fixed on the way: a card that stayed dark, a wrong last die face, wrong Coins after fast buying.
+- **Not tested:** nothing is in the game, so no saved tests were run. No sounds, phone size or controller. The joined file `tools/look_samples/11` was not run again.
+- **Studio:** playtest stopped, UseTestStore back to nil, no sample objects, not saved. ForgeGUI credits 0.

@@ -1,8 +1,17 @@
 # UI redesign and new hatch (D-115, D-116)
 
-**Now:** the crops, pets, farm, plaza and stores of the second look are the base (D-118). The third look's menus were too plain, like a website, with the wrong layout (D-119). The **fourth look** is in `docs/look_v4/`, waiting for the user's OK. Nothing in the game has changed yet.
+**Now:** the crops, pets, farm, plaza and stores of the second look are the base (D-118). The timber and iron menus of the fourth look are the right direction but were too plain (D-120). The **fifth look** moves and reacts: `docs/look_v5/`, waiting for the user's OK. Nothing in the game has changed yet.
 
-## Fourth look (waiting for approval)
+## Fifth look: the egg shop that plays with you (waiting for approval)
+- **Hover on an egg:** three wobbles, each stronger, with a growing crack; flash; the top flies off; the rarest pet jumps out; the chance counts down from 100% to the real 2%. About 2.3 s. Moving away closes it in 0.2 s.
+- **Always something moving:** cards are dealt when the shop opens, Coins count up, eggs breathe, sparks rise, light runs over the price button, dice hop.
+- **Buying:** Coins burst out and count down, the dice roll one by one and the Luck number climbs (same rule as `Config.Dice`).
+- **Goals in sight:** small bars show the pets found per egg, tags say "All found" or "1 missing", and a bar shows the next Field Guide reward (40 pets, 12,000 Coins, from `Config.FieldGuide`).
+- **Phone and controller:** no pointer there. Proposal: the first tap (or selecting with the stick) plays the hatch, the price button buys.
+- **Files:** `egg_shop_demo.mp4`, `pet_and_egg.jpg`, `source/` (page template and pictures; needs GSAP, the fonts and the build step, which are not in git). The page to try is on this Mac in `references/new_look/egg_shop_demo.html`. Models: `tools/look_samples/11`.
+- **Correction:** the Meadow Egg has 10 pets; the fourth look's pictures said 9.
+
+## Fourth look (right direction, too plain)
 - **Idea:** the feeling of Snipe for an Animal (picture cards, price on the card, a picture of every pet, black shapes for unknown ones, progress bar), made from our own world: the menu frame is the farm's timber with iron corners over dark slate.
 - **Egg shop:** one tall card per egg in its own scene, best rarity, how many found, Odds button, price button. Dice row below.
 - **Pets:** eggs on the left, nine pet cards with odds in the middle, the chosen pet large on the right, progress below.

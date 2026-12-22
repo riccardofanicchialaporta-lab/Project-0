@@ -15,7 +15,7 @@ User, 2026-12-22 (D-119):
 - **Paid pet pick that can't be used:** it stays saved and also works for a second copy or any cheaper pet.
 
 ## Part 1: UI and visual style
-- [ ] All menus are still the old plain ones, with emoji as icons. New style: `docs/look_v4/`.
+- [ ] All menus are still the old plain ones, with emoji as icons. New style: `docs/look_v5/` (D-120).
 - [ ] The whole map is grey boxes with painted labels. Some stalls say "placeholder" or "LOCKED" (Animal shop, Battle Token shop, Animal merge).
 - [ ] The night mood is still there: the game starts at night. Lighting, sky and effects must change.
 - [ ] D-117: animation on everything, store menus and buildings, redesigned map.
@@ -25,7 +25,7 @@ User, 2026-12-22 (D-119):
 ## Part 2: Hatching
 - [x] Server logic: dice, luck, 7 variations, Huge.
 - [ ] What the player sees: dice, luck climbing, egg tension, reveal with the stat boost, new real odds after the roll.
-- [ ] A clear look for each variation on finished pets. Samples: 4 of 12 eggs, 9 of 105 egg pets (`tools/look_samples/9` and `10`).
+- [ ] A clear look for each variation on finished pets. Samples: 4 of 12 eggs, 12 of 105 egg pets (`tools/look_samples/9` to `11`).
 - [ ] Sky effect for a Mythic hatch: not found in the code.
 
 ## Part 3: Missing features
