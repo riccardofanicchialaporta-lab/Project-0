@@ -1,6 +1,13 @@
 # UI redesign and new hatch (D-115, D-116)
 
-**Now:** step 1 is shown to the user (three styles, `docs/ui_styles/overview.jpg`). Waiting for the choice. Nothing in the game has changed yet.
+**Now:** styles A, B and C (`docs/ui_styles/`) were too childish for the user (D-117). A second look is ready in `docs/look_v2/`, waiting for the user's OK. Nothing in the game has changed yet.
+
+## Second look (D-117, waiting for approval)
+- **Menus and hatch:** `docs/look_v2/ui_and_hatch.mp4` (26 s). Dark slabs with cut corners, heavy slanted white text, plain white icons, one colour per store (Sell gold, Seeds green, Eggs red). The colour comes from our own 3D crops, eggs and pets. It is a web animation, not game code; source in `docs/look_v2/source/` (needs `gsap.min.js` and the Montserrat fonts next to it; `snap.mjs` holds old scratch paths).
+- **Feedback on every action:** crops jump out with dirt and a name, Giant crops shake the screen, Level up gets a banner, sold crops become flying coins, seeds fly to the Bag, coins count up, dice raise the luck one by one, the egg shakes longer before each rarer step.
+- **Farm, crops and stores:** `docs/look_v2/before_after.jpg` (top left is the game now, the rest is the sample). Made with real Roblox parts by `tools/look_samples/` in a playtest, client only. Day light, wooden plots, eight crops with their own shape, four stores in a ring about 72 studs wide (they are 110 to 190 studs apart now).
+- **Numbers shown** match `Config.luau`: prices, grow times, Thicket Egg odds, dice, boosts.
+- **Not made yet:** sounds, phone and controller layout, the other menus, Arena and fight screens, the rest of the map.
 
 ## What the references do (measured from the user's videos in `references/`, not in git)
 **Snipe for an Animal, menus:** dark panel about 60% of the screen height; bright header with a faint stud pattern and a diagonal shine; near-black outline on everything (about 6 px at 1080p); white rounded bold text with a thick dark outline; coloured cards by rarity; green buy buttons; orange-red X; the world behind is blurred; the other buttons hide while a menu is open. Unknown animals are black shapes with "???". Every egg has an Odds button.

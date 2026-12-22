@@ -189,3 +189,11 @@ Task: movement and fighting as shown in the user's videos. Branch main, this wor
 - **ForgeGUI:** 6,400 credits (4 images at 1,600). Then refused: 1,106 left, refill 2027-01-13. No more paid calls made. The icons and die in the pictures are ForgeGUI; panels, buttons and eggs are drawn by Claude as stand-ins.
 - **Studio:** one short playtest with the in-memory store for backdrops; UseTestStore reset to nil; no game code or place change, not saved.
 - **Not tested:** nothing to test yet; the pictures are not the real game. No phone-size picture made.
+
+## 2026-12-22T13:33:30+0100 [Europe/Rome] CHECKPOINT: second look after the user's feedback (S27-ui-redesign, D-117)
+- **Why:** the user found styles A, B and C too childish, and asked for animation everywhere, new stores and map, no night theme, and a farm like their new video.
+- **Done:** a farm sample and a four-store plaza sample in Studio (`tools/look_samples/`, client only); a 26 s animated sample of the main screen, Sell, Seeds and Eggs stores and one full hatch with 6 dice and a Gold pet (`docs/look_v2/`). D-117 recorded, with Claude's own proposals marked.
+- **Checked by eye:** still pictures of every menu and both videos. Fixed: buttons over content, off-centre pictures, unreadable harvest text, wrong egg odds and stock numbers.
+- **Not tested:** nothing is in the game, so no saved tests were run. No sounds, no phone size, no controller.
+- **Studio:** playtests used the in-memory store; UseTestStore back to nil; no `src/` change, place not saved. ForgeGUI credits 0 (1,106 left).
+- **Privacy:** the repo is public, so the user's name is blurred in the picture and the map video stays on this Mac in `references/new_look/`.
