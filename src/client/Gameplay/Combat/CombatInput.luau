@@ -70,6 +70,7 @@ export type Options = {
 	breakoutReady: () -> boolean,
 	-- show the wind-up at once; `seconds` until it lands
 	onStrike: (move: string, comboStep: number, seconds: number, aim: Vector3?, bloom: boolean) -> (),
+	onDrop: () -> (), -- the punch of a dash was called off
 	onBlock: (on: boolean) -> (),
 	note: (text: string) -> (),
 }
@@ -77,7 +78,6 @@ export type Options = {
 local PRIORITY = 400 -- above Roblox's own character (150) and camera (100) controls
 local DOWNED_PRIORITY = 600 -- above the movement context (500): Q / B is Breakout while down
 local MIN_TAP_GAP = 0.12 -- fastest useful tapping; the server buffers a press that is a little early
-local DASH_SPEED = 70 -- flat speed that looks like a dodge (a dodge is 80, a lunge at most 56): Dash Strike
 local QUEUE_SECONDS = 0.7 -- the server forgets a buffered press that is older than this
 local AIR_STUDS = 1.5 -- feet higher than this above the ground: in the air (same as the server)
 local SMALL_STEP = 1.5 -- studs forward when nobody is in front
@@ -89,6 +89,8 @@ local AIM = {
 	assisted = { range = 10, degrees = 35, turn = 1 },
 	pc = { range = 10, degrees = 18, turn = 0.5 },
 }
+
+local DASH_DEGREES = 32 -- a dash forward goes to somebody this close to its way
 
 local options: Options
 local built = false
@@ -248,7 +250,8 @@ end
 -- Where the attack goes: where the player steers or faces, gently turned toward a target
 -- that is close and nearly in front. Returns a flat unit vector (the server checks it again) and
 -- that target, if there is one.
-local function aimDirection(range: number): (Vector3?, BasePart?)
+-- `way`: the direction of a dash, instead of where they steer.
+local function aimDirection(range: number, way: Vector3?): (Vector3?, BasePart?)
 	local model, root, hum = myCharacter()
 	if not model or not root or not hum then
 		return nil, nil
@@ -258,10 +261,10 @@ local function aimDirection(range: number): (Vector3?, BasePart?)
 	local manager = model:FindFirstChildOfClass("ControllerManager")
 	local steering = if manager then manager.MovingDirection else hum.MoveDirection
 	-- walking backward with shift lock still hits forward
-	local dir = if facingLocked() then look else flatUnit(steering) or look
+	local dir = way or (if facingLocked() then look else flatUnit(steering) or look)
 	local pc = options.preferredInput() == "KeyboardAndMouse"
 	local help = if pc then AIM.pc else AIM.assisted
-	local degrees = if pc then help.degrees else options.aimDegrees
+	local degrees = if way then DASH_DEGREES elseif pc then help.degrees else options.aimDegrees
 	local best: Vector3? = nil
 	local bestPart: BasePart? = nil
 	local bestScore = math.huge
@@ -308,11 +311,8 @@ local function likelyMove(model: Model, root: BasePart, hum: Humanoid, at: numbe
 	local inAir = airborne(model, root, hum)
 	local LAST = options.comboLength
 	local step = if at - comboAt > options.comboReset then 1 else comboStep % options.comboLength + 1
-	local v = root.AssemblyLinearVelocity
 	if inAir and options.risen() then
 		return "meteor", 1
-	elseif Vector3.new(v.X, 0, v.Z).Magnitude > DASH_SPEED then
-		return "dash", 1
 	elseif step == LAST and jumpHeld(hum) then
 		return "uppercut", LAST
 	elseif inAir and step == LAST then
@@ -352,7 +352,7 @@ local function startMove(up: boolean, bloomPress: boolean)
 	if move == "strike" or step == options.comboLength then
 		comboStep = step
 	else
-		comboStep = 0 -- a Slam, Dash Strike or Meteor ends the combo
+		comboStep = 0 -- a Slam or Meteor ends the combo
 	end
 	freeAt = landsAt + (if move == "strike" then options.followThrough() else options.recovery(move, false))
 	thirdStart = if move == "strike" and step == options.comboLength - 1 then now else nil
@@ -360,6 +360,40 @@ local function startMove(up: boolean, bloomPress: boolean)
 		Lunge.Go(aim, target, if target then options.lungeStuds elseif options.mayStep() then SMALL_STEP else 0, options.lungeStop, not facingLocked())
 	end
 	options.onStrike(move, step, seconds, aim, bloom)
+end
+
+-- A dash forward ends in a punch (D-127; the server starts its own at the same moment). Returns the way
+-- to go, who it goes to and how far from them it stops; nil: this one is only a dash.
+function Input.DashPunch(dir: Vector3): (Vector3?, BasePart?, number?)
+	local model = if built then myCharacter() else nil
+	local now = os.clock()
+	if not model or not strikeContext.Enabled or options.carrying() or options.downed() or blocking or now < landsAt or player:GetAttribute("Stunned") == true then
+		return nil
+	elseif lastMove ~= "strike" and now < freeAt then
+		return nil -- still swinging out of a big hit
+	end
+	local aim, target = aimDirection(options.reach() + options.lungeStuds, dir)
+	local seconds = options.windup("dash", 1, false)
+	Lunge.Stop()
+	plan = nil
+	thirdStart = nil
+	comboStep = 0 -- ends the combo
+	landsAt = now + seconds
+	comboAt = landsAt
+	lastMove = "dash"
+	freeAt = landsAt + options.recovery("dash", false)
+	options.onStrike("dash", 1, seconds, aim or dir, false)
+	return (if target then aim else nil) or dir, target, options.lungeStop
+end
+
+-- The dash was jumped out of or refused: its punch does not come.
+function Input.DropDashPunch()
+	if built and lastMove == "dash" and os.clock() < landsAt then
+		comboStep = 0
+		landsAt = -math.huge
+		freeAt = os.clock()
+		options.onDrop()
+	end
 end
 
 local function strikeOnce(first: boolean): boolean

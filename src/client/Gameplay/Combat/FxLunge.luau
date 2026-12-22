@@ -69,8 +69,7 @@ local function helpless(model: Model): boolean
 end
 
 -- The way is covered softly: slow, fast, slow (share of the distance after share t of the time).
--- Not softer than this: the fastest moment must stay well under CombatInput's DASH_SPEED (70), or a
--- lunge would count as a dodge. 5 studs: 13 studs per second at both ends, 57 in the middle.
+-- 5 studs: 13 studs per second at both ends, 57 in the middle.
 local SOFT = 0.7
 local function eased(t: number): number
 	local c = math.clamp(t, 0, 1)

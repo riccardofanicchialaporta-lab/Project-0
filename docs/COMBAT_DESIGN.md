@@ -59,11 +59,11 @@ Players fight with **punches and kicks**. Hands and feet glow in the colour of t
 | **Full Bloom** | Stop after the fifth hit, wait for the glint on your fist, then press. The same skill as Perfect Pull on the farm. Holding or mashing the button never gives it | 6th press 0.42 to 0.62 s after hit 5 starts (D-108). +3 damage, throws 1.4 times as far, +0.1 Bond |
 | **Wall hit** | A launched body meets a wall | +4 damage, 0.4 s longer on the ground |
 | **Slam** | Strike while in the air as hit 1, 2 or 3. Knocks the target down where they stand and breaks a block | 12 damage, 0.45 s clear wind-up |
-| **Dash Strike** | Strike during a dodge forward | 10 damage, no follow-up hits |
+| **Dash Strike** | Every dash forward ends in a punch by itself (D-127). Dash and jump: no punch | 10 damage, 3 when blocked, 0.2 s after the dash begins |
 | **Block** | Stops hits from the front. Walking is slower | Takes 30% damage. A Slam breaks it at once. Normal hits break it on the **8th**, so one full combo never does. Broken: 1 s stunned |
 | **Perfect Guard** | Block just before a hit lands | 0.2 s window. No damage, attacker staggers 0.6 s |
 | **Dodge** | A quick burst in any direction, on the ground or in the air | 2.5 s cooldown, first 0.15 s cannot be hit |
-| **Double jump, side jump, flips** | Shared movement kit (D-034, D-104). A twice or D twice: the dodge to that side with a side flip, on the ground or in the air. Dodge back: a backflip. No slide any more | Side jump shares the dodge cooldown |
+| **Double jump, side jump, flips** | Shared movement kit (D-034, D-104). A twice or D twice: a flat dash to that side, no flip and no hop (D-127), on the ground or in the air. Dodge back: a backflip. No slide any more | The side dash shares the dodge cooldown |
 | **Pet move** | Your Battle Pet uses its special move | 15 s cooldown |
 | **Breakout** | Press Dodge while knocked down to spring up safely | 20 s recharge, 0.5 s cannot be hit |
 | **Moonbond and the ultimate** | The big moment, when the bond is full | Section 5 |
@@ -234,7 +234,7 @@ How it is built (Stage 17, D-103): a board at the Arena opens "Find a fight" and
 | Block | F | Button | LB |
 | Dodge / Breakout | Q | Button | B |
 | Jump | Space | Standard jump button | A |
-| Side jump | A twice / D twice (D-104) | Dash button while steering sideways | B while steering sideways |
+| Side dash | A twice / D twice (D-104) | Dash button while steering sideways | B while steering sideways |
 | Pet move | R | Button | Y |
 | Moonbond, then ultimate | G | Appears when full | D-pad up |
 

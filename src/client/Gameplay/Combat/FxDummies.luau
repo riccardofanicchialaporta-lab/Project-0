@@ -22,7 +22,8 @@ local function watch(model: Model, Anims: any)
 	end
 	local dummies: any = Config.Combat and Config.Combat.dummies
 	-- the server already lays the whole body down: a lying clip on top would turn it twice
-	local lies = dummies ~= nil and dummies.rootLies == true
+	-- (an Arena bot's root stays upright, like a player's)
+	local lies = dummies ~= nil and dummies.rootLies == true and model:GetAttribute("Bot") == nil
 	local lastPose = "stand"
 
 	local function update(): boolean

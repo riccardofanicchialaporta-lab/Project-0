@@ -32,6 +32,7 @@ local Config = require(Gameplay:WaitForChild("Config")) :: any
 local Fx = require(script.Parent:WaitForChild("CombatFx"))
 local Hud = require(script.Parent:WaitForChild("CombatHud"))
 local Input = require(script.Parent:WaitForChild("CombatInput"))
+local Crowd = require(script.Parent:WaitForChild("CourtCrowd"))
 local ClientSettings = require(script.Parent.Parent:WaitForChild("ClientSettings"))
 
 local C: any = Config.Combat or {}
@@ -336,7 +337,7 @@ local function mayHit(t: Fx.Target): boolean
 	if CollectionService:HasTag(t.model, "CombatGuardian") then
 		return false -- only a thief may fight it: wait for the first real hit
 	elseif not t.who:IsA("Player") then
-		return myZone == "yard" -- the dummies' place
+		return myZone == "yard" or t.who:GetAttribute("BotFor") == player.UserId -- the dummies' place; my Arena bot
 	end
 	local zone = t.who:GetAttribute("CombatZone")
 	if myZone == "yard" or zone == "yard" then
@@ -533,6 +534,13 @@ local function updateEnemy(nowClock: number)
 	if foe then
 		e = { who = foe, model = foe.Character, at = nowClock }
 		enemy = e
+	elseif player:GetAttribute("BotFight") ~= nil then
+		for _, model in ipairs(dummies) do
+			if model.Parent and model:GetAttribute("BotFor") == player.UserId then
+				e = { who = model, model = model, at = nowClock } :: any
+				enemy = e
+			end
+		end
 	end
 	if e and (nowClock - e.at > TARGET_SECONDS or not e.who.Parent) then
 		enemy = nil
@@ -586,7 +594,7 @@ local function refresh()
 			end
 		end
 	end
-	if (yard and nowClock - dummiesAt > 5) or (guardianNear and nowClock - dummiesAt > 1) then
+	if (yard and nowClock - dummiesAt > 5) or ((guardianNear or player:GetAttribute("BotFight") ~= nil) and nowClock - dummiesAt > 1) then
 		readDummies(nowClock)
 	end
 
@@ -908,9 +916,18 @@ local function begin(ctx: any, combat: RemoteEvent, fxRemote: Instance?, stateRe
 			return serverNow() >= state.breakoutReadyAt
 		end,
 		onStrike = Fx.LocalWindup,
+		onDrop = Fx.LocalDrop,
 		onBlock = Fx.LocalBlock,
 		note = Hud.Note,
 	})
+
+	-- D-127: a dash forward ends in a punch
+	local movement = script.Parent.Parent:FindFirstChild("MovementInput")
+	if inputOk and movement then
+		local Moving = require(movement) :: any
+		Moving.Punch = Input.DashPunch
+		Moving.Drop = Input.DropDashPunch
+	end
 
 	-- Panels hands its "hit the thief" button and its thief check over: one strike input.
 	local panels = if type(ctx) == "table" then ctx.panels else nil
@@ -926,8 +943,15 @@ local function begin(ctx: any, combat: RemoteEvent, fxRemote: Instance?, stateRe
 		end
 	end
 
+	Crowd.Start()
+	task.spawn(function()
+		(require(script.Parent:WaitForChild("BotRow")) :: any).Start()
+	end)
 	if fxRemote and fxRemote:IsA("RemoteEvent") then
 		fxRemote.OnClientEvent:Connect(function(fx: any)
+			if type(fx) == "table" and fx.target ~= nil then
+				Crowd.Cheer()
+			end
 			local ok, err = pcall(Fx.OnServer, fx)
 			if not ok then
 				warn("[Combat] effect failed: " .. tostring(err))

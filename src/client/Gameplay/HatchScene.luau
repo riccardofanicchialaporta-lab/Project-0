@@ -466,6 +466,8 @@ function M.Play(info: any, options: any): any
 	end))
 
 	--------------------------------------------------------------------------- your avatar
+	local tier = math.clamp(tonumber(info.tier) or 1, 1, #Config.Punches.tiers)
+	local punch = Config.Punches.tiers[tier]
 	local JOINT = { "RightShoulder", "RightElbow", "LeftShoulder", "LeftElbow", "Waist", "Neck", "RightHip", "RightKnee", "LeftHip", "LeftKnee" }
 	local function d(x: number, y: number?, z: number?): CFrame
 		return A(math.rad(x), math.rad(y or 0), math.rad(z or 0))
@@ -515,6 +517,19 @@ function M.Play(info: any, options: any): any
 		local root = clone:FindFirstChild("HumanoidRootPart") :: BasePart
 		root.Anchored = true
 		clone:ScaleTo(clone:GetScale() * 1.3)
+		if tier > 1 then -- a stronger punch glows
+			for _, name in ipairs({ "RightHand", "LeftHand" }) do
+				local hand = clone:FindFirstChild(name)
+				if hand and hand:IsA("BasePart") then
+					local ball = part(V(1, 1, 1) * (1.7 + tier * 0.16), hand.CFrame, punch.color, N, clone, { Shape = Enum.PartType.Ball, Transparency = 0.45, CastShadow = false, Massless = true, Name = "Glove" })
+					ball.Anchored = false
+					local w = Instance.new("WeldConstraint")
+					w.Part0, w.Part1 = hand, ball
+					w.Parent = ball
+					new("ParticleEmitter", { Texture = GLOW, Rate = if low then 4 else 10 + tier * 5, LightEmission = 1, LightInfluence = 0, Speed = NumberRange.new(0.5, 2), Lifetime = NumberRange.new(0.25, 0.5), Size = NumberSequence.new(0.9 + tier * 0.15, 0), Transparency = NumberSequence.new(0.2, 1), Color = ColorSequence.new(punch.color) }, ball)
+				end
+			end
+		end
 		clone.Parent = world
 		local joints = {}
 		for _, i in ipairs(clone:GetDescendants()) do
@@ -775,7 +790,10 @@ function M.Play(info: any, options: any): any
 		------------------------------------------------------------------ 2 your punches
 		local charge = math.clamp(tonumber(info.charge) or 0, 0, Config.FightLuck.full)
 		local luck = tonumber(info.luck) or 1
-		local hits = 1 + math.floor(charge / Config.FightLuck.full * 4)
+		local hits = Config.PunchCount(charge)
+		local base = tonumber(info.baseLuck) or luck
+		local luckyOnes = if type(info.lucky) == "table" then info.lucky else {}
+		local extra = 0
 		local plates = {}
 		for _, p in ipairs(egg:GetDescendants()) do
 			if p:IsA("BasePart") and p:GetAttribute("Ring") and not p:GetAttribute("Seam") then
@@ -820,14 +838,42 @@ function M.Play(info: any, options: any): any
 					fling(p, out * rng:NextNumber(14, 30) + V(0, rng:NextNumber(8, 22), 0), 1.2)
 				end
 			end
-			local now = 1 + (luck - 1) * i / hits
+			local isLucky = table.find(luckyOnes, i) ~= nil
+			if isLucky then
+				extra += Config.Punches.luckyLuck
+			end
+			local now = 1 + (base - 1) * i / hits + extra
 			text.Visible = true
 			text.Text = string.format("LUCK x%.1f", if last then luck else now)
 			text.TextColor3 = if luck <= 1 then rgb(226, 232, 244) else rgb(150, 255, 120):Lerp(rgb(255, 196, 40), math.clamp((now - 1) / 3, 0, 1))
 			pop(text, 1.5 + i * 0.12)
 			if last then
 				sub.Visible = true
-				sub.Text = if charge >= Config.FightLuck.full then "Full bar!" elseif charge > 0 then "Luck from your fights" else "Win fights to fill your luck"
+				sub.Text = if charge >= Config.FightLuck.full then punch.name .. ", full bar!" elseif charge > 0 then punch.name .. ": luck from your fights" else "Win fights to fill your luck"
+			end
+			if tier > 1 then
+				ring(5, 12 + tier * 3, punch.color, 0.35)
+			end
+			if isLucky then -- everything stops for a moment: this one was lucky
+				local gold = rgb(255, 214, 60)
+				local word = label({ Position = UDim2.new(0.5, rng:NextInteger(-60, 60), 0, 236), TextSize = 62, Rotation = -4, TextColor3 = gold, Text = string.format("LUCKY PUNCH! +%.1f", Config.Punches.luckyLuck) })
+				pop(word, 2.6)
+				shake, kick = 2.4, 14
+				ring(5, 44, gold, 0.6)
+				wave(2)
+				sparks.Color = ColorSequence.new(gold)
+				sparks:Emit(if low then 14 else 46)
+				bits(V(-3, 5, 2), if low then 8 else 20, { gold, WHITE, punch.color }, 26, 0.9)
+				Sounds.Play("chime", 1.25)
+				Sounds.Play("happy", 1.25, 0.45)
+				Sounds.Play("boom", 1.4, 0.4)
+				pause(0.62)
+				tween(word, 0.2, { TextTransparency = 1 })
+				local edge = word:FindFirstChildOfClass("UIStroke")
+				if edge then
+					tween(edge, 0.2, { Transparency = 1 })
+				end
+				sparks.Color = ColorSequence.new(seam)
 			end
 			pause(if last then 0.32 else 0.15)
 			pose, poseSpeed = POSE.guard, 16

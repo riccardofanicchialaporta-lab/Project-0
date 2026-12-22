@@ -24,6 +24,7 @@ local FarmPlots = require(Gameplay.Farming.FarmPlots)
 local Pets = require(Gameplay.Pets.Pets)
 local Steal = require(Gameplay.Stealing.Steal)
 local Traits = require(Gameplay.Progression.Traits)
+local FightLuck = require(Gameplay.Pets.FightLuck)
 local Log = require(Gameplay.Log)
 local BattlePet = require(script.Parent.BattlePet)
 
@@ -270,6 +271,7 @@ function Guardians.Beaten(core: any, f: any, by: Player?)
 	removeGuard(core, raid)
 	if by then
 		Net.Tell(by, "You beat " .. guard.name .. "! Grab the crop, fast!", "success")
+		FightLuck.Guardian(by, if profile then profile.progression.level else 1)
 	end
 	Net.Tell(raid.owner, string.format("%s is beaten and rests for %d s. Your farm needs you!", guard.name, math.ceil(rest)))
 	Log.Info("Guardians", "guardian of %d beaten by %d", raid.owner.UserId, by and by.UserId or 0)

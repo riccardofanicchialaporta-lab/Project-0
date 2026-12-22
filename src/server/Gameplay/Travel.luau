@@ -56,27 +56,23 @@ local function spawnSpot(): CFrame?
 	return CFrame.new(pick.Position + Vector3.new(0, 4, 0))
 end
 
--- In front of the market counter nearest to the player, on the plaza side, facing it.
+-- In front of the Sell store nearest to the player, facing it (its pad looks away from the store).
 local function marketSpot(from: Vector3): CFrame?
 	local m = map()
 	local square = m and m:FindFirstChild("MarketSquare")
 	local best: BasePart? = nil
 	for _, name in ipairs({ "SellingMarket_West", "SellingMarket_East" }) do
 		local stall = square and square:FindFirstChild(name)
-		local counter = stall and stall:FindFirstChild("Counter_Placeholder")
-		if counter and counter:IsA("BasePart") then
-			if not best or (counter.Position - from).Magnitude < (best.Position - from).Magnitude then
-				best = counter
-			end
+		local pad = stall and stall:FindFirstChild("ServicePoint_Reserved")
+		if pad and pad:IsA("BasePart") and (not best or (pad.Position - from).Magnitude < (best.Position - from).Magnitude) then
+			best = pad
 		end
 	end
 	if not best then
 		return nil
 	end
-	local c = best.Position
-	local side = if c.Z < 0 then 1 else -1 -- the plaza (the map's middle) is this way
-	local stand = Vector3.new(c.X, c.Y + 3, c.Z + side * 7)
-	return CFrame.lookAt(stand, Vector3.new(c.X, stand.Y, c.Z))
+	local stand = (best.CFrame * CFrame.new(0, 3, 4)).Position
+	return CFrame.lookAt(stand, Vector3.new(best.Position.X, stand.Y, best.Position.Z))
 end
 
 -- Stage 24A: in front of the Arena board, facing it. The prompt spot (made by Arena.luau) hangs

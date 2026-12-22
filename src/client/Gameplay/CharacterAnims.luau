@@ -373,18 +373,20 @@ local function attackSeconds(kind: string, windup: number?): number?
 	return math.clamp(windup / (HIT_POINT[kind] or DEFAULT_HIT_POINT), 0.3, 2.2)
 end
 
+local DRAWN: { [string]: boolean } = { strike = true, finisher = true, dash = true }
+
 -- An attack wind-up: kind is "strike" | "finisher" | "uppercut" | "downslam" | "meteor" | "slam"
 -- | "dash" | "ultimate".
--- (the combo itself, "strike" and "finisher", is drawn by Combat/FightMoves since D-105)
+-- (the combo itself, "strike" and "finisher", and the punch of a dash are drawn by Combat/FightMoves)
 function Anims.Attack(kind: string, comboStep: number, class: string?, windup: number?)
-	if not downed and kind ~= "strike" and kind ~= "finisher" then
+	if not downed and not DRAWN[kind] then
 		Anims.Play(attackClip(kind, comboStep, class), 0.05, attackSeconds(kind, windup))
 	end
 end
 
 -- The same for a dummy on this screen.
 function Anims.AttackOn(model: Model, kind: string, comboStep: number, class: string?, windup: number?)
-	if kind == "strike" or kind == "finisher" then
+	if DRAWN[kind] then
 		return
 	end
 	Anims.PlayOn(model, attackClip(kind, comboStep, class), 0.08, attackSeconds(kind, windup))
@@ -421,16 +423,6 @@ function Anims.Up()
 	Anims.Stop("KnockedDown", 0.1)
 	Anims.Stop("Launched", 0.1)
 	Anims.Play("GetUp", 0.1)
-end
-
--- A movement move started: "Dodge" (on the ground). Flips keep their spin.
-function Anims.Move(kind: string, air: boolean)
-	if downed or air then
-		return
-	end
-	if kind == "Dodge" then
-		Anims.Play(kind, 0.05)
-	end
 end
 
 -- Loads the clips early, so the first punch of the game is not late.

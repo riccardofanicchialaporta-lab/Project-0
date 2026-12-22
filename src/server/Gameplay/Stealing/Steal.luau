@@ -33,6 +33,7 @@ local S = Config.Steal
 -- Stage 13 hooks, set by GameplayService (the combat controller requires this module, so this
 -- module cannot require it back). While they are not set, the Stage 9D behaviour is used:
 -- one hit drops the crop, and this module sets the carrier's walk speed itself.
+Steal.IsSettled = nil :: ((player: Player) -> boolean)? -- Movement: false while a jump across the map is being checked or put back
 Steal.CombatStrike = nil :: ((attacker: Player) -> ())? -- Steal.Strike is passed on to the combat controller
 -- Stage 14: told when a grab begins ("hold"), a crop is taken ("taken") and the carry ends ("over").
 Steal.OnTheft = nil :: ((stage: string, thief: Player, owner: Player, plotId: number) -> ())?
@@ -314,7 +315,7 @@ function Steal.Blocker(thief: Player, owner: Player?, plotId: number): string?
 	if banned > 0 then
 		return string.format("You lost a duel. You can steal again in %d:%02d.", banned // 60, math.ceil(banned) % 60)
 	end
-	if owner:GetAttribute("InDuel") then
+	if owner:GetAttribute("InDuel") and owner:GetAttribute("BotFight") == nil then -- (a bot fight protects nobody: it could go on all day)
 		return owner.DisplayName .. " is in a duel. The farm is safe until it ends."
 	end
 	if Steal.IsWarded(plotId) then
@@ -798,11 +799,11 @@ function Steal.BeginDuel(thief: Player, longestSeconds: number)
 	Net.MarkStateDirty(c.owner)
 end
 
--- Small prizes for an owner who wins: a share of the crop's value and XP, a few times a day.
-local function defenderPrize(c: Carry): (number, number)
+-- A small prize for an owner who wins: a share of the crop's value, a few times a day. (XP: FightLuck.Result)
+local function defenderPrize(c: Carry): number
 	local profile = Bridge.GetWritable(c.owner)
 	if not profile or c.test then
-		return 0, 0
+		return 0
 	end
 	local won = profile.social.duels
 	local today = Social.Today()
@@ -811,22 +812,21 @@ local function defenderPrize(c: Carry): (number, number)
 	end
 	Bridge.MarkDirty(c.owner)
 	if won.wins >= Config.Duel.rewardsPerDay then
-		return 0, 0
+		return 0
 	end
 	won.wins += 1
 	local crop = Config.Crops[c.crop]
 	local value = Config.UnitValue(c.crop, c.size, c.mutation) * (crop and crop.harvestQuantity or 1)
 	local coins = math.max(1, math.floor(value * Config.Duel.rewardShare))
 	profile.economy.coins = math.min(profile.economy.coins + coins, Config.MaxCoins)
-	local xp = Progression.AddXp(c.owner, Config.Duel.rewardXp, "defend")
 	Net.MarkStateDirty(c.owner)
-	return coins, xp
+	return coins
 end
 
 -- The duel is decided. Moves the crop once; calling it again does nothing.
-export type DuelOutcome = { crop: string, coins: number, xp: number, restingPet: string? }
+export type DuelOutcome = { crop: string, coins: number, restingPet: string? }
 function Steal.EndDuel(thief: Player, ownerWon: boolean): DuelOutcome
-	local out: DuelOutcome = { crop = Steal.CarriedLabel(thief) or "crop", coins = 0, xp = 0, restingPet = nil }
+	local out: DuelOutcome = { crop = Steal.CarriedLabel(thief) or "crop", coins = 0, restingPet = nil }
 	local c = carrying[thief]
 	if not c or not c.duel then
 		return out
@@ -835,7 +835,7 @@ function Steal.EndDuel(thief: Player, ownerWon: boolean): DuelOutcome
 		out.restingPet = tirePet(thief)
 		drop(thief, c, "duel")
 		bannedUntil[thief.UserId] = os.clock() + Config.Duel.thiefBanSeconds
-		out.coins, out.xp = defenderPrize(c)
+		out.coins = defenderPrize(c)
 		credit(c.owner, thief)
 	else
 		deliver(thief, c)
@@ -865,7 +865,7 @@ function Steal.Tick()
 			drop(thief, c, "died") -- died, respawned or lost the character: the crop goes home
 			Net.Tell(thief, "You dropped the crop. It went back to its farm.")
 			Net.Tell(c.owner, Steal.ShownName(thief) .. " dropped your crop. It is back on your farm!", "success")
-		elseif centre and not c.test and flatDistance(r.Position, centre) <= S.homeRadius then
+		elseif centre and not c.test and flatDistance(r.Position, centre) <= S.homeRadius and (not Steal.IsSettled or Steal.IsSettled(thief)) then
 			if deliver(thief, c) then
 				Net.Tell(thief, string.format("You got away with %d %s!", c.quantity, c.crop), "success")
 				local marked = not Steal.IsHidden(thief) -- a marked farm would name them

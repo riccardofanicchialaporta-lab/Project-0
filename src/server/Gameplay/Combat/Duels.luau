@@ -250,7 +250,7 @@ function Duels.Act(core: any, owner: Player, what: string, id: any): Result
 	if not alive(owner) or not alive(thief) then
 		return result(false, "no_character", "")
 	end
-	if inDuel[owner] or inDuel[thief] then
+	if inDuel[owner] or inDuel[thief] or owner:GetAttribute("BotCourt") or thief:GetAttribute("BotCourt") then
 		return result(false, "busy", "The last duel is not over yet. Try again in a moment.")
 	end
 	if Steal.IsCarrying(owner) then
@@ -286,8 +286,9 @@ local function finish(duel: Duel, ownerWon: boolean, why: string)
 	anchor(duel.thief, false)
 	local owner, thief = duel.owner.player, duel.thief.player
 	local out = Steal.EndDuel(thief, ownerWon)
-	if why ~= "both" and duel.owner.fought and duel.thief.fought then -- D-123: a real fight
-		FightLuck.Result(if ownerWon then owner else thief, if ownerWon then thief else owner, why == "left")
+	local xp: { [Player]: number } = {}
+	if why ~= "both" and duel.owner.fought and duel.thief.fought then -- D-123, D-126: a real fight
+		xp = FightLuck.Result(if ownerWon then owner else thief, if ownerWon then thief else owner, why == "left", if why == "ko" then 1 else 0)
 	end
 	for _, side in ipairs({ duel.owner, duel.thief }) do
 		if side.player.Parent and not side.gone then
@@ -299,7 +300,7 @@ local function finish(duel: Duel, ownerWon: boolean, why: string)
 				why = why, -- "ko" | "left" | "both"
 				crop = out.crop,
 				coins = if isOwner then out.coins else 0,
-				xp = if isOwner then out.xp else 0,
+				xp = xp[side.player] or 0,
 				pet = if isOwner then nil else out.restingPet,
 				backAt = shared(duel.endAt),
 			})

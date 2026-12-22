@@ -16,9 +16,9 @@ local KeyGuide = {}
 
 local ROWS = {
 	{ what = "Run", keyboard = "W  W", gamepad = "L3" },
-	{ what = "Dash any way", keyboard = "Q", gamepad = "B" },
+	{ what = "Dash + punch", keyboard = "Q", gamepad = "B" },
 	{ what = "Double jump", keyboard = "Space ×2", gamepad = "A ×2" },
-	{ what = "Side flip", keyboard = "A A / D D", gamepad = "" },
+	{ what = "Side dash", keyboard = "A A / D D", gamepad = "" },
 	{ what = "Lock camera", keyboard = "Shift", gamepad = "" },
 }
 local ROW_HEIGHT = 20

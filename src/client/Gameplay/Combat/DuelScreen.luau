@@ -131,7 +131,7 @@ local function layout()
 	yesButton.Text = "FIGHT 1v1" .. keyHint(YES)
 	noButton.Text = "No, I'll chase" .. keyHint(NO)
 	rulesButton.Text = "Got it!" .. keyHint(YES)
-	againButton.Text = if again then "Waiting..." else "REMATCH!" .. keyHint(YES)
+	againButton.Text = if again then "Waiting..." elseif result and result.bot then (if result.won == true and result.again ~= result.foe then "NEXT: " .. string.upper(tostring(result.again)) else "FIGHT AGAIN!") .. keyHint(YES) else "REMATCH!" .. keyHint(YES)
 	leaveButton.Text = "Leave" .. keyHint(NO)
 end
 
@@ -167,7 +167,10 @@ local function closeRules()
 	end
 end
 
-local function describe(side: any): string
+local function describe(side: any, bot: boolean?): string
+	if bot then
+		return tostring(side.class) .. " bot"
+	end
 	if type(side.pet) == "string" then
 		return string.format("with %s\n%s · %s", side.pet, tostring(side.rarity or ""), tostring(side.class))
 	end
@@ -213,8 +216,10 @@ local function clearView()
 	if not camera or not root or not root:IsA("BasePart") then
 		return
 	end
-	for slot = 1, D.maxAtOnce + #Config.Arena.court.offsets do
-		local ground = workspace:FindFirstChild(if slot <= D.maxAtOnce then "DuelGround_" .. slot else "ArenaCourt_" .. slot - D.maxAtOnce)
+	for _, ground in ipairs(workspace:GetChildren()) do
+		if not (string.match(ground.Name, "^DuelGround_%d") or string.match(ground.Name, "^ArenaCourt_%d") or string.match(ground.Name, "^BotCourt_%d")) then
+			continue
+		end
 		local floor = ground and ground:FindFirstChild("Floor")
 		if ground and floor and floor:IsA("BasePart") and math.max(math.abs(floor.Position.X - root.Position.X), math.abs(floor.Position.Z - root.Position.Z)) < D.size / 2 + 5 then
 			for i = 1, 4 do
@@ -249,11 +254,12 @@ local function begin(d: any)
 	sides[1].name.Text = "YOU"
 	sides[1].info.Text = describe(left)
 	sides[2].name.Text = tostring(right.name or "?")
-	sides[2].info.Text = describe(right)
+	sides[2].info.Text = describe(right, d.bot ~= nil)
 	stake.Text = "WINNER TAKES THE CROP\n" .. tostring(d.crop or "")
 	if d.arena then
 		stake.Text = if (tonumber(d.round) or 1) > 1
 			then string.format("ROUND %d\nYou %d : %d %s", d.round, d.mine, d.theirs, tostring(right.name or "?"))
+			elseif d.bot then "BEAT THE BOT\nOne round, winner takes the XP"
 			else "FRIENDLY FIGHT\nFirst to win 2 rounds"
 	end
 	count.Text = ""
@@ -280,6 +286,29 @@ end
 local function finishArena(r: any)
 	resultTitle.Text = if r.won == true then "YOU WIN!" elseif r.won == false then "YOU LOST" else "DRAW!"
 	resultTitle.TextColor3 = if r.won == true then GOLD elseif r.won == false then Color3.fromRGB(255, 150, 140) else WHITE
+	if r.bot then
+		local won = r.won == true
+		local text = { if won then "You beat " .. tostring(r.foe) .. "!" elseif r.won == false then tostring(r.foe) .. " was too strong this time." else "The time is up. Nobody was ahead." }
+		if r.why == "time" and r.won ~= nil then
+			text[1] = if won then "Time! You had more health left." else "Time! " .. tostring(r.foe) .. " had more health left."
+		end
+		if (tonumber(r.xp) or 0) > 0 then
+			table.insert(text, string.format('<font size="30" color="#FFD76E"><b>+%d XP</b></font>', r.xp))
+		end
+		if (tonumber(r.luck) or 0) > 0 then
+			table.insert(text, string.format("Egg Luck +%d%%", math.floor(r.luck * 100 + 0.5)))
+		end
+		if type(r.prize) == "string" then -- D-128: the top rank's egg; it opens after you leave
+			table.insert(text, 1, string.format('<font size="26" color="#8CFF78"><b>YOU WON A %s!</b></font>', string.upper(r.prize)))
+			text[2] = "It opens when you leave the court."
+		elseif #text == 1 and r.won == false then
+			table.insert(text, "Land more hits to earn XP, even if you lose.")
+		end
+		resultText.RichText = true
+		resultText.Text = table.concat(text, "\n")
+		return
+	end
+	resultText.RichText = false
 	local lines = { string.format("You %d : %d %s", r.mine, r.theirs, tostring(r.foe)) }
 	if r.why == "left" then
 		table.insert(lines, if r.won == true then "The other player gave up." else "The match was stopped.")
@@ -339,6 +368,9 @@ local function finish(r: any)
 		table.insert(lines, "You both fell. Then the owner wins.")
 	end
 	local minutes = math.floor(D.protectSeconds / 60)
+	if (tonumber(r.xp) or 0) > 0 and not (r.owner and won and (tonumber(r.coins) or 0) > 0) then
+		table.insert(lines, string.format("+%d XP", r.xp))
+	end
 	if r.owner then
 		table.insert(lines, if won then "Your " .. tostring(r.crop) .. " is back home!" else "The thief keeps the " .. tostring(r.crop) .. ".")
 		if won and (tonumber(r.coins) or 0) > 0 then
@@ -434,7 +466,7 @@ local function step()
 			clock.Visible = true
 			if t < d.overtimeAt then
 				local left = d.overtimeAt - t
-				clock.Text = if d.arena then string.format("%d : %d   %s", d.mine, d.theirs, mmss(left)) else mmss(left)
+				clock.Text = if d.arena and not d.bot then string.format("%d : %d   %s", d.mine, d.theirs, mmss(left)) else mmss(left)
 				clock.TextColor3 = if left <= 10 then Color3.fromRGB(255, 170, 120) else WHITE
 			elseif t < d.closedAt then
 				if not overtimeShown then

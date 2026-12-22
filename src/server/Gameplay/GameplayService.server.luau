@@ -54,6 +54,7 @@ ProfileStore.BeforeShutdown = Steal.ReturnAll
 -- Stage 13: one combat controller. Steal hands the Strike button and the carrier's walk speed
 -- over to it (set here to avoid a require loop). Combat.Start builds the test yard beside the
 -- Arena in its own thread and runs the one combat loop.
+Steal.IsSettled = Movement.IsSettled
 Steal.CombatStrike = function(attacker: Player)
 	Combat.Act(attacker, "strike", nil)
 end
@@ -127,66 +128,12 @@ do
 			oldPrompt:Destroy()
 		end
 		servicePrompt(eggPad, "OpenEggs", "See the eggs", "Pet eggs", "OpenEggs")
-		local old = eggPad:FindFirstChild("EggOdds")
-		if old then
-			old:Destroy()
-		end
-		local lines = { "PET EGGS" }
-		for _, id in ipairs(Config.EggOrder) do
-			local egg = Config.Eggs[id]
-			table.insert(lines, string.format("%s: %d Coins%s", egg.name, egg.price, egg.level > 1 and " (Level " .. egg.level .. ")" or ""))
-		end
-		table.insert(lines, "See every pet and its chance inside")
-		local bb = Instance.new("BillboardGui")
-		bb.Name = "EggOdds"
-		bb.Size = UDim2.fromScale(16, 8)
-		bb.StudsOffset = Vector3.new(0, 9, 0)
-		bb.MaxDistance = 80
-		bb.LightInfluence = 0
-		local t = Instance.new("TextLabel")
-		t.Size = UDim2.fromScale(1, 1)
-		t.BackgroundColor3 = Color3.fromRGB(30, 28, 20)
-		t.BackgroundTransparency = 0.15
-		t.TextColor3 = Color3.new(1, 1, 1)
-		t.TextScaled = true
-		t.Font = Enum.Font.GothamMedium
-		t.Text = table.concat(lines, "\n")
-		t.Parent = bb
-		bb.Parent = eggPad
 	end
-	-- Stage 16: the Harvester shop is a second counter of the Egg / Pet Shop. Its point is
-	-- made here (not in the map file), beside the egg prompt, with its own sign.
-	if eggPad then
-		local old = eggPad.Parent and eggPad.Parent:FindFirstChild("HarvesterShopPoint")
-		if old then
-			old:Destroy()
-		end
-		local point = Instance.new("Part")
-		point.Name = "HarvesterShopPoint"
-		point.Size = Vector3.new(4, 0.6, 4)
-		point.Anchored, point.CanCollide, point.CanQuery, point.CanTouch = true, false, false, false
-		point.Material = Enum.Material.Neon
-		point.Color = Color3.fromRGB(255, 200, 90)
-		point.Transparency = 0.4
-		point.CFrame = eggPad.CFrame * CFrame.new(Config.Harvester.shopOffset)
-		local bb = Instance.new("BillboardGui")
-		bb.Name = "Sign"
-		bb.Size = UDim2.fromScale(11, 2.4)
-		bb.StudsOffset = Vector3.new(0, 6, 0)
-		bb.MaxDistance = 70
-		bb.LightInfluence = 0
-		local t = Instance.new("TextLabel")
-		t.Size = UDim2.fromScale(1, 1)
-		t.BackgroundColor3 = Color3.fromRGB(40, 32, 16)
-		t.BackgroundTransparency = 0.15
-		t.TextColor3 = Color3.fromRGB(255, 225, 150)
-		t.TextScaled = true
-		t.Font = Enum.Font.GothamBold
-		t.Text = "🧺 HARVESTER PETS\nThey pull crops for you"
-		t.Parent = bb
-		bb.Parent = point
-		point.Parent = eggPad.Parent
-		servicePrompt(point, "OpenHarvesters", "See Harvester pets", "Harvester Shop", "OpenHarvesters")
+	-- Stage 16, D-129: the Harvester shop has a store of its own on the plaza.
+	local harvestPad = servicePad("HarvesterShop")
+	if harvestPad then
+		harvestPad.Name = "HarvesterShopPoint"
+		servicePrompt(harvestPad, "OpenHarvesters", "See Harvester pets", "Harvester Shop", "OpenHarvesters")
 	end
 	local collectionPad = servicePad("PetCollection")
 	if collectionPad then
@@ -375,6 +322,7 @@ local function refreshLevel(player: Player)
 	if profile then -- (setting the same value again does nothing)
 		player:SetAttribute("Level", profile.progression.level)
 		player:SetAttribute("FightLuck", profile.pets.luck) -- D-123
+		Arena.TellBots(player) -- D-128
 	end
 end
 
@@ -1286,6 +1234,14 @@ if RunService:IsStudio() then
 				FightLuck.Result(player, { UserId = b } :: any)
 			elseif a == "lose" then
 				FightLuck.Result({ UserId = b } :: any, player)
+			elseif a == "bot" then -- an Arena bot (its number b, won?)
+				FightLuck.Bot(player, b, c == true)
+			elseif a == "rank" and profile then -- a bot's rank, as "id:rank"
+				local id, rank = string.match(tostring(b), "^(%d):(%d)$")
+				profile.social.arena.botRanks[tonumber(id) :: number] = tonumber(rank)
+				Arena.TellBots(player)
+			elseif a == "guardian" then -- the Guardian of a farm (its owner's Level)
+				FightLuck.Guardian(player, b)
 			end
 			return player:GetAttribute("FightLuck")
 		elseif action == "SetPetVariant" then -- (petId, variant, huge): test pets only (D-111)
@@ -1326,6 +1282,11 @@ if RunService:IsStudio() then
 			return Arena.Act(Combat, player, a, b)
 		elseif action == "ArenaSkip" then -- (seconds)
 			Arena.SkipForTests(player, a)
+			return true
+		elseif action == "Bot" then
+			return require(script.Parent.Combat.Bots).Debug(player)
+		elseif action == "BotSet" then -- ("health" | "time", value)
+			require(script.Parent.Combat.Bots).SetForTests(player, a, b)
 			return true
 		elseif action == "ArenaReset" then
 			Arena.ResetForTests()

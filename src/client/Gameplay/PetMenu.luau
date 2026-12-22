@@ -433,6 +433,9 @@ local function chances()
 		n += 1
 		Text(list, a, if big then 25 else 20, { LayoutOrder = n, Size = UDim2.new(1, -16, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true, TextColor3 = c or WHITE, ZIndex = 33 }, big)
 	end
+	local kind = Config.Punches.tiers[Config.PunchTier(level())].name
+	local many = Config.PunchCount(charge())
+	line(string.format("Your punches: %d x %s. Each one has a %s chance to be a Lucky Punch (+%.1f luck).", many, kind, percent(Config.LuckyChance(level()) * 100), Config.Punches.luckyLuck), rgb(255, 226, 96))
 	line("Special looks (any egg)", UiKit.GOLD, true)
 	for _, o in ipairs(Config.VariantOdds(now)) do
 		local v = Config.GetVariant(o.id)

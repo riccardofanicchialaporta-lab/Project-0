@@ -408,13 +408,13 @@ local function applyLook()
 	local tint = if night then Color3.fromRGB(255, 240, 222) else Color3.new(1, 1, 1)
 	glow(night)
 	if w and w.id == "Storm" then
-		tint = Color3.fromRGB(170, 180, 210)
+		tint = Color3.fromRGB(214, 222, 240)
 	elseif w and w.id == "Frost" then
-		tint = Color3.fromRGB(205, 225, 255)
+		tint = Color3.fromRGB(228, 240, 255)
 	elseif w and w.id == "GoldHaze" then
 		tint = Color3.fromRGB(255, 230, 170)
 	elseif w and w.id == "SoftRain" then
-		tint = Color3.fromRGB(200, 210, 220)
+		tint = Color3.fromRGB(230, 236, 244)
 	end
 	TweenService:Create(colorFx, info, { TintColor = tint, Saturation = if night then 0.2 else 0.14, Contrast = 0.05 }):Play()
 	-- rain or snow that follows the camera (none with Low effects)

@@ -14,7 +14,7 @@
 --      needs an exception here first, or climbers and swimmers are put back as "hover".
 -- For Stage 13: the player attribute "InvulnerableUntil" (workspace:GetServerTimeNow() seconds)
 -- is set by an approved dodge; use Movement.IsInvulnerable(player). The character attribute
--- "MoveFx" ("Dodge:12:L", the way it flips) tells every device to show the move. Every knockback should call
+-- "MoveFx" ("Dodge:12:L", the way it goes) tells every device to show the move. Every knockback should call
 -- Movement.Allow(player, studs) first (once is enough, also right after a knockdown).
 -- Also here (D-094): the Character Controller Library's Sprint and Crouch stay switched off.
 local Players = game:GetService("Players")
@@ -52,6 +52,10 @@ type PState = {
 	airSince: number, -- 0 on the ground; else when this stretch in the air started
 	airY: number, -- height at that moment
 	cap: number, -- last budget limit seen (when it drops, e.g. picking up a crop, the budget is cut)
+	unsettledUntil: number, -- after a put-back
+	suspect: boolean, -- too far at the last step: put back if it is still so at this one
+	lastFlat: number, -- the last step, for the log
+	lastFrom: Vector3,
 	allow: number, -- studs the server itself granted for a push (Movement.Allow), kept apart
 	allowUntil: number, -- ... and only good until this time
 	awaitAirUntil: number, -- after a double jump: ignore "on the ground" until seen in the air
@@ -68,8 +72,10 @@ type PState = {
 
 local states: { [Player]: PState } = {}
 local remote: RemoteEvent
+-- Set by Combat: an approved move and its way. "F": a dash forward that ends in a punch (D-127).
+Movement.OnMove = nil :: ((player: Player, kind: string, way: string) -> ())?
 
-local FLIPS: { [string]: boolean } = { N = true, F = true, B = true, L = true, R = true }
+local WAYS: { [string]: boolean } = { N = true, F = true, B = true, L = true, R = true }
 local VALID: { [string]: boolean } = {}
 for _, kind in ipairs(Rules.Kinds) do
 	VALID[kind] = true
@@ -136,15 +142,17 @@ local function rebase(s: PState, grace: number)
 	s.graceFrom = root.Position
 	s.graceStart = os.clock()
 	s.inGrace = true
+	s.suspect = false
 end
 
 local function putBack(player: Player, s: PState, why: string, now: number)
 	s.putBacks += 1
+	s.unsettledUntil = now + S.teleportGrace + 0.5
 	s.budget = 0
 	s.allow = 0
 	if now - s.lastWarn >= WARN_GAP then
 		s.lastWarn = now
-		Log.Warn("Movement", "%d moved too far (%s); put back %d time(s)", player.UserId, why, s.putBacks)
+		Log.Warn("Movement", "%d moved too far (%s: %.1f studs in one step, from %s to %s); put back %d time(s)", player.UserId, why, s.lastFlat, tostring(s.lastFrom), tostring(s.lastPos), s.putBacks)
 	end
 	local character, anchor = s.character, s.anchor
 	if S.enforce and character and anchor then
@@ -176,7 +184,8 @@ local function step(player: Player, s: PState, now: number, dt: number)
 	if not (walk >= 0 and walk < 1e4) then
 		walk = 0
 	end
-	local allow = walk * S.speedTolerance
+	-- somebody on the ground (walk speed 0) still rolls and slides a little: that is no cheating
+	local allow = math.max(walk, S.minSpeed) * S.speedTolerance
 	local cap = budgetCap(player, walk)
 	if cap < s.cap then
 		s.budget = math.min(s.budget, cap) -- slowed down or carrying now: nothing saved up from before
@@ -186,6 +195,7 @@ local function step(player: Player, s: PState, now: number, dt: number)
 	local riseCap = hum.JumpHeight * 1.25 + s.rules.airJumps * M.doubleJump.height * 1.15 + S.riseSlack
 	local rise = pos.Y - s.groundY
 	local flat = Vector3.new(pos.X - s.lastPos.X, 0, pos.Z - s.lastPos.Z).Magnitude
+	s.lastFlat, s.lastFrom = flat, s.lastPos
 	s.lastPos = pos
 	if dt > 0 then
 		s.flatSpeed += (flat / dt - s.flatSpeed) * math.min(1, dt * 10)
@@ -238,8 +248,17 @@ local function step(player: Player, s: PState, now: number, dt: number)
 		s.budget += use
 	end
 	if not (s.budget >= 0) then
-		putBack(player, s, "speed", now)
-	elseif not hit and not (rise <= riseCap) then
+		-- When the SERVER moves a player, the signal that says so (`teleported` below) comes after
+		-- this step: so the first time only take note. The next step is a put-back.
+		if s.suspect then
+			putBack(player, s, "speed", now)
+		else
+			s.suspect = true
+		end
+		return
+	end
+	s.suspect = false
+	if not hit and not (rise <= riseCap) then
 		putBack(player, s, "height", now)
 	elseif not hit and now - s.airSince >= S.hoverSeconds then
 		-- gravity brings everyone down: still not lower after this long means hovering or air jumps
@@ -256,8 +275,9 @@ local function step(player: Player, s: PState, now: number, dt: number)
 end
 
 -- A device says it started a move. Only the kind is sent; everything else is the server's view.
--- flip: which way the body flips, for the other screens. Looks only, one of FLIPS or ignored.
-local function onRequest(player: Player, kind: any, flip: any)
+-- way: "F" forward with a punch, "N" forward without, "L" | "R" | "B" seen from the body. For the other
+-- screens and for the punch; the player's place and speed never depend on it.
+local function onRequest(player: Player, kind: any, way: any)
 	local s = states[player]
 	if not s then
 		return
@@ -310,7 +330,12 @@ local function onRequest(player: Player, kind: any, flip: any)
 		s.budget = math.min(s.budget + extra, cap + S.extraBudget)
 	end
 	s.serial += 1
-	character:SetAttribute("MoveFx", kind .. ":" .. s.serial .. (if type(flip) == "string" and FLIPS[flip] then ":" .. flip else ""))
+	local known = if type(way) == "string" and WAYS[way] then way else "N"
+	character:SetAttribute("MoveFx", kind .. ":" .. s.serial .. ":" .. known)
+	local tell = Movement.OnMove
+	if tell then
+		tell(player, kind, known)
+	end
 end
 
 local function disable(abilities: Instance, name: string)
@@ -389,6 +414,10 @@ local function watch(player: Player)
 		params = params,
 		teleported = nil,
 		lastPos = Vector3.zero,
+		suspect = false,
+		unsettledUntil = 0,
+		lastFlat = 0,
+		lastFrom = Vector3.zero,
 		flatSpeed = 0,
 		budget = 0,
 		anchor = nil,
@@ -429,6 +458,12 @@ local function forget(player: Player)
 end
 
 -- True while a dodge protects the player (Stage 13 hit checks).
+-- false right after a jump that was too far: nothing may be handed over there (a stolen crop at home).
+function Movement.IsSettled(player: Player): boolean
+	local s = states[player]
+	return s == nil or (not s.suspect and os.clock() >= s.unsettledUntil)
+end
+
 function Movement.IsInvulnerable(player: Player): boolean
 	local untilTime = player:GetAttribute("InvulnerableUntil")
 	return type(untilTime) == "number" and untilTime > workspace:GetServerTimeNow()

@@ -24,16 +24,19 @@ export type Ground = {
 	name: string,
 }
 
-export type Court = { name: string, centre: Vector3, size: number, thick: number, wallHeight: number, startStuds: number }
+-- stands: this court floats alone, so the clients put seats and a crowd around it (CourtCrowd)
+export type Court = { name: string, centre: Vector3, size: number, thick: number, wallHeight: number, startStuds: number, stands: boolean? }
 type Prop = { kind: string, x: number, z: number }
 -- The fighters start at (0, -startStuds) and (0, +startStuds). Every layout is the same seen from
 -- both sides: each prop lies on the middle line z = 0 or has a twin at -z.
-type Layout = { name: string, floor: Color3, trim: Color3, props: { Prop } }
+-- floor: grass, sand or cobble; trim: the glowing edge; wall: under it (bright, like the plaza: D-125).
+type Layout = { name: string, floor: Color3, trim: Color3, wall: Color3, props: { Prop } }
 local LAYOUTS: { Layout } = {
 	{
-		name = "Moonwell",
-		floor = Color3.fromRGB(62, 70, 104),
-		trim = Color3.fromRGB(150, 190, 255),
+		name = "Meadow Well",
+		floor = Color3.fromRGB(128, 205, 96),
+		trim = Color3.fromRGB(110, 200, 255),
+		wall = Color3.fromRGB(236, 224, 200),
 		props = {
 			{ kind = "low", x = 14, z = 15 }, { kind = "low", x = 14, z = -15 },
 			{ kind = "platform", x = -34, z = 0 }, { kind = "ramp", x = -22, z = 0 },
@@ -42,8 +45,9 @@ local LAYOUTS: { Layout } = {
 	},
 	{
 		name = "Old Orchard",
-		floor = Color3.fromRGB(58, 84, 66),
-		trim = Color3.fromRGB(150, 235, 170),
+		floor = Color3.fromRGB(112, 190, 90),
+		trim = Color3.fromRGB(255, 120, 110),
+		wall = Color3.fromRGB(190, 135, 90),
 		props = {
 			{ kind = "lowSide", x = 20, z = 15 }, { kind = "lowSide", x = 20, z = -15 },
 			{ kind = "platform", x = 36, z = 0 }, { kind = "ramp", x = 24, z = 0 },
@@ -52,8 +56,9 @@ local LAYOUTS: { Layout } = {
 	},
 	{
 		name = "Ember Court",
-		floor = Color3.fromRGB(92, 66, 70),
-		trim = Color3.fromRGB(255, 180, 120),
+		floor = Color3.fromRGB(226, 182, 118),
+		trim = Color3.fromRGB(255, 150, 70),
+		wall = Color3.fromRGB(214, 116, 84),
 		props = {
 			{ kind = "low", x = -20, z = 20 }, { kind = "low", x = -20, z = -20 },
 			{ kind = "platform", x = -36, z = 0 }, { kind = "ramp", x = -24, z = 0 },
@@ -64,8 +69,9 @@ local LAYOUTS: { Layout } = {
 DuelGrounds.Count = #LAYOUTS
 local COURT: Layout = {
 	name = "Arena",
-	floor = Color3.fromRGB(84, 76, 120),
-	trim = Color3.fromRGB(255, 215, 110),
+	floor = Color3.fromRGB(226, 180, 112), -- sand
+	trim = Color3.fromRGB(255, 215, 90),
+	wall = Color3.fromRGB(222, 84, 78),
 	props = {
 		{ kind = "low", x = 17, z = 13 }, { kind = "low", x = 17, z = -13 },
 		{ kind = "low", x = -17, z = 13 }, { kind = "low", x = -17, z = -13 },
@@ -101,12 +107,23 @@ function DuelGrounds.Build(slot: number, layoutIndex: number, viewers: { Player 
 	local model = Instance.new("Model")
 	model.Name = if court then court.name else "DuelGround_" .. slot
 	model.ModelStreamingMode = Enum.ModelStreamingMode.PersistentPerPlayer
+	if not court or court.stands then
+		model:SetAttribute("Size", groundSize)
+		model:SetAttribute("Thick", thick)
+		model:SetAttribute("WallHeight", seenHeight)
+		model:SetAttribute("Accent", layout.wall)
+		model:SetAttribute("Stands", true)
+	end
 
 	local floor = part(model, "Floor", Vector3.new(groundSize + 2 * thick, FLOOR, groundSize + 2 * thick), at * CFrame.new(0, -FLOOR / 2, 0), layout.floor)
-	floor.Material = Enum.Material.Slate
-	-- flat marks: the middle, and the two starting places
+	-- mown stripes, then flat marks: the middle, and the two starting places
+	for i = -2, 2 do
+		local stripe = part(model, "Stripe" .. i, Vector3.new(groundSize / 10, 0.02, groundSize), at * CFrame.new(i * groundSize / 5, 0.01, 0), layout.floor:Lerp(Color3.new(1, 1, 1), 0.14))
+		stripe.CanCollide, stripe.CanQuery, stripe.CanTouch = false, false, false
+		stripe.CastShadow = false
+	end
 	for i, spec in ipairs({ { 0, 0, 22 }, { 0, startStuds, 8 }, { 0, -startStuds, 8 } }) do
-		local ring = part(model, "Mark" .. i, Vector3.new(0.1, spec[3], spec[3]), at * CFrame.new(spec[1], 0.03, spec[2]) * CFrame.Angles(0, 0, math.pi / 2), layout.floor:Lerp(layout.trim, 0.35))
+		local ring = part(model, "Mark" .. i, Vector3.new(0.1, spec[3], spec[3]), at * CFrame.new(spec[1], 0.03, spec[2]) * CFrame.Angles(0, 0, math.pi / 2), layout.floor:Lerp(Color3.new(1, 1, 1), 0.35))
 		ring.Shape = Enum.PartType.Cylinder
 		ring.CanCollide, ring.CanQuery, ring.CanTouch = false, false, false
 	end
@@ -122,8 +139,8 @@ function DuelGrounds.Build(slot: number, layoutIndex: number, viewers: { Player 
 		wall.Transparency = 1
 		table.insert(walls, { part = wall :: BasePart, dir = dir })
 		for _, look in ipairs({ { name = "Face", height = seenHeight, y = seenHeight / 2, grow = 0 }, { name = "Trim", height = 0.6, y = seenHeight, grow = 0.3 } }) do
-			local seen = part(model, "Wall" .. i .. look.name, Vector3.new(size.X + look.grow, look.height, size.Z + look.grow), wall.CFrame * CFrame.new(0, look.y - D.guardHeight / 2, 0), if look.name == "Trim" then layout.trim else layout.floor:Lerp(Color3.new(0, 0, 0), 0.25))
-			seen.Material = if look.name == "Trim" then Enum.Material.Neon else Enum.Material.Slate
+			local seen = part(model, "Wall" .. i .. look.name, Vector3.new(size.X + look.grow, look.height, size.Z + look.grow), wall.CFrame * CFrame.new(0, look.y - D.guardHeight / 2, 0), if look.name == "Trim" then layout.trim else layout.wall)
+			seen.Material = Enum.Material.SmoothPlastic
 			seen.CanCollide, seen.CanQuery, seen.CanTouch = false, false, false
 			table.insert(walls, { part = seen :: BasePart, dir = dir })
 		end
@@ -135,13 +152,23 @@ function DuelGrounds.Build(slot: number, layoutIndex: number, viewers: { Player 
 		table.insert(props, { part = p :: BasePart, home = p.CFrame })
 		return p
 	end
-	local stone = layout.floor:Lerp(Color3.new(1, 1, 1), 0.25)
+	local stone = Color3.fromRGB(242, 236, 222)
+	local straw, band = Color3.fromRGB(244, 204, 98), Color3.fromRGB(206, 120, 62)
+	-- a row of hay bales with two bands each; the bands are looks only
+	local function hay(size: Vector3, x: number, z: number)
+		prop("LowWall", size, CFrame.new(x, size.Y / 2, z), straw)
+		local along = size.X > size.Z
+		for _, t in ipairs({ -0.36, -0.12, 0.12, 0.36 }) do
+			local b = prop("Band", if along then Vector3.new(0.5, size.Y + 0.12, size.Z + 0.12) else Vector3.new(size.X + 0.12, size.Y + 0.12, 0.5), CFrame.new(x + (if along then t * size.X else 0), size.Y / 2, z + (if along then 0 else t * size.Z)), band)
+			b.CanCollide, b.CanQuery, b.CanTouch = false, false, false
+		end
+	end
 	for _, def in ipairs(layout.props) do
 		local x, z = def.x, def.z
 		if def.kind == "low" then
-			prop("LowWall", Vector3.new(12, 3.5, 2), CFrame.new(x, 1.75, z), stone)
+			hay(Vector3.new(12, 3.5, 2), x, z)
 		elseif def.kind == "lowSide" then
-			prop("LowWall", Vector3.new(2, 3.5, 12), CFrame.new(x, 1.75, z), stone)
+			hay(Vector3.new(2, 3.5, 12), x, z)
 		elseif def.kind == "platform" then
 			prop("Platform", Vector3.new(14, 4, 14), CFrame.new(x, 2, z), stone)
 		elseif def.kind == "ramp" then
@@ -156,10 +183,12 @@ function DuelGrounds.Build(slot: number, layoutIndex: number, viewers: { Player 
 			ramp.Parent = model
 			table.insert(props, { part = ramp :: BasePart, home = ramp.CFrame })
 		elseif def.kind == "tree" then
-			prop("Trunk", Vector3.new(2, 12, 2), CFrame.new(x, 6, z), Color3.fromRGB(96, 72, 58))
-			local leaves = prop("Leaves", Vector3.new(9, 9, 9), CFrame.new(x, 14, z), layout.trim:Lerp(Color3.fromRGB(60, 110, 80), 0.6))
-			leaves.Shape = Enum.PartType.Ball
-			leaves.CanCollide, leaves.CanQuery, leaves.CanTouch = false, false, false
+			prop("Trunk", Vector3.new(2, 12, 2), CFrame.new(x, 6, z), Color3.fromRGB(150, 98, 62))
+			for _, ball in ipairs({ { 9, 0, 14.5, 0 }, { 6.5, 3, 12.5, 1.5 }, { 6, -2.8, 13, -1.5 } }) do
+				local leaves = prop("Leaves", Vector3.one * ball[1], CFrame.new(x + ball[2], ball[3], z + ball[4]), Color3.fromRGB(94, 196, 84))
+				leaves.Shape = Enum.PartType.Ball
+				leaves.CanCollide, leaves.CanQuery, leaves.CanTouch = false, false, false
+			end
 		end
 	end
 

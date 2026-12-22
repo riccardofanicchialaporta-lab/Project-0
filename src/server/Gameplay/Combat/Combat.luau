@@ -33,6 +33,7 @@ local Log = require(Gameplay.Log)
 local Zones = require(script.Parent.Zones)
 local TestYard = require(script.Parent.TestYard)
 local Dummies = require(script.Parent.Dummies)
+local Bots = require(script.Parent.Bots)
 local BattlePet = require(script.Parent.BattlePet)
 local PetMoves = require(script.Parent.PetMoves)
 local Guardians = require(script.Parent.Guardians)
@@ -92,6 +93,8 @@ export type Fighter = {
 	player: Player?,
 	dummy: any?, -- Dummies.Dummy
 	guardian: any?, -- Guardians.Guard (Stage 14)
+	bot: any?, -- Bots.Bot: an Arena bot (D-127)
+	power: number, -- times the damage of every strike (bots; 1 for everybody else)
 	duel: any?, -- Duels.Duel while in a raid duel (Stage 15)
 	class: string,
 	pet: string?, -- the species that fights beside them
@@ -236,6 +239,9 @@ local function rootOf(f: Fighter): BasePart?
 	if d and d.root.Parent then
 		return d.root
 	end
+	if f.bot then
+		return if f.bot.root.Parent then f.bot.root else nil
+	end
 	if f.guardian then
 		local body = (f.inst :: Model).PrimaryPart
 		return if body and body.Parent then body else nil
@@ -244,6 +250,9 @@ local function rootOf(f: Fighter): BasePart?
 end
 
 local function humanoidOf(f: Fighter): Humanoid?
+	if f.bot then
+		return f.bot.hum
+	end
 	local player = f.player
 	local character = player and player.Character
 	return character and character:FindFirstChildOfClass("Humanoid") or nil
@@ -306,21 +315,6 @@ local function airborne(f: Fighter, clear: number): boolean
 	return workspace:Raycast(root.Position, Vector3.new(0, -(standing + clear), 0), rayParams) == nil
 end
 
--- Is the fighter in the short forward burst of a dodge right now? (Dash Strike)
-local function dashing(player: Player, root: BasePart, look: Vector3): boolean
-	local untilTime = player:GetAttribute("InvulnerableUntil")
-	if type(untilTime) ~= "number" then
-		return false
-	end
-	local dodge = Config.Movement.dodge
-	local since = workspace:GetServerTimeNow() - (untilTime - dodge.invulnerableSeconds)
-	if since < 0 or since > dodge.seconds + C.hit.lagSeconds then
-		return false
-	end
-	local v = flat(root.AssemblyLinearVelocity)
-	return v.Magnitude > 1 and v.Unit:Dot(look) >= C.dashStrike.forwardDot
-end
-
 local function sendFx(fx: { [string]: any })
 	local pos: Vector3? = fx.position
 	local range = C.fxRange
@@ -359,6 +353,8 @@ local function syncAttributes(f: Fighter, now: number)
 		setAttribute(inst, "DodgeCooldown", cls.dodgeCooldown or Config.Movement.dodge.cooldown)
 	elseif f.dummy then
 		Dummies.Show(f.dummy, f, now)
+	elseif f.bot then
+		Bots.Show(f)
 	elseif f.guardian then
 		Guardians.Show(f)
 	end
@@ -678,6 +674,8 @@ local function knock(f: Fighter, dir: Vector3, studs: number)
 		end
 	elseif f.dummy then
 		Dummies.Push(f.dummy, dir, studs)
+	elseif f.bot then
+		Bots.Push(f.bot, dir, studs)
 	elseif f.guardian then
 		Guardians.Push(f, dir, studs)
 	end
@@ -700,6 +698,8 @@ local function push(f: Fighter, velocity: Vector3)
 	if player then
 		Movement.Allow(player, C.hit.pushStuds + 2)
 		Net.Knockback:FireClient(player, velocity)
+	elseif f.bot then
+		Bots.Nudge(f.bot, velocity)
 	end
 end
 
@@ -898,6 +898,8 @@ local function launch(f: Fighter, attacker: Fighter?, flight: Flight, now: numbe
 		end
 	elseif f.dummy then
 		Dummies.Launch(f.dummy, flight, now)
+	elseif f.bot then
+		Bots.Launch(f.bot, flight)
 	elseif f.guardian then
 		Guardians.Launch(f, flight)
 		return -- a Guardian stops at a wall, but takes nothing from it (its balance stays)
@@ -1148,7 +1150,7 @@ function Combat.DealHit(attacker: Fighter?, target: Fighter, spec: HitSpec): str
 
 	-- D-123: a hit that lands fills the attacker's Fight Luck bar
 	if attacker and attacker.player and not blocked and attacker ~= target then
-		FightLuck.Hit(attacker.player, target.health <= 0)
+		FightLuck.Hit(attacker.player, target.health <= 0 and not target.bot, target.dummy ~= nil) -- (a beaten bot pays at the end of its fight)
 	end
 
 	if target.health <= 0 then
@@ -1254,6 +1256,9 @@ lose = function(f: Fighter, attacker: Fighter?, now: number)
 		return
 	end
 	local player = f.player
+	if player and attacker and attacker.player and attacker ~= f and not inYard then
+		FightLuck.Result(attacker.player, player, true, 1, 0, true) -- D-126: a knockout out in the world
+	end
 	if player then
 		if inYard and C.yard.loseStaysInYard then
 			Net.Tell(player, string.format("Knocked out! Back on your feet in %d seconds.", wholeSeconds))
@@ -1345,8 +1350,6 @@ local function startAttack(f: Fighter, aim: Vector3?, now: number, pressedAt: nu
 	local inAir = airborne(f, 1.5)
 	if inAir and findTarget(f, root, dir, cls.reach, C.hit.coneDegrees, C.hit.slamVerticalReach, now, true) then
 		attack = { kind = "meteor", step = 1, damage = C.meteor.damage, dir = dir, windup = C.meteor.windup }
-	elseif player and dashing(player, root, look) then
-		attack = { kind = "dash", step = 1, damage = C.dashStrike.damage, dir = dir, windup = C.dashStrike.windup }
 	elseif step >= LAST and up then
 		-- before the air check: whoever holds Jump is often off the ground already
 		attack = { kind = "uppercut", step = LAST, damage = C.uppercut.damage, dir = dir, windup = cls.swing }
@@ -1367,7 +1370,7 @@ local function startAttack(f: Fighter, aim: Vector3?, now: number, pressedAt: nu
 		attack.damage += C.bloom.damage
 		attack.windup = math.min(attack.windup, C.bloom.windup)
 	end
-	if player and attack.kind ~= "dash" and findTarget(f, root, dir, cls.reach + C.lunge.studs, C.hit.coneDegrees, C.hit.slamVerticalReach, now, attack.kind == "meteor") then
+	if player and findTarget(f, root, dir, cls.reach + C.lunge.studs, C.hit.coneDegrees, C.hit.slamVerticalReach, now, attack.kind == "meteor") then
 		-- the lunge: their device carries them to the target. Only with somebody in front, so that
 		-- punching the air is not a way to run faster.
 		Movement.Allow(player, C.lunge.studs + 1)
@@ -1394,6 +1397,70 @@ local function startAttack(f: Fighter, aim: Vector3?, now: number, pressedAt: nu
 			resolveAttack(f, attack)
 		end
 	end)
+end
+
+-- The server sees a fast body up to 0.2 seconds late, so with nobody in reach it looks again until the
+-- body has caught up (`looks` more times). Hits the way the body faces by then.
+local LOOK_AGAIN = 0.05
+local function landDash(f: Fighter, attack: Attack, looks: number)
+	local root = rootOf(f)
+	if f.pending ~= attack then
+		return
+	elseif root then
+		attack.dir = unitFlat(root.CFrame.LookVector, attack.dir)
+		local now = os.clock()
+		if looks > 0 and ready(f, now) and not findTarget(f, root, attack.dir, C.classes[f.class].reach, C.hit.coneDegrees, C.hit.verticalReach, now) then
+			f.busyUntil = now + LOOK_AGAIN
+			after(LOOK_AGAIN, function()
+				landDash(f, attack, looks - 1)
+			end)
+			return
+		end
+	end
+	resolveAttack(f, attack)
+end
+
+-- D-127: a dash forward ends in a punch. The dash was approved by Movement (cooldown, distance), so the
+-- punch cannot come more often than the dash. Whoever is busy, blocking or carrying only dashes.
+local function dashPunch(f: Fighter, now: number)
+	local root = rootOf(f)
+	if not root or not ready(f, now) or f.pending or f.blocking or carrying(f) or now < f.busyUntil then
+		return
+	end
+	local attack: Attack = {
+		kind = "dash",
+		step = 1,
+		damage = C.dashStrike.damage,
+		dir = unitFlat(root.CFrame.LookVector, Vector3.zAxis),
+		windup = C.dashStrike.windup,
+	}
+	f.comboStep = 0
+	f.queuedAt = 0
+	f.queuedAim = nil
+	f.pending = attack
+	f.busyUntil = now + attack.windup
+	f.strikeAt = f.busyUntil
+	f.dirty = true
+	sendFx({ kind = "windup", attacker = f.inst, position = root.Position, move = "dash", direction = attack.dir, duration = attack.windup })
+	after(attack.windup, function()
+		landDash(f, attack, 4)
+	end)
+end
+
+local function onMove(player: Player, kind: string, way: string)
+	local f = fighters[player]
+	if not f then
+		return
+	end
+	local now = os.clock()
+	if kind == "Dodge" and way == "F" then
+		dashPunch(f, now)
+	elseif kind == "DashJump" and f.pending and f.pending.kind == "dash" then
+		f.pending = nil -- jumping out of the dash lets the punch go
+		f.busyUntil = now
+		f.strikeAt = now
+		f.dirty = true
+	end
 end
 
 -- After a combo hit the body swings through (D-107): the next Strike starts when that is over.
@@ -1458,7 +1525,7 @@ resolveAttack = function(f: Fighter, attack: Attack)
 	local bonus = 1 + rarityBonus(f)
 	local fourth = attack.step >= LAST
 	local spec: HitSpec = {
-		damage = attack.damage * bonus,
+		damage = attack.damage * bonus * f.power,
 		move = if attack.kind == "strike" then "strike" .. attack.step else attack.kind,
 		from = root.Position,
 		fourth = fourth,
@@ -1706,7 +1773,7 @@ refresh = function(f: Fighter)
 		return
 	end
 	settle(f, now)
-	if f.player then
+	if f.player or f.bot then
 		applySpeed(f, now, 0)
 	end
 	syncAttributes(f, now)
@@ -2182,6 +2249,8 @@ local function newFighter(inst: Instance, player: Player?, dummy: any?, maxHealt
 		player = player,
 		dummy = dummy,
 		guardian = nil,
+		bot = nil,
+		power = 1,
 		duel = nil,
 		class = "Balanced",
 		pet = nil,
@@ -2272,6 +2341,30 @@ function Combat.AddGuardian(model: Model, guard: any, def: Config.CombatPet, hea
 	fighters[model] = f
 	syncAttributes(f, os.clock())
 	return f
+end
+
+-- D-127: an Arena bot, inside its fight (`duel`) from the start.
+function Combat.AddBot(model: Model, bot: any, duel: any, def: any): Fighter
+	local f = newFighter(model, nil, nil, def.health)
+	f.bot = bot
+	f.duel = duel
+	f.power = def.power
+	f.baseSpeed = def.speed
+	f.color = def.color
+	fighters[model] = f
+	refresh(f)
+	return f
+end
+
+-- A bot's Strike and dash: the same path as a player's.
+function Combat.BotStrike(f: Fighter, dir: Vector3): boolean
+	return tryStrike(f, dir, os.clock(), false)
+end
+function Combat.BotDash(f: Fighter)
+	dashPunch(f, os.clock())
+end
+function Combat.RefreshFighter(f: Fighter)
+	refresh(f)
 end
 
 function Combat.Remove(f: Fighter)
@@ -2409,6 +2502,9 @@ local function slowStep(now: number, dt: number)
 		settle(f, now)
 		syncAttributes(f, now)
 		local player = f.player
+		if f.bot then
+			applySpeed(f, now, 0)
+		end
 		if player then
 			syncPet(f, player, now)
 			applySpeed(f, now, dt)
@@ -2427,6 +2523,7 @@ local function slowStep(now: number, dt: number)
 	Guardians.Step(Combat, now)
 	Duels.Step(Combat, now, dt)
 	Arena.Step(Combat, now, dt)
+	Bots.Step(Combat, now)
 	-- forget old "who hit whom" notes, so the lists stay short
 	if now - lastSweep >= 15 then
 		lastSweep = now
@@ -2490,6 +2587,8 @@ function Combat.Start()
 			end
 		end)
 	end
+	Movement.OnMove = onMove
+	Bots.Init()
 	Steal.OnTheft = function(stage: string, thief: Player, owner: Player, plotId: number)
 		Guardians.OnTheft(stage, thief, owner, plotId)
 		Duels.OnTheft(stage, thief, owner)

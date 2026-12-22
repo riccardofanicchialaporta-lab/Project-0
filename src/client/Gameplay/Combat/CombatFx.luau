@@ -337,6 +337,8 @@ local function showWindup(who: any, model: Model, move: string, step: number, se
 	end
 	if move == "strike" then
 		Moves.Play(model, step, seconds)
+	elseif move == "dash" then
+		Moves.Dash(model, seconds)
 	elseif move == "finisher" then
 		AirBall.Throw(model, dir, seconds, color, bloom, classOf(who))
 	end
@@ -730,6 +732,12 @@ function Fx.LocalBlock(on: boolean)
 	end
 	Body.Glow(character, "rightHand", GUARD, 0.25, 1)
 	Body.Glow(character, "leftHand", GUARD, 0.25, 1)
+end
+
+-- I jumped out of a dash, or the server refused it: its punch does not come.
+function Fx.LocalDrop()
+	interrupted()
+	Moves.Stop(player.Character)
 end
 
 -- New character: stop what belonged to the old one.

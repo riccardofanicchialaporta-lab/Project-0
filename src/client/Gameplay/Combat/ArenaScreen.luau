@@ -1,6 +1,6 @@
 --!strict
 -- Stage 17: the Arena's own cards (Casual 1v1).
---   board   opened at the Arena board: find a fight, your fighter, players you can challenge
+--   board   opened at the Arena board: five bots (D-127), find a fight, your fighter, players you can challenge
 --   pill    "Looking for a fight" while you wait in line; you may go on farming
 --   found   an opponent is there (or challenges you): Fight! / Not now
 -- The match itself (countdown, clock, rounds, result) is shown by DuelScreen.
@@ -49,6 +49,8 @@ local winsText: TextLabel
 local petText: TextLabel
 local petButton: TextButton
 local peopleList: Frame
+local botRows: { TextLabel } = {}
+local botNames: { TextLabel } = {}
 local pill: Frame
 local pillText: TextLabel
 local foundCard: Frame
@@ -63,7 +65,7 @@ local pets: { any } = {}
 local found: any = nil
 local queuedAt = 0
 local boardSpot: BasePart? = nil
-local lastPeople = ""
+local lastPeople = "?"
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -142,7 +144,7 @@ end
 local function layout()
 	local camera = workspace.CurrentCamera
 	local size = if camera then camera.ViewportSize else Vector2.new(1280, 720)
-	scale.Scale = math.clamp(math.min(size.X / 560, size.Y / 500), 0.55, if size.Y > 1300 then 1.25 else 1)
+	scale.Scale = math.clamp(math.min(size.X / 860, size.Y / 470), 0.5, if size.Y > 1300 then 1.25 else 1)
 	yesButton.Text = "FIGHT!" .. keyHint(YES)
 	noButton.Text = "Not now" .. keyHint(NO)
 end
@@ -197,6 +199,12 @@ local function render()
 		petText.TextColor3 = SOFT
 	end
 	petButton.Visible = #list > 1
+	for id, row in ipairs(botRows) do
+		local rank = Config.BotRankOf(player:GetAttribute("BotRanks"), id)
+		row.Text = string.format("+%d XP", Config.BotXp(id, tonumber(s.level) or 1, rank))
+		botNames[id].Text = (if rank > 1 then Config.BotRanks[rank].name .. " " else "") .. Config.ArenaBots.list[id].name
+		botNames[id].TextColor3 = if rank > 1 then Config.BotRanks[rank].light else WHITE
+	end
 	pill.Visible = s.queued == true and player:GetAttribute("InDuel") ~= true and found == nil
 	renderPeople()
 end
@@ -227,7 +235,7 @@ local function openBoard()
 	pop(board)
 	remote:FireServer("open")
 	if ctx.preferredInput() == "Gamepad" then
-		GuiService.SelectedObject = mainButton
+		GuiService.SelectedObject = board:FindFirstChild("Bot1", true) :: GuiObject?
 	end
 end
 
@@ -269,15 +277,36 @@ local function build()
 		return f
 	end
 
-	board = card("Board", UDim2.fromOffset(480, 438), UDim2.fromScale(0.5, 0.5), Color3.fromRGB(236, 74, 92))
-	words(board, { Position = UDim2.fromOffset(16, 10), Size = UDim2.new(1, -90, 0, 34), TextSize = 26, Font = Enum.Font.GothamBlack, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Text = "⚔️ ARENA 1v1" })
-	words(board, { Position = UDim2.fromOffset(16, 44), Size = UDim2.fromOffset(300, 24), TextSize = 17, TextXAlignment = Enum.TextXAlignment.Left, Text = "Fight for fun. Lose nothing!" })
-	winsText = words(board, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 60), Size = UDim2.fromOffset(150, 24), TextSize = 17, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Right })
+	board = card("Board", UDim2.fromOffset(812, 432), UDim2.fromScale(0.5, 0.5), Color3.fromRGB(236, 74, 92))
+	words(board, { Position = UDim2.fromOffset(18, 10), Size = UDim2.fromOffset(300, 40), TextSize = 30, Font = Enum.Font.GothamBlack, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Text = "⚔️ ARENA" })
+	words(board, { Position = UDim2.fromOffset(200, 16), Size = UDim2.fromOffset(330, 28), TextSize = 17, TextXAlignment = Enum.TextXAlignment.Left, Text = "Win XP and Egg Luck. Lose nothing!" })
+	winsText = words(board, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -72, 0, 16), Size = UDim2.fromOffset(170, 28), TextSize = 17, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Right })
 	button(board, "Close", UDim2.new(1, -58, 0, 10), UDim2.fromOffset(46, 44), GREY, "X", closeBoard)
-	local petRow = make("Frame", { Position = UDim2.fromOffset(14, 92), Size = UDim2.new(1, -28, 0, 60), BackgroundColor3 = ROW }, board)
+
+	-- left: the bots, from easy to hard
+	local left = make("Frame", { Name = "Bots", Position = UDim2.fromOffset(14, 62), Size = UDim2.fromOffset(384, 356), BackgroundTransparency = 1 }, board)
+	words(left, { Position = UDim2.fromOffset(4, 0), Size = UDim2.new(1, -8, 0, 26), TextSize = 18, Font = Enum.Font.GothamBlack, TextXAlignment = Enum.TextXAlignment.Left, Text = "FIGHT A BOT" })
+	for id, def in ipairs(Config.ArenaBots.list) do
+		local row = button(left, "Bot" .. id, UDim2.fromOffset(0, 30 + (id - 1) * 65), UDim2.new(1, 0, 0, 59), def.color, "", function()
+			remote:FireServer("bot", id)
+		end)
+		botNames[id] = words(row, { Position = UDim2.fromOffset(16, 5), Size = UDim2.new(1, -140, 0, 28), TextSize = 22, Font = Enum.Font.GothamBlack, TextXAlignment = Enum.TextXAlignment.Left, Text = def.name })
+		words(row, { Position = UDim2.fromOffset(16, 32), Size = UDim2.new(1, -140, 0, 20), TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left, Text = string.rep("★", id) .. string.rep("☆", 5 - id) .. "  " .. def.level })
+		botRows[id] = words(row, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(120, 34), TextSize = 23, Font = Enum.Font.GothamBlack, TextXAlignment = Enum.TextXAlignment.Right, Text = "" })
+	end
+
+	-- right: real players
+	local right = make("Frame", { Name = "Players", Position = UDim2.fromOffset(412, 62), Size = UDim2.fromOffset(386, 356), BackgroundTransparency = 1 }, board)
+	words(right, { Position = UDim2.fromOffset(4, 0), Size = UDim2.new(1, -8, 0, 26), TextSize = 18, Font = Enum.Font.GothamBlack, TextXAlignment = Enum.TextXAlignment.Left, Text = "FIGHT A PLAYER  (most XP!)" })
+	mainButton = button(right, "Main", UDim2.fromOffset(0, 30), UDim2.new(1, 0, 0, 62), GREEN, "FIND A FIGHT", function()
+		remote:FireServer(if status.queued then "leave" else "join")
+	end)
+	mainButton.TextSize = 26
+	statusText = words(right, { Position = UDim2.fromOffset(4, 94), Size = UDim2.new(1, -8, 0, 36), TextSize = 14, Font = Enum.Font.GothamMedium, TextColor3 = SOFT })
+	local petRow = make("Frame", { Position = UDim2.fromOffset(0, 134), Size = UDim2.new(1, 0, 0, 58), BackgroundColor3 = ROW }, right)
 	round(petRow, 10)
-	petText = words(petRow, { Position = UDim2.fromOffset(12, 4), Size = UDim2.new(1, -140, 1, -8), TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left })
-	petButton = button(petRow, "Change", UDim2.new(1, -118, 0.5, -22), UDim2.fromOffset(108, 44), BLUE, "Change", function()
+	petText = words(petRow, { Position = UDim2.fromOffset(12, 4), Size = UDim2.new(1, -130, 1, -8), TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left })
+	petButton = button(petRow, "Change", UDim2.new(1, -112, 0.5, -22), UDim2.fromOffset(104, 44), BLUE, "Change", function()
 		local list, at = fighters()
 		local nextPet = list[at % math.max(1, #list) + 1]
 		if nextPet then
@@ -285,13 +314,8 @@ local function build()
 		end
 	end)
 	petButton.TextSize = 16
-	mainButton = button(board, "Main", UDim2.fromOffset(14, 164), UDim2.new(1, -28, 0, 66), GREEN, "FIND A FIGHT", function()
-		remote:FireServer(if status.queued then "leave" else "join")
-	end)
-	mainButton.TextSize = 26
-	statusText = words(board, { Position = UDim2.fromOffset(16, 234), Size = UDim2.new(1, -32, 0, 26), TextSize = 15, Font = Enum.Font.GothamMedium, TextColor3 = SOFT })
-	words(board, { Position = UDim2.fromOffset(16, 264), Size = UDim2.new(1, -32, 0, 24), TextSize = 17, TextXAlignment = Enum.TextXAlignment.Left, Text = "Or challenge somebody here:" })
-	peopleList = make("Frame", { Name = "People", Position = UDim2.fromOffset(14, 292), Size = UDim2.new(1, -28, 0, 130), BackgroundTransparency = 1 }, board)
+	words(right, { Position = UDim2.fromOffset(4, 198), Size = UDim2.new(1, -8, 0, 24), TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left, Text = "Or challenge somebody here:" })
+	peopleList = make("Frame", { Name = "People", Position = UDim2.fromOffset(0, 226), Size = UDim2.new(1, 0, 0, 126), BackgroundTransparency = 1 }, right)
 	make("UIGridLayout", { CellSize = UDim2.new(1 / 3, -6, 0, 58), CellPadding = UDim2.fromOffset(8, 8) }, peopleList)
 
 	-- small, at the top, so the farm stays playable

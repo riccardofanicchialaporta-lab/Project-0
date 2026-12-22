@@ -15,7 +15,6 @@ local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Conf
 local Net = require(Gameplay.Net)
 local Bridge = require(Gameplay.Data.PlayerDataBridge)
 local Steal = require(Gameplay.Stealing.Steal)
-local Progression = require(Gameplay.Progression.Progression)
 local Social = require(Gameplay.Social.Social)
 local Analytics = require(Gameplay.Analytics)
 local Log = require(Gameplay.Log)
@@ -23,6 +22,7 @@ local DuelGrounds = require(script.Parent.DuelGrounds)
 local FightLuck = require(Gameplay.Pets.FightLuck)
 local Duels = require(script.Parent.Duels)
 local Zones = require(script.Parent.Zones)
+local Bots = require(script.Parent.Bots)
 
 local Arena = {}
 
@@ -157,7 +157,7 @@ end
 
 -- What has to end first. nil: ready this moment.
 local function notReady(core: any, player: Player, other: Player): string?
-	if inMatch[player] or player:GetAttribute("InDuel") then
+	if inMatch[player] or player:GetAttribute("InDuel") or Bots.Has(player) then -- (a bot's court closes a second after InDuel ends)
 		return "You are in a fight already."
 	elseif not alive(player) then
 		return "Wait until you are back on your feet."
@@ -361,15 +361,16 @@ local function prizes(match: Match): { [Side]: { coins: number, xp: number } }
 	local a, b = match.sides[1], match.sides[2]
 	local key = pairKey(a.player, b.player)
 	local counts = (paidPair[key] or 0) <= now and (a.fought or b.fought)
+	local xp: { [Player]: number } = {}
 	if counts then
 		paidPair[key] = now + A.prizes.pairSeconds
 		if match.winner and a.fought and b.fought then -- D-123
 			local other = if match.winner == a then b else a
-			FightLuck.Result(match.winner.player, other.player, other.gone)
+			xp = FightLuck.Result(match.winner.player, other.player, other.gone, match.winner.wins, other.wins)
 		end
 	end
 	for _, side in ipairs(match.sides) do
-		out[side] = { coins = 0, xp = 0 }
+		out[side] = { coins = 0, xp = xp[side.player] or 0 }
 		local profile = if side.gone then nil else Bridge.GetWritable(side.player)
 		if counts and side.fought and profile then
 			local mine = profile.social.arena
@@ -385,7 +386,7 @@ local function prizes(match: Match): { [Side]: { coins: number, xp: number } }
 				local prize = if match.winner == side then A.prizes.win else A.prizes.lose
 				local before = profile.economy.coins
 				profile.economy.coins = math.min(before + prize.coins, Config.MaxCoins)
-				out[side] = { coins = profile.economy.coins - before, xp = Progression.AddXp(side.player, prize.xp, "arena") }
+				out[side].coins = profile.economy.coins - before
 			end
 			Bridge.MarkDirty(side.player)
 			Net.MarkStateDirty(side.player)
@@ -699,7 +700,7 @@ local function challenge(core: any, player: Player, id: any): Result
 	return result(true, "asked", "")
 end
 
-local ACTIONS = { open = true, close = true, join = true, leave = true, accept = true, decline = true, challenge = true, rematch = true, exit = true }
+local ACTIONS = { bot = true, upgrade = true, open = true, close = true, join = true, leave = true, accept = true, decline = true, challenge = true, rematch = true, exit = true }
 -- Only a button name and one number (the question's id, or a player's id) come from the client.
 function Arena.Act(core: any, player: Player, what: string, id: any): Result
 	if not ACTIONS[what] then
@@ -714,7 +715,23 @@ function Arena.Act(core: any, player: Player, what: string, id: any): Result
 	end
 	if what == "open" then
 		watching[player], lastStatus[player] = true, nil
+		Bots.Tell(player) -- (a new day: the eggs can be won again)
 		return DONE
+	elseif what == "upgrade" then -- D-128
+		if #courts > 0 and not atArena(player) then
+			return result(false, "far", "Go to the Arena first.")
+		end
+		return Bots.Upgrade(player, id)
+	elseif what == "bot" then -- D-127: at any Level, also while waiting in line
+		if #courts > 0 and not atArena(player) then
+			return result(false, "far", "Go to the Arena board first.")
+		elseif found[player] then
+			return result(false, "busy", "Answer the other fight first.")
+		end
+		if Bots.Has(player) then
+			return result(false, "busy", "")
+		end
+		return Bots.Fight(core, player, id, notReady(core, player, nil :: any))
 	elseif what == "join" then
 		return join(core, player)
 	elseif what == "leave" then
@@ -740,6 +757,9 @@ function Arena.Act(core: any, player: Player, what: string, id: any): Result
 		return result(true, "accepted", "")
 	end
 	-- rematch, exit: on the result screen
+	if Bots.Has(player) then
+		return Bots.Act(core, player, what)
+	end
 	local match = inMatch[player]
 	if not match or match.phase ~= "over" then
 		return result(false, "gone", "")
@@ -961,6 +981,7 @@ end
 
 -- A player leaves the game: the other one wins. Call it while the data of both is still open.
 function Arena.Forget(core: any, player: Player)
+	Bots.Forget(core, player)
 	leaveQueue(player)
 	watching[player] = nil
 	lastStatus[player] = nil
@@ -1056,6 +1077,8 @@ function Arena.Init(map: Instance?)
 	lobby = CFrame.lookAt(pad.Position + Vector3.new(-4, 4, 0), pad.Position + Vector3.new(6, 4, 0))
 	buildSign(district, pad)
 end
+
+Arena.TellBots = Bots.Tell
 
 -- Studio tests only.
 function Arena.Debug(player: Player): { [string]: any }

@@ -209,6 +209,30 @@ local PALMS: Keys = {
 		RightShoulder = limb(1, 124, -20), RightElbow = turn(18), LeftShoulder = limb(-1, 112, -14), LeftElbow = turn(18),
 		LeftFoot = foot(0, -1.3, 0, 0, 0), RightFoot = foot(0.05, 0.95, -18, 40, 0) } },
 }
+-- The end of a dash forward (D-127): low and long with the right fist held back, then the whole body
+-- goes into one straight punch.
+local LUNGE: Keys = {
+	{ t = 0, pose = {
+		Body = body(-22, -14, 0, 0, -0.3, 0), Waist = turn(-8, -14), Head = turn(8, 8),
+		LeftShoulder = limb(-1, 58, 18), LeftElbow = turn(60), RightShoulder = limb(1, -30, 4), RightElbow = turn(96),
+		LeftFoot = foot(-0.05, -0.9, 0, 0, 0.35), RightFoot = foot(0.08, 1.1, -10, 45, 0.2) } },
+	{ t = 0.34, pose = {
+		Body = body(-30, -24, 0, 0, -0.5, -0.1), Waist = turn(-10, -22), Head = turn(12, 14),
+		LeftShoulder = limb(-1, 72, 22), LeftElbow = turn(40), RightShoulder = limb(1, -48, 6), RightElbow = turn(112),
+		LeftFoot = foot(-0.05, -1.3, 0, 0, 0.2), RightFoot = foot(0.08, 1.35, -14, 55, 0.25) } },
+	{ t = LAND, pose = {
+		Body = body(-26, 30, 0, 0, -0.55, -0.55), Waist = turn(-10, 22), Head = turn(8, -14),
+		LeftShoulder = limb(-1, -20, 20), LeftElbow = turn(100), RightShoulder = limb(1, 104, 12), RightElbow = turn(2),
+		LeftFoot = foot(-0.05, -1.5, 0, 0, 0), RightFoot = foot(0.1, 1.1, -30, 50, 0) } },
+	{ t = 0.74, pose = {
+		Body = body(-24, 34, 0, 0, -0.55, -0.55), Waist = turn(-10, 26), Head = turn(8, -16),
+		LeftShoulder = limb(-1, -24, 22), LeftElbow = turn(98), RightShoulder = limb(1, 100, 22), RightElbow = turn(6),
+		LeftFoot = foot(-0.05, -1.5, 0, 0, 0), RightFoot = foot(0.1, 1.1, -30, 46, 0) } },
+	{ t = 1, pose = {
+		Body = body(-14, 22, 0, 0, -0.4, -0.35), Waist = turn(-6, 14), Head = turn(4, -8),
+		LeftShoulder = limb(-1, 20, 18), LeftElbow = turn(92), RightShoulder = limb(1, 60, 26), RightElbow = turn(60),
+		LeftFoot = foot(-0.05, -1.1, 0, 0, 0), RightFoot = foot(0.1, 0.8, -24, 34, 0) } },
+}
 -- END KEYS
 
 define("Hit1", JAB)
@@ -217,6 +241,7 @@ define("Hit3", HOOK)
 define("Hit4", BODY)
 define("Hit5", PALM)
 define("PalmPush", PALMS)
+define("DashPunch", LUNGE)
 
 -- step 1 to 5; seconds until it lands
 function FightMoves.Play(model: Model, step: number, seconds: number)
@@ -225,6 +250,10 @@ end
 
 function FightMoves.Push(model: Model, seconds: number)
 	BodyPose.Play(model, "PalmPush", seconds)
+end
+
+function FightMoves.Dash(model: Model, seconds: number)
+	BodyPose.Play(model, "DashPunch", seconds)
 end
 
 -- The attack was stopped. Other poses (a jump) stay.

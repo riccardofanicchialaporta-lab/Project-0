@@ -6,9 +6,10 @@
 --
 -- Controls (COMBAT_DESIGN 7), through Roblox's Input Action System:
 --   Jump / double jump: Space, controller A, the standard phone jump button (Roblox's JumpAction)
---   Dodge ("Dash" on screen):  Q, controller B, a phone button, in the direction you hold. Forward it is
---       a roll; sideways a side flip and back a backflip while you keep facing where the camera looks (D-101)
---   Side jump: A twice or D twice, on the ground or in the air: the dodge to that side, with a side flip (D-104)
+--   Dodge ("Dash" on screen):  Q, controller B, a phone button, in the direction you hold. Forward it
+--       ends in a punch; sideways the body slides over, back it is a backflip, and you keep facing where
+--       the camera looks (D-101, D-127)
+--   Side dash: A twice or D twice, on the ground or in the air: the dodge to that side (D-104)
 --   Run:   W twice (keep moving), press left stick, or push the phone stick all the way (D-101)
 --   Dash-jump: Jump during a ground dodge
 -- R (shop prompts, later Pet move), F (Block), G, I and P are left alone. Shift is shift lock (ShiftLock).
@@ -55,8 +56,14 @@ type Active = {
 	from: number, -- speed at the start
 	to: number, -- speed at the end
 	air: boolean, -- an air dash holds its height
+	target: BasePart?, -- a dash forward goes to them and stops in front of them
+	stopAt: number,
 }
 local MovementInput = {}
+-- Set by the fight controls (D-127). Punch(dir): a dash forward began; shows the punch and gives the
+-- way to go, who it goes to and how far from them it ends, or nil: only a dash. Drop: the punch is off.
+MovementInput.Punch = nil :: ((dir: Vector3) -> (Vector3?, BasePart?, number?))?
+MovementInput.Drop = nil :: (() -> ())?
 
 local rules = Rules.New()
 local char: Char? = nil
@@ -82,37 +89,47 @@ end
 ----------------------------------------------------------------------------------------------
 -- Looks only: a short trail here; leans, flips, rings and poses in MoveLooks
 ----------------------------------------------------------------------------------------------
+-- Thin lines of wind behind the body. (One tall trail showed as a white sheet, D-127.)
+local LINES = { { 0.15, 1.35, 0.16 }, { -0.55, 0.35, 0.12 }, { 0.6, -0.5, 0.12 }, { -0.2, -1.6, 0.16 } } -- across, up, thick
+local lineStamp: { [BasePart]: number } = setmetatable({}, { __mode = "k" }) :: any
 local function showTrail(root: BasePart)
-	local trail = root:FindFirstChild("MoveTrail") :: Trail?
-	if not trail then
-		local top = Instance.new("Attachment")
-		top.Name = "MoveTrailTop"
-		top.Position = Vector3.new(0, 1.2, 0)
-		top.Parent = root
-		local bottom = Instance.new("Attachment")
-		bottom.Name = "MoveTrailBottom"
-		bottom.Position = Vector3.new(0, -1.6, 0)
-		bottom.Parent = root
-		local made = Instance.new("Trail")
-		made.Name = "MoveTrail"
-		made.Attachment0 = top
-		made.Attachment1 = bottom
-		made.Lifetime = 0.25
-		made.LightEmission = 0.6
-		made.FaceCamera = true
-		made.Color = ColorSequence.new(Color3.fromRGB(200, 225, 255))
-		made.Transparency = NumberSequence.new(0.8, 1)
-		made.Enabled = false
-		made.Parent = root
-		trail = made
+	local lines = root:FindFirstChild("MoveLines")
+	if not lines then
+		local folder = Instance.new("Folder")
+		folder.Name = "MoveLines"
+		for _, line in ipairs(LINES) do
+			local top, bottom = Instance.new("Attachment"), Instance.new("Attachment")
+			top.Name, bottom.Name = "MoveLineTop", "MoveLineBottom"
+			top.Position = Vector3.new(line[1], line[2] + line[3] / 2, 0)
+			bottom.Position = Vector3.new(line[1], line[2] - line[3] / 2, 0)
+			top.Parent, bottom.Parent = root, root
+			local trail = Instance.new("Trail")
+			trail.Attachment0, trail.Attachment1 = top, bottom
+			trail.Lifetime = 0.22
+			trail.LightEmission = 0.8
+			trail.FaceCamera = true
+			trail.Color = ColorSequence.new(Color3.fromRGB(235, 245, 255))
+			trail.Transparency = NumberSequence.new(0.25, 1)
+			trail.WidthScale = NumberSequence.new(1, 0)
+			trail.Enabled = false
+			trail.Parent = folder
+		end
+		folder.Parent = root
+		lines = folder
 	end
-	local t = trail :: Trail
 	local stamp = os.clock()
-	t:SetAttribute("Stamp", stamp)
-	t.Enabled = true
+	lineStamp[root] = stamp
+	local function set(on: boolean)
+		for _, trail in ipairs((lines :: Instance):GetChildren()) do
+			if trail:IsA("Trail") then
+				trail.Enabled = on
+			end
+		end
+	end
+	set(true)
 	task.delay(M.trailSeconds, function()
-		if t.Parent and t:GetAttribute("Stamp") == stamp then
-			t.Enabled = false
+		if root.Parent and lineStamp[root] == stamp then
+			set(false)
 		end
 	end)
 end
@@ -124,7 +141,7 @@ local function wayOf(look: Vector3, dir: Vector3): string
 	return if dot > 0.5 then "forward" elseif dot < -0.5 then "back" else "side"
 end
 
--- The same with left and right apart: "F" | "B" | "L" | "R". The server passes it on (looks only).
+-- The same with left and right apart: "F" | "B" | "L" | "R".
 local function sideOf(look: Vector3, dir: Vector3): string
 	local way = wayOf(look, dir)
 	if way == "side" then
@@ -133,7 +150,7 @@ local function sideOf(look: Vector3, dir: Vector3): string
 	return if way == "back" then "B" else "F"
 end
 
--- flips: a dash in the air, or sideways / back on the ground
+-- flips: a dash back and the dash-jump
 local function showMove(model: Model, kind: string, dir: Vector3, flips: boolean, look: Vector3?)
 	local root = model:FindFirstChild("HumanoidRootPart")
 	if root and root:IsA("BasePart") then
@@ -218,6 +235,12 @@ local function drive(c: Char, a: Active, speed: number)
 	d.Enabled = true
 end
 
+-- After a side dash the body keeps looking ahead until it stands up straight again; only then it turns
+-- the way you walk. (Turning while it still leaned over looked like a dive, D-127.)
+local WALL_STUDS = 2.2 -- from the middle of the body; a frame of a dash is about 1.3
+local TURN_AFTER = 0.16
+local turnAt = 0
+
 -- End the move. The burst speed is not kept: back to walking speed (or nearly still).
 local function finish(stop: boolean?)
 	local c, a = char, active
@@ -230,6 +253,11 @@ local function finish(stop: boolean?)
 	if not a then
 		return
 	end
+	local along = a.face:Dot(a.dir)
+	if a.kind == "Dodge" and ((not stop and math.abs(along) < 0.6) or a.target) then
+		c.hold.Enabled = true -- (a dash to somebody: facing them until the punch has landed)
+		turnAt = os.clock() + TURN_AFTER
+	end
 	local v = c.root.AssemblyLinearVelocity
 	local held = steering(c).Magnitude > 0.1
 	local keep = if stop then 0 elseif held then c.hum.WalkSpeed else M.exitSpeed
@@ -240,7 +268,15 @@ local function finish(stop: boolean?)
 	end
 end
 
--- toward: the side of a side jump; nil: where the player steers. Returns which way it flips (for the others).
+-- The punch of a dash that is stopped or jumped out of does not come.
+local function dropPunch()
+	local drop = MovementInput.Drop
+	if drop then
+		drop()
+	end
+end
+
+-- toward: the side of a side dash; nil: where the player steers. Returns the way for the server.
 local function begin(kind: string, c: Char, ctx: Rules.Context, now: number, toward: Vector3?): string?
 	if kind == "DoubleJump" then
 		if active then
@@ -260,39 +296,39 @@ local function begin(kind: string, c: Char, ctx: Rules.Context, now: number, tow
 	end
 	local a: Active
 	local face = dir
-	local flips = kind == "DashJump"
+	local way = "N"
+	local target: BasePart?, stopAt: number = nil, 0
 	if kind == "Dodge" then
 		-- Back and sideways you keep looking where the camera looks. With no direction held it goes
 		-- forward, where the body looks.
 		local camera = workspace.CurrentCamera
 		local ahead = if camera then flat(camera.CFrame.LookVector) else Vector3.zero
-		if (toward or steering(c).Magnitude > 0.1) and ahead.Magnitude > 0.01 then
-			local way = wayOf(ahead, dir)
-			if way ~= "forward" then
-				face = ahead.Unit
-				flips = true
-				if ctx.grounded then
-					local v = c.root.AssemblyLinearVelocity
-					c.root.AssemblyLinearVelocity = Vector3.new(v.X, M.dodge.hopUp, v.Z)
-				end
+		if (toward or steering(c).Magnitude > 0.1) and ahead.Magnitude > 0.01 and wayOf(ahead, dir) ~= "forward" then
+			face = ahead.Unit
+			way = sideOf(face, dir)
+			if way == "B" and ctx.grounded then
+				local v = c.root.AssemblyLinearVelocity
+				c.root.AssemblyLinearVelocity = Vector3.new(v.X, M.dodge.hopUp, v.Z)
 			end
 		end
-		flips = flips or not ctx.grounded
-		a = { kind = kind, dir = dir, face = face, startedAt = now, seconds = M.dodge.seconds, from = M.dodge.speed, to = M.dodge.speed, air = not ctx.grounded }
+		a = { kind = kind, dir = dir, face = face, startedAt = now, seconds = M.dodge.seconds, from = M.dodge.speed, to = M.dodge.speed, air = not ctx.grounded, stopAt = 0 }
 	else
-		a = { kind = kind, dir = dir, face = face, startedAt = now, seconds = M.dashJump.seconds, from = M.dashJump.speed, to = M.dashJump.speed, air = false }
+		dropPunch()
+		a = { kind = kind, dir = dir, face = face, startedAt = now, seconds = M.dashJump.seconds, from = M.dashJump.speed, to = M.dashJump.speed, air = false, stopAt = 0 }
+	end
+	showMove(c.model, kind, dir, way == "B" or kind == "DashJump", face)
+	local punch = MovementInput.Punch
+	if kind == "Dodge" and way == "N" and punch then
+		local aim: Vector3?, stop: number? = nil, nil
+		aim, target, stop = punch(dir)
+		if aim then
+			way = "F"
+			a.dir, a.face, a.target, a.stopAt = aim, aim, target, stop or stopAt
+		end
 	end
 	active = a
 	drive(c, a, a.from)
-	showMove(c.model, kind, dir, flips, face)
-	local anims = script.Parent:FindFirstChild("CharacterAnims")
-	if anims then
-		pcall(function()
-			local A = require(anims) :: any
-			A.Move(kind, flips)
-		end)
-	end
-	return if flips then sideOf(face, dir) else "N"
+	return way
 end
 
 ----------------------------------------------------------------------------------------------
@@ -350,6 +386,32 @@ local function onPress(kind: string)
 	end
 end
 
+-- A wall right ahead. Pushed into it at full force the body bounced back and spun round (D-127), so a
+-- move ends there. Slopes are fine; so is a step low enough to walk up.
+local wallParams = RaycastParams.new()
+wallParams.FilterType = Enum.RaycastFilterType.Exclude
+wallParams.RespectCanCollide = true
+local function wallAhead(c: Char, a: Active): boolean
+	wallParams.FilterDescendantsInstances = { c.model }
+	local at = c.root.Position + Vector3.new(0, -0.3, 0)
+	local hit = workspace:Blockcast(CFrame.lookAt(at, at + a.dir), Vector3.new(1.6, 3.2, 0.4), a.dir * WALL_STUDS, wallParams)
+	return hit ~= nil and math.abs(hit.Normal.Y) < 0.5
+end
+
+-- A dash forward with somebody ahead keeps going to them and stops in front of them.
+local function follow(c: Char, a: Active): boolean -- true: there
+	local target = a.target
+	if not target or not target.Parent then
+		return false
+	end
+	local to = flat(target.Position - c.root.Position)
+	if to.Magnitude <= a.stopAt then
+		return true
+	end
+	a.dir, a.face = to.Unit, to.Unit
+	return false
+end
+
 -- A twice or D twice: a dodge to that side of the screen, on the ground or in the air.
 local function sideJump(side: number)
 	local camera = workspace.CurrentCamera
@@ -387,6 +449,9 @@ local function update()
 	end
 	local a = active
 	if not a then
+		if c.hold.Enabled and (now >= turnAt or player:GetAttribute("Stunned") == true or player:GetAttribute("Downed") == true) then
+			c.hold.Enabled = false
+		end
 		return
 	end
 	local t = now - a.startedAt
@@ -394,6 +459,8 @@ local function update()
 		finish(true) -- knocked down or stunned: the move ends on the spot
 	elseif t >= a.seconds or not canMove(c) or (a.kind ~= "Dodge" and player:GetAttribute("CarryingFrom") ~= nil) then
 		finish() -- (a carrier may dodge, but not dash-jump)
+	elseif follow(c, a) or wallAhead(c, a) then
+		finish(true)
 	else
 		drive(c, a, a.from + (a.to - a.from) * (t / a.seconds))
 	end
@@ -404,6 +471,9 @@ local function onServer(what: any, kind: any, reason: any, wait: any)
 		local a = active
 		if a and a.kind == kind then
 			finish(true)
+		end
+		if kind == "Dodge" then
+			dropPunch()
 		end
 		if type(reason) == "string" then
 			explain(kind, reason, if type(wait) == "number" then wait else nil)
@@ -472,7 +542,7 @@ local function watchOther(other: Player)
 			look = if look.Magnitude > 0.01 then look.Unit else -Vector3.zAxis
 			local right = look:Cross(Vector3.yAxis)
 			local dir = if flip == "B" then -look elseif flip == "R" then right elseif flip == "L" then -right else look
-			showMove(model, kind, dir, flip ~= "N", look)
+			showMove(model, kind, dir, flip == "B" or kind == "DashJump", look)
 		end)
 	end
 	other.CharacterAdded:Connect(onCharacter)

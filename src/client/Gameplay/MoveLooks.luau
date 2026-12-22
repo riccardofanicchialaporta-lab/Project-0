@@ -5,9 +5,9 @@
 --     raised on the way down, a ring on landing.
 --   * Double jump: arms swing up, knees wide and feet together, a ring of air around the body and
 --     a bigger one under the feet.
---   * Side jump: a side flip to that side. Dash back: a backflip.
+--   * Side dash: the body leans over and slides to that side (D-127). Dash back: a backflip.
 -- Everything is worked out from how the body moves, so nothing extra goes over the network.
---   * Dash ahead on the ground: low and long, the arms left behind.
+--   * Dash ahead: low and long, the arms left behind; with a punch at the end FightMoves draws it.
 -- Started by MovementInput. The poses are our own (BodyPose).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,6 +21,8 @@ local L = M.looks
 local AIR = Color3.fromRGB(235, 245, 255)
 local TAKEOFF_SPEED = 15 -- upward speed that counts as a jump, not a bump
 
+-- axis: in the world. The body may turn round during a flip (it runs on the way you hold); a flip about
+-- its own axis then twisted halfway through (D-127).
 type Spin = { startedAt: number, seconds: number, axis: Vector3, angle: number }
 type Body = {
 	model: Model,
@@ -38,6 +40,7 @@ type Body = {
 	pitch: number, -- the lean shown now (radians)
 	roll: number,
 	spin: Spin?,
+	calmUntil: number, -- just dashed: the turn after it is not a bend to lean into
 	base: CFrame?,
 	wrote: CFrame?,
 	streaks: { Trail },
@@ -119,6 +122,33 @@ BodyPose.Define("DashAhead", {
 	fadeOut = 0.22,
 	keys = { { t = 0, pose = dashing(26, 40, 50) }, { t = 0.5, pose = dashing(32, 62, 42) }, { t = 1, pose = dashing(22, 48, 25) } },
 })
+-- To the side, still looking ahead: the body leans into it, the leading foot reaches out, the other one
+-- pushes off and trails, the trailing arm is left behind. side: 1 to the right, -1 to the left.
+local function sliding(side: number, tilt: number, reach: number, trail: number, arm: number): { [string]: CFrame }
+	local lead, other = if side > 0 then "Right" else "Left", if side > 0 then "Left" else "Right"
+	local made: { [string]: CFrame } = {
+		Body = deg(-10, 0, -side * tilt) + Vector3.new(0, -0.45, 0),
+		Waist = deg(-8, side * 10, side * tilt * 0.4),
+		Head = deg(4, -side * 6, side * tilt * 0.4),
+	}
+	made[lead .. "Hip"], made[lead .. "Knee"] = limb(side, 34, reach, 0), deg(-58, 0, 0)
+	made[other .. "Hip"], made[other .. "Knee"] = limb(-side, -4, trail, 0), deg(-16, 0, 0)
+	made[lead .. "Shoulder"], made[lead .. "Elbow"] = limb(side, 48, 14, 0), deg(88, 0, 0)
+	made[other .. "Shoulder"], made[other .. "Elbow"] = limb(-side, 6, arm, 0), deg(26, 0, 0)
+	return made
+end
+for name, side in pairs({ DashRight = 1, DashLeft = -1 }) do
+	BodyPose.Define(name, {
+		seconds = 0.22,
+		fadeIn = 0.08,
+		fadeOut = 0.16,
+		keys = {
+			{ t = 0, pose = sliding(side, 12, 30, 30, 50) },
+			{ t = 0.45, pose = sliding(side, 20, 42, 44, 78) },
+			{ t = 1, pose = sliding(side, 8, 26, 22, 45) },
+		},
+	})
+end
 -- The user's own double jump, from the video: arms up, then knees wide with the feet together.
 local TUCK = pose({ arms = { 10, 82, 0 }, elbows = 35, hips = { 20, 62, -70 }, knees = 98, waist = 4 })
 BodyPose.Define("DoubleJump", {
@@ -144,7 +174,7 @@ BodyPose.Define("FlipTuck", {
 		{ t = 1, pose = pose({ arms = { 20, 40, 0 }, elbows = 20, hips = { 25, 10, 0 }, knees = 40, waist = 4 }) },
 	},
 })
-local MINE: { [string]: boolean } = { JumpRise = true, JumpFall = true, JumpLand = true, DoubleJump = true, FlipTuck = true, DashAhead = true }
+local MINE: { [string]: boolean } = { JumpRise = true, JumpFall = true, JumpLand = true, DoubleJump = true, FlipTuck = true, DashAhead = true, DashLeft = true, DashRight = true }
 
 ----------------------------------------------------------------------------------------------
 -- Rings and streaks
@@ -306,7 +336,7 @@ local function leanAndSpin(b: Body, now: number, dt: number, v: Vector3)
 		local ahead = math.clamp(-own.Z / full, -0.5, 1.2)
 		local side = math.clamp(own.X / full, -1.2, 1.2)
 		local share = math.clamp(own.Magnitude / full, 0, 1)
-		local max = math.rad(L.bankDegrees)
+		local max = if now < b.calmUntil then 0 else math.rad(L.bankDegrees)
 		goalPitch = -math.rad(L.leanDegrees) * ahead
 		goalRoll = -math.rad(L.leanDegrees) * side + math.clamp(turn / math.max(dt, 1e-3) * L.bankPerTurn, -max, max) * share
 	end
@@ -322,7 +352,7 @@ local function leanAndSpin(b: Body, now: number, dt: number, v: Vector3)
 			b.spin = nil
 			torsoSolid(b, true)
 		else
-			turned = CFrame.fromAxisAngle(spin.axis, spin.angle * (t * t * (3 - 2 * t)))
+			turned = CFrame.fromAxisAngle(b.root.CFrame:VectorToObjectSpace(spin.axis), spin.angle * (t * t * (3 - 2 * t)))
 		end
 	end
 	local joint = b.joint
@@ -397,7 +427,7 @@ local function watch(player: Player)
 		bodies[model] = {
 			model = model, root = root, hum = hum, player = player, joint = joint, params = params,
 			standing = root.Size.Y / 2 + hum.HipHeight,
-			air = false, airSince = 0, fallSpeed = 0, jumped = false, yaw = 0, pitch = 0, roll = 0, spin = nil, base = nil, wrote = nil,
+			air = false, airSince = 0, fallSpeed = 0, jumped = false, yaw = 0, pitch = 0, roll = 0, spin = nil, calmUntil = 0, base = nil, wrote = nil,
 			streaks = makeStreaks(model),
 		}
 		model.Destroying:Once(function()
@@ -433,24 +463,19 @@ function MoveLooks.Show(model: Model, kind: string, dir: Vector3, flips: boolean
 		pcall(Shapes.Dust, feet(b), -Vector3.yAxis, AIR, 8, 10, 0.9, 60)
 		return
 	end
-	if not flips and kind ~= "DashJump" then
-		if kind == "Dodge" and not b.air and not posesOff(b) then
-			BodyPose.Play(model, "DashAhead")
-		end
-		return
-	end
 	local facing = flat(look or b.root.CFrame.LookVector)
 	local frame = if facing.Magnitude > 0.01 then CFrame.lookAt(Vector3.zero, facing) else b.root.CFrame.Rotation
 	local own = frame:VectorToObjectSpace(dir)
-	local axis, angle = Vector3.xAxis, -2 * math.pi -- forward
-	if kind ~= "DashJump" then
-		if math.abs(own.X) > math.abs(own.Z) then
-			axis, angle = Vector3.zAxis, if own.X > 0 then -2 * math.pi else 2 * math.pi -- over that side
-		elseif own.Z > 0 then
-			angle = 2 * math.pi -- backflip
+	if not flips then
+		if not posesOff(b) then
+			local sideways = math.abs(own.X) > math.abs(own.Z)
+			b.calmUntil = os.clock() + 0.6
+			BodyPose.Play(model, if not sideways then "DashAhead" elseif own.X > 0 then "DashRight" else "DashLeft")
 		end
+		return
 	end
-	b.spin = { startedAt = os.clock(), seconds = L.flipSeconds, axis = axis, angle = angle }
+	local over = if own.Z > 0.5 and kind ~= "DashJump" then 2 * math.pi else -2 * math.pi -- backflip or forward
+	b.spin = { startedAt = os.clock(), seconds = L.flipSeconds, axis = frame:VectorToWorldSpace(Vector3.xAxis), angle = over }
 	torsoSolid(b, false)
 	if not posesOff(b) then
 		BodyPose.Play(model, "FlipTuck", L.flipSeconds)

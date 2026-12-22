@@ -13,7 +13,7 @@
 -- normalizers in PlayerDataBridge, which rebuild them from known fields only.
 local Schema = {}
 
-Schema.Version = 12
+Schema.Version = 13
 
 function Schema.NewData(now: number): { [string]: any }
 	return { meta = { createdAt = now } }
@@ -138,6 +138,12 @@ Schema.Migrations = {
 		if type(data.pets) == "table" then
 			data.pets.luck = 1000
 		end
+		return data
+	end,
+	-- v12 -> v13 (D-128, D-130): the bots' ranks (paid with Coins) and free planting. An older server
+	-- would drop both, so it must open these records read-only. PlayerDataBridge fills in the rest;
+	-- land bought before is turned into the new steps there (farming.landVersion).
+	[12] = function(data: { [string]: any }): { [string]: any }
 		return data
 	end,
 } :: { [number]: ({ [string]: any }) -> { [string]: any } }

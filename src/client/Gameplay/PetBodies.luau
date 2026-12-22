@@ -114,6 +114,9 @@ local function step(dt: number)
 		local far = (body.Position - eye).Magnitude
 		local mine = player.Character ~= nil and body:IsDescendantOf(player.Character)
 		local gone = mine and player:GetAttribute("InFight") == true -- farm pets stay out of fights (D-085)
+		if PetLooks.Looks[body:GetAttribute("Species") or ""] then
+			plain(body, true) -- every frame: Roblox's camera shows the ball beside its player again whenever it moves in or out
+		end
 		if not e.model then
 			if far < SEE and building == 0 and not gone then
 				build(e) -- at most one a frame
@@ -125,7 +128,6 @@ local function step(dt: number)
 			drop(e)
 			continue
 		end
-		plain(body, true)
 		e.clock += dt
 		-- near pets move every frame, far ones a few times a second
 		if far > 45 or low then

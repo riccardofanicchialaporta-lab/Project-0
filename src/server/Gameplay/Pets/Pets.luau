@@ -259,6 +259,7 @@ end
 -- as the Coin charge and the use of the Fight Luck bar (no yields), so one payment gives exactly
 -- one pet. The client only gets the result to show it. `forced` exists for Studio tests only (the
 -- test hook): a number fixes the pet roll (Normal, not Huge), a table fixes { pet, variant, huge }.
+local open: (player: Player, profile: any, egg: any, charge: number, forced: any?, free: boolean) -> (Result, { [string]: any })
 function Pets.Hatch(player: Player, eggId: any, forced: any?): Result
 	local egg = Config.GetEgg(eggId)
 	if not egg then
@@ -281,10 +282,48 @@ function Pets.Hatch(player: Player, eggId: any, forced: any?): Result
 		return fail("coins", string.format("The %s costs %d Coins. You have %d.", egg.name, egg.price, profile.economy.coins))
 	end
 
+	local answer, card = open(player, profile, egg, profile.pets.luck, forced, false)
+	Net.PetHatched:FireClient(player, card)
+	return answer
+end
+
+-- D-128: an egg won, not bought: free, always with the luck of a full bar, and the player's own bar
+-- stays. The pet is given now; the card is for Pets.Reveal, when the player has time to watch.
+-- A full collection gets the egg's price in Coins instead (nil card).
+function Pets.Prize(player: Player, eggId: string): (boolean, { [string]: any }?)
+	local egg, profile = Config.GetEgg(eggId), Bridge.GetWritable(player)
+	if not egg or not profile then
+		return false, nil
+	end
+	if count(profile.pets.owned) >= Config.MaxPets then
+		profile.economy.coins = math.min(profile.economy.coins + egg.price, Config.MaxCoins)
+		Bridge.MarkDirty(player)
+		Net.MarkStateDirty(player)
+		Net.Tell(player, string.format("Your pet collection is full, so you get %s Coins for the egg.", commas(egg.price)))
+		Analytics.Coins(player, "Source", egg.price, profile.economy.coins, "Gameplay", "PrizeEgg")
+		return true, nil
+	end
+	local _, card = open(player, profile, egg, Config.FightLuck.full, nil, true)
+	return true, card
+end
+function Pets.Reveal(player: Player, card: { [string]: any })
+	Net.PetHatched:FireClient(player, card)
+end
+
+-- The roll and the gift, in one step without yields. `free`: a prize egg.
+open = function(player: Player, profile: any, egg: any, charge: number, forced: any?, free: boolean): (Result, { [string]: any })
 	-- roll: the pet, its variant and Huge, with the luck of the bar (all on the server)
 	local f = if type(forced) == "table" then forced else nil
-	local charge = profile.pets.luck
-	local luck = Config.LuckOf(profile.progression.level, charge)
+	local level = profile.progression.level
+	local baseLuck = Config.LuckOf(level, charge)
+	-- D-126: each punch may be a Lucky Punch; this is rolled first, and it counts for the pet
+	local lucky: { number } = {}
+	for i = 1, Config.PunchCount(charge) do
+		if f and i <= (tonumber(f.lucky) or 0) or forced == nil and rng:NextNumber() < Config.LuckyChance(level) then
+			table.insert(lucky, i)
+		end
+	end
+	local luck = baseLuck + #lucky * Config.Punches.luckyLuck
 	local petRoll = if type(forced) == "number" then forced elseif f and type(f.pet) == "number" then f.pet else rng:NextNumber()
 	local species = Pets.RollEgg(egg, petRoll, luck)
 	local variant: string
@@ -303,16 +342,19 @@ function Pets.Hatch(player: Player, eggId: any, forced: any?): Result
 
 	-- apply: charge and grant together (no yields)
 	local id = tostring(profile.pets.nextId)
-	profile.economy.coins -= egg.price
-	profile.pets.luck = 0
-	player:SetAttribute("FightLuck", 0)
+	if not free then
+		profile.economy.coins -= egg.price
+		profile.pets.luck = 0
+		player:SetAttribute("FightLuck", 0)
+	end
 	local isNew = not profile.social.guide.pets[species]
 	profile.pets.nextId += 1
 	profile.pets.owned[id] = { species = species, level = 1, locked = false, obtainedAt = Clock.Now(), choice = 0, variant = variant, huge = huge }
 	Bridge.MarkDirty(player)
 	Net.MarkStateDirty(player)
 	local title = Config.PetTitle(def.name, variant, huge)
-	Net.PetHatched:FireClient(player, {
+	local card = {
+		free = free,
 		name = def.name,
 		title = title,
 		rarity = def.rarity,
@@ -323,11 +365,14 @@ function Pets.Hatch(player: Player, eggId: any, forced: any?): Result
 		isNew = isNew,
 		charge = charge,
 		luck = luck,
+		baseLuck = baseLuck,
+		lucky = lucky,
+		tier = Config.PunchTier(level),
 		variant = variant,
 		huge = huge,
 		farmBoost = Config.PetBoost(variant, huge, "farm"),
 		fightBoost = Config.PetBoost(variant, huge, "fight"),
-	})
+	}
 	Social.OnPet(player, species)
 	Social.Task(player, "hatch", 1)
 	local V = Config.PetVariants
@@ -340,7 +385,9 @@ function Pets.Hatch(player: Player, eggId: any, forced: any?): Result
 	end
 	-- Stage 24B: every hatch, with the luck (whole numbers), rarity and variant, and the Coins spent
 	Analytics.Event(player, "PetHatched", 1, "Luck - " .. math.floor(luck), "Rarity - " .. def.rarity, "Variant - " .. variant .. (if huge then " Huge" else ""))
-	Analytics.Coins(player, "Sink", egg.price, profile.economy.coins, "Shop", "Egg-" .. egg.id)
+	if not free then
+		Analytics.Coins(player, "Sink", egg.price, profile.economy.coins, "Shop", "Egg-" .. egg.id)
+	end
 	return {
 		ok = true,
 		code = "hatched",
@@ -350,7 +397,7 @@ function Pets.Hatch(player: Player, eggId: any, forced: any?): Result
 		luck = luck,
 		variant = variant,
 		huge = huge,
-	}
+	}, card
 end
 
 -- A fixed, free pet (the tutorial trader's gift). The caller sets its own once-only flag in

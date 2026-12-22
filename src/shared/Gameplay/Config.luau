@@ -208,7 +208,7 @@ Config.Xp = {
 	harvestBase = 5,
 	harvestPerMinute = 2.5,
 	-- anti-farming (B1): only this many plants / harvests / tug helps per minute give XP
-	perMinuteLimit = { plant = 24, harvest = 24, tug_help = 12 },
+	perMinuteLimit = { plant = 24, harvest = 24, tug_help = 12, dummy = 6, guardian = 3 },
 }
 function Config.HarvestXp(cropId: string): number
 	local crop = Config.Crops[cropId]
@@ -632,6 +632,44 @@ Config.FightLuck = {
 	win = 500, lose = 200, pairSeconds = 600, perDay = 20,
 }
 
+-- D-126: fights give the most XP. KoXp(level of the beaten player) for every knockout, once more for
+-- winning the 1v1; the loser gets lossShare of one. After perDay paid 1v1s a day only tiredShare is
+-- left. Straw dummies give a little, a few times a minute. PROVISIONAL.
+Config.FightXp = {
+	base = 90, perLevel = 6,
+	lossShare = 0.5, tiredShare = 0.25,
+	guardianShare = 0.4, -- of KoXp(level of the farm's owner)
+	dummy = 5,
+}
+function Config.KoXp(level: number): number
+	return Config.FightXp.base + Config.FightXp.perLevel * math.max(1, level)
+end
+
+-- D-126: the punches that open an egg. The bar gives their number (1 to 5), your Level their kind
+-- (a new one every perLevels Levels: that is MaxLuck below), and each one can be a Lucky Punch, which
+-- adds luck. The server rolls it before the pet and shows it as it was.
+Config.Punches = {
+	extra = 4, -- more punches with a full bar
+	luckyLuck = 0.5, luckyChance = 0.10, luckyPerTier = 0.02,
+	tiers = {
+		{ name = "Punch", color = Color3.fromRGB(255, 255, 255) },
+		{ name = "Power Punch", color = Color3.fromRGB(110, 235, 110) },
+		{ name = "Mega Punch", color = Color3.fromRGB(80, 180, 255) },
+		{ name = "Ultra Punch", color = Color3.fromRGB(190, 110, 255) },
+		{ name = "Titan Punch", color = Color3.fromRGB(255, 150, 50) },
+		{ name = "Legend Punch", color = Color3.fromRGB(255, 70, 130) },
+	},
+}
+function Config.PunchTier(level: number): number
+	return math.clamp(1 + math.floor(math.max(0, level) / Config.FightLuck.perLevels), 1, #Config.Punches.tiers)
+end
+function Config.PunchCount(charge: number): number
+	return 1 + math.floor(math.clamp(charge, 0, Config.FightLuck.full) / Config.FightLuck.full * Config.Punches.extra)
+end
+function Config.LuckyChance(level: number): number
+	return Config.Punches.luckyChance + Config.Punches.luckyPerTier * (Config.PunchTier(level) - 1)
+end
+
 -- the luck of a full bar at this Player Level
 function Config.MaxLuck(level: number): number
 	local F = Config.FightLuck
@@ -1042,8 +1080,7 @@ Config.Duel = {
 	protectSeconds = 300, -- the owner's farm, win or lose
 	thiefBanSeconds = 300, -- a beaten thief cannot steal
 	rewardShare = 0.10, -- of the crop's value, in Coins, for an owner who wins ...
-	rewardXp = 60, -- ... and Defender XP ...
-	rewardsPerDay = 5, -- ... this many times a day
+	rewardsPerDay = 5, -- ... this many times a day (the XP: Config.FightXp)
 }
 
 -- Stage 17: the Arena, Casual 1v1 (COMBAT_DESIGN 6, SUCCESS_PLAN B5). Round time, overtime and the
@@ -1062,8 +1099,8 @@ Config.Arena = {
 	statusSeconds = 1,
 	peopleShown = 6, -- names in the challenge list
 	prizes = {
-		win = { coins = 60, xp = 40 },
-		lose = { coins = 25, xp = 20 }, -- only for somebody who fought
+		win = { coins = 60 }, -- the XP: Config.FightXp
+		lose = { coins = 25 }, -- only for somebody who fought
 		perDay = 10, -- matches with a prize
 		pairSeconds = 600, -- the same two players: one prize, and one win that counts
 	},
@@ -1071,6 +1108,62 @@ Config.Arena = {
 	court = { size = 68, thick = 2, wallHeight = 3, startStuds = 25, height = 0.7, offsets = { -50, 50 } },
 	sign = { offset = Vector3.new(9, 0, -13), size = Vector3.new(1, 9, 14) }, -- from the middle of the Queue_Casual pad
 }
+
+-- D-127: five bots at the Arena board, for everybody and for fighting alone. One round.
+--   health, power: a player has Combat.maxHealth and 1. speed: studs per second. react: seconds until it answers.
+--   rest: seconds between its combos, combo: hits in one. block, dodge, slam, dash: how likely, 0 to 1.
+--   xp: share of KoXp(your Level) for beating it; luck: of the 1000 of the Egg Luck bar. PROVISIONAL.
+local function rgb(r: number, g: number, b: number): Color3
+	return Color3.fromRGB(r, g, b)
+end
+Config.ArenaBots = {
+	fightSeconds = 90, -- then the healthier one wins
+	perDay = 20, -- wins with full XP and Egg Luck; after that FightXp.tiredShare of the XP
+	lossShare = 0.15, foughtShare = 0.3, -- a loss pays this much, if the bot lost at least this share of its health
+	away = 1200, wallHeight = 9, startStuds = 18,
+	list = {
+		{ id = 1, name = "Sprout", level = "Low", rankCost = 300, prize = "MeadowEgg", xp = 0.3, luck = 60, health = 70, power = 0.5, speed = 13, react = 0.6, rest = { 1.5, 2.5 }, combo = { 1, 2 }, block = 0.05, dodge = 0, slam = 0, dash = 0, scale = 0.92,
+			color = rgb(110, 215, 80), skin = rgb(190, 235, 150), cloth = rgb(95, 180, 80), dark = rgb(70, 130, 65), glow = rgb(210, 255, 140) },
+		{ id = 2, name = "Thistle", level = "Medium low", rankCost = 1000, prize = "DuskEgg", xp = 0.5, luck = 90, health = 90, power = 0.7, speed = 16, react = 0.45, rest = { 1, 1.8 }, combo = { 2, 3 }, block = 0.2, dodge = 0, slam = 0.3, dash = 0, scale = 0.98,
+			color = rgb(80, 175, 255), skin = rgb(175, 215, 250), cloth = rgb(70, 120, 210), dark = rgb(45, 70, 140), glow = rgb(190, 235, 255) },
+		{ id = 3, name = "Bramble", level = "Medium", rankCost = 3000, prize = "ThicketEgg", xp = 0.8, luck = 130, health = 110, power = 0.9, speed = 19, react = 0.35, rest = { 0.7, 1.4 }, combo = { 2, 4 }, block = 0.35, dodge = 0.1, slam = 0.5, dash = 0.35, scale = 1.05,
+			color = rgb(255, 170, 50), skin = rgb(250, 215, 165), cloth = rgb(200, 105, 45), dark = rgb(110, 60, 40), glow = rgb(255, 235, 150) },
+		{ id = 4, name = "Ironbark", level = "Medium high", rankCost = 8000, prize = "TideEgg", xp = 1.2, luck = 180, health = 130, power = 1.05, speed = 21, react = 0.27, rest = { 0.5, 1 }, combo = { 3, 5 }, block = 0.5, dodge = 0.2, slam = 0.7, dash = 0.55, scale = 1.14,
+			color = rgb(175, 95, 245), skin = rgb(150, 115, 90), cloth = rgb(95, 70, 60), dark = rgb(62, 46, 48), glow = rgb(215, 150, 255) },
+		{ id = 5, name = "Harvest King", level = "High", rankCost = 20000, prize = "StormEgg", xp = 1.8, luck = 250, health = 160, power = 1.2, speed = 23, react = 0.2, rest = { 0.3, 0.7 }, combo = { 3, 6 }, block = 0.62, dodge = 0.28, slam = 0.85, dash = 0.75, scale = 1.24,
+			color = rgb(225, 50, 60), skin = rgb(110, 60, 70), cloth = rgb(70, 30, 45), dark = rgb(45, 25, 38), glow = rgb(255, 205, 70) },
+	},
+}
+-- 1234567 -> "1,234,567"
+function Config.Commas(n: number): string
+	local out = string.reverse((string.gsub(string.reverse(tostring(math.floor(n))), "(%d%d%d)", "%1,")))
+	return (string.gsub(out, "^,", ""))
+end
+
+-- D-128 (user, 2026-12-22): every player raises each bot with Coins, for himself only. A higher rank
+-- looks better, is tougher and pays more; a win against the last rank gives an egg, once a day per bot.
+--   xp: times the XP and Egg Luck. health, power, quick (reaction time): times the bot's own.
+--   cost: times the bot's `rankCost`, to reach this rank. PROVISIONAL.
+Config.BotRanks = {
+	{ name = "Straw", xp = 1, health = 1, power = 1, quick = 1, cost = 0, color = rgb(226, 196, 120), light = rgb(255, 236, 170) },
+	{ name = "Bronze", xp = 1.3, health = 1.15, power = 1.06, quick = 0.95, cost = 1, color = rgb(205, 122, 62), light = rgb(255, 186, 120) },
+	{ name = "Silver", xp = 1.6, health = 1.3, power = 1.12, quick = 0.9, cost = 3, color = rgb(196, 210, 228), light = rgb(255, 255, 255) },
+	{ name = "Gold", xp = 2, health = 1.5, power = 1.2, quick = 0.85, cost = 8, color = rgb(255, 194, 40), light = rgb(255, 238, 140) },
+	{ name = "Cosmic", xp = 2.5, health = 1.75, power = 1.28, quick = 0.8, cost = 20, color = rgb(150, 80, 255), light = rgb(255, 120, 230) },
+}
+Config.BotRow = { x = -57, first = -46, step = 24 } -- their places in front of the Arena, from the middle of ArenaDistrict.DistrictGround
+-- "31111": the rank of each bot, as the player attribute BotRanks has it.
+function Config.BotRankOf(ranks: any, id: number): number
+	return math.clamp(if type(ranks) == "string" then tonumber(string.sub(ranks, id, id)) or 1 else 1, 1, #Config.BotRanks)
+end
+-- What the next rank costs; nil at the last one.
+function Config.BotRankCost(id: number, rank: number): number?
+	local after = Config.BotRanks[rank + 1]
+	return if after then Config.ArenaBots.list[id].rankCost * after.cost else nil
+end
+function Config.BotXp(id: number, level: number, rank: number?): number
+	return math.floor(Config.KoXp(level) * Config.ArenaBots.list[id].xp * Config.BotRanks[rank or 1].xp)
+end
 
 -- Stage 12 movement (COMBAT_DESIGN 4 and 7). Speeds are studs per second. All placeholders (D-066).
 -- Walking speed depends on where you are (user, 2026-12-19, D-097): fast in safe zones, normal
@@ -1087,7 +1180,8 @@ Config.Movement = {
 	-- Character Controller Library abilities the game does not use (kept off on every spawn)
 	disabledAbilities = { "Sprinting", "Crouching" },
 	doubleJump = { height = 8, perAir = 1, minGap = 0.3 }, -- once per time in the air
-	-- Dodge (the player sees "Dash"): a burst in any direction. Sideways and back it is a small flip, hopUp high. In the air it is the air dash / side jump (once per air time).
+	-- Dodge (the player sees "Dash"): a burst in any direction. Forward it ends in a punch, sideways the
+	-- body slides over and keeps looking ahead (D-127), back it is a backflip, hopUp high. In the air once per air time.
 	-- cooldown: Combat may set a player's own (attribute "DodgeCooldown"); carrying a crop: at least carryCooldown.
 	dodge = { speed = 80, seconds = 0.2, hopUp = 42, cooldown = 2.5, carryCooldown = 4, perAir = 1, invulnerableSeconds = 0.15 },
 	sideTapSeconds = 0.28, -- two taps on A (or D) this close together: the dodge to that side (D-104)
@@ -1120,6 +1214,7 @@ Config.Movement = {
 		hoverDrop = 2, -- ... by at least this many studs
 		spawnGrace = 3, -- seconds without checks after spawning
 		teleportGrace = 1, -- and after the server itself moved the player
+		minSpeed = 6, -- studs per second always allowed (a knocked down body slides)
 	},
 }
 
@@ -1310,7 +1405,9 @@ Config.Combat = {
 	wall = { damage = 4, helplessSeconds = 0.4, bodyStuds = 1.2, rebound = 3 },
 	-- lunge: the attacker's device carries them toward the target (the server only allows it).
 	lunge = { studs = 5, stopAt = 4 },
-	dashStrike = { damage = 10, windup = 0.2, recovery = 0.45, missRecovery = 0.5, forwardDot = 0.3 },
+	-- D-127: every dash forward ends in this punch by itself; it lands as the dash ends.
+	-- A miss leaves only a short opening, so a dash stays a good way to get about.
+	dashStrike = { damage = 10, windup = 0.2, recovery = 0.45, missRecovery = 0.25 },
 	comboResetSeconds = 0.9, -- a longer pause starts the combo again at the first hit
 	-- airBall: the last hit standing (D-104). Both palms push and a ball of air flies out: it reaches
 	-- `reach` studs further than a punch, and stuns on their feet. radius: how far beside the line it
@@ -1735,6 +1832,10 @@ do
 	end
 	for _, t in ipairs(Config.Expansion) do
 		add(t.level, "🧱", string.format("%s (%d Coins)", t.name, t.coins))
+	end
+	for i = 2, #Config.Punches.tiers do
+		local level = (i - 1) * Config.FightLuck.perLevels
+		add(level, "👊", string.format("%s: egg luck up to x%.1f", Config.Punches.tiers[i].name, Config.MaxLuck(level)))
 	end
 	add(Config.Steal.minLevel, "🏃", "Stealing ripe crops (and being stolen from)")
 	add(Config.FreeFighter.level, "🐕", "One free fighting pet")
