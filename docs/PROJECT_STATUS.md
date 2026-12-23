@@ -1,6 +1,6 @@
 # Nightgarden — Project Status
 
-## START HERE — where we are and what is next (2026-12-22)
+## START HERE — where we are and what is next (2026-12-23)
 
 **The game in one line:** grow crops, sell them, upgrade your farm and pets, and steal from or defend against other players.
 
@@ -13,11 +13,11 @@
 | **Not before launch** | Stages 18–21 |
 | **Studio** | Saved, equal to the repo, **not published**. Save version 227 |
 | **ForgeGUI credits spent** | 6,400 (4 images). Account 1 has 1,106 left until 2027-01-13; one image costs 1,600 |
-| **In progress** | Finishing the whole game: `docs/FINISH_PLAN.md` (the user's plan), `docs/MISSING_LIST.md` (what is missing, progress). In the game: new interface, hatching, new map (D-129), free planting with ten fields (D-130), fight XP and five Arena bots with ranks (D-126 to D-128) |
+| **In progress** | Finishing the whole game: `docs/FINISH_PLAN.md` (the user's plan), `docs/MISSING_LIST.md` (what is missing, progress). In the game now also: 60 ultimates and 16 pet moves with their own look, 12 pet surprises, 6 Worker powers, looks, packs and a season (D-133, D-134), a tutorial under 3 minutes (D-132), our own sounds (D-131), pet search and best teams |
 
 **Next steps**
-0. The finish plan goes on: pets and movement polish, ultimates and pet attacks, Robux shop, tutorial, sounds, devices, full regression, final check.
-1. Riccardo's Claude creates the shop products: `docs/CREATE_SHOP_PRODUCTS_TASK.md` (1 game pass, 10 developer products). Until then every shop item says "Not available yet".
+0. The finish plan goes on: checking everything in play, phone, controller, two and three players, all saved tests in one run, final save and push.
+1. Riccardo's Claude creates the shop products: `docs/CREATE_SHOP_PRODUCTS_TASK.md` (1 game pass, 18 developer products). Until then every shop item says "Not available yet".
 2. The user tries and approves the waiting stages, or lists changes.
 
 **Not tested yet**
@@ -27,8 +27,8 @@
 - The people tests: 9E closed test (10–20 people), Stage 13 fun test, TUTORIAL section 8.
 
 **Known gaps**
-- Not built: the Legendary and Mythic pet surprises, special Worker powers, the "New seed!" lesson.
-- No final fight sounds or music. Free planting (D-130) has not had its fresh review yet.
+- Our own sounds wait for the upload (`docs/SOUNDS.md`); music: the user chooses it (D-131). All product and badge numbers are 0 until they exist on Roblox.
+- `Config.Seasons[1].start` must be set to launch day.
 - Heavy's stun after a full combo is only 0.45 s. Damage numbers are provisional.
 - One stage13 combat check still failed on 2026-12-21 (78/79: the Grip hold against the helpless limit).
 - Max Players must be set to 16 by the user.

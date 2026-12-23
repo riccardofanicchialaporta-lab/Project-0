@@ -19,23 +19,23 @@ User, 2026-12-22 (D-119):
 - [x] (D-129) The whole map was grey boxes with painted labels. Some stalls say "placeholder" or "LOCKED" (Animal shop, Battle Token shop, Animal merge).
 - [x] (D-125) The night mood was still there: the game starts at night. Lighting, sky and effects must change.
 - [ ] D-117: animation on everything, store menus and buildings, redesigned map.
-- [ ] Pets menu has no search and no "Best for farming / fighting" buttons (check wording in SUCCESS_PLAN before building).
+- [x] (2026-12-23) Pets menu has no search and no "Best for farming / fighting" buttons (check wording in SUCCESS_PLAN before building).
 - [ ] No text while watching another player fight.
 
 ## Part 2: Hatching
 - [x] Server logic: dice, luck, 7 variations, Huge.
 - [x] (D-123, D-126) What the player sees: punches instead of dice, luck climbing, egg tension, reveal with the stat boost, new real odds after the roll.
 - [ ] A clear look for each variation on finished pets. Samples: 4 of 12 eggs, 12 of 105 egg pets (`tools/look_samples/9` to `11`).
-- [ ] Sky effect for a Mythic hatch: not found in the code.
+- [x] (built 2026-12-23) Sky effect for a Mythic hatch: not found in the code.
 
 ## Part 3: Missing features
 - [ ] Legendary and Mythic pet surprises (12) and special Worker powers (6).
 - [ ] "New seed!" lesson.
 - [x] All 120 pets have finished models (seen in the game 2026-12-22). Crops are finished models now (8 crops, 6 looks each).
-- [ ] Shop items marked "coming soon": effects, supporter pack, decorations, titles, trails.
-- [ ] Badges.
+- [x] (2026-12-23, D-133) Shop items marked "coming soon": effects, supporter pack, decorations, titles, trails.
+- [x] (2026-12-23, their Roblox numbers are still 0) Badges.
 - [ ] Carrying your own giant crop by hand (open decision).
-- [ ] A paid pet pick also works for a second copy or any cheaper pet (I1, decided in D-119).
+- [x] (2026-12-22) A paid pet pick also works for a second copy or any cheaper pet (I1, decided in D-119).
 - Ranked, team fights, Animal Farm, player classes: later updates (D-119).
 
 ## Part 4: The farm
@@ -54,15 +54,15 @@ User, 2026-12-22 (D-119):
 - [ ] Pet normal attacks need finished looks.
 
 ## Part 7: The Robux shop
-- [ ] No bundles, exclusive items or season pass.
+- [x] (2026-12-23, D-133) No bundles, exclusive items or season pass.
 - [ ] All product numbers are 0. The user must create the products on Roblox.
-- [ ] No check of Roblox's per-country purchase rules (PolicyService).
+- [x] Roblox's per-country rule is about random items for Robux. Nothing random is sold for Robux, and no pack or pass gives Coins (Coins buy eggs), so no check is needed (looked at 2026-12-23).
 
 ## Part 8: The tutorial
-- [ ] 28 of 61 lessons have no matching words in the code. Some may exist with other words: check each one.
+- [x] (2026-12-23, D-132: the long lesson list is gone; 5 steps and 16 small hints) 28 of 61 lessons have no matching words in the code. Some may exist with other words: check each one.
 
 ## Part 9: Sounds
-- [ ] About 25 standard Roblox sounds to remove. No music.
+- [x] (2026-12-23, D-131) About 25 standard Roblox sounds to remove. No music.
 
 ## Part 10: Every device
 - [ ] Not tested on a real phone, tablet, console or controller, nor with a full server.
