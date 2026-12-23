@@ -106,14 +106,19 @@ end
 
 local pop: any = nil
 local shown = 0
+local again: (() -> ())? = nil -- shows the open one once more
 -- entries: up to six pictures. big: a purchase or a look (fanfare); else it closes by itself.
-local function celebrate(title: string, under: string?, entries: { any }, big: boolean)
+local celebrate: (title: string, under: string?, entries: { any }, big: boolean) -> ()
+function celebrate(title: string, under: string?, entries: { any }, big: boolean)
 	if not pop then
 		pop = UiKit.Popup("ShopMoment", 760, 470, rgb(128, 74, 236))
 		pop.content = new("Frame", { Size = UDim2.new(1, 0, 1, -9), BackgroundTransparency = 1, ZIndex = 3 }, pop.window)
 	end
 	shown += 1
 	local mine = shown
+	again = function()
+		celebrate(title, under, entries, big)
+	end
 	pop.root.Visible = false
 	table.clear(pop.live)
 	pop.content:ClearAllChildren()
@@ -272,6 +277,17 @@ end
 
 function M.Init()
 	StoreRemote.OnClientEvent:Connect(onMessage)
+	-- a fight starts while a gift is on the screen: it goes away and comes back after the fight
+	FightScreen.OnChange(function(fighting: boolean)
+		local show = again
+		if fighting and show and pop and pop.root.Visible then
+			pop.root.Visible = false
+			FightScreen.After("momentAgain", function(): number
+				show()
+				return 2
+			end)
+		end
+	end)
 end
 
 return M

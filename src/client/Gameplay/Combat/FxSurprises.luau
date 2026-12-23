@@ -349,7 +349,7 @@ local function lantern(show, at, radius)
 		ground.CFrame = CFrame.new(where + UP * 0.05) * CFrame.Angles(0, 0, math.pi / 2)
 		column.CFrame = CFrame.new(where + UP * 13) * CFrame.Angles(0, 0, math.pi / 2)
 		ground.Transparency = 0.95 - 0.85 * light
-		column.Transparency = 0.99 - 0.21 * light
+		column.Transparency = 0.99 - 0.09 * light -- thin: who is safe stands inside and must still see the fight
 	end
 end
 

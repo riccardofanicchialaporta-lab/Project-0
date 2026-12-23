@@ -132,6 +132,8 @@ type Live = {
 	movedFor: number,
 	walk: number, -- how much the hips stay over walking feet
 	floor: number, -- see BodyPose.Floor
+	aloft: boolean,
+	raise: number, -- the hips are lifted this much, so that legs between a pose and a walk stay out of the floor
 	grip: number, -- how much the hips sink for the feet ...
 	sunk: number, -- ... in studs, last frame
 	sinkLeft: number, -- what is left of that from the pose before
@@ -683,7 +685,8 @@ local function upperBody(model: Model, entry: Live, now: number, frame: number):
 	end
 
 	-- where the feet go
-	entry.floor = floors[model] or 0
+	local floor = floors[model] or 0
+	entry.aloft, entry.floor = floor < 0, math.max(0, floor)
 	local lean = entry.root0 * entry.lean * entry.root1:Inverse()
 	local standing = if #entry.legs > 0 then 1 else 0
 	-- in the middle of a flip there is no floor to stand on
@@ -746,7 +749,7 @@ local function upperBody(model: Model, entry: Live, now: number, frame: number):
 	end
 	sink += entry.sinkLeft * (1 - smooth(math.clamp(passed / entry.fade, 0, 1)))
 	entry.sunk = sink
-	entry.body = shown - Vector3.new(0, sink, 0)
+	entry.body = shown - Vector3.new(0, sink - entry.raise, 0)
 
 	local r = entry.rootJoint
 	if entry.mine and r and r.Parent then
@@ -798,6 +801,18 @@ local function lowerBody(entry: Live)
 		remember(knee.track, k, knee.base)
 		remember(ankle.track, a, ankle.base)
 	end
+	-- how deep the lowest sole is: made good on the next frame
+	local deep = -1
+	if not entry.aloft and entry.lean.UpVector.Y > 0.8 then
+		for _, leg in ipairs(entry.legs) do
+			local foot = footOf(leg, pelvis, leg.hip.track.out1, leg.knee.track.out1, leg.ankle.track.out1)
+			local ahead = -leg.ankle1.Position.Z -- the sole reaches further on one side of the ankle
+			local reach = if foot.LookVector.Y < 0 then leg.toe - ahead else leg.toe + ahead
+			local low = foot.Position.Y - foot.UpVector.Y * leg.high - math.abs(foot.LookVector.Y) * reach
+			deep = math.max(deep, leg.sole.Y + entry.floor - low)
+		end
+	end
+	entry.raise = math.clamp(entry.raise + math.clamp(deep, -0.12, 1) * 0.8, 0, 1.2)
 	entry.pelvis0, entry.pelvis1 = entry.pelvis1, pelvis
 	entry.begin, entry.fresh = false, false
 	entry.lastDt = math.max(entry.clock - entry.clock1, 1e-3)
@@ -845,7 +860,7 @@ local function newEntry(model: Model, name: string, made: Made, now: number): Li
 		bodyTrack = newTrack(IDENTITY), body = nil,
 		chest1 = chest, chest0 = chest, pelvis1 = pelvis, pelvis0 = pelvis,
 		moving = 0, movedFor = if Vector3.new(v.X, 0, v.Z).Magnitude > WALKS then 1 else 0, -- already walking
-		walk = 0, floor = 0, grip = 0, sunk = 0, sinkLeft = 0,
+		walk = 0, floor = 0, aloft = false, raise = 0, grip = 0, sunk = 0, sinkLeft = 0,
 	}
 end
 
@@ -948,8 +963,9 @@ end
 
 -- The body stands this much lower (studs) than it should: a hard landing presses it down for a moment.
 -- The planted feet stay on the real floor.
-function BodyPose.Floor(model: Model, studs: number)
-	floors[model] = if studs > 0.01 then studs else nil
+-- aloft: in the air or upside down, no floor to keep the feet out of.
+function BodyPose.Floor(model: Model, studs: number, aloft: boolean)
+	floors[model] = if aloft then -1 elseif studs > 0.01 then studs else nil
 end
 
 -- MoveLooks draws the whole-body turn of this body too, like a player's (an Arena bot).

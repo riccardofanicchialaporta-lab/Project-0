@@ -34,7 +34,8 @@ hook:Invoke("SetLevel", p, 5) -- stealing starts at Level 5
 local plot = p:GetAttribute("CropPlotId")
 local lot = workspace.NightgardenMap.CropFarmDistrict:FindFirstChild(string.format("CropPlot_%02d", plot))
 local tile = soil(lot, 1)
-p.Character:PivotTo(tile.CFrame + Vector3.new(0, 4, 0))
+local first = lot.PlantingTiles:FindFirstChild("Tile_1")
+p.Character:PivotTo((if first then first.CFrame else tile.CFrame) + Vector3.new(0, 4, 0)) -- D-132: the first ripe crop stands at Config.Tutorial.ripeSpot, not at spot 1
 task.wait(0.6)
 hook:Invoke("GiveSeeds", p, "Emberroot", 3)
 local r = hook:Invoke("TryPlant", p, plot, 1, "Emberroot")

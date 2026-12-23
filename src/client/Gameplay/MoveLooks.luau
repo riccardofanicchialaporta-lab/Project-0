@@ -243,7 +243,7 @@ local function walk(b: Body, now: number, dt: number)
 		local floor = workspace:Raycast(b.root.Position, Vector3.new(0, -(b.standing + 0.6), 0), b.params)
 		b.dip = if floor then math.clamp(b.standing - floor.Distance, 0, 1.2) else 0
 	end
-	BodyPose.Floor(b.model, b.dip)
+	BodyPose.Floor(b.model, b.dip, b.air or b.spin ~= nil)
 	Gait.Step(b.model, b.gait, {
 		velocity = b.root.CFrame:VectorToObjectSpace(flat(b.root.AssemblyLinearVelocity)) * Vector3.new(1, 0, 1),
 		turn = math.clamp(turn / math.max(dt, 1e-3), -12, 12),

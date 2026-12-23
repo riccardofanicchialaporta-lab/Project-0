@@ -45,7 +45,7 @@ r = go("market")
 check("teleport to market works", r and r.ok, r and r.message)
 local nearCounter = false
 for _, name in ipairs({ "SellingMarket_West", "SellingMarket_East" }) do
-	local c = workspace.NightgardenMap.MarketSquare[name].Counter_Placeholder
+	local c = workspace.NightgardenMap.MarketSquare[name].ServicePoint_Reserved -- D-129: the new map has the pad, no counter part
 	if (c.Position - root().Position).Magnitude < 12 then
 		nearCounter = true
 	end
