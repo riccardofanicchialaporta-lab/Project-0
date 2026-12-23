@@ -68,3 +68,24 @@ Prices 12 to 19 are PROVISIONAL (finish plan, part 7). The price of a "Look" pro
 7. Update the top of `docs/PROJECT_STATUS.md` (remove the "shop ids missing" item), mark this file **DONE** at the top with the date, log COMPLETE, commit and push.
 
 **Not needed:** ForgeGUI credits (0), any code change other than the ids in `Config.Shop`.
+
+## Badges
+
+The game already gives these 12 badges at the right moment, but each one does nothing until it exists on Roblox. Create them in the Creator Dashboard: the game, then **Engagement**, then **Badges**. Roblox lets you make a few for free each day and asks for Robux above that: make them over a few days instead of paying. Then put each number in `Config.Badges` in `src/shared/Gameplay/Config.luau`, in place of the `0`.
+
+| Name | Description | Config key |
+|---|---|---|
+| First Harvest | Pull your first crop. | `FirstHarvest` |
+| First Friend | Hatch your first egg. | `FirstHatch` |
+| Sneaky Farmer | Steal a crop and bring it home. | `FirstSteal` |
+| Not My Crop! | Win a stolen crop back. | `FirstDefence` |
+| Legendary Luck | Hatch a Legendary pet. | `LegendaryHatch` |
+| Mythic Moment | Hatch a Mythic pet. | `MythicHatch` |
+| Ten Fields | Own all ten fields of your farm. | `AllFields` |
+| Sprout Beaten | Beat Sprout at its last rank. | `Bot1` |
+| Thistle Beaten | Beat Thistle at its last rank. | `Bot2` |
+| Bramble Beaten | Beat Bramble at its last rank. | `Bot3` |
+| Ironbark Beaten | Beat Ironbark at its last rank. | `Bot4` |
+| New Harvest King | Beat the Harvest King at its last rank. | `Bot5` |
+
+Badges give no Coins, pets or luck. A player who already has all ten fields gets that badge on the next visit; the others come the next time the moment happens.

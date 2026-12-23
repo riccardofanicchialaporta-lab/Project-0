@@ -375,7 +375,8 @@ task.spawn(function()
 			farmFar = FarmLand.Outside(lot, root.Position) > 0
 			-- not across a fight, unless you must run home with a crop
 			-- only while it helps: for new players, and when you must run home with a crop
-			b.Enabled = farmFar and ((myLevel < 4 and not FightScreen.Fighting()) or player:GetAttribute("CarryingFrom") ~= nil)
+			-- (the first session has its own path of light)
+			b.Enabled = farmFar and ((myLevel < 4 and not FightScreen.Fighting() and player:GetAttribute("InTutorial") ~= true) or player:GetAttribute("CarryingFrom") ~= nil)
 		else
 			if beam then
 				beam.Enabled = false
@@ -896,7 +897,7 @@ do
 	end
 	PetBodies.Init()
 	-- D-129, D-130: the farms (plants, fields, planting, the sign at the next field) and the moving map
-	for _, name in ipairs({ "CosmeticsWorld", "FarmView", "FieldSign", "WorldMotion", "FarmPlanting", "RecordCrop" }) do
+	for _, name in ipairs({ "CosmeticsWorld", "FarmView", "FieldSign", "WorldMotion", "FarmPlanting", "RecordCrop", "WorkerPowers", "SkyMoment", "WatchStrip" }) do
 		task.spawn(function()
 			local ok, err = pcall(function()
 				local module = require(script.Parent:WaitForChild(name)) :: any

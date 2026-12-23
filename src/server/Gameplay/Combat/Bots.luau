@@ -17,6 +17,7 @@ local Bridge = require(Gameplay.Data.PlayerDataBridge)
 local Steal = require(Gameplay.Stealing.Steal)
 local Analytics = require(Gameplay.Analytics)
 local Log = require(Gameplay.Log)
+local Badges = require(Gameplay.Social.Badges)
 local FightLuck = require(Gameplay.Pets.FightLuck)
 local Pets = require(Gameplay.Pets.Pets)
 local Clock = require(Gameplay.Data.Clock)
@@ -681,6 +682,7 @@ local function finish(match: Match, won: boolean?, why: string)
 	local prize: string? = nil
 	local profile = Bridge.GetWritable(player)
 	if won == true and match.rank >= #Config.BotRanks and player.Parent and profile then
+		Badges.Give(player, "Bot" .. match.id)
 		local mine, today = profile.social.arena, Clock.Now() // 86400
 		if mine.botEggs[match.id] ~= today then
 			mine.botEggs[match.id] = today

@@ -45,11 +45,13 @@ music.Parent = SoundService
 M.EffectsGroup = effects
 M.MusicGroup = music
 
+-- Studio only: with the attribute NGQuiet on Workspace a test makes no noise.
+local quiet = game:GetService("RunService"):IsStudio() and workspace:GetAttribute("NGQuiet") == true
 local function apply(name: string)
 	if name == "soundVolume" then
-		effects.Volume = (values.soundVolume :: number) / M.VolumeMax
+		effects.Volume = if quiet then 0 else (values.soundVolume :: number) / M.VolumeMax
 	elseif name == "musicVolume" then
-		music.Volume = (values.musicVolume :: number) / M.VolumeMax
+		music.Volume = if quiet then 0 else (values.musicVolume :: number) / M.VolumeMax
 	end
 end
 apply("soundVolume")

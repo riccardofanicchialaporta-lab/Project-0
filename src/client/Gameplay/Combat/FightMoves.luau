@@ -234,6 +234,110 @@ local LUNGE: Keys = {
 		LeftShoulder = limb(-1, 20, 18), LeftElbow = turn(92), RightShoulder = limb(1, 60, 26), RightElbow = turn(60),
 		LeftFoot = foot(-0.05, -1.1, 0, 0, 0), RightFoot = foot(0.1, 0.8, -24, 34, 0) } },
 }
+-- A leg in the air: the hip forward, out to its side, the knee and the toes.
+local function leg(pose: Pose, side: string, up: number, out: number, bent: number, toes: number)
+	local sign = if side == "Right" then 1 else -1
+	pose[side .. "Hip"] = turn(0, 0, sign * out) * turn(up)
+	pose[side .. "Knee"], pose[side .. "Ankle"] = turn(-bent), turn(toes)
+end
+local function inAir(pose: Pose, right: { number }, left: { number }): Pose
+	leg(pose, "Right", right[1], right[2], right[3], right[4])
+	leg(pose, "Left", left[1], left[2], left[3], left[4])
+	return pose
+end
+
+-- Uppercut: down into the knees, then the whole body goes up behind the right fist.
+local RISING: Keys = {
+	{ t = 0, pose = {
+		Body = body(-8, -16, 0, 0, -0.25, -0.1), Waist = turn(-6, -10), Head = turn(2, 6),
+		LeftShoulder = limb(-1, 48, 28), LeftElbow = turn(105), RightShoulder = limb(1, 22, 14), RightElbow = turn(100),
+		LeftFoot = foot(-0.05, -0.5, 0, 0, 0), RightFoot = foot(0.1, 0.25, -14, 14, 0) } },
+	{ t = 0.3, pose = {
+		Body = body(-16, -34, 0, 0, -0.8, -0.1), Waist = turn(-14, -20), Head = turn(12, 16),
+		LeftShoulder = limb(-1, 56, 30), LeftElbow = turn(112), RightShoulder = limb(1, -22, 8), RightElbow = turn(92),
+		LeftFoot = foot(-0.08, -0.6, 0, 0, 0), RightFoot = foot(0.12, 0.3, -20, 26, 0) } },
+	{ t = LAND, pose = {
+		Body = body(6, 22, 0, 0, 0.05, -0.4), Waist = turn(10, 16), Head = turn(12, -12),
+		LeftShoulder = limb(-1, -12, 14), LeftElbow = turn(88), RightShoulder = limb(1, 158, 10), RightElbow = turn(26),
+		LeftFoot = foot(-0.08, -0.65, 0, 10, 0), RightFoot = foot(0.12, 0.25, -34, 52, 0) } },
+	{ t = 0.72, pose = {
+		Body = body(9, 30, 0, 0, 0.1, -0.4), Waist = turn(12, 20), Head = turn(14, -16),
+		LeftShoulder = limb(-1, -18, 12), LeftElbow = turn(80), RightShoulder = limb(1, 174, 4), RightElbow = turn(16),
+		LeftFoot = foot(-0.08, -0.65, 0, 14, 0), RightFoot = foot(0.12, 0.25, -36, 56, 0) } },
+	{ t = 1, pose = {
+		Body = body(-2, 14, 0, 0, -0.12, -0.25), Waist = turn(-2, 8), Head = turn(2, -6),
+		LeftShoulder = limb(-1, 10, 14), LeftElbow = turn(60), RightShoulder = limb(1, 92, 16), RightElbow = turn(62),
+		LeftFoot = foot(-0.08, -0.6, 0, 0, 0), RightFoot = foot(0.12, 0.25, -26, 26, 0) } },
+}
+-- Slam, out of the air: bent back like a bow with both fists over the head, then folded over them into the ground.
+local SMASH: Keys = {
+	{ t = 0, pose = inAir({
+		Body = body(0, 0, 0, 0, 0, 0), Waist = turn(4), Head = turn(-6),
+		LeftShoulder = limb(-1, 118, 4), LeftElbow = turn(52), RightShoulder = limb(1, 118, 4), RightElbow = turn(52) },
+		{ 50, 4, 78, -20 }, { 26, 4, 70, -24 }) },
+	{ t = 0.3, pose = inAir({
+		Body = body(14, 0, 0, 0, 0.7, 0), Waist = turn(16), Head = turn(-12),
+		LeftShoulder = limb(-1, 186, 8), LeftElbow = turn(48), RightShoulder = limb(1, 186, 8), RightElbow = turn(48) },
+		{ -6, 7, 84, -34 }, { -22, 7, 92, -34 }) },
+	{ t = LAND, pose = inAir({
+		Body = body(-26, 0, 0, 0, -0.3, -0.1), Waist = turn(-26), Head = turn(4),
+		LeftShoulder = limb(-1, 62, 16), LeftElbow = turn(6), RightShoulder = limb(1, 62, 16), RightElbow = turn(6) },
+		{ 82, 9, 96, 38 }, { 38, 9, 84, 20 }) },
+	{ t = 0.7, pose = inAir({
+		Body = body(-28, 0, 0, 0, -0.42, -0.1), Waist = turn(-28), Head = turn(8),
+		LeftShoulder = limb(-1, 50, 18), LeftElbow = turn(16), RightShoulder = limb(1, 50, 18), RightElbow = turn(16) },
+		{ 86, 9, 102, 40 }, { 40, 9, 90, 22 }) },
+	{ t = 1, pose = inAir({
+		Body = body(-12, 0, 0, 0, -0.07, -0.05), Waist = turn(-10), Head = turn(4),
+		LeftShoulder = limb(-1, 26, 14), LeftElbow = turn(40), RightShoulder = limb(1, 26, 14), RightElbow = turn(40) },
+		{ 46, 6, 66, 30 }, { 24, 6, 56, 18 }) },
+}
+-- Down slam, the end of a combo in the air: the right fist comes over the top and spikes them down.
+local SPIKE: Keys = {
+	{ t = 0, pose = inAir({
+		Body = body(-4, -10, 0, 0, 0, 0), Waist = turn(-2, -8), Head = turn(-4, 6),
+		LeftShoulder = limb(-1, 66, 14), LeftElbow = turn(70), RightShoulder = limb(1, 90, 0), RightElbow = turn(90) },
+		{ 10, 5, 50, -20 }, { 40, 5, 62, -18 }) },
+	{ t = 0.3, pose = inAir({
+		Body = body(10, -28, -6, 0, 0.05, 0), Waist = turn(12, -22, -6), Head = turn(-14, 18),
+		LeftShoulder = limb(-1, 96, 4), LeftElbow = turn(24), RightShoulder = limb(1, 178, -14), RightElbow = turn(72) },
+		{ -28, 6, 74, -34 }, { 52, 6, 74, -20 }) },
+	{ t = LAND, pose = inAir({
+		Body = body(-28, 26, 4, 0, -0.1, -0.2), Waist = turn(-22, 18, 4), Head = turn(-6, -14),
+		LeftShoulder = limb(-1, -34, 10), LeftElbow = turn(76), RightShoulder = limb(1, 66, 26), RightElbow = turn(4) },
+		{ 44, 6, 30, -26 }, { -4, 6, 46, -34 }) },
+	{ t = 0.72, pose = inAir({
+		Body = body(-32, 32, 4, 0, -0.12, -0.2), Waist = turn(-24, 24, 4), Head = turn(-2, -18),
+		LeftShoulder = limb(-1, -42, 8), LeftElbow = turn(70), RightShoulder = limb(1, 26, 40), RightElbow = turn(12) },
+		{ 48, 6, 40, -20 }, { 6, 6, 50, -28 }) },
+	{ t = 1, pose = inAir({
+		Body = body(-12, 12, 0, 0, -0.1, -0.1), Waist = turn(-8, 10), Head = turn(0, -8),
+		LeftShoulder = limb(-1, 10, 6), LeftElbow = turn(50), RightShoulder = limb(1, 22, 24), RightElbow = turn(40) },
+		{ 34, 6, 44, -10 }, { 14, 6, 40, -14 }) },
+}
+-- Meteor, at somebody thrown up: the right heel goes up to the head and comes down like an axe.
+local AXE: Keys = {
+	{ t = 0, pose = inAir({
+		Body = body(4, 0, 0, 0, 0, 0), Waist = turn(4), Head = turn(-6),
+		LeftShoulder = limb(-1, 40, -20), LeftElbow = turn(40), RightShoulder = limb(1, 40, -20), RightElbow = turn(40) },
+		{ 60, 3, 80, 0 }, { 10, 5, 40, -20 }) },
+	{ t = 0.3, pose = inAir({
+		Body = body(20, 6, 0, 0, 0, 0), Waist = turn(-14, -8), Head = turn(-14, 4),
+		LeftShoulder = limb(-1, 66, -34), LeftElbow = turn(30), RightShoulder = limb(1, 30, -44), RightElbow = turn(30) },
+		{ 138, 2, 18, 20 }, { -14, 5, 34, -30 }) },
+	{ t = LAND, pose = inAir({
+		Body = body(-8, 12, 0, 0, -0.1, -0.2), Waist = turn(-20, -6), Head = turn(-4, -4),
+		LeftShoulder = limb(-1, -36, -26), LeftElbow = turn(24), RightShoulder = limb(1, -40, -30), RightElbow = turn(24) },
+		{ 62, 2, 4, 14 }, { -20, 6, 70, -34 }) },
+	{ t = 0.72, pose = inAir({
+		Body = body(-14, 14, 0, 0, -0.12, -0.2), Waist = turn(-20, -6), Head = turn(0, -6),
+		LeftShoulder = limb(-1, -30, -30), LeftElbow = turn(28), RightShoulder = limb(1, -34, -34), RightElbow = turn(28) },
+		{ 26, 2, 8, 0 }, { -6, 6, 74, -30 }) },
+	{ t = 1, pose = inAir({
+		Body = body(-6, 6, 0, 0, -0.05, -0.1), Waist = turn(-8), Head = turn(0),
+		LeftShoulder = limb(-1, 14, -20), LeftElbow = turn(34), RightShoulder = limb(1, 6, -22), RightElbow = turn(34) },
+		{ 24, 4, 34, -6 }, { 12, 6, 44, -14 }) },
+}
 -- END KEYS
 
 define("Hit1", JAB)
@@ -243,6 +347,17 @@ define("Hit4", BODY)
 define("Hit5", PALM)
 define("PalmPush", PALMS)
 define("DashPunch", LUNGE, 0.66) -- it stands in its long step until the fist has landed
+
+define("uppercut", RISING, 0.66)
+define("slam", SMASH)
+define("downslam", SPIKE)
+define("meteor", AXE)
+local BIG: { [string]: boolean } = { uppercut = true, slam = true, downslam = true, meteor = true }
+
+-- The big hits by the names the server gives them. False: not one of them.
+function FightMoves.Big(model: Model, move: string, seconds: number): boolean
+	return BIG[move] == true and BodyPose.Play(model, move, seconds)
+end
 
 -- step 1 to 5; seconds until it lands
 function FightMoves.Play(model: Model, step: number, seconds: number)

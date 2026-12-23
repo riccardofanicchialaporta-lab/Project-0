@@ -5,18 +5,22 @@
 --     them, rolls from foot to foot; the knees come up high; the arms swing wide across the chest.
 --   * The foot on the floor never sinks or floats: the hips are set so that its sole touches.
 --   * Starting, the body throws itself forward; stopping, it leans back; turning, it banks and looks in.
+--   * Standing, it breathes and looks about a little. Blocking, both forearms are up before the face.
 --   * Sideways the hips turn the way you go and the chest keeps looking ahead; backwards the steps run
 --     backwards.
 -- MoveLooks calls Step before the poses (BodyPose lays them on top) and Whole when the hips are drawn.
 -- A CFrame here is a joint's Transform (see BodyPose). Phase 0 of a leg: its foot touches down.
 local Gait = {}
 
-export type Rig = { joints: { [string]: any }, upper: number, lower: number, high: number, toe: number, hip: Vector3, stand: number, madeAt: number }
+export type Rig = { joints: { [string]: any }, upper: number, lower: number, high: number, toe: number, hip: Vector3, stand: number, seed: number, madeAt: number }
 export type State = {
 	rig: Rig?,
 	phase: number,
 	on: number, -- 0: the normal animation, 1: this walk
 	arms: number, -- the same for the upper body (0 while a block or an attack clip moves it)
+	still: number, -- 1: our own standing instead of the animation's
+	guard: number, -- 1: the arms are up to block
+	jolt: number, -- a hit on the guard, dying out
 	run: number, -- 0 walk, 1 run
 	back: number, -- 1: steps run backwards
 	way: number, -- how far the hips turn toward the way it goes
@@ -33,6 +37,9 @@ export type Move = {
 	turn: number, -- radians per second, plus: to the left
 	on: boolean, -- feet on the floor and free to walk
 	arms: boolean,
+	still: boolean, -- may stand our way
+	guard: boolean,
+	jolt: boolean, -- the guard was hit since the last frame
 	lean: boolean, -- false: stunned, down, sitting
 	bank: boolean,
 	looks: any, -- Config.Movement.looks
@@ -107,7 +114,7 @@ local function smooth(t: number): number
 end
 
 function Gait.New(): State
-	return { rig = nil, phase = 0, on = 0, arms = 0, run = 0, back = 0, way = 0, pitch = 0, roll = 0, slow = Vector3.zero, look = 0, whole = ID, was = {}, left = {} }
+	return { rig = nil, phase = 0, on = 0, arms = 0, still = 0, guard = 0, jolt = 0, run = 0, back = 0, way = 0, pitch = 0, roll = 0, slow = Vector3.zero, look = 0, whole = ID, was = {}, left = {} }
 end
 
 local NAMES = { "Waist", "Neck", "LeftShoulder", "RightShoulder", "LeftElbow", "RightElbow", "LeftWrist", "RightWrist", "LeftHip", "RightHip", "LeftKnee", "RightKnee", "LeftAnkle", "RightAnkle" }
@@ -145,7 +152,7 @@ local function rigOf(model: Model): Rig?
 	local lower = (seat(joints.RightAnkle, false) - seat(joints.RightKnee, true)).Magnitude
 	local high = foot.Size.Y / 2 + seat(joints.RightAnkle, true).Y
 	local hip = seat(joints.RightHip, false) - seat(joints.Root, true)
-	return { joints = joints, upper = upper, lower = lower, high = high, toe = foot.Size.Z * 0.46, hip = hip, stand = upper + lower + high, madeAt = os.clock() }
+	return { joints = joints, upper = upper, lower = lower, high = high, toe = foot.Size.Z * 0.46, hip = hip, stand = upper + lower + high, seed = #model:GetFullName() * 1.7 % 20, madeAt = os.clock() }
 end
 
 function Gait.Step(model: Model, s: State, m: Move, dt: number)
@@ -178,8 +185,13 @@ function Gait.Step(model: Model, s: State, m: Move, dt: number)
 	end
 	s.on += (goal - s.on) * (1 - exp(-(if goal > s.on then 16 else 11) * dt))
 	s.arms += ((if m.arms then 1 else 0) - s.arms) * (1 - exp(-16 * dt))
+	s.still += ((if m.still then 1 else 0) - s.still) * (1 - exp(-9 * dt))
+	s.guard += ((if m.guard then 1 else 0) - s.guard) * (1 - exp(-(if m.guard then 30 else 14) * dt))
+	s.jolt = if m.jolt then 1 else s.jolt * exp(-9 * dt)
 	if s.on < 0.004 and goal == 0 then
 		s.on = 0
+	end
+	if s.on == 0 and s.still < 0.004 and s.guard < 0.004 then
 		s.whole = ID
 		return
 	end
@@ -189,7 +201,7 @@ function Gait.Step(model: Model, s: State, m: Move, dt: number)
 		s.rig = rig
 	end
 	if not rig then
-		s.on = 0
+		s.on, s.still, s.guard = 0, 0, 0
 		s.whole = ID
 		return
 	end
@@ -280,7 +292,40 @@ function Gait.Step(model: Model, s: State, m: Move, dt: number)
 	reach("Right", 1, arm)
 	reach("Left", -1, -arm)
 
-	local arms = on * smooth(s.arms)
+	-- standing: a soft stance that breathes; lower behind a guard
+	local rest: { [string]: CFrame } = {}
+	local guard, jolt = s.guard, s.jolt * s.guard
+	local clock = os.clock() + rig.seed
+	local breath = sin(clock * TAU / 3.4)
+	local bend = rad(9 + 24 * guard + 10 * jolt)
+	for i = 1, 2 do
+		local side, sign = if i == 1 then "Right" else "Left", if i == 1 then 1 else -1
+		local ahead = rad(if i == 1 then -3 - 7 * guard else 3 + 7 * guard) -- one foot a little in front
+		local thigh = CFrame.Angles(0, rad(-7) * sign, 0) * CFrame.Angles(0, 0, sign * rad(3.5 + 2 * guard)) * CFrame.Angles(bend * 0.5 + ahead, 0, 0)
+		rest[side .. "Hip"] = unpelvis * thigh
+		rest[side .. "Knee"] = CFrame.Angles(-bend, 0, 0)
+		rest[side .. "Ankle"] = (thigh * CFrame.Angles(-bend, 0, 0)):Inverse() * CFrame.Angles(0, rad(-7) * sign, 0)
+		rest[side .. "Shoulder"] = CFrame.Angles(0, 0, sign * rad(6 + 1.2 * breath)) * CFrame.Angles(rad(3 + 2 * breath), 0, 0)
+		rest[side .. "Elbow"] = CFrame.Angles(rad(15 - 2 * breath), 0, 0)
+		rest[side .. "Wrist"] = ID
+	end
+	rest.Waist = unpelvis * CFrame.Angles(s.pitch - rad(1.5 - 1.3 * breath), 0, s.roll)
+	rest.Neck = CFrame.Angles(rad(1 - 1.4 * breath), rad(16) * math.noise(clock * 0.16, rig.seed), 0)
+	local restDown = depth(rig, bend * 0.5 + rad(3), bend, 0) - rig.stand
+
+	-- the guard: the forearms close before the chin, the head behind them; a hit drives them back
+	local shield: { [string]: CFrame } = {
+		RightShoulder = CFrame.Angles(0, rad(31), 0) * CFrame.Angles(rad(70 - 14 * jolt), 0, 0),
+		LeftShoulder = CFrame.Angles(0, rad(-25), 0) * CFrame.Angles(rad(60 - 14 * jolt), 0, 0),
+		RightElbow = CFrame.Angles(rad(100 + 16 * jolt), 0, 0),
+		LeftElbow = CFrame.Angles(rad(112 + 14 * jolt), 0, 0),
+		RightWrist = ID,
+		LeftWrist = ID,
+		Waist = unpelvis * CFrame.Angles(s.pitch - rad(9 - 20 * jolt), rad(8), s.roll),
+		Neck = CFrame.Angles(rad(3 - 12 * jolt), rad(-8), 0),
+	}
+
+	local arms, up = on * smooth(s.arms), smooth(s.arms)
 	for _, name in ipairs(NAMES) do
 		local joint = rig.joints[name]
 		if joint.Parent then
@@ -289,13 +334,17 @@ function Gait.Step(model: Model, s: State, m: Move, dt: number)
 			local left = s.left[name]
 			local was = if left and s.was[name] and now:FuzzyEq(left, 1e-3) then s.was[name] else now
 			s.was[name] = was
-			local drawn = was:Lerp(out[name], if LEGS[name] then on else arms)
+			local leg = LEGS[name]
+			local drawn = was:Lerp(rest[name], if leg then s.still else s.still * up):Lerp(out[name], if leg then on else arms)
+			if guard > 0.004 and not leg then
+				drawn = drawn:Lerp(shield[name], guard * up)
+			end
 			out[name] = drawn
 			joint.Transform = drawn
 		end
 	end
 	-- half this walk, half the animation (starting, stopping): that must not sink into the floor either
-	local lift = shift.Y * on
+	local lift = shift.Y * on + restDown * s.still * (1 - on)
 	if on < 0.98 then
 		for _, side in ipairs({ "Right", "Left" }) do
 			local hipAt = pelvis * Vector3.new(if side == "Right" then rig.hip.X else -rig.hip.X, rig.hip.Y, 0)
@@ -306,13 +355,13 @@ function Gait.Step(model: Model, s: State, m: Move, dt: number)
 			lift = math.max(lift, under - rig.stand)
 		end
 	end
-	s.whole = ID:Lerp(hips, on) + Vector3.new(shift.X * on, lift, shift.Z * on)
+	s.whole = ID:Lerp(hips, on) + Vector3.new(shift.X * on, lift, shift.Z * on + 0.25 * jolt)
 end
 
 -- At the very end of the frame, when the poses are on too.
 function Gait.Done(s: State)
 	local rig = s.rig
-	if not rig or s.on == 0 then
+	if not rig or (s.on == 0 and s.still < 0.004 and s.guard < 0.004) then
 		return
 	end
 	for _, name in ipairs(NAMES) do
@@ -325,7 +374,7 @@ end
 
 -- The hips: what the animation wants -> how they are drawn, before a pose is added.
 function Gait.Whole(s: State, base: CFrame): CFrame
-	return base:Lerp(ID, s.on) * (CFrame.Angles(s.pitch, 0, s.roll) * s.whole.Rotation + s.whole.Position)
+	return base:Lerp(ID, math.max(s.on, s.still)) * (CFrame.Angles(s.pitch, 0, s.roll) * s.whole.Rotation + s.whole.Position)
 end
 
 return Gait

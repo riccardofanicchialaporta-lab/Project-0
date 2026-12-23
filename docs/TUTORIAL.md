@@ -51,8 +51,7 @@ The player starts on their own farm. Times are goals, not limits.
 
 | Step | On screen (words) | What the player sees and does |
 |---|---|---|
-| Look | "Look around!" | A moving mouse or thumb. Skipped as soon as they turn or walk |
-| Walk | "Walk to the big crop!" | The keys or the thumb stick move. An arrow and a path of light lead to a ripe crop |
+| Walk | "Walk to the big crop!" | The game opens with the camera on a big ripe crop. The keys or the thumb stick move. An arrow and a path of light lead to a ripe crop |
 | 1 | "Pull it out!" | The picture shows holding down and letting go in the glow. POP |
 | 2 | "Plant a seed!" | Stand **anywhere on the brown soil** and press. No squares |
 | 3 | "Watch it grow!" | The first three seeds grow in 15 s. Then: pull them all |
@@ -62,7 +61,7 @@ The player starts on their own farm. Times are goals, not limits.
 | 7 | "Go home and plant!" | The path leads back. The player plants alone |
 | 8 | "You did it!" | Four pictures in a circle: **plant, pull, sell, upgrade**. Then Glim flies off |
 
-The step is saved on the server. Leaving at any step continues at the same one; the present is given only once.
+**"Look around!"** (a moving mouse or thumb) shows at any step when the place is not on the screen for a moment. The step is saved on the server. Leaving at any step continues at the same one; the present is given only once.
 
 ## 5. Every other lesson
 

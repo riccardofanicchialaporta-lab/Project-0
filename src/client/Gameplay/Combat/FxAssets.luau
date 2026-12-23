@@ -120,9 +120,16 @@ local function poolFor(name: string, parent: BasePart): SoundPool?
 	if pool then
 		return pool
 	end
-	local def = soundDef(name)
+	local def: any = soundDef(name)
 	if not def then
 		return nil
+	end
+	-- our own file, when it is uploaded: each slot plays a piece of it
+	local sheet = (require :: any)(ReplicatedStorage.Shared.Gameplay.SoundSheet)
+	local list = assets() and assets().Sounds and assets().Sounds[name]
+	local own = sheet.id > 0 and list and list.own
+	if own then
+		def = { ids = table.create(#own, "rbxassetid://" .. sheet.id), volume = list.ownVolume or 0.6, speed = 1, pitchJump = def.pitchJump }
 	end
 	local slots: { SoundSlot } = {}
 	for i = 1, math.max(MIN_SLOTS, #def.ids) do
@@ -133,6 +140,11 @@ local function poolFor(name: string, parent: BasePart): SoundPool?
 		s.Name = name
 		s.SoundId = def.ids[(i - 1) % #def.ids + 1]
 		s.Volume = def.volume
+		if own then
+			local piece = sheet.regions[own[(i - 1) % #own + 1]]
+			s.PlaybackRegionsEnabled = true
+			s.PlaybackRegion = NumberRange.new(piece[1], piece[2])
+		end
 		s.TimePosition = (def :: any).from or 0 -- every Play starts here: silence at the start is skipped
 		s.SoundGroup = game:GetService("SoundService"):FindFirstChild("NG_Effects") :: SoundGroup? -- Settings volume (Stage 24A)
 		s.RollOffMode = Enum.RollOffMode.InverseTapered

@@ -21,6 +21,7 @@ export type Tile = {
 	nightRoll: number?,
 	weatherRoll: number?,
 	moonRoll: number?, -- Stage 24B: the Harvest Moon (its start time) whose roll this crop had
+	retried: boolean?, -- Glowcap Opossum gave it its second try
 	fav: boolean?,
 	x: number?, -- D-130: where it stands on the farm (FarmLand); nil: the usual place of its number
 	z: number?,
@@ -37,6 +38,7 @@ export type FarmingData = {
 	shopWindow: number, -- Seed Shop stock window the counts below belong to
 	shopBought: { [string]: number }, -- seeds bought in that window, per crop
 	roles: { [string]: string }, -- Stage 11: userId -> "Visitor" | "Helper" | "Manager"
+	specials: { [string]: number }, -- pet species -> when its special power was last used (Unix time, or which Glow Time)
 }
 export type Stack = { crop: string, size: string, mutation: string, count: number, favorite: boolean }
 export type EconomyData = { version: number, coins: number, inventory: { [string]: Stack } }
@@ -188,9 +190,17 @@ local function normalizeFarming(raw: any): FarmingData
 		shopWindow = 0,
 		shopBought = {},
 		roles = {},
+		specials = {},
 	}
 	if type(raw) ~= "table" then
 		return d
+	end
+	if type(raw.specials) == "table" then
+		for id in pairs(Config.WorkerSpecials) do
+			if type(raw.specials[id]) == "number" then
+				d.specials[id] = int(raw.specials[id], 0, 2 ^ 40, 0)
+			end
+		end
 	end
 	d.plantSeed = Config.GetCrop(raw.plantSeed) and raw.plantSeed or Config.FirstCrop
 	d.shopWindow = int(raw.shopWindow, 0, 2 ^ 40, 0)
@@ -248,6 +258,7 @@ local function normalizeFarming(raw: any): FarmingData
 						nightRoll = type(t.nightRoll) == "number" and int(t.nightRoll, 0, 2 ^ 40, 0) or nil,
 						weatherRoll = type(t.weatherRoll) == "number" and int(t.weatherRoll, 0, 2 ^ 40, 0) or nil,
 						moonRoll = type(t.moonRoll) == "number" and int(t.moonRoll, 0, 2 ^ 40, 0) or nil,
+						retried = t.retried == true or nil,
 						fav = t.fav == true or nil,
 						x = place(t.x),
 						z = place(t.z),

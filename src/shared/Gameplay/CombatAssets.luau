@@ -2,7 +2,7 @@
 -- Pictures and sounds of the fight (D-100), in one place so they can be swapped without touching
 -- code. "" or a missing entry = CombatFx uses a Roblox built-in. Sounds (D-131): one of `ids` is picked at
 -- random; `from` skips silence at the start. All are Pro Sound Effects or Roblox: licensed for every game.
-export type Sound = { ids: { string }, volume: number, speed: number, pitchJump: number?, from: number? }
+export type Sound = { ids: { string }, volume: number, speed: number, pitchJump: number?, from: number?, own: { string }?, ownVolume: number? }
 
 local function S(volume: number, speed: number, from: number?, ...: number): Sound
 	local ids = {}
@@ -51,5 +51,22 @@ local Sounds: { [string]: Sound } = {
 	ultimate = S(0.6, 1, nil, 9125484367),
 	warn = S(0.5, 1.5, nil, 9126073001),
 }
+
+-- Our own pieces (shared SoundSheet): played instead as soon as that file is uploaded.
+for name, own in pairs({
+	swing = { 0.4, "swingA", "swingB" }, swingHeavy = { 0.5, "swingBig" }, hit1 = { 0.7, "hitA", "hitB" }, hit2 = { 0.75, "hitB", "hitA" },
+	hit3 = { 0.85, "hitC" }, finisher = { 1, "finisher" }, uppercut = { 0.95, "finisher" }, downslam = { 1, "wall" }, bloom = { 1, "punchMega" },
+	bloomReady = { 0.4, "ready" }, block = { 0.7, "block" }, perfect = { 0.65, "parry" }, guardBreak = { 0.85, "guardBreak" }, wall = { 0.8, "wall" },
+	land = { 0.45, "land" }, skid = { 0.3, "skid" }, ko = { 1, "ko" }, getup = { 0.25, "getUp" }, petMove = { 0.55, "petMove" }, moonbond = { 0.55, "ward" },
+	ultCharge = { 0.6, "charge" }, ultimate = { 1, "ultimate" }, warn = { 0.5, "warn" },
+}) do
+	local s = Sounds[name]
+	s.ownVolume = own[1] :: any
+	local list: { string } = {}
+	for i = 2, #own do
+		table.insert(list, own[i] :: any)
+	end
+	s.own = list
+end
 
 return { Textures = Textures, Sounds = Sounds }

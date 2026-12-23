@@ -185,6 +185,10 @@ local function setSpeed(animator: Animator?, t: AnimationTrack, speed: number)
 end
 
 local function play(model: Model?, name: string, fade: number?, seconds: number?): boolean
+	if name == "BlockHit" and model then
+		model:SetAttribute("GuardHit", os.clock()) -- Gait drives the raised arms back
+		return true
+	end
 	local info = PLAY[name]
 	local t = track(model, name)
 	if not info or not t then
@@ -373,11 +377,11 @@ local function attackSeconds(kind: string, windup: number?): number?
 	return math.clamp(windup / (HIT_POINT[kind] or DEFAULT_HIT_POINT), 0.3, 2.2)
 end
 
-local DRAWN: { [string]: boolean } = { strike = true, finisher = true, dash = true }
+local DRAWN: { [string]: boolean } = { strike = true, finisher = true, dash = true, uppercut = true, slam = true, downslam = true, meteor = true }
 
 -- An attack wind-up: kind is "strike" | "finisher" | "uppercut" | "downslam" | "meteor" | "slam"
 -- | "dash" | "ultimate".
--- (the combo itself, "strike" and "finisher", and the punch of a dash are drawn by Combat/FightMoves)
+-- (all of them but the ultimate are drawn by Combat/FightMoves, on every screen)
 function Anims.Attack(kind: string, comboStep: number, class: string?, windup: number?)
 	if not downed and not DRAWN[kind] then
 		Anims.Play(attackClip(kind, comboStep, class), 0.05, attackSeconds(kind, windup))
@@ -393,10 +397,10 @@ function Anims.AttackOn(model: Model, kind: string, comboStep: number, class: st
 end
 
 function Anims.Block(on: boolean)
-	if on and not downed then
-		Anims.Play("Block", 0.06)
-	else
-		Anims.Stop("Block", 0.1)
+	-- the raised arms are drawn by Gait, for others from the player's "Blocking"
+	local model = player.Character
+	if model then
+		model:SetAttribute("Guarding", if on and not downed then true else nil)
 	end
 end
 
@@ -412,7 +416,7 @@ function Anims.Down()
 	downed = true
 	downToken += 1
 	local token = downToken
-	Anims.Stop("Block", 0.05)
+	Anims.Block(false)
 	fallAndHold(player.Character, function()
 		return downed and downToken == token
 	end)

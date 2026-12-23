@@ -15,6 +15,7 @@ local Bridge = require(Gameplay.Data.PlayerDataBridge)
 local Steal = require(Gameplay.Stealing.Steal)
 local Analytics = require(Gameplay.Analytics)
 local Log = require(Gameplay.Log)
+local Badges = require(Gameplay.Social.Badges)
 local DuelGrounds = require(script.Parent.DuelGrounds)
 local FightLuck = require(Gameplay.Pets.FightLuck)
 
@@ -289,6 +290,9 @@ local function finish(duel: Duel, ownerWon: boolean, why: string)
 	local xp: { [Player]: number } = {}
 	if why ~= "both" and duel.owner.fought and duel.thief.fought then -- D-123, D-126: a real fight
 		xp = FightLuck.Result(if ownerWon then owner else thief, if ownerWon then thief else owner, why == "left", if why == "ko" then 1 else 0)
+	end
+	if ownerWon and why == "ko" then
+		Badges.Give(owner, "FirstDefence")
 	end
 	for _, side in ipairs({ duel.owner, duel.thief }) do
 		if side.player.Parent and not side.gone then

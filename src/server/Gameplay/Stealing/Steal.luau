@@ -28,6 +28,7 @@ local Progression = require(Gameplay.Progression.Progression)
 local Traits = require(Gameplay.Progression.Traits)
 local Analytics = require(Gameplay.Analytics)
 local Log = require(Gameplay.Log)
+local Badges = require(Gameplay.Social.Badges)
 
 local Steal = {}
 local S = Config.Steal
@@ -582,6 +583,7 @@ local function credit(attacker: Player, thief: Player)
 	local key = attacker.UserId .. ":" .. thief.UserId
 	if (knockdowns[key] or 0) <= os.clock() then
 		knockdowns[key] = os.clock() + S.repeatKnockdownSeconds
+		Badges.Give(attacker, "FirstDefence")
 		if game.PrivateServerId == "" then
 			Social.AddStat(attacker, "recovered", 1)
 		end
@@ -778,6 +780,7 @@ local function deliver(thief: Player, c: Carry): boolean
 		return false
 	end
 	Social.AddStat(thief, "stolen", 1)
+	Badges.Give(thief, "FirstSteal")
 	local ownerProfile = Bridge.GetWritable(c.owner)
 	if ownerProfile then
 		ownerProfile.farming.seeds[c.crop] = math.min((ownerProfile.farming.seeds[c.crop] or 0) + 1, Config.MaxSeeds)

@@ -30,7 +30,7 @@ local function commas(n: number): string
 	return s
 end
 local function time(seconds: number): string
-	return if seconds >= 3600 then string.format("%g hour%s", seconds / 3600, if seconds == 3600 then "" else "s") else string.format("%d min", seconds // 60)
+	return if seconds >= 3600 then string.format("%.3g hour%s", seconds / 3600, if seconds == 3600 then "" else "s") else string.format("%d min", seconds // 60)
 end
 M.Time = time
 
@@ -231,12 +231,22 @@ local function onMessage(msg: any)
 			return 2
 		end)
 	elseif msg.kind == "season" then
+		-- all Coins together, each kind of seed together; looks first
 		local entries, big = {}, false
+		local sum = { coins = 0, seeds = {}, boost = 0 }
 		for _, r in ipairs(msg.rewards) do
-			for _, e in ipairs(M.Entries(r)) do
-				table.insert(entries, if e.kind == "look" then 1 else #entries + 1, e)
-				big = big or e.kind == "look"
+			if r.look then
+				big = true
+				table.insert(entries, M.Entries({ look = r.look })[1])
 			end
+			sum.coins += r.coins or 0
+			sum.boost += r.boost or 0
+			for crop, n in pairs(r.seeds or {}) do
+				sum.seeds[crop] = (sum.seeds[crop] or 0) + n
+			end
+		end
+		for _, e in ipairs(M.Entries({ coins = if sum.coins > 0 then sum.coins else nil, seeds = sum.seeds, boost = if sum.boost > 0 then sum.boost else nil })) do
+			table.insert(entries, e)
 		end
 		if msg.over then
 			FightScreen.After("seasonOver", function(): number

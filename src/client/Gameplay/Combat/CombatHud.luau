@@ -145,7 +145,6 @@ local bondKey: TextLabel
 local chipRow: Frame
 local chips: { [string]: Chip } = {}
 local petIcon: { Frame } = {}
-local shakeButton: TextButton
 local flashFrame: Frame
 local edges: { Frame } = {}
 local targetBox: Frame
@@ -483,26 +482,6 @@ local function buildOwnBars(screen: ScreenGui)
 	chips.Moonbond = makeChip("Moonbond", "Moon", 5)
 	strikeSweep = makeSweep(chips.Strike.frame, UDim.new(0, 12))
 
-	shakeButton = make("TextButton", {
-		Name = "Shake",
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(1, 8, 1, 0),
-		Size = UDim2.fromOffset(44, 44),
-		BackgroundColor3 = INDIGO,
-		BackgroundTransparency = 0.3,
-		TextColor3 = MOON,
-		Font = Enum.Font.GothamMedium,
-		TextSize = 14,
-		TextWrapped = true,
-		Text = "",
-		ZIndex = 2,
-	}, container)
-	make("UICorner", { CornerRadius = UDim.new(0, 8) }, shakeButton)
-	shakeButton.Activated:Connect(function()
-		shakeOn = not shakeOn
-		setText(shakeButton, if shakeOn then "Shake\non" else "Shake\noff")
-		options.onShake(shakeOn)
-	end)
 end
 
 local function buildTarget(screen: ScreenGui)
@@ -775,7 +754,6 @@ function Hud.Layout()
 			setText(chip.key, keys[action] or "")
 		end
 	end
-	setText(shakeButton, if shakeOn then "Shake\non" else "Shake\noff")
 end
 
 ----------------------------------------------------------------------------------------------
@@ -909,9 +887,6 @@ end
 -- The shake switch shows the saved setting (Stage 24A).
 function Hud.SetShake(on: boolean)
 	shakeOn = on
-	if shakeButton then
-		setText(shakeButton, if shakeOn then "Shake\non" else "Shake\noff")
-	end
 end
 
 function Hud.Flash(color: Color3, strength: number)

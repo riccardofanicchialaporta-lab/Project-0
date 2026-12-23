@@ -53,7 +53,7 @@ local function gift(E: any, list: ScrollingFrame, parent: Instance, s: any, trac
 	local b, inside = Card(parent, color, { Name = track .. level, Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h) })
 	inside.BackgroundColor3 = color:Lerp(INK, if ready then 0.35 else 0.6)
 	local wake = ShopPage.Picture(E, b, list, inside, e, { Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, 0, 1, if E.small then -20 else -32), ZIndex = 2 })
-	Text(inside, e.words, if E.small then 13 else 19, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 3, 1, -2), Size = UDim2.new(1, -6, 0, if E.small then 18 else 28), TextScaled = true, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 4 }, true)
+	Text(inside, if e.kind == "boost" then Moments.Time(r.boost) else e.words, if E.small then 13 else 19, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 3, 1, -2), Size = UDim2.new(1, -6, 0, if E.small then 18 else 28), TextScaled = true, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 4 }, true)
 	if taken then
 		local veil = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = INK, BackgroundTransparency = 0.45, ZIndex = 5 }, inside)
 		Text(veil, "✓", if E.small then 40 else 70, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = rgb(140, 255, 120), ZIndex = 6 }, true)
@@ -131,8 +131,8 @@ function M.Render(E: any)
 	local node, bottom = if small then 26 else 40, 16
 	local gap = if small then 4 else 8
 	local top = head + (if small then 4 else 12)
-	local rh = math.min(if small then 104 else 214, math.floor((H - top - node - bottom - gap * 2) / 2))
-	local cw = if small then 112 else 176
+	local rh = math.min(if small then 104 else 250, math.floor((H - top - node - bottom - gap * 2) / 2))
+	local cw = if small then 112 else 194
 	local list = E.scroller(page, { Name = "Row", Position = UDim2.fromOffset(-12, top), Size = UDim2.new(1, 28, 0, rh * 2 + node + gap * 2 + bottom), ScrollingDirection = Enum.ScrollingDirection.X, CanvasSize = UDim2.fromOffset(R.levels * (cw + gap) + 24, 0), ScrollBarThickness = 10 })
 	local step = cw + gap
 	local mid = rh + gap
@@ -174,7 +174,7 @@ function M.Render(E: any)
 	E.refresh.boost = function()
 		local l = E.state().looks
 		local left = type(l) == "table" and tonumber(l.boost) or 0
-		boost.Text = if left > 0 then string.format("Crops you plant now grow %d%% faster: %d min left", R.growBoost * 100, math.ceil(left / 60)) else "Top row: free for everybody. Bottom row: the pass."
+		boost.Text = if left > 0 then string.format("Crops you plant now grow %d%% faster: %d min left", R.growBoost * 100, math.ceil(left / 60)) else "Top row: free. Bottom row: the pass."
 	end
 	E.refresh.boost()
 	if s.pass then

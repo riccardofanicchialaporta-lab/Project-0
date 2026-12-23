@@ -339,6 +339,8 @@ local function showWindup(who: any, model: Model, move: string, step: number, se
 		Moves.Play(model, step, seconds)
 	elseif move == "dash" then
 		Moves.Dash(model, seconds)
+	elseif Moves.Big(model, move, seconds) then
+		-- (uppercut, slam, down slam, meteor)
 	elseif move == "finisher" then
 		AirBall.Throw(model, dir, seconds, color, bloom, classOf(who))
 	end

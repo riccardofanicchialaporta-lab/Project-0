@@ -88,6 +88,15 @@ function WorkerEffects.Perks(player: Player): { [string]: boolean }
 	return out
 end
 
+-- The species that are out now, as a set (Pets/WorkerSpecials).
+function WorkerEffects.Out(player: Player): { [string]: boolean }
+	local out = {}
+	for _, e in ipairs(equippedSpecies(player)) do
+		out[e.species] = true
+	end
+	return out
+end
+
 -- Lagoon Koi (Stage 14): an extra crop is always Large or bigger while it is out.
 function WorkerEffects.BigExtra(player: Player): boolean
 	for _, e in ipairs(equippedSpecies(player)) do

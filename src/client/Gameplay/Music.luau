@@ -1,17 +1,18 @@
 --!strict
--- D-131: quiet music. On the farm a calm track, then a pause with only the world; in a 1v1, the Arena or a
--- bot fight a driving one. The music volume of the settings counts. APM Music, licensed by Roblox for every game.
+-- D-131: music, chosen by the user (2026-12-23): no track is in yet, so the game has no music. To add one,
+-- put { id = the number on Roblox, volume = 0.3 } in a list below. calm: farm and town, then a pause with only
+-- the world. fight: 1v1, Arena, bot fight. The music volume of the settings counts.
 local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
 local M = {}
 local TRACKS: { [string]: { { id: number, volume: number } } } = {
-	calm = { { id = 1839661586, volume = 0.34 }, { id = 1839719443, volume = 0.26 }, { id = 9047876673, volume = 0.2 } },
-	fight = { { id = 1837301451, volume = 0.24 }, { id = 1842907602, volume = 0.3 } },
+	calm = {},
+	fight = {},
 }
 local PAUSE = { calm = { 25, 60 }, fight = { 0, 1 } }
-local turn = { calm = math.random(1, 3), fight = math.random(1, 2) }
+local turn = { calm = 0, fight = 0 }
 
 local mood = "calm"
 local playing: Sound? = nil
@@ -64,7 +65,7 @@ function M.Start()
 	look()
 	task.spawn(function()
 		while true do
-			if not playing and os.clock() >= waitUntil then
+			if not playing and #TRACKS[mood] > 0 and os.clock() >= waitUntil then
 				start()
 			end
 			task.wait(0.5)

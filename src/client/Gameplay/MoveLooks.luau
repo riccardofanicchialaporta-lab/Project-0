@@ -44,6 +44,7 @@ type Body = {
 	gait: Gait.State,
 	busyArms: boolean, -- a block or an attack clip moves the upper body
 	lookAt: number, -- when that was looked up last
+	jolted: any, -- the last hit on the guard that was shown
 	spin: Spin?,
 	calmUntil: number, -- just dashed: the turn after it is not a bend to lean into
 	base: CFrame?,
@@ -130,10 +131,14 @@ local function fightClip(b: Body): boolean
 	return false
 end
 
+local function guarding(b: Body): boolean
+	return b.model:GetAttribute("Guarding") == true or b.player:GetAttribute("Blocking") == true
+end
+
 -- Hit, down, carrying a crop or in the middle of an attack: the jump poses keep out of the way.
 local function posesOff(b: Body): boolean
 	local p = b.player
-	if p:GetAttribute("Downed") == true or p:GetAttribute("Stunned") == true or p:GetAttribute("CarryingFrom") ~= nil then
+	if p:GetAttribute("Downed") == true or p:GetAttribute("Stunned") == true or p:GetAttribute("CarryingFrom") ~= nil or guarding(b) then
 		return true
 	end
 	local now = BodyPose.Playing(b.model)
@@ -220,17 +225,24 @@ local function walk(b: Body, now: number, dt: number)
 	local turn = (yaw - b.yaw + math.pi) % (2 * math.pi) - math.pi
 	b.yaw = yaw
 	local owner = b.player
-	local free = not b.hum.Sit and not b.root.Anchored and owner:GetAttribute("Downed") ~= true and owner:GetAttribute("Stunned") ~= true
-		and b.model:GetAttribute("Ragdoll") ~= true and (owner ~= b.model or b.model:GetAttribute("Pose") == "stand")
+	local up = not b.hum.Sit and owner:GetAttribute("Downed") ~= true and b.model:GetAttribute("Ragdoll") ~= true and (owner ~= b.model or b.model:GetAttribute("Pose") == "stand")
+	local free = up and not b.root.Anchored and owner:GetAttribute("Stunned") ~= true
 	if now - b.lookAt > 0.05 then
 		b.lookAt = now
 		b.busyArms = fightClip(b)
 	end
+	-- ("Guarding", "GuardHit": set on this screen by CharacterAnims, so your own guard is up at once)
+	local jolt = b.model:GetAttribute("GuardHit")
+	local hit = jolt ~= b.jolted
+	b.jolted = jolt
 	Gait.Step(b.model, b.gait, {
 		velocity = b.root.CFrame:VectorToObjectSpace(flat(b.root.AssemblyLinearVelocity)) * Vector3.new(1, 0, 1),
 		turn = math.clamp(turn / math.max(dt, 1e-3), -12, 12),
 		on = free and not b.air and b.spin == nil and BodyPose.Walks(b.model),
 		arms = not b.busyArms,
+		still = up and not b.air and b.spin == nil and not b.busyArms,
+		guard = up and guarding(b),
+		jolt = hit,
 		lean = free,
 		bank = now >= b.calmUntil,
 		looks = L,
@@ -280,7 +292,8 @@ local function first(dt: number)
 		if b.root.Parent and b.hum.Health > 0 and seen(b) then
 			walk(b, now, dt)
 		else
-			b.gait.on, b.gait.pitch, b.gait.roll, b.gait.whole = 0, 0, 0, CFrame.identity
+			local g = b.gait
+			g.on, g.still, g.guard, g.pitch, g.roll, g.whole = 0, 0, 0, 0, 0, CFrame.identity
 		end
 	end
 end
@@ -341,7 +354,7 @@ local function addBody(model: Model, owner: Instance)
 	bodies[model] = {
 		model = model, root = root, hum = hum, player = owner, joint = joint, params = params,
 		standing = root.Size.Y / 2 + hum.HipHeight,
-		air = false, airSince = 0, fallSpeed = 0, jumped = false, yaw = 0, gait = Gait.New(), busyArms = false, lookAt = 0, spin = nil, calmUntil = 0, base = nil, wrote = nil,
+		air = false, airSince = 0, fallSpeed = 0, jumped = false, yaw = 0, gait = Gait.New(), busyArms = false, lookAt = 0, jolted = nil, spin = nil, calmUntil = 0, base = nil, wrote = nil,
 		streaks = makeStreaks(model),
 	}
 	model.Destroying:Once(function()

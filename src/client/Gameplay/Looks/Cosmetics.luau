@@ -341,7 +341,7 @@ end
 M.Fences = {
 	WhiteFence = { post = { rgb(250, 248, 240), WOOD }, rail = { rgb(236, 234, 228), WOOD }, cap = { rgb(108, 178, 232), SM } },
 	GoldFence = { post = { rgb(84, 52, 40), WOOD }, rail = { rgb(116, 72, 50), WOOD }, cap = { rgb(255, 196, 56), METAL } },
-	CrystalFence = { post = { rgb(120, 196, 236), ICE }, rail = { rgb(176, 226, 250), ICE }, cap = { rgb(170, 244, 255), NEON } },
+	CrystalFence = { post = { rgb(120, 196, 236), ICE }, rail = { rgb(176, 226, 250), ICE }, cap = { rgb(84, 226, 255), SM } },
 }
 function M.Gate(id: string, parent: Instance, at: CFrame)
 	if id ~= "FlowerGate" then
@@ -483,21 +483,27 @@ local WEAR_PET = { StrawHat = "HoarderHamster", BowTie = "OracleCat", RoyalCrown
 function M.Stage(frame: ViewportFrame, item: any): (number) -> ()
 	local camera = frame.CurrentCamera :: Camera
 	camera.FieldOfView = 30
-	local function look(from: Vector3, to: Vector3)
+	local from, to = V(0, 0, 1), V()
+	local function look(newFrom: Vector3?, newTo: Vector3?)
+		from, to = newFrom or from, newTo or to
 		local size = frame.AbsoluteSize
-		local shape = if size.Y > 1 then size.X / size.Y else 1
-		camera.CFrame = CFrame.lookAt(to + (from - to) * math.clamp(1.05 / shape, 1, 1.7), to)
+		local shape = if size.Y > 1 then size.X / size.Y else 1 -- a narrow picture steps back
+		camera.CFrame = CFrame.lookAt(to + (from - to) * math.clamp(1.05 / shape, 1, 1.9), to)
 	end
+	frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		look()
+	end)
 	local slot, id = item.slot, item.id
 	if slot == "trail" or slot == "aura" then
 		local pose = farmer(frame)
 		local made = if slot == "trail" then M.Trail(id, frame) else M.Aura(id, frame)
 		local runs = slot == "trail" or id == "FlowerSteps"
-		local r = if runs then 4.2 else 0
-		look(V(0, 10, if runs then 25 else 18), V(0, 2.2, 0))
+		local ahead = #id * 1.3 -- not everybody in the same place
+		local r = if runs then 3 else 0
+		look(V(0, 8, if runs then 17.5 else 15.5), V(0, 2.4, 0))
 		return function(t: number)
-			local w = if runs then 2.5 else 0
-			local a = -t * w
+			local w = if runs then 3 else 0
+			local a = -t * w - ahead
 			local feet = if runs then CF(cos(a) * r, 0, sin(a) * r) * A(0, -a, 0) else A(0, pi + sin(t * 0.6) * 0.5, 0)
 			pose(feet, t, runs)
 			made.Step(t, feet, w * r)
@@ -510,10 +516,10 @@ function M.Stage(frame: ViewportFrame, item: any): (number) -> ()
 		end
 	elseif slot == "hatch" then
 		local pet = PetLooks.Build("DuskRabbit", 1)
-		pet:ScaleTo(pet:GetScale() * 0.6)
+		pet:ScaleTo(pet:GetScale() * 0.7)
 		pet.Parent = frame
 		local show = M.Show(id, frame)
-		look(V(0, 9, 34), V(0, 7, 0))
+		look(V(0, 8.5, 27), V(0, 7, 0))
 		return function(t: number)
 			local k = t % (M.ShowSeconds + 0.5)
 			PetKit.Pose(pet, CF(), t, if k < 2 then 1 else 0.2)
@@ -536,11 +542,12 @@ function M.Stage(frame: ViewportFrame, item: any): (number) -> ()
 		end
 		part(V(30, 0.8, 0.8), CF(0, 1.8, 0), c.rail[1], c.rail[2], folder)
 		part(V(30, 0.8, 0.8), CF(0, 3.8, 0), c.rail[1], c.rail[2], folder)
-		part(V(60, 1, 60), CF(0, -0.5, 0), rgb(120, 200, 90), SM, folder)
+		part(V(34, 1, 9), CF(0, -0.5, 0), rgb(120, 200, 90), SM, folder)
+		part(V(33, 1.4, 8), CF(0, -1.4, 0), rgb(134, 88, 56), SM, folder)
 		folder.Parent = frame
 		return function(t: number)
 			local a = 0.5 + sin(t * 0.4) * 0.25
-			look(V(sin(a) * 24, 10, cos(a) * 24), V(0, 2.4, 0))
+			look(V(sin(a) * 34, 15, cos(a) * 34), V(0, 1.4, 0))
 		end
 	end
 	-- things of the farm turn slowly in front of you
@@ -574,7 +581,13 @@ end
 function M.Token(frame: ViewportFrame, kind: string, color: Color3?)
 	local camera = frame.CurrentCamera :: Camera
 	camera.FieldOfView = 30
-	camera.CFrame = CFrame.lookAt(V(4, 6, 12), V(0, 1.5, 0))
+	local function aim()
+		local size = frame.AbsoluteSize
+		local shape = if size.Y > 1 then size.X / size.Y else 1
+		camera.CFrame = CFrame.lookAt(V(0, 1.7, 0) + V(4, 4.5, 12) * math.clamp(1.1 / shape, 1, 1.9), V(0, 1.7, 0))
+	end
+	aim()
+	frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(aim)
 	if kind == "coins" then
 		for i = 0, 3 do
 			part(V(3, 0.6, 3), CF(-0.8, 0.3 + i * 0.66, 0) * A(0, i * 0.35, 0), if i % 2 == 0 then GOLD else rgb(255, 224, 120), SM, frame)

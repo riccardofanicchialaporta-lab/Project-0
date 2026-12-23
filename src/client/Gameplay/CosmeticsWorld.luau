@@ -190,9 +190,8 @@ end
 -- The farms
 ------------------------------------------------------------------------------------------
 M.moving = {} :: { [Instance]: (number) -> () } -- running water
-type Farm = { key: string, folder: Folder?, fence: string?, hid: { BasePart } }
+type Farm = { key: string, folder: Folder?, fence: string?, hid: { BasePart }, was: { [BasePart]: { any } } }
 local farms: { [Instance]: Farm } = {}
-local original: { [BasePart]: { any } } = setmetatable({}, { __mode = "k" }) :: any
 
 -- post, rail or cap of the fence, by its shape
 local function kindOf(p: BasePart): string?
@@ -206,26 +205,14 @@ local function kindOf(p: BasePart): string?
 	end
 	return nil
 end
-local function paint(lot: Instance, id: string?)
-	local art = lot:FindFirstChild("Art")
-	local look = id and Build.Fences[id]
+-- `f.was` remembers how each piece looked before
+local function paint(lot: Instance, f: Farm, id: string)
+	local art, look = lot:FindFirstChild("Art"), Build.Fences[id]
 	for _, p in ipairs(art and art:GetChildren() or {}) do
-		if p:IsA("BasePart") then
-			local kind = kindOf(p)
-			if kind then
-				local was = original[p]
-				if look then
-					if not was then
-						original[p] = { p.Color, p.Material }
-					end
-					if p.Color ~= look[kind][1] or p.Material ~= look[kind][2] then
-						p.Color, p.Material = look[kind][1], look[kind][2]
-					end
-				elseif was then
-					p.Color, p.Material = was[1], was[2]
-					original[p] = nil
-				end
-			end
+		local kind = if p:IsA("BasePart") and not f.was[p] then kindOf(p) else nil
+		if kind then
+			f.was[p] = { p.Color, p.Material }
+			p.Color, p.Material = look[kind][1], look[kind][2]
 		end
 	end
 end
@@ -238,8 +225,8 @@ local function undress(lot: Instance)
 			M.moving[f.folder] = nil
 			f.folder:Destroy()
 		end
-		if f.fence then
-			paint(lot, nil)
+		for p, was in pairs(f.was) do
+			p.Color, p.Material = was[1], was[2]
 		end
 		for _, p in ipairs(f.hid) do
 			p.LocalTransparencyModifier = 0
@@ -265,7 +252,7 @@ local function dress(lot: Instance, eye: Vector3)
 		if key == "nil/nil/nil/nil" then
 			return
 		end
-		f = { key = key, folder = nil, fence = fence, hid = {} }
+		f = { key = key, folder = nil, fence = fence, hid = {}, was = {} }
 		farms[lot] = f
 		if gate or yard or guard then
 			local holder = Instance.new("Folder")
@@ -288,7 +275,7 @@ local function dress(lot: Instance, eye: Vector3)
 	end
 	-- parts of the map can stream in later: look again every time
 	if fence then
-		paint(lot, fence)
+		paint(lot, f, fence)
 	end
 	if guard then
 		table.clear(f.hid)

@@ -42,7 +42,7 @@ local FUNNEL_NAMES: { [string]: string } = {
 	grow = "Planted the first seeds",
 	sell = "Pulled the home-grown crops",
 	gift = "Sold to the trader and got the egg",
-	shop = "Met the pet, sent to the Seed Shop",
+	shop = "Met the pet and was sent to the Seed Shop",
 	home = "Bought seeds at the Seed Shop",
 	loop = "Planted the bought seeds at home",
 }

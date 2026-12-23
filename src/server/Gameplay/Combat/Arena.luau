@@ -896,6 +896,16 @@ local function updateSigns(now: number)
 			local a, b = match.sides[1], match.sides[2]
 			local score = string.format("%s  %d : %d  %s", a.player.DisplayName, a.wins, b.wins, b.player.DisplayName)
 			table.insert(lines, score)
+			-- for the strip of everybody who watches (client WatchStrip)
+			local model = match.ground.model
+			model:SetAttribute("NameA", a.player.DisplayName)
+			model:SetAttribute("NameB", b.player.DisplayName)
+			model:SetAttribute("WinsA", a.wins)
+			model:SetAttribute("WinsB", b.wins)
+			model:SetAttribute("Clock", if match.phase == "fight" then (if now < match.overtimeAt then mmss(match.overtimeAt - now) else "OVERTIME!") elseif match.phase == "over" then "The fight is over" else "Round " .. match.round)
+			if not model:HasTag("ArenaFight") then
+				model:AddTag("ArenaFight")
+			end
 			local holder = match.ground.model:FindFirstChild("Score")
 			if not holder then
 				local part = Instance.new("Part")

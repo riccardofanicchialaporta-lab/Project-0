@@ -194,7 +194,8 @@ local lessonTarget: { kind: string, untilAt: number }? = nil -- a later lesson s
 local function buildGuide()
 	guide = make("Frame", { Name = "Guide", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.new(0, 460, 0, 150), BackgroundTransparency = 1, Visible = false }, ctx.gui)
 	guide:SetAttribute("Skip", true)
-	local card = make("Frame", { Name = "Card", Size = UDim2.new(1, 0, 0, 84), Active = true }, guide) -- Active: a click on the lesson is not a punch
+	local inner = make("Frame", { Name = "Inner", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, guide) -- moves aside for the menu row
+	local card = make("Frame", { Name = "Card", Size = UDim2.new(1, 0, 0, 84), Active = true }, inner) -- Active: a click on the lesson is not a punch
 	UiKit.Window(card, Color3.fromRGB(60, 124, 246))
 	guidePop = make("UIScale", {}, card)
 	howTo = HowTo.Make(card, { Position = UDim2.fromOffset(14, 8) })
@@ -208,8 +209,8 @@ local function buildGuide()
 		UiKit.Round(d, 4)
 		stepDots[i] = d
 	end
-	hintText = UiKit.Text(guide, "", 19, { Name = "Hint", Position = UDim2.fromOffset(0, 88), Size = UDim2.new(1, 0, 0, 24), TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, Visible = false })
-	helpButton = UiKit.Button(guide, "Help me!", UiKit.GREEN, { Name = "Help", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 114), Size = UDim2.fromOffset(190, 52), Visible = false }, function()
+	hintText = UiKit.Text(inner, "", 19, { Name = "Hint", Position = UDim2.fromOffset(0, 88), Size = UDim2.new(1, 0, 0, 24), TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, Visible = false })
+	helpButton = UiKit.Button(inner, "Help me!", UiKit.GREEN, { Name = "Help", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 114), Size = UDim2.fromOffset(190, 52), Visible = false }, function()
 		helpButton.Visible = false
 		stuckSince = os.clock() - T.stuckHintSeconds
 		TutorialAction:FireServer("help")
@@ -247,7 +248,11 @@ local function buildGuide()
 	end
 	local function placeGuide()
 		local s = math.max(0.01, guide.AbsoluteSize.X / math.max(1, guide.Size.X.Offset))
-		guide.Size = UDim2.new(0, math.clamp(ctx.gui.AbsoluteSize.X / s - 2 * 210, 340, 480), 0, 150)
+		local free = ctx.gui.AbsoluteSize.X / s
+		local wide = math.clamp(free - 2 * 210, 340, 480)
+		guide.Size = UDim2.new(0, wide, 0, 150)
+		-- never over the three buttons (200 wide) that a new player can have at the top left
+		inner.Position = UDim2.fromOffset(math.max(0, 204 - (free - wide) / 2), 0)
 	end
 	placeGuide()
 	ctx.gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeGuide)
@@ -338,11 +343,11 @@ local function ensureGlim(): Model
 	local function part(name: string, size: Vector3, color: Color3, material: Enum.Material, t: number?): Part
 		return make("Part", { Name = name, Size = size, Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Material = material, Color = color, Transparency = t or 0 }, g)
 	end
-	local body = part("Body", Vector3.new(0.95, 0.95, 0.95), Color3.fromRGB(255, 226, 84), Enum.Material.Neon)
-	part("EyeL", Vector3.new(0.16, 0.3, 0.06), UiKit.INK, Enum.Material.SmoothPlastic)
-	part("EyeR", Vector3.new(0.16, 0.3, 0.06), UiKit.INK, Enum.Material.SmoothPlastic)
-	part("WingL", Vector3.new(0.9, 0.08, 0.6), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, 0.25)
-	part("WingR", Vector3.new(0.9, 0.08, 0.6), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, 0.25)
+	local body = part("Body", Vector3.new(0.75, 0.75, 0.75), Color3.fromRGB(255, 226, 84), Enum.Material.Neon)
+	part("EyeL", Vector3.new(0.14, 0.26, 0.06), UiKit.INK, Enum.Material.SmoothPlastic)
+	part("EyeR", Vector3.new(0.14, 0.26, 0.06), UiKit.INK, Enum.Material.SmoothPlastic)
+	part("WingL", Vector3.new(0.7, 0.07, 0.48), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, 0.25)
+	part("WingR", Vector3.new(0.7, 0.07, 0.48), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, 0.25)
 	make("PointLight", { Brightness = 1.6, Range = 9, Color = Color3.fromRGB(255, 232, 140) }, body)
 	g.Parent = workspace
 	glim = g
@@ -352,11 +357,11 @@ end
 local function poseGlim(at: CFrame, t: number)
 	local g = ensureGlim() :: any
 	g.Body.CFrame = at
-	g.EyeL.CFrame = at * CFrame.new(-0.22, 0.06, -0.49)
-	g.EyeR.CFrame = at * CFrame.new(0.22, 0.06, -0.49)
+	g.EyeL.CFrame = at * CFrame.new(-0.18, 0.05, -0.39)
+	g.EyeR.CFrame = at * CFrame.new(0.18, 0.05, -0.39)
 	local flap = math.sin(t * 26) * 0.6
-	g.WingL.CFrame = at * CFrame.new(-0.45, 0.4, 0.15) * CFrame.Angles(0, 0, -0.35 - flap) * CFrame.new(-0.4, 0, 0)
-	g.WingR.CFrame = at * CFrame.new(0.45, 0.4, 0.15) * CFrame.Angles(0, 0, 0.35 + flap) * CFrame.new(0.4, 0, 0)
+	g.WingL.CFrame = at * CFrame.new(-0.36, 0.32, 0.12) * CFrame.Angles(0, 0, -0.35 - flap) * CFrame.new(-0.31, 0, 0)
+	g.WingR.CFrame = at * CFrame.new(0.36, 0.32, 0.12) * CFrame.Angles(0, 0, 0.35 + flap) * CFrame.new(0.31, 0, 0)
 end
 
 local function clearMarkers()
@@ -422,7 +427,7 @@ local function moment(): (string, string, string?, string?)
 		elseif far > 60 and math.floor((os.clock() - stuckSince) / 5) % 2 == 1 then
 			return "Run! It is faster.", "run", nil, nil
 		end
-		return words, "move", nil, "Follow the light."
+		return words, "move", nil, if far > 20 then "Follow the light." else "Go closer!"
 	end
 	if id == "pull" or kind == "ripe" then
 		return words, "hold", nil, tutorial.hint
@@ -454,8 +459,30 @@ local function drawGuide()
 	loopPicture.Visible = tutorial.id == "loop"
 end
 
+-- The very first picture: the camera stands behind the player and looks at the big ripe crop.
+local function faceFirstCrop()
+	for _ = 1, 40 do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local at = placeOf("ripe")
+		local cam = workspace.CurrentCamera
+		if root and at and cam then
+			task.wait(0.4) -- the spawn has put its own camera first
+			local way = (at - root.Position) * Vector3.new(1, 0, 1)
+			if way.Magnitude > 1 then
+				cam.CFrame = CFrame.lookAt(root.Position - way.Unit * 12 + Vector3.new(0, 6.5, 0), root.Position + way.Unit * 6)
+			end
+			return
+		end
+		task.wait(0.15)
+	end
+end
+
 local function showTutorial(state: any)
 	local before = tutorial
+	if not state.done and state.id == "pull" and before.id ~= "pull" then
+		task.spawn(faceFirstCrop)
+	end
 	tutorial = state
 	tutorialChangedAt = os.clock()
 	if not guideText then
@@ -1228,6 +1255,7 @@ local function watchThief(p: Player)
 	end
 	p:GetAttributeChangedSignal("CarryingFrom"):Connect(function()
 		if p:GetAttribute("CarryingFrom") == player.UserId then
+			Sounds.Play("alarm")
 			M.Lesson("robbed")
 		end
 	end)

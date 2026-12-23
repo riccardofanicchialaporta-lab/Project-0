@@ -13,6 +13,7 @@ local Social = require(Gameplay.Social.Social)
 local Net = require(Gameplay.Net)
 local Analytics = require(Gameplay.Analytics)
 local Log = require(Gameplay.Log)
+local Badges = require(Gameplay.Social.Badges)
 local RaidRest = require(script.Parent.RaidRest)
 local BattlePet = require(Gameplay.Combat.BattlePet)
 
@@ -374,7 +375,14 @@ open = function(player: Player, profile: any, egg: any, charge: number, forced: 
 	Social.OnPet(player, species)
 	Social.Task(player, "hatch", 1)
 	local V = Config.PetVariants
-	if Config.Reveal.announcePetRarities[def.rarity] or V.announce[variant] or (huge and V.announceHuge) then
+	Badges.Give(player, "FirstHatch")
+	if def.rarity == "Legendary" or def.rarity == "Mythic" then
+		Badges.Give(player, def.rarity .. "Hatch")
+	end
+	if def.rarity == "Mythic" then
+		-- everybody sees it in the sky (client SkyMoment); the hatcher after their own scene
+		Net.Reveal:FireAllClients({ kind = "mythic", userId = player.UserId, name = player.DisplayName, pet = title, species = species, variant = variant })
+	elseif Config.Reveal.announcePetRarities[def.rarity] or V.announce[variant] or (huge and V.announceHuge) then
 		Net.Announce(string.format("%s hatched a %s %s!", player.DisplayName, def.rarity, title))
 	end
 	Log.Info("Pets", "u%d hatched %s %s%s (%s) from %s, bar %d luck %.1f", player.UserId, variant, huge and "huge " or "", species, id, egg.id, charge, luck)

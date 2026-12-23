@@ -38,7 +38,7 @@ Odds are always shown before buying, with a picture of each pet. Eggs cost Coins
 
 - All 40 pairs of crop and power exist, so no crop is left out.
 - The egg board, the pet card and the seed shop all show the crop's picture next to the pet.
-- When a Worker helps its favourite crop, a small heart shows over that tile, so the player sees the extra boost.
+- When a Worker helps its favourite crop, a small heart shows over that plant, so the player sees the extra boost.
 - Stacking stays as built: same power on the same crop counts 100%, then 50%, then 25%. The limits below are the most one crop can get from all pets together.
 
 | Power, on every crop | Common | Uncommon | Rare | Epic | Legendary | Mythic | Limit |
@@ -53,12 +53,14 @@ Odds are always shown before buying, with a picture of each pet. Eggs cost Coins
 
 | Pet | Rarity | Special |
 |---|---|---|
-| Lagoon Koi | Legendary | Any extra crop it finds is always Large or bigger |
-| Aurora Reindeer | Legendary | At night, northern lights ripen one of its crops at once, every 15 minutes |
-| Ashborn Phoenix | Mythic | Every 10 minutes it burns up and is reborn, and one of its crops is ripe at once |
-| Glowcap Opossum | Legendary | If its crop did not mutate, it gives it a second try when it ripens |
+| Lagoon Koi | Legendary | Any extra crop it finds is always Large or bigger (on every crop) |
+| Aurora Reindeer | Legendary | In Glow Time, northern lights ripen one Glassmelon at once, at most every 15 minutes |
+| Ashborn Phoenix | Mythic | Every 10 minutes it burns up and is reborn, and one Wyrmvine is ripe at once |
+| Glowcap Opossum | Legendary | If a Voidbloom did not mutate, it gets one second try when it ripens |
 | Prism Unicorn | Mythic | Mutated Voidbloom shines in seven colours and gets the sale bonus twice |
-| Moonmother Moth | Mythic | Each night she lands on one Voidbloom, and it is sure to mutate |
+| Moonmother Moth | Mythic | Each Glow Time she lands on one Voidbloom, and it is sure to mutate |
+
+Built in `Pets/WorkerSpecials` (numbers in `Config.WorkerSpecials`). They work only while the owner is online. When a power was last used is saved, so swapping pets or rejoining never makes it ready sooner.
 
 ## 3. Fighting pets
 
@@ -114,11 +116,11 @@ The class sets how the player fights (`COMBAT_DESIGN.md` 5.1). Each pet also has
 
 | Pet | Type | Rarity | Ultimate | Surprise |
 |---|---|---|---|---|
-| Phantom Fox | Raider | Mythic | **Spirit Hunt** (Passes) | The moon turns violet and the fox becomes three spirits. One glows before each pass, and only that one can hit you |
+| Phantom Fox | Raider | Mythic | **Spirit Hunt** (Passes) | A violet moon rises in the day sky and the fox becomes three spirits. One glows before each pass, and only that one can hit you |
 | Permafrost Mammoth | Guardian | Mythic | **Age of Ice** (Line) | The whole arena freezes over. The line rises as a wall of ice that stays 3 s, and both players can hide behind it |
 | Nightmare Stallion | Raider | Mythic | **Ride of Shadows** (Wave) | A giant horse gallops across the sky, and the wave it leaves comes back once. Block twice |
 | Sphinx Lioness | Guardian | Mythic | **Riddle of Light** (Beam) | She waits with closed eyes. Hit her then and the beam answers at once. Wait, and it is slow and easy to escape |
-| Eclipse Wolf | Raider | Mythic | **Total Eclipse** (Eclipse) | A sky-sized wolf swallows the moon. Two lights stay on, and the one that flickers is false |
+| Eclipse Wolf | Raider | Mythic | **Total Eclipse** (Eclipse) | A sky-sized wolf swallows the sun. Two lights stay on, and the one that flickers is false |
 | Starhide Bear | Guardian | Mythic | **Constellation Cage** (Cage) | Stars join into a giant bear in the sky, then fall in the order they lit up |
 | Stormhorn Ram | Guardian | Legendary | **Thunder Charge** (Charge) | Where the charge ends, lightning strikes once more. Keep away from the end of its path |
 | Furnace Lion | Guardian | Legendary | **King's Blaze** (Howl) | The roar comes twice: first in front, then behind. Run to its side |
@@ -140,23 +142,23 @@ Harvesters pull ripe crops for you. They are **never in an egg**. You buy the ex
 
 | # | Harvester | Rarity | How it picks | Special |
 |---|---|---|---|---|
-| 106 | Silver Stag | Rare | one tile every 4 s | Nearest ripe crop first |
-| 107 | Orbit Beaver | Rare | one tile every 4 s | Most valuable ripe crop first |
-| 108 | Gilded Ibex | Rare | two tiles every 8 s | Hops on the spot and picks both sides at once |
-| 109 | Harvest Moose | Rare | three tiles every 12 s | Ploughs a straight line with its antlers |
-| 110 | Lantern Raccoon | Epic | one tile every 2 s | Replants the same crop if you have the seed |
-| 111 | Sickle Crane | Epic | a whole row every 10 s | Cuts the row in one sweep |
-| 112 | Hoarder Hamster | Epic | one tile every 2 s | 10% chance to bring the seed back |
-| 113 | Twilight Lemur | Epic | one tile every 2 s | Twice as fast at night |
-| 114 | Goldenfield Retriever | Legendary | one tile every second | Fetches mutated and Giant crops first, and replants |
-| 115 | Sunsack Pelican | Legendary | one tile every second | Flies your normal crops to market for you, for 90% of their price |
-| 116 | Scythewing Eagle | Legendary | four tiles every 4 s | Dives on Giant and Colossal crops and lands them at your gate, ready to carry |
-| 117 | Thousandhand Octopus | Legendary | eight tiles every 8 s | Eight arms pick and replant together |
+| 106 | Silver Stag | Rare | one plant every 4 s | Nearest ripe crop first |
+| 107 | Orbit Beaver | Rare | one plant every 4 s | Most valuable ripe crop first |
+| 108 | Gilded Ibex | Rare | two plants every 8 s | Hops on the spot and picks both sides at once |
+| 109 | Harvest Moose | Rare | three plants every 12 s | Ploughs out three neighbours at once |
+| 110 | Lantern Raccoon | Epic | one plant every 2 s | Replants the same crop if you have the seed |
+| 111 | Sickle Crane | Epic | three plants every 10 s | Cuts three neighbours in one sweep |
+| 112 | Hoarder Hamster | Epic | one plant every 2 s | 10% chance to bring the seed back |
+| 113 | Twilight Lemur | Epic | one plant every 2 s | Twice as fast in Glow Time |
+| 114 | Goldenfield Retriever | Legendary | one plant every second | Fetches mutated and Giant crops first, and replants |
+| 115 | Sunsack Pelican | Legendary | one plant every second | Flies your normal crops to market for you, for 90% of their price |
+| 116 | Scythewing Eagle | Legendary | four plants every 4 s | Dives on Giant and Colossal crops and lands them at your gate, ready to carry |
+| 117 | Thousandhand Octopus | Legendary | eight plants every 8 s | Eight arms pick and replant together |
 | 118 | Midas Ox | Mythic | the whole farm at once | Each crop it picks has a 3% chance to turn Golden |
 | 119 | Worldroot Elk | Mythic | the whole farm at once | Replants everything, with a 15% chance to bring each seed back |
 | 120 | Cometmane Horse | Mythic | the whole farm at once | Replants in a trail of stars, and those crops grow 10% faster |
 
-- A full farm has 18 tiles. The Coin prices are about 45 minutes, 2 hours, 7 hours and 28 hours of perfect farming with the best crop of that level, before pets and bonuses. Real players need longer. Check this in testing.
+- A farm holds 16 plants at first and 80 with all ten fields (D-130). The Coin prices were set for the old farm of 18 plants: about 45 minutes, 2 hours, 7 hours and 28 hours of perfect farming with the best crop of that level, before pets and bonuses. With 80 plants it goes faster. Real players need longer. Check this in testing.
 - The Level is needed for Robux too, so nobody skips learning the game.
 - One of each per player, and only one Harvester works at a time. It uses a normal pet slot. It works only while the owner is online, on the Crop Farm only.
 - It stops when the bag is full, and never touches locked crops.

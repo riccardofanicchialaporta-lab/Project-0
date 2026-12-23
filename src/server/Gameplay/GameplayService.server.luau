@@ -24,6 +24,8 @@ local Pets = require(Gameplay.Pets.Pets)
 local FightLuck = require(Gameplay.Pets.FightLuck)
 local WorkerEffects = require(Gameplay.Pets.WorkerEffects)
 local Harvesters = require(Gameplay.Pets.Harvesters)
+local Badges = require(Gameplay.Social.Badges)
+local WorkerSpecials = require(Gameplay.Pets.WorkerSpecials)
 local ProfileStore = require(Gameplay.Data.ProfileStore)
 local Pull = require(Gameplay.Farming.Pull)
 local World = require(Gameplay.Farming.World)
@@ -407,6 +409,9 @@ local function onPlayerAdded(player: Player)
 	Combat.Watch(player) -- Stage 13: health 110 for the session, Balanced class, no pet; sends CombatState
 	Tutorial.OnJoin(player)
 	if not readOnly then
+		if profile.farming.expansionTier >= #Config.Expansion then
+			Badges.Give(player, "AllFields") -- (bought before there were badges, or while Roblox was busy)
+		end
 		Shop.OnJoin(player) -- Stage 24B: a fifth-slot pass bought elsewhere is applied now
 		Season.Step(player) -- a season that ended while away: its open rewards are given now
 	end
@@ -514,6 +519,7 @@ Players.PlayerRemoving:Connect(function(player)
 	Pull.Forget(player)
 	Crops.Forget(player)
 	Tutorial.Forget(player)
+	Badges.Forget(player)
 	Analytics.Forget(player)
 	moonSeen[player] = nil
 	Shop.Forget(player)
@@ -1055,6 +1061,7 @@ task.spawn(function()
 			safely("season", Season.Step, player)
 			safely("looks", Cosmetics.Step, player, dt)
 			Crops.ApplyWorld(player, world, dt) -- online owners only (A5.4)
+			safely("worker specials", WorkerSpecials.Step, player, world) -- Legendary and Mythic Workers
 			if not harvesterHold[player] then
 				safely("harvester", Harvesters.Step, player, world.night) -- Stage 16: online owners only
 			end
@@ -1617,6 +1624,23 @@ if RunService:IsStudio() then
 			return Steal.Strike(player)
 		elseif action == "CombatAct" then -- (action, aim): the same path as the Combat remote
 			return Combat.Act(player, a, b)
+		elseif action == "Badges" then -- what was earned on this server
+			return Badges.Earned
+		elseif action == "SpecialUsed" then -- (species, value): when its power was last used
+			local profile = Bridge.GetWritable(player)
+			if profile then
+				profile.farming.specials[a] = b
+			end
+			return profile ~= nil
+		elseif action == "Tile" then -- (tileIndex, changes): sets fields of one saved plant ("nil" takes one away)
+			local profile = Bridge.GetWritable(player)
+			local tile = profile and profile.farming.tiles[tostring(a)]
+			for k, v in pairs(if tile and type(b) == "table" then b else {}) do
+				(tile :: any)[k] = if v == "nil" then nil else v
+			end
+			return tile
+		elseif action == "SellPrice" then -- (crop, size, mutation): Coins for one, with this player's pets
+			return Economy.PriceForTests(player, a, b, c)
 		elseif action == "Surprise" then -- what the last Legendary or Mythic surprise told the screens
 			return require(script.Parent.Combat.Surprises).Told
 		elseif action == "CombatState" then

@@ -631,6 +631,10 @@ local function about(def: any, pet: any?): { any }
 			table.insert(lines, { ultimate.surprise .. ".", UiKit.GOLD })
 		end
 	end
+	local special = Config.WorkerSpecials[def.id]
+	if special then
+		table.insert(lines, { special.text .. ".", UiKit.GOLD })
+	end
 	if def.harvest then
 		table.insert(lines, { string.format("Pulls %s. %s.", def.harvest.pace, def.harvest.special) })
 	elseif not move and pet then
@@ -1253,9 +1257,9 @@ local function fit()
 	for _, t in ipairs(TABS) do
 		local b = tabs[t.id]
 		b:SetAttribute("X", x)
-		b.Size = UDim2.fromOffset(if SMALL then 146 else 186, 88)
+		b.Size = UDim2.fromOffset(if SMALL then 134 else 186, 88)
 		b.Position = UDim2.fromOffset(x, b.Position.Y.Offset)
-		x += if SMALL then 152 else 198
+		x += if SMALL then 140 else 198
 	end
 	purseScale.Scale = if SMALL then 0.82 else 1
 	footScale.Scale = if SMALL then 0.84 else 1

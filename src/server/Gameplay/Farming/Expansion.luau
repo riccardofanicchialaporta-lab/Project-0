@@ -59,6 +59,9 @@ local function open(player: Player, tier: Config.ExpansionTier): Result
 	Bridge.MarkDirty(player)
 	Net.MarkStateDirty(player)
 	FarmPlots.ApplyExpansion(FarmPlots.PlotOf(player) :: number, tier.tier)
+	if tier.tier >= #Config.Expansion then
+		require(Gameplay.Social.Badges).Give(player, "AllFields")
+	end
 	return { ok = true, code = "bought", message = string.format("%s is yours! Room for %d more plants.", tier.name, tier.adds) }
 end
 

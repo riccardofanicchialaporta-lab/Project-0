@@ -15,7 +15,7 @@ local function buy(k, s) task.wait(1.05) return code(shop("Buy", k, s)) end
 local function pick(k, s) task.wait(1.05) return code(shop("UsePick", k, s)) end
 local function claim(t, l) task.wait(0.35) return code(season("Claim", t, l)) end
 local function receipt(pid, id) return shop("Receipt", { PurchaseId = pid, PlayerId = p.UserId, ProductId = id }) end
-local function reset(rec) hook:Invoke("ResetProfile", p, rec) data() hook:Invoke("TutorialSkip", p) return data() end
+local function reset(rec) hook:Invoke("ResetProfile", p, rec) data() task.wait(0.6) hook:Invoke("TutorialSkip", p) return data() end -- (skipping is limited: twice a second)
 local function record() hook:Invoke("Save", p) local r = H:JSONDecode(hook:Invoke("Record", p)) r.lock = nil return r end
 local function count(d, sp) local n = 0 for _, x in pairs(d.pets.owned) do if x.species == sp then n += 1 end end return n end
 local now = hook:Invoke("Now", p)
@@ -34,7 +34,6 @@ end
 season("List", { { id = 1, name = "Test", start = now - 10 * DAY, weeks = 8 } })
 local d = reset()
 check("new player: no looks", next(d.looks.owned) == nil and d.looks.boost == 0)
-hook:Invoke("SetLevel", p, 50, false)
 
 -- 1 looks
 check("id 0: not on sale", buy("Look79", "SparkTrail") == "not_available")
@@ -90,6 +89,7 @@ check("a bundle whose picks could not be used is not sold", buy("BundleFighter")
 shop("Credits", {})
 
 -- 4 paid pet picks (D-119)
+hook:Invoke("SetLevel", p, 50, false)
 shop("Pending", "FighterRare", "ShellguardCrab") receipt("P1", ids.FighterRare)
 shop("Credits", { FighterRare = 2, FighterMythic = 1 })
 check("a second copy with a pick", pick("FighterRare", "ShellguardCrab") == "picked" and count(data(), "ShellguardCrab") == 2)

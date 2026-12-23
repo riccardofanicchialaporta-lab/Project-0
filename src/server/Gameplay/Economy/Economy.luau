@@ -51,7 +51,15 @@ Economy.SaleBoost = saleBoost -- Stage 22: for tests
 local function priceOf(player: Player, stack: Bridge.Stack, count: number, perks: { [string]: boolean }, boost: number, sellBonus: number): number
 	local perkBonus = ((perks.sell1 and stack.mutation ~= "None") and 0.05 or 0)
 		+ ((perks.sell2 and (stack.size == "Giant" or stack.size == "Colossal")) and 0.05 or 0)
+	-- Prism Unicorn: a mutated Voidbloom gets the Workers' sale bonus twice
+	if stack.crop == "Voidbloom" and stack.mutation ~= "None" and sellBonus > 0 and WorkerEffects.Out(player).PrismUnicorn then
+		sellBonus *= 2
+	end
 	return Config.UnitValue(stack.crop, stack.size, stack.mutation) * count * (1 + sellBonus + perkBonus) * boost
+end
+
+function Economy.PriceForTests(player: Player, crop: string, size: string, mutation: string): number
+	return priceOf(player, { crop = crop, size = size, mutation = mutation, count = 1, favorite = false }, 1, {}, 1, WorkerEffects.For(player, crop).sell)
 end
 
 -- Stage 16 (Sunsack Pelican): sells `count` units of one stack at once for `share` of the

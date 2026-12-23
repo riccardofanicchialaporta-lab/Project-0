@@ -676,8 +676,7 @@ function M.Play(info: any, options: any): any
 		shake = if great then 2.2 else 1
 		wave(if great then 3 else 1.6)
 		ring(0.4, 46, shine, 0.8)
-		Sounds.Play("chime", 1)
-		Sounds.Play("boom", if great then 0.9 else 1.3, if great then 0.9 else 0.4)
+		Sounds.Play("reveal" .. math.clamp(if great then math.max(rank, 4) else rank, 1, 6))
 		-- rays that turn behind the pet
 		local back = part(V(1, 1, 1), O * CF(0, 5.5, -9), WHITE, SM, world, { Transparency = 1 })
 		local rays = new("BillboardGui", { Size = UDim2.fromScale(64, 64), LightInfluence = 0, Adornee = back }, back)
@@ -734,7 +733,7 @@ function M.Play(info: any, options: any): any
 		end
 		task.delay(0.25, function()
 			if alive then
-				Sounds.Play(if great then "happy" else "sparkle", 1)
+				Sounds.Play("note", 1.2)
 			end
 		end)
 	end
@@ -773,7 +772,7 @@ function M.Play(info: any, options: any): any
 		end
 		local tail = new("ParticleEmitter", { Texture = GLOW, Rate = if low then 30 else 110, LightEmission = 1, LightInfluence = 0, Speed = NumberRange.new(0, 3), Lifetime = NumberRange.new(0.4, 0.8), Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 6), NumberSequenceKeypoint.new(1, 0) }), Transparency = NumberSequence.new(0.35, 1), Color = ColorSequence.new(seam, shine) }, spark)
 		tween(fade, 0.25, { BackgroundTransparency = 1 })
-		Sounds.Play("fall", 0.8)
+		Sounds.Play("eggFall")
 		cam.pos, cam.k = V(5, 4.4, 20), 30
 		camNow.pos, camNow.look = cam.pos, V(0, 90, 0)
 		during(1.05, function(t)
@@ -788,8 +787,7 @@ function M.Play(info: any, options: any): any
 		cam.look = V(-1.4, 4.4, 0)
 		------------------------------------------------------------------ the slam
 		if not skipping then
-			Sounds.Play("boom", 1.1)
-			Sounds.Play("rock", 0.8)
+			Sounds.Play("eggLand")
 			shake, kick = 3.2, 10
 			wave(3.6)
 			ring(0.4, 60, seam, 0.7)
@@ -822,7 +820,7 @@ function M.Play(info: any, options: any): any
 			local last = i == hits
 			local right = i % 2 == 1
 			pose, poseSpeed = if right then POSE.backR else POSE.backL, 14
-			Sounds.Play("swing", 0.8 + i * 0.06)
+			Sounds.Play("punchAir", 0.88 + i * 0.05)
 			if last then
 				cam.pos, cam.look, cam.fov, cam.k = V(-9, 3.2, 15), V(-2.4, 4.6, 0), 46, 5
 				pause(0.5)
@@ -836,9 +834,9 @@ function M.Play(info: any, options: any): any
 			end
 			tiltV -= 5 + i * 1.6
 			shake, kick = 1 + i * 0.45, 5 + i * 1.6
-			Sounds.Play("hit", 0.85 + i * 0.05)
-			Sounds.Play("crack" .. (i % 3 + 1), 0.9 + i * 0.06)
-			Sounds.Play("bell", 0.7 + i * 0.16, 0.5)
+			Sounds.Play(if last then "punchMega" else "punchHit", 0.92 + i * 0.03)
+			Sounds.Play("crack", 0.9 + i * 0.06)
+			Sounds.Play("note", ({ 0.5, 0.63, 0.75, 0.84, 1 })[math.clamp(i, 1, 5)]) -- each punch one note higher
 			wave(0.7 + i * 0.35)
 			spark.CFrame = O * CF(-4, 5, 1.4)
 			sparks:Emit(if low then 8 else 16 + i * 6)
@@ -875,9 +873,7 @@ function M.Play(info: any, options: any): any
 				sparks.Color = ColorSequence.new(gold)
 				sparks:Emit(if low then 14 else 46)
 				bits(V(-3, 5, 2), if low then 8 else 20, { gold, WHITE, punch.color }, 26, 0.9)
-				Sounds.Play("chime", 1.25)
-				Sounds.Play("happy", 1.25, 0.45)
-				Sounds.Play("boom", 1.4, 0.4)
+				Sounds.Play("lucky")
 				pause(0.62)
 				tween(word, 0.2, { TextTransparency = 1 })
 				local edge = word:FindFirstChildOfClass("UIStroke")
@@ -896,14 +892,9 @@ function M.Play(info: any, options: any): any
 			paint(theme[1]:Lerp(BLACK, 0.86), theme[2]:Lerp(BLACK, 0.8), 0.7)
 			sun.Brightness, sun.Ambient, sun.OutdoorAmbient = 0.35, rgb(44, 40, 62), rgb(50, 46, 70)
 			tween(light, 0.7, { Color = shine, Brightness = 2 })
-			Sounds.Play("rumble", 1.2)
+			Sounds.Play("tension", 2 / ((if great then 1.5 else 0.95) * speed)) -- ends with the burst
 			cam.pos, cam.look, cam.fov, cam.k = V(0, 4.6, 19), V(0, 5, 0), 46, 3
 			local long = if great then 1.5 else 0.95
-			task.delay(math.max(0, long * speed - 0.9), function()
-				if alive and not revealed then
-					Sounds.Play("rise", 0.9)
-				end
-			end)
 			local beat = 0
 			during(long, function(t)
 				local want = math.floor(t * t * 7)
@@ -911,7 +902,7 @@ function M.Play(info: any, options: any): any
 					beat = want
 					tiltV += (if beat % 2 == 0 then 1 else -1) * (2 + beat * 0.7)
 					shake = 0.5 + t * 1.1
-					Sounds.Play("crack" .. (beat % 3 + 1), 1 + t * 0.4, 0.4 + t * 0.4)
+					Sounds.Play("crack", 1 + t * 0.4, 0.3 + t * 0.3)
 				end
 				glow.FillTransparency = 1 - t * t * 0.95
 				glow.OutlineTransparency = 1 - t
@@ -924,8 +915,7 @@ function M.Play(info: any, options: any): any
 		glow:Destroy()
 		local shapes: { Instance } = {}
 		if not skipping then
-			Sounds.Play("boom", 1)
-			Sounds.Play("crack1", 0.7)
+			Sounds.Play("burst")
 			shake, kick = 3, -14
 			ring(5, 60, shine, 0.6)
 			sparks.Color = ColorSequence.new(shine)
@@ -987,7 +977,7 @@ function M.Play(info: any, options: any): any
 				local sound = math.floor(t * (6 + power * 5))
 				if sound > ticked then
 					ticked = sound
-					Sounds.Play("bell", 0.8 + t * power * 0.22, 0.25)
+					Sounds.Play("tick", 0.8 + t * power * 0.22)
 				end
 				return n
 			end
@@ -1012,8 +1002,7 @@ function M.Play(info: any, options: any): any
 					spark.CFrame = O * CF(0, 4, -3)
 					sparks:Emit(if low then 6 else 14 + on * 8)
 					ring(0.4, 26 + on * 8, nextStep.color, 0.6)
-					Sounds.Play("chime", 0.85 + on * 0.12)
-					Sounds.Play("boom", 1.5 - on * 0.1, 0.25 + on * 0.1)
+					Sounds.Play("step", 0.8 + on * 0.1)
 					pause(0.24)
 				end
 				passed += RunService.RenderStepped:Wait()
@@ -1023,7 +1012,7 @@ function M.Play(info: any, options: any): any
 			-- a breath before the light
 			local calm = if great then 0.7 else 0.35
 			cam.fov, cam.k = 40, 3
-			Sounds.Play("rise", 1.1)
+			Sounds.Play("breath", 0.95 / math.max(calm * speed, 0.3))
 			pause(calm)
 			number:Destroy()
 			word:Destroy()

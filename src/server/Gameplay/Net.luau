@@ -35,6 +35,8 @@ Net.OpenPanel = remote("OpenPanel")
 Net.Tutorial = remote("Tutorial") -- (state: {step, id, text, hint, target, done})
 Net.PullResult = remote("PullResult") -- ({perfect, streak, bonusCoins, tug, tugPulls})
 Net.Reveal = remote("Reveal") -- ({kind = "message", text}) to everyone
+-- Reveal also: { kind = "mythic", userId, name, pet, species, variant } a Mythic hatch, shown in the sky
+Net.WorkerPower = remote("WorkerPower") -- (pet species, place: Vector3) a special Worker power happened there
 Net.Knockback = remote("Knockback") -- (velocity: Vector3) pushes the receiving player's own character
 Net.RoleInvite = remote("RoleInvite") -- ({ id: string, from: string, by: string?, role: string, seconds: number } or { id, gone = true }) to the invited player (Stages 11, 23)
 Net.Comeback = remote("Comeback") -- (card) the "while you were away" card, once on join (Social.ReturnCard)
@@ -134,6 +136,15 @@ function Net.Announce(text: string): boolean
 	lastAnnounce = now
 	Net.Reveal:FireAllClients({ kind = "message", text = text })
 	return true
+end
+
+-- A special Worker power, for every player who stands near enough to see it.
+function Net.ShowPower(species: string, at: Vector3)
+	for _, p in ipairs(game:GetService("Players"):GetPlayers()) do
+		if Net.IsNear(p, at, 200) then
+			Net.WorkerPower:FireClient(p, species, at)
+		end
+	end
 end
 
 -- Rate limiting: returns false if this player asked for this kind of action too soon.

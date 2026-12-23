@@ -347,9 +347,9 @@ for _, def in ipairs({
 	harvester("SilverStag", "Silver Stag", "Rare", Color3.fromRGB(200, 205, 215), { interval = 4, tiles = 1, order = "nearest", pace = "1 crop every 4 s", special = "Nearest ripe crop first" }),
 	harvester("OrbitBeaver", "Orbit Beaver", "Rare", Color3.fromRGB(150, 105, 70), { interval = 4, tiles = 1, order = "valuable", pace = "1 crop every 4 s", special = "Most valuable ripe crop first" }),
 	harvester("GildedIbex", "Gilded Ibex", "Rare", Color3.fromRGB(225, 190, 90), { interval = 8, tiles = 2, order = "oldest", line = true, pace = "2 crops every 8 s", special = "Picks two crops side by side" }),
-	harvester("HarvestMoose", "Harvest Moose", "Rare", Color3.fromRGB(120, 85, 60), { interval = 12, tiles = 3, order = "oldest", line = true, pace = "3 crops every 12 s", special = "Ploughs a straight line" }),
+	harvester("HarvestMoose", "Harvest Moose", "Rare", Color3.fromRGB(120, 85, 60), { interval = 12, tiles = 3, order = "oldest", line = true, pace = "3 crops every 12 s", special = "Ploughs out three neighbours at once" }),
 	harvester("LanternRaccoon", "Lantern Raccoon", "Epic", Color3.fromRGB(110, 110, 130), { interval = 2, tiles = 1, order = "oldest", replant = true, pace = "1 crop every 2 s", special = "Replants if you have the seed" }),
-	harvester("SickleCrane", "Sickle Crane", "Epic", Color3.fromRGB(235, 235, 245), { interval = 10, tiles = 3, order = "oldest", line = true, pace = "a whole row every 10 s", special = "Cuts the row in one sweep" }),
+	harvester("SickleCrane", "Sickle Crane", "Epic", Color3.fromRGB(235, 235, 245), { interval = 10, tiles = 3, order = "oldest", line = true, pace = "3 crops every 10 s", special = "Cuts three neighbours in one sweep" }),
 	harvester("HoarderHamster", "Hoarder Hamster", "Epic", Color3.fromRGB(235, 185, 120), { interval = 2, tiles = 1, order = "oldest", seedBack = 0.10, pace = "1 crop every 2 s", special = "10% chance to bring the seed back" }),
 	harvester("TwilightLemur", "Twilight Lemur", "Epic", Color3.fromRGB(120, 90, 170), { interval = 2, tiles = 1, order = "oldest", nightSpeed = 2, pace = "1 crop every 2 s", special = "Twice as fast in Glow Time" }),
 	harvester("GoldenfieldRetriever", "Goldenfield Retriever", "Legendary", Color3.fromRGB(240, 195, 90), { interval = 1, tiles = 1, order = "special", giants = true, replant = true, pace = "1 crop every second", special = "Mutated and Giant crops first, and replants" }),
@@ -406,7 +406,7 @@ for _, def in ipairs({
 	-- Lagoon Koi: its extra crop is always Large or bigger (bigExtra in Config.BigExtraPets).
 	worker("LagoonKoi", "Lagoon Koi", "Legendary", "yield", 0.40, "Moonpepper", Color3.fromRGB(255, 130, 70)),
 	-- Stage 22: the eight last eggs (PET_CATALOGUE.md section 5, generated from its tables).
-	-- Colours are placeholders. The Legendary and Mythic specials (section 2) are not built yet.
+	-- Colours are placeholders. Their specials: Config.WorkerSpecials.
 	-- Storm Egg
 	worker("StaticLamb", "Static Lamb", "Uncommon", "sell", 0.07, "Stormgourd", Color3.fromRGB(135, 204, 110)),
 	fighter("HailHound", "Hail Hound", "Guardian", "Uncommon", "Fast", "Snare", "HailstonePack", Color3.fromRGB(120, 153, 78)),
@@ -487,6 +487,31 @@ for _, def in ipairs({
 	Config.Pets[def.id] = def
 end
 Config.BigExtraPets = { LagoonKoi = true } :: { [string]: boolean }
+-- The six special Worker powers (PET_CATALOGUE.md section 2; server Pets/WorkerSpecials). `text`: for the player.
+-- `seconds`: the rest between two uses; `glow`: only in Glow Time. PROVISIONAL numbers.
+Config.WorkerSpecials = {
+	LagoonKoi = { text = "Its extra crops are always Large or bigger" },
+	AuroraReindeer = { text = "In Glow Time it ripens a Glassmelon at once", seconds = 900, glow = true },
+	AshbornPhoenix = { text = "Every 10 min it ripens a Wyrmvine at once", seconds = 600 },
+	GlowcapOpossum = { text = "Voidbloom gets a second try to mutate" },
+	PrismUnicorn = { text = "Mutated Voidbloom gets the sale bonus twice" },
+	MoonmotherMoth = { text = "Each Glow Time one Voidbloom surely mutates" },
+} :: { [string]: { text: string, seconds: number?, glow: boolean? } }
+-- Badges. The ids come from Roblox (docs/CREATE_SHOP_PRODUCTS_TASK.md, "Badges"); 0 = not made yet.
+Config.Badges = {
+	FirstHarvest = { id = 0, name = "First Harvest", text = "Pull your first crop." },
+	FirstHatch = { id = 0, name = "First Friend", text = "Hatch your first egg." },
+	FirstSteal = { id = 0, name = "Sneaky Farmer", text = "Steal a crop and bring it home." },
+	FirstDefence = { id = 0, name = "Not My Crop!", text = "Win a stolen crop back." },
+	LegendaryHatch = { id = 0, name = "Legendary Luck", text = "Hatch a Legendary pet." },
+	MythicHatch = { id = 0, name = "Mythic Moment", text = "Hatch a Mythic pet." },
+	AllFields = { id = 0, name = "Ten Fields", text = "Own all ten fields of your farm." },
+	Bot1 = { id = 0, name = "Sprout Beaten", text = "Beat Sprout at its last rank." },
+	Bot2 = { id = 0, name = "Thistle Beaten", text = "Beat Thistle at its last rank." },
+	Bot3 = { id = 0, name = "Bramble Beaten", text = "Beat Bramble at its last rank." },
+	Bot4 = { id = 0, name = "Ironbark Beaten", text = "Beat Ironbark at its last rank." },
+	Bot5 = { id = 0, name = "New Harvest King", text = "Beat the Harvest King at its last rank." },
+} :: { [string]: { id: number, name: string, text: string } }
 -- The free fighter at Level 5 (COMBAT_DESIGN 5.1): every player picks one, once.
 Config.FreeFighter = { level = 5, choices = { "GravelHound", "AshCrow" } }
 

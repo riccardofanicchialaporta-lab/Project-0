@@ -138,18 +138,23 @@ end
 local function buildCard(cropId: string, order: number)
 	local crop = Config.Crops[cropId]
 	local color = M.Color(cropId)
-	local b, inside, rim = UiKit.Card(list, color, { Name = cropId, LayoutOrder = order, Size = UDim2.fromOffset(CARD_W, CARD_H), Selectable = false, Active = false })
+	-- a plain frame, not a button: a button around the buy buttons would take their clicks
+	local made, inside, rim = UiKit.Card(list, color)
+	local b = new("Frame", { Name = cropId, LayoutOrder = order, Size = UDim2.fromOffset(CARD_W, CARD_H), BackgroundTransparency = 1 }, nil)
+	made:FindFirstChild("Body").Parent = b
+	made:Destroy()
+	b.Parent = list
 	inside.BackgroundColor3 = color:Lerp(INK, 0.5)
 	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, rgb(112, 112, 134)) }, inside)
 	local card: any = { id = cropId, button = b, inside = inside, rim = rim, shake = b:FindFirstChild("Body"), kind = "" }
-	card.rays = new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 122), Size = UDim2.fromOffset(330, 330), BackgroundTransparency = 1, Image = UiKit.RAYS, ImageColor3 = color:Lerp(WHITE, 0.45), ImageTransparency = 0.7 }, inside)
-	local holder = new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, 204), Size = UDim2.fromOffset(CARD_W - 26, 158), BackgroundTransparency = 1, ZIndex = 2 }, inside)
+	card.rays = new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 128), Size = UDim2.fromOffset(350, 350), BackgroundTransparency = 1, Image = UiKit.RAYS, ImageColor3 = color:Lerp(WHITE, 0.45), ImageTransparency = 0.7 }, inside)
+	local holder = new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, 212), Size = UDim2.fromOffset(CARD_W - 26, 176), BackgroundTransparency = 1, ZIndex = 2 }, inside)
 	card.bounce = new("UIScale", {}, holder)
 	card.pic = UiKit.CropPicture(holder, { ZIndex = 2 })
 	local name = Text(inside, crop.displayName, 25, { Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -20, 0, 30), TextScaled = true, ZIndex = 4 }, true)
 	new("UITextSizeConstraint", { MaxTextSize = 25 }, name)
 	-- how long it grows and what one plant sells for
-	local facts = new("Frame", { Position = UDim2.new(0, 8, 1, -124), Size = UDim2.new(1, -16, 0, 30), BackgroundColor3 = INK, BackgroundTransparency = 0.35, ZIndex = 4 }, inside)
+	local facts = new("Frame", { Position = UDim2.new(0, 8, 1, -104), Size = UDim2.new(1, -16, 0, 30), BackgroundColor3 = INK, BackgroundTransparency = 0.35, ZIndex = 4 }, inside)
 	UiKit.Round(facts, 10)
 	Icons.Make(facts, "clock", { Position = UDim2.fromOffset(4, 1), Size = UDim2.fromOffset(28, 28), ZIndex = 5 })
 	Text(facts, M.GrowText(crop.growSeconds), 17, { Position = UDim2.fromOffset(34, 0), Size = UDim2.new(0.5, -34, 1, 0), ZIndex = 5 })
@@ -157,14 +162,14 @@ local function buildCard(cropId: string, order: number)
 	local sale = Text(facts, ctx.commas(crop.sellPrice * crop.harvestQuantity), 17, { Position = UDim2.new(0.5, 33, 0, 0), Size = UDim2.new(0.5, -36, 1, 0), TextColor3 = rgb(255, 226, 96), ZIndex = 5 })
 	sale.TextScaled = true
 	new("UITextSizeConstraint", { MaxTextSize = 17 }, sale)
-	card.have = Text(inside, "", 20, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 180), Size = UDim2.fromOffset(90, 24), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 5 }, true)
+	card.have = Text(inside, "", 20, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 42), Size = UDim2.fromOffset(90, 26), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 5 }, true)
 	card.heart = Icons.Make(inside, "heart", { Position = UDim2.fromOffset(8, 40), Size = UDim2.fromOffset(34, 34), ZIndex = 5, Visible = false })
-	card.one = priceButton(card, "Buy1", 6, 88, -86)
-	card.more = priceButton(card, "BuyMore", 98, 84, -86)
-	card.words = Text(inside, "", 26, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -30), Size = UDim2.new(1, -16, 0, 50), TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, ZIndex = 6, Visible = false }, true)
+	card.one = priceButton(card, "Buy1", 6, 88, -68)
+	card.more = priceButton(card, "BuyMore", 98, 84, -68)
+	card.words = Text(inside, "", 26, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.new(1, -16, 0, 50), TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, ZIndex = 6, Visible = false }, true)
 	card.sign = Icons.Make(inside, "lock", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 118), Size = UDim2.fromOffset(74, 74), ZIndex = 6, Visible = false })
-	b.Activated:Connect(function()
-		if card.kind == "locked" or card.kind == "out" then
+	b.InputBegan:Connect(function(input) -- a tap on a locked or empty card says why
+		if (card.kind == "locked" or card.kind == "out") and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
 			buy(card, 1)
 		end
 	end)
@@ -206,7 +211,7 @@ local function refresh()
 				card.sticker = nil
 			end
 		end
-		card.pic.Show(cropId)
+		card.pic.Show(cropId, nil, { zoom = 1.25 })
 		if kind == "locked" then
 			card.words.Text = "Level " .. crop.level
 		elseif kind == "out" then
@@ -279,10 +284,10 @@ local function buildShop()
 	for i, id in ipairs(Config.CropOrder) do
 		buildCard(id, i)
 	end
-	hand = Icons.Make(cards[Config.FirstCrop].inside, "hand", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0, 50, 1, -44), Size = UDim2.fromOffset(64, 64), ZIndex = 12, Visible = false })
+	hand = Icons.Make(w, "hand", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(92, 400), Size = UDim2.fromOffset(74, 74), ZIndex = 12, Visible = false })
 	pop.live.hand = function(_, t)
 		if hand.Visible then
-			hand.Position = UDim2.new(0, 56, 1, -46 + math.abs(math.sin(t * 4)) * 12)
+			hand.Position = UDim2.fromOffset(92, 392 + math.abs(math.sin(t * 4)) * 12)
 		end
 		for _, card in pairs(cards) do
 			if card.kind == "open" then

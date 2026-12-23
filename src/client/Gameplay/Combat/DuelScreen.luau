@@ -273,7 +273,7 @@ local function roundOver(m: any)
 	count.Text = ""
 	versus.Visible = true
 	pop(versus)
-	Sounds.Play(if m.won == true then "chime" else "lose", 1)
+	Sounds.Play(if m.won == true then "roundWon" else "lose")
 end
 
 local function finishArena(r: any)

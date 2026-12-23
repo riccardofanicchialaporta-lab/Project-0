@@ -21,6 +21,7 @@ local WorkerEffects = require(Gameplay.Pets.WorkerEffects)
 local World = require(Gameplay.Farming.World)
 local Social = require(Gameplay.Social.Social)
 local FarmRoles = require(Gameplay.Social.FarmRoles)
+local Badges = require(Gameplay.Social.Badges)
 
 local Crops = {}
 
@@ -108,6 +109,8 @@ local function pickMutation(): string
 	end
 	return Config.Mutations[1].id
 end
+
+Crops.RollMutation, Crops.PickMutation = rollMutation, pickMutation -- for Pets/WorkerSpecials
 
 -- Grow time for a crop planted now, after the Welcome Boost, the Worker growth bonus and the
 -- Green Hands trait (Stage 22; a fraction, multiplies with the Workers, not added to their cap).
@@ -592,6 +595,7 @@ function Crops.TryHarvest(player: Player, plotId: any, tileIndex: any, opts: { b
 	if bonusCrop then
 		if (tile.size == "Small" or tile.size == "Normal") and Config.GetSize("Large") and WorkerEffects.BigExtra(player) then
 			extraSize = "Large"
+			Net.ShowPower("LagoonKoi", part.Position)
 		else
 			quantity += 1
 		end
@@ -627,6 +631,9 @@ function Crops.TryHarvest(player: Player, plotId: any, tileIndex: any, opts: { b
 	end
 	Analytics.Count(player, "CropsHarvested", "Crop - " .. tile.crop) -- Stage 24B: crop loop, sent in batches
 	Crops.Record(player, tile.crop, tile.size, tile.mutation)
+	if not auto then
+		Badges.Give(player, "FirstHarvest")
+	end
 
 	local desc = crop.displayName
 	if tile.size ~= "Normal" or tile.mutation ~= "None" then
