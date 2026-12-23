@@ -118,6 +118,21 @@ local LOOKS = {
 	TotalEclipse = { "3A2C68", "FFFFFF", "120C24", "FFB45C", "total" },
 }
 M.Looks = LOOKS
+-- what it sounds like (CombatAssets "elStone" ...)
+local ELEMENT: { [string]: string } = {}
+for element, styles in pairs({
+	Stone = "stone copper spires log antlers roots geode drums sting quills", Water = "water breaker jaws tide", Ice = "ice glacier snow leopard winter shards diamond",
+	Fire = "cinder molten solar fire smoke blaze", Thunder = "thunder lightning echo cloud", Wind = "crows briar thicket owl gull feathers sand vines wind crescent",
+	Moon = "moon spear spirit lunar mirrors comet stars prism riddle dawn", Dark = "shadow shadows web blackout total",
+}) do
+	for style in string.gmatch(styles, "%a+") do
+		ELEMENT[style] = "el" .. element
+	end
+end
+function M.Element(id: string): string?
+	local look = LOOKS[id]
+	return look and ELEMENT[look[5]]
+end
 local TIER = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Mythic = 6 }
 local petOf = {}
 for _, pet in Config.Combat.pets do

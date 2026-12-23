@@ -1110,6 +1110,10 @@ function Fx.OnServer(fx: any)
 			Shapes.Number(at, tostring(damage), if onMe then HURT else GOLD, 40, 1)
 		end
 		Assets.Sound("ultimate", at)
+		local element = Ults.Element((string.gsub(tostring(fx.move), "^ult:", "")))
+		if element then
+			Assets.Sound(element, at)
+		end
 		if target and (mine or onMe) then
 			slow(impact, STOP.ending)
 		end

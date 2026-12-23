@@ -69,4 +69,9 @@ for name, own in pairs({
 	s.own = list
 end
 
+-- The element of an ultimate (client UltLooks.Element). Only in our own file: silent until it is uploaded.
+for _, name in ipairs({ "elStone", "elWater", "elIce", "elFire", "elThunder", "elWind", "elMoon", "elDark" }) do
+	Sounds[name] = { ids = {}, volume = 0.6, speed = 1, own = { name }, ownVolume = 0.75 }
+end
+
 return { Textures = Textures, Sounds = Sounds }

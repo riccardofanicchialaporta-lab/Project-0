@@ -120,16 +120,15 @@ local function poolFor(name: string, parent: BasePart): SoundPool?
 	if pool then
 		return pool
 	end
-	local def: any = soundDef(name)
-	if not def then
-		return nil
-	end
+	local def: any = soundDef(name) or {}
 	-- our own file, when it is uploaded: each slot plays a piece of it
 	local sheet = (require :: any)(ReplicatedStorage.Shared.Gameplay.SoundSheet)
 	local list = assets() and assets().Sounds and assets().Sounds[name]
 	local own = sheet.id > 0 and list and list.own
 	if own then
 		def = { ids = table.create(#own, "rbxassetid://" .. sheet.id), volume = list.ownVolume or 0.6, speed = 1, pitchJump = def.pitchJump }
+	elseif not def.ids then
+		return nil
 	end
 	local slots: { SoundSlot } = {}
 	for i = 1, math.max(MIN_SLOTS, #def.ids) do

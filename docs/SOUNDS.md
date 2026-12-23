@@ -2,7 +2,7 @@
 
 Few sounds, only where they make a small moment better. Not every button has one, and nothing plays all the time.
 
-**Our own sounds (user, 2026-12-23).** 64 short sounds, made with our own code (`tools/sounds/make_sounds.py`) and with ElevenLabs (`tools/sounds/elevenlabs/`), all in one file: `sounds/nightgarden_sounds.flac`. The game plays small pieces of that file (`src/shared/Gameplay/SoundSheet.luau`).
+**Our own sounds (user, 2026-12-23).** 72 short sounds, made with our own code (`tools/sounds/make_sounds.py`) and with ElevenLabs (`tools/sounds/elevenlabs/`), all in one file: `sounds/nightgarden_sounds.flac`. The game plays small pieces of that file (`src/shared/Gameplay/SoundSheet.luau`).
 
 **Not switched on yet:** the file must be uploaded to Roblox first. For that the user shares the folder `sounds` in Studio (Assistant settings, MCP Permissions, Local file access); then its number goes into `SoundSheet.id`. Until then the game plays short sound effects from Roblox's own licensed libraries, the ones below. ElevenLabs: 33 of the 36 free credits are used.
 
@@ -31,6 +31,7 @@ Few sounds, only where they make a small moment better. Not every button has one
 | ko, getup | Knockout, getting up |
 | petMove, ultCharge, warn, ultimate, moonbond | Pet move, ultimate loading, warning, ultimate, bond move |
 | bloomReady, bloom | The strong punch is ready, and lands |
+| elStone, elWater, elIce, elFire, elThunder, elWind, elMoon, elDark | Under the impact of an ultimate: each of the 60 has one that fits it (only in our own file) |
 | count, round | Countdown, the fight begins, overtime, an opponent is found |
 | chime / lose, win + cheer | Round won or lost, whole fight won |
 

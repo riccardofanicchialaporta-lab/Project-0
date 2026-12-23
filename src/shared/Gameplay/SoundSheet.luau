@@ -17,5 +17,8 @@ return {
 		wall = { 36.36, 36.932 }, land = { 37.04, 37.219 }, dash = { 37.32, 37.619 }, skid = { 37.72, 38.038 }, ko = { 38.14, 39.291 }, getUp = { 39.4, 39.675 },
 		petMove = { 39.78, 40.205 }, charge = { 40.32, 41.24 }, ultimate = { 41.34, 42.713 }, warn = { 42.82, 43.067 }, ready = { 43.18, 43.787 }, count = { 43.9, 44.137 },
 		fight = { 44.24, 45.491 }, roundWon = { 45.6, 46.431 }, win = { 46.54, 48.589 }, lose = { 48.7, 49.831 },
+		-- the element of an ultimate, under its impact
+		elStone = { 49.94, 50.655 }, elWater = { 50.76, 51.789 }, elIce = { 51.9, 52.969 }, elFire = { 53.08, 54.046 }, elThunder = { 54.16, 55.75 },
+		elWind = { 55.86, 56.721 }, elMoon = { 56.84, 58.205 }, elDark = { 58.32, 59.671 },
 	} :: { [string]: { number } },
 }

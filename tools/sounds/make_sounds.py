@@ -131,6 +131,15 @@ S["fight"]=verb(sat(add((0,thump(.7,150,40,6),1),(0,sum(a*np.sin(2*np.pi*f*T(1.1
 S["roundWon"]=verb(arp([("G",1),("C",2)],.09,"bell",.6,6),.6,.18)
 S["win"]=verb(add((0,brass([n("G",0),n("C",1)],.13),.9),(.14,brass([n("G",0),n("C",1)],.13),.9),(.28,brass([n("C"),n("E",0),n("G"),n("C",1),n("E",1)],1.2,3800),1.25),(.28,thump(.5,160,45,7),.8),(.32,arp([("C",2),("E",2),("G",2),("C",3)],.08,"bell",.9,4.5),.5),(.5,shimmer(.9,18),.25)),1.1,.24)
 S["lose"]=verb(arp([("E",0),("Ds",0),("C",0)],.17,"marimba",.6,6),.7,.2,2600)
+# --- the element of an ultimate: heard under its impact, once
+S["elStone"]=sat(add((0,thump(.7,120,32,6),1.2),(.02,crackle(.55,34,260,1500,60),1.1),(.12,thump(.3,95,40,12),.6),(.27,thump(.3,85,36,12),.45),(0,lp(noise(.6),500)*env(.6,.004,7),.7)),1.7)
+S["elWater"]=verb(add((0,lp(noise(.9),2600)*np.clip(T(.9)/.03,0,1)*np.exp(-T(.9)*4.5),1.2),(0,thump(.35,160,50,10),.7),*[(.12+i*.055+.02*rng.random(),sweep(.07,q,q*1.9)*env(.07,.004,34),.3) for i,q in enumerate((520,760,610,930,700,1080))]),.6,.18,5000)
+S["elIce"]=verb(add((0,crackle(.4,40,2400,11000,140),1),(0,thump(.25,240,70,16),.6),(.03,shimmer(.7,20,2600,8500,12,False),.55),(.02,note(n("B",2),.7,"glass",6),.35)),.8,.22,9500)
+S["elFire"]=add((0,glide_noise(.95,[300,1200,2100,700,300],1.5,np.clip(T(.95)/.05,0,1)*np.exp(-T(.95)*3.2)*(.75+.25*np.sin(2*np.pi*np.cumsum(17+9*rng.random(len(T(.95))))/SR))),1.2),(0,thump(.4,130,42,9),.8),(.08,crackle(.7,46,900,5200,200),.45))
+S["elThunder"]=verb(sat(add((0,bp(noise(.09),900,9000)*env(.09,.0005,34),1.2),(.05,bp(noise(.07),700,6000)*env(.07,.0005,42),.8),(.03,lp(noise(1.4),260)*np.exp(-T(1.4)*2.4)*(.7+.3*np.sin(2*np.pi*7.3*T(1.4))),1.8),(0,thump(.6,140,30,6),.8)),2),1,.2,3000)
+S["elWind"]=add((0,glide_noise(.85,[400,1500,3000,1300,450],1.6,np.sin(np.pi*np.linspace(0,1,int(SR*.85))**.55)*(.8+.2*np.sin(2*np.pi*23*T(.85)))),1),(.1,crackle(.5,14,2200,7000,220),.16))
+S["elMoon"]=verb(add((0,pad([n("C",1),n("G",1),n("D",2)],1,.05,.8,4200),.9),(0,arp([("G",2),("D",3),("C",3),("G",3)],.07,"glass",.9,5),.55),(0,thump(.3,150,55,12),.5),(.1,shimmer(.7,18),.3)),1,.28,8500)
+S["elDark"]=verb(add((0,sat(sweep(1.0,190,48,.7)*np.clip(T(1.0)/.02,0,1)*np.exp(-T(1.0)*2.6),2),1),(0,pad([n("C",-1),n("Cs",0),n("Fs",-1)],1,.06,.7,900),1),(0,glide_noise(.7,[2600,700,180],1.6,np.exp(-T(.7)*4)),.6)),1.1,.25,2000)
 # --- made with ElevenLabs: EXT/<name>.mp3 replaces the sound of the same name
 MIX=dict(coins=.35,plant=.9,hitA=.8,pop=.7,crackB=.8,burst=.6,win=.7,levelUp=.6,reveal6=.55,punchMega=.7)
 if EXT:
