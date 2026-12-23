@@ -104,19 +104,20 @@ end
 -- 3. Hatching on the server: the bar, luck, variant saved, refusals
 ------------------------------------------------------------------------------------------
 local function bar(what, n) return hook:Invoke("FightLuck", p, what, n) end
+local NO_LUCKY = { lucky = 0 } -- D-126: a Lucky Punch adds luck by chance; off where the bar's own luck is measured
 local d = reset()
 hook:Invoke("TutorialSkip", p)
 hook:Invoke("SetLevel", p, 1, false)
 hook:Invoke("SetCoins", p, 100000)
 check("a new player starts with an empty bar", data().pets.luck == 0 and p:GetAttribute("FightLuck") == 0, data().pets.luck)
-local r = hatch("MeadowEgg")
+local r = hatch("MeadowEgg", NO_LUCKY)
 check("empty bar: luck x1, no dice any more", r.ok and near(r.luck, 1) and r.dice == nil, r.ok and f2(r.luck) or code(r))
 bar("set", F.full)
-r = hatch("MeadowEgg")
+r = hatch("MeadowEgg", NO_LUCKY)
 check("Level 1, full bar: luck x1.6, and the hatch empties the bar", r.ok and near(r.luck, 1.6) and data().pets.luck == 0 and p:GetAttribute("FightLuck") == 0, r.ok and f2(r.luck) or code(r))
 hook:Invoke("SetLevel", p, 55, false)
 bar("set", 500)
-r = hatch("MeadowEgg")
+r = hatch("MeadowEgg", NO_LUCKY)
 check("Level 55, half a bar: luck x2.8", r.ok and near(r.luck, 2.8), r.ok and f2(r.luck) or code(r))
 -- what fills it
 bar("set", 0)

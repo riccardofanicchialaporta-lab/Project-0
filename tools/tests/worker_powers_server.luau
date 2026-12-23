@@ -24,7 +24,15 @@ local function plant(crop) -- the key of the new plant
 	error("not planted: " .. tostring(r.message))
 end
 local function tile(k, change) return h:Invoke("Tile", p, k, change) end
-local function clear() for k in K.data().farming.tiles do h:Invoke("SetTileReadyNow", p, k) task.wait(0.35) h:Invoke("TryHarvest", p, plot, tonumber(k)) end end
+local function pull(k) -- stand at the plant: pulling reaches 14 studs, planting reaches further
+	local t = tile(k)
+	local x, z = t.x, t.z if not x then x, z = Land.Spot(tonumber(k)) end
+	p.Character:PivotTo(Land.World(lot, x, z, 4)) task.wait(0.35)
+	local r = h:Invoke("TryHarvest", p, plot, tonumber(k))
+	p.Character:PivotTo(Land.World(lot, -43, -5, 4)) task.wait(0.1)
+	return r
+end
+local function clear() for k in K.data().farming.tiles do h:Invoke("SetTileReadyNow", p, k) pull(k) end end
 local function ripe(k) local t = tile(k) return t ~= nil and t.readyAt <= os.time() + 1 end
 local function ripener(species, crop, night)
 	clear()
@@ -92,8 +100,8 @@ clear() only("LagoonKoi")
 local large = false
 for _ = 1, 14 do
 	local k = plant("Moonpepper")
-	tile(k, { size = "Normal", readyAt = os.time() - 1 }) task.wait(0.3)
-	local r = h:Invoke("TryHarvest", p, plot, tonumber(k))
+	tile(k, { size = "Normal", readyAt = os.time() - 1 })
+	local r = pull(k)
 	if string.find(r.message, "+1 Large", 1, true) then large = true break end
 end
 check("Koi: its extra crop is Large", large)

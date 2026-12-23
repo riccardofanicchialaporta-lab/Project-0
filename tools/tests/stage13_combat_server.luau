@@ -430,7 +430,7 @@ do
 		end
 		task.wait()
 	end
-	local cloud = workspace:FindFirstChild("AshCloud", true)
+	local cloud = game:GetService("ServerStorage").CombatEffectsUnseen:FindFirstChild("AshCloud") -- D-134: the server shapes are unseen now, each device draws the look
 	check("Ash Step: the pet move starts", used == true)
 	check("Ash Step: the player jumps back about 16 studs", far >= 10 and far <= 24 and backwards, f2(far))
 	check("Ash Step: leaves a cloud where they stood", cloud ~= nil and (cloud.Position - from).Magnitude < 4, cloud and f2((cloud.Position - from).Magnitude))

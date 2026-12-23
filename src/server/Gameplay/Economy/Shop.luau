@@ -70,6 +70,7 @@ rebuildIds()
 -- (cleared when that player leaves: their final save decides, and Roblox asks again on rejoin)
 local unsaved: { [string]: number } = {}
 local failSaveForTests = false
+local testWait: number? = nil
 
 local function save(player: Player): boolean
 	if failSaveForTests then
@@ -371,6 +372,33 @@ local function grantSlot(player: Player): boolean
 	return true
 end
 
+-- The "purchase finished" event of a game pass can be sent by a cheater's own device, so it is only a hint:
+-- Roblox is asked, and only its answer gives the slot. A real purchase can take a few seconds to show there.
+local owns = function(userId: number, passId: number): boolean
+	return MarketplaceService:UserOwnsGamePassAsync(userId, passId)
+end
+local asking: { [Player]: boolean } = {}
+local function confirmSlot(player: Player, passId: number): boolean
+	if asking[player] then
+		return false
+	end
+	asking[player] = true
+	local got = false
+	for try = 1, 5 do
+		local ok, has = pcall(owns, player.UserId, passId)
+		if not player.Parent then
+			break
+		end
+		if ok and has == true then
+			got = grantSlot(player)
+			break
+		end
+		task.wait(testWait or 2 * try)
+	end
+	asking[player] = nil
+	return got
+end
+
 -- On join: a pass bought on another server, on the website or while the data was not loaded
 -- is applied now. The saved slot (pets.extraSlots) stays even if Roblox cannot be asked.
 function Shop.OnJoin(player: Player)
@@ -541,9 +569,10 @@ function Shop.Init()
 	MarketplaceService.ProcessReceipt = Shop.ProcessReceipt
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player: Player, passId: number, purchased: boolean)
 		if purchased and passId ~= 0 and passId == ids[SLOT_KEY] then
-			Analytics.Funnel(player, "Shop", 3, "Bought")
-			if not grantSlot(player) then
-				Log.Warn("Shop", "u%d: pass bought while data not loaded; applied on the next join", player.UserId)
+			if confirmSlot(player, passId) then
+				Analytics.Funnel(player, "Shop", 3, "Bought")
+			else
+				Log.Warn("Shop", "u%d: a pass purchase was reported but Roblox does not confirm it yet; checked again on the next join", player.UserId)
 			end
 		end
 	end)
@@ -586,6 +615,15 @@ function Shop.TestApi(what: string, player: Player?, a: any, b: any): any
 		return if ok then "ok" else code
 	elseif what == "GrantSlot" then -- the pass-bought path
 		return player and grantSlot(player)
+	elseif what == "PassEvent" then -- (does Roblox say this player owns it?): the reported purchase, checked
+		local real = owns
+		owns = function()
+			return a == true
+		end
+		testWait = 0
+		local got = player and confirmSlot(player, 1)
+		owns, testWait = real, nil
+		return got
 	elseif what == "UsePick" then -- (pickKey, id): the real request path
 		return player and Shop.UsePick(player, a, b)
 	elseif what == "Credits" then -- (table): paid picks

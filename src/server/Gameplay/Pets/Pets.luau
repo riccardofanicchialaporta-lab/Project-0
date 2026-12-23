@@ -458,7 +458,7 @@ end
 function Pets.ShowBought(player: Player, species: string)
 	local def = Config.GetPet(species)
 	if def then
-		Net.PetHatched:FireClient(player, { name = def.name, rarity = def.rarity, color = def.color, bought = true })
+		Net.PetHatched:FireClient(player, { name = def.name, species = def.id, rarity = def.rarity, color = def.color, bought = true })
 		Pets.RefreshFollowers(player)
 	end
 end

@@ -255,7 +255,8 @@ check("analytics: Shop opened (funnel step 1)", spyHas("funnel", "Shop", 1))
 -- 7. The fifth pet slot
 ------------------------------------------------------------------------------------------
 check("slot: 4 before", H:JSONDecode(hook:Invoke("State", p)).petSlots == Config.PetSlots)
-shop("GrantSlot")
+check("slot: a purchase that Roblox does not confirm gives nothing", shop("PassEvent", false) ~= true and data().pets.extraSlots == 0)
+check("slot: a confirmed purchase gives it", shop("PassEvent", true) == true)
 task.wait(0.2)
 check("slot: 5 after the pass", H:JSONDecode(hook:Invoke("State", p)).petSlots == Config.PetSlotsMax and data().pets.extraSlots == 1)
 shop("GrantSlot")

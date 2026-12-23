@@ -158,6 +158,7 @@ function BattlePet.Set(key: any, def: Config.CombatPet?, ownerRoot: BasePart?, a
 	turn.Parent = body
 
 	local bb = Instance.new("BillboardGui")
+	bb.PlayerToHideFrom = if ownerRoot and not at then game:GetService("Players"):GetPlayerFromCharacter(ownerRoot.Parent) else nil -- (you know your own pet)
 	bb.Size = UDim2.fromOffset(130, 22)
 	bb.StudsOffset = Vector3.new(0, 3.4 * k, 0)
 	bb.MaxDistance = 60

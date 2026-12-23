@@ -493,6 +493,12 @@ local function quietSigns()
 				end
 			end
 		end
+		-- an Arena bot you fight: its name already stands over its health at the top
+		local botRoot = enemy ~= nil and enemy.model and enemy.model:FindFirstChild("HumanoidRootPart")
+		local botBoard = botRoot and botRoot:FindFirstChild("Label")
+		if botBoard and botBoard:IsA("BillboardGui") then
+			want[botBoard] = true
+		end
 		local camera = workspace.CurrentCamera
 		for _, model in ipairs(CollectionService:GetTagged("CombatDummy")) do
 			local root = model:FindFirstChild("Root")

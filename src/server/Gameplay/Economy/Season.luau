@@ -87,10 +87,24 @@ local function claimOpen(player: Player, profile: Bridge.Profile): { Facts.Rewar
 end
 
 -- The season changed since this player's points were written: pay what is open, then start clean.
-local function roll(player: Player, profile: Bridge.Profile)
+-- Returns true when the points belong to the season that runs now.
+local function roll(player: Player, profile: Bridge.Profile): boolean
 	local now = Season.Current()
 	local d = profile.season
 	local id = if now then now.id else 0
+	if d.id ~= id and d.id ~= 0 then
+		-- An older server that does not know this season yet (or a start day that was moved) must never
+		-- erase the points and the paid pass: it leaves them alone.
+		local known: Config.SeasonDef? = nil
+		for _, s in ipairs(list) do
+			if s.id == d.id then
+				known = s
+			end
+		end
+		if not known or Clock.Now() < known.start then
+			return false
+		end
+	end
 	if d.id ~= id then
 		if d.id ~= 0 then
 			local given = claimOpen(player, profile)
@@ -113,6 +127,7 @@ local function roll(player: Player, profile: Bridge.Profile)
 		Net.MarkStateDirty(player)
 		Net.Tell(player, "Your saved Season Pass is now open for this season!")
 	end
+	return id ~= 0
 end
 
 -- On join and every second: cheap when nothing changed.
@@ -129,10 +144,10 @@ function Season.Add(player: Player, what: string, times: number)
 	if not rule or not profile or not (times > 0) then
 		return
 	end
-	roll(player, profile)
+	local live = roll(player, profile)
 	local d = profile.season
 	local top = (R.levels - 1) * R.perLevel
-	if d.id == 0 or d.points >= top then
+	if not live or d.points >= top then
 		return
 	end
 	local today = Clock.Now() // 86400
@@ -164,8 +179,7 @@ local function open(player: Player): (Bridge.Profile?, Result?)
 	if not profile then
 		return nil, fail("not_ready", "Your data isn't loaded.")
 	end
-	roll(player, profile)
-	if profile.season.id == 0 then
+	if not roll(player, profile) then
 		return nil, fail("no_season", "There is no season right now.")
 	end
 	return profile, nil
@@ -213,9 +227,9 @@ end
 
 -- May this player buy the pass now?
 function Season.PassOffer(player: Player, profile: Bridge.Profile): (boolean, string, string)
-	roll(player, profile)
+	local live = roll(player, profile)
 	local s = Season.Current()
-	if not s then
+	if not s or not live then
 		return false, "no_season", "There is no season right now."
 	elseif profile.season.pass then
 		return false, "owned", "You already have this Season Pass."
@@ -228,10 +242,10 @@ end
 -- The pass was paid (called by the receipt handler; no yields). When it can't be used now it is kept for
 -- the next season. Returns true when it is open now.
 function Season.GivePass(player: Player, profile: Bridge.Profile): boolean
-	roll(player, profile)
+	local live = roll(player, profile)
 	Bridge.MarkDirty(player)
 	Net.MarkStateDirty(player)
-	if profile.season.id == 0 or profile.season.pass then
+	if not live or profile.season.pass then
 		profile.store.credits.SeasonPass = (profile.store.credits.SeasonPass or 0) + 1
 		return false
 	end
