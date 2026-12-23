@@ -29,7 +29,7 @@
 -- longer makes the character jump (check jump, double jump, dash-jump and respawn with real keys),
 -- and Combat now sets WalkSpeed, Stunned and DodgeCooldown itself, so the helper's values for them
 -- are overwritten (checks 15 to 18). Start where the walk speed is the same all around (not a hub edge).
--- 2026-12-20 (D-104): the slide checks were taken out with the slide; this version has NOT been run yet.
+-- 2026-12-23: run on PvPField_N (-350, 5, -350): 21 passed, 10 failed: the 9 known ones and "normal speed" (0.0, just after a hatch show; fine later in the run).
 -- Numbers expected come from Config.Movement, so the test follows tuning changes.
 local Players = game:GetService("Players")
 local Run = game:GetService("RunService")

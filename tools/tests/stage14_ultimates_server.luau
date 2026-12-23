@@ -59,6 +59,7 @@ do
 	check("Ram: pushes 24 studs when there is room", ok and far >= 20, f2(far))
 end
 -- how to get out of each one, as its `avoid` text says. nil: a jump, which a dummy cannot do.
+local unseen = game:GetService("ServerStorage").CombatEffectsUnseen -- D-134: the server shapes are unseen now, each device draws them
 local dodge = {
 	Pack = "side", Charge = "side", Line = "side", Wave = "block", Passes = "block", Flurry = "block",
 	Rebound = "move", Copies = "move", Crash = "move", Dive = "move", Rain = "move", Pull = "move",
@@ -69,7 +70,9 @@ local function fire(ult)
 	task.wait(0.15) -- not the same request bucket
 	return act("moonbond")
 end
-for _, petId in ipairs(C.allPets) do
+for i, petId in ipairs(C.allPets) do
+	if _G.ULT_PART and (_G.ULT_PART == 1) ~= (i <= #C.allPets / 2) then continue end -- 48 ultimates now: about 3 minutes each half
+	if _G.ULT_KIND and C.ultimates[C.pets[petId].ultimate].kind ~= _G.ULT_KIND then continue end
 	if C.ultimates[C.pets[petId].ultimate].surprise then continue end -- the 12 surprises: surprises_server.luau
 	local pet = C.pets[petId]
 	local ult = C.ultimates[pet.ultimate]
@@ -97,7 +100,7 @@ for _, petId in ipairs(C.allPets) do
 		place(target, dist, side)
 		if way == "block" then waitFor(3, function() return blocker:GetAttribute("Blocking") end) end
 		local known = {}
-		for _, x in ipairs(workspace:GetDescendants()) do if x.Name == "Marker" then known[x] = true end end
+		for _, x in ipairs(unseen:GetDescendants()) do if x.Name == "Marker" then known[x] = true end end
 		local r = watch(target)
 		local ok = fire(ult)
 		local t0 = os.clock()
@@ -117,7 +120,7 @@ for _, petId in ipairs(C.allPets) do
 			elseif ult.kind == "Copies" then
 				task.wait(0.5)
 				local sum, n = Vector3.zero, 0
-				for _, x in ipairs(workspace:GetDescendants()) do if x.Name == "Marker" and not known[x] then sum += x.Position n += 1 end end
+				for _, x in ipairs(unseen:GetDescendants()) do if x.Name == "Marker" and not known[x] then sum += x.Position n += 1 end end
 				local toReal = n > 0 and ((sum / n - home.Position) * Vector3.new(1, 0, 1)).Unit or look
 				check("Nine Shadows: footprints show the real one", n == 5, n)
 				task.wait(math.max(0, t0 + ult.windup - 0.15 - os.clock()))

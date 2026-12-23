@@ -102,7 +102,7 @@ for _ = 1, 14 do
 	local k = plant("Moonpepper")
 	tile(k, { size = "Normal", readyAt = os.time() - 1 })
 	local r = pull(k)
-	if string.find(r.message, "+1 Large", 1, true) then large = true break end
+	if string.find(r.message, "and 1 Large", 1, true) then large = true break end
 end
 check("Koi: its extra crop is Large", large)
 -- badges

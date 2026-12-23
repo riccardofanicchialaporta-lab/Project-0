@@ -63,7 +63,7 @@ local function side(d) return d.way:Cross(Vector3.yAxis) end
 local function sliceAt(d, k, r) local a = math.rad((k - 0.5) * 72) return d.centre + (d.way * math.cos(a) + side(d) * math.sin(a)) * r end
 -- the way out of each one
 local out_ = {
-	SpiritHunt = function() local gone for i = 1, 3 do local d, s = data("spirits", i) if gone then at(s, gone) end gone = (d.launch + d.land) / 2 + 0.08 --[[ the one before must be past first ]] to(d.spot + d.ways[d.real]:Cross(Vector3.yAxis) * 6) end end,
+	SpiritHunt = function() local gone, last for i = 1, 3 do local d, s = data("spirits", i) if gone then at(s, gone) end gone = (d.launch + d.land) / 2 + 0.08 --[[ the one before must be past first, and the step goes to the side away from its path ]] local way = d.ways[d.real] local aside = way:Cross(Vector3.yAxis) * 6 if last then local function off(v) return math.abs((d.spot + v - last.spot):Cross(last.way).Y) end if off(-aside) > off(aside) then aside = -aside end end last = { spot = d.spot, way = way } to(d.spot + aside) end end,
 	AgeOfIce = function() local d = data("ice") to(d.from + d.way * 8 + side(d) * -away * 6) end,
 	RiddleOfLight = function() local d = data("riddle") to(d.from + d.way * 8 + side(d) * -away * 6) end,
 	TotalEclipse = function() to(data("eclipse").real) end,

@@ -46,9 +46,11 @@ for _, p in ipairs(list) do
 	call("CombatSet", p, "own", true)
 end
 local plot = owner:GetAttribute("CropPlotId")
-local tile = soil(workspace.NightgardenMap.CropFarmDistrict:FindFirstChild(string.format("CropPlot_%02d", plot)), 1)
+local lot = workspace.NightgardenMap.CropFarmDistrict:FindFirstChild(string.format("CropPlot_%02d", plot))
+local tile = soil(lot, 1)
 local function ripe()
 	if not data(owner).farming.tiles["1"] then
+		tile = soil(lot, 1)
 		call("TryPlant", owner, plot, 1, "Emberroot")
 		owner.Character:PivotTo(tile.CFrame + Vector3.new(0, 4, 3))
 		task.wait(0.3)
@@ -56,6 +58,8 @@ local function ripe()
 	end
 	call("SetTileMutation", owner, 1, "None", "Giant")
 	call("SetTileReadyNow", owner, 1)
+	local part = lot.PlantingTiles:FindFirstChild("Tile_1")
+	if part then tile = { CFrame = part.CFrame } end -- D-132: the first ripe crop stands at Config.Tutorial.ripeSpot, not at spot 1
 	return data(owner).farming.tiles["1"] ~= nil
 end
 local function stand(p) p.Character:PivotTo(tile.CFrame + Vector3.new(0, 4, -4)) task.wait(0.4) end

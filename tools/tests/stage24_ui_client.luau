@@ -86,6 +86,7 @@ if not LAYOUT_ONLY then
 		table.insert(out, "SKIP tutorial view: this profile has finished the tutorial")
 	end
 	check("after the tutorial the full row shows", waitFor(function() return row.Btn_farm.Visible and row.Btn_shop.Visible end, 10))
+	task.wait(1.5) waitFor(function() return not p:GetAttribute("HatchScene") end, 60) -- D-126: skipping gives the first pet with its hatch show; menu keys wait for it
 
 	-- 1. the row: at most 7 tiles, touch-sized, keys on a computer
 	local ids = table.concat(visibleTiles(), ",")
@@ -198,7 +199,7 @@ if not LAYOUT_ONLY then
 	local wanted = { keyGuide = false, largeText = true, reduceFlashing = true, cameraShake = false, farmInvites = false, duelOffers = false, soundVolume = 3, musicVolume = 0 }
 	for name, value in pairs(wanted) do
 		S:FireServer(name, value)
-		task.wait(0.4) -- the server allows one setting every 0.3 s
+		task.wait(0.6) -- the server allows one setting every 0.3 s
 	end
 	-- bad values the server must ignore
 	for _, bad in ipairs({ { "soundVolume", 11 }, { "soundVolume", 0 / 0 }, { "soundVolume", 3.5 }, { "musicVolume", "5" }, { "largeText", "yes" }, { "hacker", true }, { "soundVolume", -1 } }) do
@@ -211,7 +212,7 @@ if not LAYOUT_ONLY then
 	local list = hud.Settings.List
 	check("settings: sound shows 3 (bad values ignored)", list.Set_soundVolume:FindFirstChildOfClass("TextLabel").Text:match(": 3$") ~= nil, list.Set_soundVolume:FindFirstChildOfClass("TextLabel").Text)
 	check("settings: music shows 0", list.Set_musicVolume:FindFirstChildOfClass("TextLabel").Text:match(": 0$") ~= nil)
-	check("settings: sound volume reaches the sounds (effects group 0.3)", math.abs(SoundService.NG_Effects.Volume - 0.3) < 0.001, SoundService.NG_Effects.Volume)
+	check("settings: sound volume reaches the sounds (effects group 0.3)", math.abs(SoundService.NG_Effects.Volume - (if workspace:GetAttribute("NGQuiet") then 0 else 0.3)) < 0.001, SoundService.NG_Effects.Volume)
 	check("settings: Key guide OFF hides the key guide", list.Set_keyGuide.Text:match("OFF$") ~= nil and p.PlayerGui.KeyGuide.Enabled == false)
 	local sc = hud.UIScale.Scale
 	check("settings: Bigger text ON scales the HUD by 1.15", list.Set_largeText.Text:match("ON$") ~= nil and (math.abs(sc - 1.15) < 0.01 or math.abs(sc - 0.82 * 1.15) < 0.01 or math.abs(sc - 1.2 * 1.15) < 0.01), sc)
