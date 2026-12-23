@@ -1139,8 +1139,8 @@ function Combat.DealHit(attacker: Fighter?, target: Fighter, spec: HitSpec): str
 			slam = spec.slam == true,
 			guardBreak = guardBroken,
 			defeated = target.health <= 0,
-			-- a Guardian's bite wins the crop back at once now and then (D-099)
-			snatch = attacker ~= nil and attacker.guardian ~= nil and not blocked and math.random() < attacker.guardian.snatchChance,
+			-- a Guardian's pounce wins the crop back at once (D-135)
+			snatch = attacker ~= nil and attacker.guardian ~= nil and not blocked and Guardians.Wins(attacker.guardian, tPlayer),
 			by = if attacker and attacker.guardian then attacker.guardian.name else nil,
 		})
 		if dropped and attacker then

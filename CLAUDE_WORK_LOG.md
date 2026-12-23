@@ -274,3 +274,10 @@ Task: movement and fighting as shown in the user's videos. Branch main, this wor
 - **Not tested:** real people, real phone, real controller, real purchases, four or more players. This Mac runs out of memory with four Studio windows (a client dropped out twice).
 - **Studio:** saved as version 277, equal to the repo (129 406994405), not published. NG_Tests and NG_ClientTests removed from the place (all in `tools/tests`, helpers in `tools/tests/kit`), UseTestStore and NGQuiet nil. ForgeGUI credits 0.
 - **Next:** the user's own steps at the top of `docs/PROJECT_STATUS.md`.
+
+## 2026-12-23T19:46:29+0100 [Europe/Rome] COMPLETE: stronger farm Guardians (S28-finish-game, D-135)
+- **Asked by the user:** about 5 to 7% wins at pet Level 1, 25 to 30% at the highest pet level. Now 6 / 12 / 20 / 28% at Level 1 / 5 / 10 / 15, one roll for each stolen crop; if it comes up the Guardian pounces ("Pounce!"). Haste gives one more roll.
+- **Correction:** the "2% and 6%" reported before came from a test that stopped each chase inside the farm. `stage14_guardian_chance_server.luau` now follows the thief until the Guardian gives up (30 studs outside the fence).
+- **Tests really run in Studio (test store):** real rolls, running thief: Level 15 29 of 100, Level 1 4 of 50. Pounce forced: walking 24 of 24, running 36 of 36, thief moved by its own client 10 of 10. After the last change (faster pounce from far away) forced again: 24 of 24, and 0 of 3 when the roll says no. Guardian test: 20 passed, 5 failed because another test loop was still running; those parts again in a clean playtest 9 of 9. Two players, real theft: the crop was won back 2 of 2 and stood on the owner's farm again; two later forced pounces came too late, which led to the last change.
+- **Not tested:** two players after that last change (speed only); real people. The walking runs were before the last change.
+- **Studio:** Team Create dropped the connection twice during tests, nothing lost. Saved as version 286, equal to the repo (129 831814327), not published. ForgeGUI credits 0.

@@ -1346,6 +1346,9 @@ if RunService:IsStudio() then
 			return Guardians.Debug(player)
 		elseif action == "RaidAct" then
 			return Guardians.Act(Combat, player, a)
+		elseif action == "RaidChance" then -- (chance or nil): how often the Guardian pounces (D-135)
+			Guardians.ChanceForTests(a)
+			return true
 		elseif action == "RaidReset" then
 			Guardians.ResetForTests(Combat, player)
 			return true

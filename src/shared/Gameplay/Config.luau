@@ -1038,10 +1038,11 @@ Config.Steal = {
 	raiderGrabFaster = 0.3, -- Level 15 Raider choice 2 (seconds)
 	guardianHoldLonger = 0.5, -- Level 15 Guardian choice 1 (seconds)
 
-	-- Stage 14 (D-099): the Guardian at home really fights the thief, as a bot. Alone it should
-	-- win only about 1 time in 10: it buys time until the owner comes home and fights.
-	-- A hit breaks a grab that is going on; on a thief who already carries, hits add up to the
-	-- drop limit (Config.Combat.chase.dropDamage) and each has `snatchChance` to win it at once.
+	-- Stage 14 (D-099, D-135): the Guardian at home really fights the thief, as a bot. A hit breaks a
+	-- grab that is going on. For each stolen crop there is one roll, winChance: if it comes up, the
+	-- Guardian pounces ("Pounce!" over its head, faster than any thief) and that bite wins the crop
+	-- back, unless the thief dodges it, beats the Guardian or gets off the farm first. Its other bites
+	-- only hurt. (Before D-135 every bite had its own small chance: a running thief was never caught.)
 	guardian = {
 		leash = 30, -- studs outside the fence: it never fights further away
 		speed = 30, -- studs per second while it hunts (a carrying thief walks at 17 and runs at 25)
@@ -1053,8 +1054,11 @@ Config.Steal = {
 		biggerHealth = 1.25, -- Level 15 choice 3
 		moveEverySeconds = 12, -- its own pet move (Grip, Brace, Ram, ...)
 		firstMoveSeconds = 4,
-		snatchChance = 0.03, -- per bite; with about 3 bites in a chase: 1 in 10
-		snatchPerLevel = 0.001, -- each pet level above 1 (Level 15: about 1 in 5)
+		winChance = 0.06, -- alone against a thief who just leaves: pet Level 1 (user, 2026-12-23: 5 to 7%)
+		winPerLevel = 0.016, -- each pet level above 1: Level 5 12%, Level 10 20%, Level 15 28% (user: 25 to 30%)
+		-- seconds after the crop is taken; studs per second, faster from far away (there in about `arrive`
+		-- seconds, `topSpeed` at most); it aims `lead` seconds ahead of the thief
+		pounce = { after = { 0.3, 0.7 }, speed = 46, arrive = 0.7, topSpeed = 100, windupSpeed = 36, everySeconds = 0.8, lead = 0.2 },
 		dropShare = 0.5, -- its bites count half toward the drop limit: strong levels must not win alone
 		restSeconds = 20, -- after it was beaten (Level 15 choice 2: half)
 		forgetSeconds = 15, -- a thief who does nothing this long is left alone

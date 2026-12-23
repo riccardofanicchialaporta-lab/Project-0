@@ -13,4 +13,4 @@ Both players at Level 5 or higher (hook `SetLevel`), not on each other's friends
 8. A raises the Ward. **Expect:** B cannot start a raid.
 9. A third player C hits B on A's farm. **Expect:** only the normal chase rules.
 
-Count 20 thefts where A does nothing: the Guardian should win about 2.
+Count 20 thefts where A does nothing: a Level 1 Guardian should win about 1, a Level 15 one about 6 (D-135).

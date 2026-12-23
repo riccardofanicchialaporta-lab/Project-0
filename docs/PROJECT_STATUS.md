@@ -11,12 +11,12 @@
 | **Waiting for the user's approval** | Stages 2, 8, 9, 9A, 9B, 9C, 9D, 10–17, 22, 23, 24, map v2.1, D-111 |
 | **Next in the build order** | Stages 25 and 26 (full testing, Core Complete). Do not start before the user says so |
 | **Not before launch** | Stages 18–21 |
-| **Studio** | Saved, equal to the repo, **not published**. Save version 277 |
+| **Studio** | Saved, equal to the repo, **not published**. Save version 286 |
 | **ForgeGUI credits spent** | 6,400 (4 images). Account 1 has 1,106 left until 2027-01-13; one image costs 1,600 |
 | **Finish plan** | Everything in `docs/FINISH_PLAN.md` that Claude can do is built and tested (`docs/MISSING_LIST.md`). What is left needs the user, see below |
 
 **Next steps (the user)**
-1. Play it, approve or list changes. Decide: Guardians alone win only 2% (Level 1) and 6% (Level 15) of chases, the wish was about 10% and 20%.
+1. Play it, approve or list changes. (Guardians alone now win 6% of thefts at pet Level 1 and 28% at Level 15, D-135.)
 2. Pick the background music, and share the folder `sounds` in Studio so our own sounds can be uploaded (`docs/SOUNDS.md`).
 3. Riccardo's Claude creates the shop products and badges: `docs/CREATE_SHOP_PRODUCTS_TASK.md`. Until then every shop item says "Not available yet".
 4. Before launch: Max Players 16, `Config.Seasons[1].start` = launch day, choose the name (10 ideas in `MISSING_LIST.md`), publish.

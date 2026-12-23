@@ -70,6 +70,17 @@ r = act2("haste") check("Haste works", r.ok, r.message)
 check("Haste again at once: refused", act2("haste").code == "cooldown")
 do local a = inv("RaidAct", "roar") local b = inv("RaidAct", "roar") check("mashing is limited", b.code == "rate_limited", b.code) end
 
+-- 3b. D-135: one roll for each stolen crop, and Haste gives one more
+inv("RaidReset") inv("StealReset") task.wait(0.5)
+inv("RaidChance", 0) p.Character:PivotTo(at(0, 40)) inv("Theft", "hold") task.wait(1) set("health", 110) inv("TheftCarry", 1)
+local kept = not waitFor(4, function() return not inv("IsCarrying") end)
+check("no luck: its bites alone do not win the crop", kept, f2(110 - state().health) .. " damage")
+inv("RaidChance", 1) task.wait(1.5)
+check("one roll for each crop, not more", inv("IsCarrying") == true)
+set("health", 110) r = act2("haste")
+check("Haste gives one more roll and it pounces", r.ok and waitFor(4, function() return not inv("IsCarrying") end), r.code)
+inv("RaidChance", nil) inv("RaidReset") inv("StealReset") p.Character:PivotTo(at(-20, 10)) inv("Theft", "hold") task.wait(0.3)
+
 -- 4. Defend
 check("Defend at home says: hit the thief", act2("defend").code == "here")
 local far = CFrame.new(field.Position.X + 130, top + 30, field.Position.Z) -- away from the farm

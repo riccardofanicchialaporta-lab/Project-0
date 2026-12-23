@@ -223,7 +223,7 @@ Guardian and Raider choices never count inside a duel or the Arena.
 | Question | Answer |
 |---|---|
 | Protection, limits, beginner rule | As in A6 |
-| Guardian alone (D-099) | Fights the thief like a bot. Wins alone about 1 in 10 (Level 15: about 1 in 5). Beaten: rests 20 s |
+| Guardian alone (D-099) | Fights the thief like a bot. Wins a stolen crop back alone 6% of the time (Level 5: 12%, Level 10: 20%, Level 15: 28%, D-135). Beaten: rests 20 s |
 | Owner helping (D-099) | **Defend**: go home at once and fight. From far away: Roar (thief slow for 2 s) and Haste (Guardian faster for 6 s), 30 s cooldown each |
 | Owner fighting in person | The **raid duel**: a closed 1v1, winner takes the crop. Rules: `COMBAT_DESIGN.md` section 6 |
 | Outside helpers | **Dropped (D-084).** Nobody can help in a raid duel |

@@ -3,7 +3,7 @@
 --
 -- When somebody starts to grab a crop, the owner's Guardian fights them like a bot: it hunts
 -- the thief on the farm, bites, and uses its own pet move. A hit breaks a grab that is going
--- on. Alone it should win only about 1 time in 10; it buys time. The owner is told at once and
+-- on. Alone it wins one theft in 17 (pet Level 1) to one in 4 (Level 15, D-135); it buys time. The owner is told at once and
 -- may press:
 --   Defend  go home (a teleport, once per raid) and fight the thief in person
 --   Roar    the thieves near the Guardian are slowed and lose their grip
@@ -46,7 +46,10 @@ type Guard = {
 	name: string,
 	move: Config.CombatMove,
 	damage: number,
-	snatchChance: number,
+	winChance: number,
+	pouncing: boolean,
+	pounceSpeed: number, -- set when the pounce starts: faster from far away
+	seen: { thief: Player, at: number, position: Vector3 }?, -- where its thief was at the last step
 	fighter: any?,
 	nextBiteAt: number,
 	nextMoveAt: number,
@@ -63,6 +66,7 @@ type Raid = {
 	centre: Vector3,
 	floorY: number,
 	thieves: { [Player]: number }, -- when each last did something here
+	pounce: { [Player]: number }, -- D-135, for the crop each carries: nil not rolled, 0 no, else pounces from this moment
 	quietSince: number, -- 0 while there is a thief
 	guard: Guard?,
 	nextGuardAt: number,
@@ -79,6 +83,7 @@ local buttons: { [Player]: { roar: number, haste: number } } = {} -- ready again
 type Idle = { petId: string, plotId: number }
 local idles: { [Player]: Idle } = {}
 local nextIdleAt = 0
+local testChance: number? = nil -- Studio tests only: instead of a Guardian's own winChance
 
 local function flat(v: Vector3): Vector3
 	return Vector3.new(v.X, 0, v.Z)
@@ -217,7 +222,9 @@ local function callGuard(core: any, raid: Raid, now: number)
 		name = Config.PetTitle(def.name, pet.variant, pet.huge),
 		move = C.petMoves[def.move],
 		damage = G.bite.damage * (1 + G.damagePerLevel * (pet.level - 1)) * (1 + boost),
-		snatchChance = G.snatchChance + G.snatchPerLevel * (pet.level - 1),
+		winChance = G.winChance + G.winPerLevel * (pet.level - 1),
+		pouncing = false,
+		pounceSpeed = G.pounce.speed,
 		fighter = nil,
 		nextBiteAt = now + 0.6,
 		nextMoveAt = now + G.firstMoveSeconds,
@@ -334,6 +341,30 @@ local function pickThief(raid: Raid, from: Vector3): (Player?, BasePart?)
 	return best, bestRoot
 end
 
+-- D-135: does the Guardian win this crop back? One roll for each stolen crop, whoever is on guard.
+local function pounces(core: any, raid: Raid, guard: Guard, thief: Player, now: number): boolean
+	if not Steal.IsCarrying(thief) then
+		return false
+	end
+	local at = raid.pounce[thief]
+	if not at then
+		at = if math.random() < (testChance or guard.winChance) then now + G.pounce.after[1] + math.random() * (G.pounce.after[2] - G.pounce.after[1]) else 0
+		raid.pounce[thief] = at
+	end
+	return at > 0 and now >= at
+end
+
+-- A hit of the Guardian landed on this thief (Combat.DealHit). True: it wins the crop back.
+function Guardians.Wins(guard: Guard, thief: Player): boolean
+	local raid: Raid = guard.raid
+	local at = raid.pounce[thief]
+	if not at or at <= 0 or not guard.pouncing then
+		return false
+	end
+	raid.pounce[thief] = 0
+	return true
+end
+
 local function think(core: any, raid: Raid, guard: Guard, now: number)
 	local f = guard.fighter
 	local _, body = BattlePet.Body(guard)
@@ -369,7 +400,18 @@ local function think(core: any, raid: Raid, guard: Guard, now: number)
 	local distance = across.Magnitude
 	local dir = if distance > 0.2 then across.Unit else flat(body.CFrame.LookVector).Unit
 	local hasted = now < raid.hasteUntil
-	local speed = if f.pending then G.windupSpeed else G.speed
+	local pouncing = pounces(core, raid, guard, thief, now)
+	if pouncing and not guard.pouncing then
+		if f.pending then
+			pouncing = false -- the bite that is on its way ends first: the thief always sees the warning
+		else
+			guard.nextBiteAt = now + 0.1
+			guard.pounceSpeed = math.clamp(distance / G.pounce.arrive + 25, G.pounce.speed, G.pounce.topSpeed) -- (25: the thief runs on meanwhile)
+			core.Fx({ kind = "petMove", attacker = BattlePet.Body(guard), position = pos, move = "Pounce!" })
+		end
+	end
+	guard.pouncing = pouncing
+	local speed = if pouncing then (if f.pending then G.pounce.windupSpeed else guard.pounceSpeed) elseif f.pending then G.windupSpeed else G.speed
 	if hasted then
 		speed *= G.haste.speedRatio
 	end
@@ -377,16 +419,26 @@ local function think(core: any, raid: Raid, guard: Guard, now: number)
 		speed *= f.slowRatio
 	end
 	local goal = if distance > G.stopAt then target.Position - dir * G.stopAt else pos
+	local seen = guard.seen
+	if pouncing and seen and seen.thief == thief and now > seen.at then
+		-- it runs to where the thief will be, or it would stay just out of reach of a running one
+		local run = flat(target.Position - seen.position) / (now - seen.at)
+		if run.Magnitude > 45 then
+			run = run.Unit * 45 -- (a teleport is no run)
+		end
+		goal = target.Position - dir * G.stopAt + run * G.pounce.lead
+	end
+	guard.seen = { thief = thief, at = now, position = target.Position }
 	BattlePet.Walk(guard, Vector3.new(goal.X, y, goal.Z), dir, speed)
 	if f.pending then
 		return
 	end
-	if now >= guard.nextMoveAt and distance <= 10 then
+	if now >= guard.nextMoveAt and distance <= 10 and not pouncing then
 		guard.nextMoveAt = now + G.moveEverySeconds
 		guard.nextBiteAt = math.max(guard.nextBiteAt, now + guard.move.windup + 0.4)
 		core.RunMove(f, guard.move, dir)
 	elseif now >= guard.nextBiteAt and distance <= G.bite.reach - 1.5 then -- (it runs about 6 studs behind a walking thief)
-		guard.nextBiteAt = now + G.bite.everySeconds * (if hasted then G.haste.biteRatio else 1)
+		guard.nextBiteAt = now + (if pouncing then G.pounce.everySeconds else G.bite.everySeconds * (if hasted then G.haste.biteRatio else 1))
 		core.DummyAttack(f, "strike", dir, G.bite.windup * (if hasted then 0.7 else 1), guard.damage, G.bite.reach)
 	end
 end
@@ -397,6 +449,9 @@ end
 -- Steal.OnTheft: "hold" (started to grab), "taken" (carries a crop), "over" (delivered, dropped).
 function Guardians.OnTheft(stage: string, thief: Player, owner: Player, plotId: number)
 	local raid = raids[owner]
+	if raid then
+		raid.pounce[thief] = nil -- each stolen crop has its own roll
+	end
 	if stage == "over" then
 		if raid and raid.thieves[thief] then
 			raid.thieves[thief] = os.clock()
@@ -415,6 +470,7 @@ function Guardians.OnTheft(stage: string, thief: Player, owner: Player, plotId: 
 			centre = starter.Position,
 			floorY = starter.Position.Y + starter.Size.Y / 2,
 			thieves = {},
+			pounce = {},
 			quietSince = 0,
 			guard = nil,
 			nextGuardAt = 0,
@@ -503,6 +559,7 @@ local function stepRaid(core: any, owner: Player, raid: Raid, now: number)
 		local carrying = Steal.IsCarrying(thief)
 		if not thief.Parent or not root or (not carrying and (now - last > G.forgetSeconds or not onFarm(raid, root.Position))) then
 			raid.thieves[thief] = nil
+			raid.pounce[thief] = nil
 		end
 	end
 	if next(raid.thieves) == nil then
@@ -628,6 +685,11 @@ function Guardians.Act(core: any, owner: Player, what: string): Result
 		b.haste = now + G.haste.cooldown
 		raid.hasteUntil = now + G.haste.seconds
 		guard.nextBiteAt = math.min(guard.nextBiteAt, now + 0.2)
+		for thief, at in pairs(raid.pounce) do
+			if at == 0 then
+				raid.pounce[thief] = nil -- the owner's Haste gives one more roll for this crop
+			end
+		end
 		core.Fx({ kind = "petMove", attacker = model, position = body and body.Position or nil, move = "Haste!" })
 		return result(true, "haste", guard.name .. " is faster now!")
 	end
@@ -655,6 +717,7 @@ function Guardians.Forget(core: any, player: Player)
 	buttons[player] = nil
 	for _, raid in pairs(raids) do
 		raid.thieves[player] = nil
+		raid.pounce[player] = nil
 	end
 end
 
@@ -682,11 +745,16 @@ function Guardians.Debug(owner: Player): { [string]: any }?
 		health = f and f.health,
 		maxHealth = f and f.maxHealth,
 		damage = guard and guard.damage,
+		winChance = guard and guard.winChance,
 		petBoost = f and f.petBoost,
 		size = body and body.Size,
 		position = body and body.Position,
 		defended = raid.defended,
 	}
+end
+
+function Guardians.ChanceForTests(chance: number?)
+	testChance = chance
 end
 
 function Guardians.ResetForTests(core: any, owner: Player)
