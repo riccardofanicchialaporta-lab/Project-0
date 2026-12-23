@@ -867,7 +867,9 @@ function Hud.Warn(position: Vector3, seconds: number)
 	warnIndex = warnIndex % #warns + 1
 	slot.stamp += 1
 	local stamp = slot.stamp
-	slot.frame.Position = UDim2.fromOffset(size.X / 2 + dir.X * radius, size.Y / 2 + dir.Y * radius)
+	-- low on the screen, but never on your own health bar
+	local lowest = math.max(size.Y / 2, container.AbsolutePosition.Y - screen.AbsolutePosition.Y - 46)
+	slot.frame.Position = UDim2.fromOffset(size.X / 2 + dir.X * radius, math.min(size.Y / 2 + dir.Y * radius, lowest))
 	slot.arrow.Position = UDim2.new(0.5, dir.X * 34, 0.5, dir.Y * 34)
 	slot.arrow.Rotation = math.deg(math.atan2(dir.X, -dir.Y))
 	slot.frame.Visible = true

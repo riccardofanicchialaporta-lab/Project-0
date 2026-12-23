@@ -1473,6 +1473,7 @@ function M.OpenFighterChoice()
 	end
 end
 
+local offerFighter: () -> ()
 local function buildFighterChoice()
 	local pop = UiKit.Popup("FighterChoice", 800, 540, Color3.fromRGB(74, 96, 240)) -- D-124: real pets that move
 	fighterFrame = pop.root
@@ -1526,14 +1527,17 @@ local function buildFighterChoice()
 	FightScreen.OnChange(function(fighting)
 		if fighting and fighterFrame.Visible then
 			closeModal(fighterFrame)
-			FightScreen.WhenCalm("fighter", M.OpenFighterChoice)
+			FightScreen.WhenCalm("fighter", function()
+				fighterAsked = false
+				offerFighter()
+			end)
 		end
 	end)
 end
 
 -- Offered once by itself per visit, when nothing else is going on (never near a fight or in
 -- the test yard).
-local function offerFighter()
+function offerFighter()
 	if state.fighterOffer ~= true then
 		if fighterFrame.Visible then
 			closeModal(fighterFrame)
@@ -1547,8 +1551,8 @@ local function offerFighter()
 		FightScreen.WhenCalm("fighter", offerFighter)
 		return
 	end
-	if type(ctx.revealing) == "function" and ctx.revealing() then
-		-- a hatch reveal is showing: ask again once it has ended, never on top of it (D-111)
+	if (type(ctx.revealing) == "function" and ctx.revealing()) or UiKit.PopupUp() then
+		-- a hatch reveal or another big window is showing: ask again once it has ended, never on top of it (D-111)
 		if not fighterRetry then
 			fighterRetry = true
 			task.delay(1, function()

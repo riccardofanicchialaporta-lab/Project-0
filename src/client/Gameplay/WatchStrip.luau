@@ -20,7 +20,8 @@ local function build()
 	UiKit.Round(bar, 10)
 	new("UIStroke", { Color = UiKit.WHITE, Thickness = 2, Transparency = 0.2 }, bar)
 	local scale = new("UIScale", {}, bar)
-	local names = UiKit.Text(bar, "", 18, { Position = UDim2.fromOffset(14, 2), Size = UDim2.new(1, -130, 0, 24), TextTruncate = Enum.TextTruncate.AtEnd })
+	local names = UiKit.Text(bar, "", 18, { Position = UDim2.fromOffset(14, 2), Size = UDim2.new(1, -130, 0, 24), TextScaled = true })
+	new("UITextSizeConstraint", { MaxTextSize = 18 }, names) -- two long names get smaller, never cut
 	local info = UiKit.Text(bar, "", 14, { Position = UDim2.fromOffset(14, 24), Size = UDim2.new(1, -130, 0, 18), TextColor3 = UiKit.GOLD })
 	UiKit.Button(bar, "Leave", UiKit.BLUE, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(96, 34) }, function()
 		(Remotes:WaitForChild("Travel") :: RemoteEvent):FireServer("spawn")
@@ -49,7 +50,7 @@ local function court(): Instance?
 end
 
 local function refresh()
-	local model = court()
+	local model = if workspace:FindFirstChild("NG_HatchScene") then nil else court()
 	if not model then
 		if strip then
 			strip.bar.Visible = false
@@ -61,8 +62,13 @@ local function refresh()
 	end
 	local camera = workspace.CurrentCamera
 	strip.scale.Scale = math.clamp((if camera then camera.ViewportSize.X else 900) / 1000, 0.7, 1)
-	strip.names.Text = string.format("Watching %s vs %s", tostring(model:GetAttribute("NameA")), tostring(model:GetAttribute("NameB")))
-	strip.info.Text = string.format("%d : %d   %s", tonumber(model:GetAttribute("WinsA")) or 0, tonumber(model:GetAttribute("WinsB")) or 0, tostring(model:GetAttribute("Clock") or ""))
+	-- under the row of menu buttons, whatever size it has on this screen
+	local hud = player.PlayerGui:FindFirstChild("GameplayHUD")
+	local menu = hud and hud:FindFirstChild("TopMenu")
+	local under = if menu and menu:IsA("GuiObject") and menu.Visible then menu.AbsolutePosition.Y + menu.AbsoluteSize.Y + 8 else 54
+	strip.bar.Position = UDim2.new(0.5, 0, 0, math.max(54, under))
+	strip.names.Text = string.format("%s vs %s", tostring(model:GetAttribute("NameA")), tostring(model:GetAttribute("NameB")))
+	strip.info.Text = string.format("Watching   %d : %d   %s", tonumber(model:GetAttribute("WinsA")) or 0, tonumber(model:GetAttribute("WinsB")) or 0, tostring(model:GetAttribute("Clock") or ""))
 	strip.bar.Visible = true
 end
 

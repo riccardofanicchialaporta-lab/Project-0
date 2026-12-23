@@ -212,6 +212,17 @@ local function looks(list: { string }): { any }
 	return out
 end
 
+-- a moment that comes by itself: after the fight, never on top of another big window, a hatch or a Mythic in the sky
+local function alone(key: string, run: () -> number)
+	FightScreen.After(key, function(): number
+		if UiKit.PopupUp() then
+			task.delay(1, alone, key, run)
+			return 0
+		end
+		return run()
+	end)
+end
+
 local function onMessage(msg: any)
 	if type(msg) ~= "table" then
 		return
@@ -230,7 +241,7 @@ local function onMessage(msg: any)
 		end
 		celebrate("It's yours!", under, entries, true)
 	elseif msg.kind == "earned" then
-		FightScreen.After("earned:" .. tostring(msg.looks[1]), function(): number
+		alone("earned:" .. tostring(msg.looks[1]), function(): number
 			local item = Facts.Items[msg.looks[1]]
 			celebrate("You earned it!", if item.earn then item.earn.text .. ": done!" else nil, looks(msg.looks), true)
 			return 2
@@ -254,7 +265,7 @@ local function onMessage(msg: any)
 			table.insert(entries, e)
 		end
 		if msg.over then
-			FightScreen.After("seasonOver", function(): number
+			alone("seasonOver", function(): number
 				celebrate("Season over!", "Here is everything you had not taken yet.", entries, true)
 				return 2
 			end)
@@ -282,7 +293,7 @@ function M.Init()
 		local show = again
 		if fighting and show and pop and pop.root.Visible then
 			pop.root.Visible = false
-			FightScreen.After("momentAgain", function(): number
+			alone("momentAgain", function(): number
 				show()
 				return 2
 			end)

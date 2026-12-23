@@ -135,6 +135,17 @@ end
 
 local queue = {}
 local busy = false
+-- What comes close to the camera fades, so nothing ever fills the whole screen.
+local function clearView(folder)
+	local eye = workspace.CurrentCamera.CFrame.Position
+	for _, p in ipairs(folder:GetDescendants()) do
+		if p:IsA("BasePart") then
+			local near = 5 + math.min(p.Size.Magnitude * 0.4, 6)
+			p.LocalTransparencyModifier = 1 - math.clamp(((p.Position - eye).Magnitude - near) / 4, 0, 1)
+		end
+	end
+end
+
 local function play(species, at)
 	local folder = Instance.new("Folder")
 	folder.Name = "NG_WorkerPower"
@@ -161,6 +172,7 @@ local function play(species, at)
 		local spot = at + Vector3.new(math.cos(a) * r, high, math.sin(a) * r)
 		local face = Vector3.new(math.sin(a), 0, -math.cos(a))
 		PetKit.Pose(pet, CFrame.lookAlong(spot, face), t * 1.6, 0.25)
+		clearView(folder)
 	end)
 	task.delay(SECONDS + 0.5, function() -- whatever happens, nothing stays behind
 		if folder.Parent then

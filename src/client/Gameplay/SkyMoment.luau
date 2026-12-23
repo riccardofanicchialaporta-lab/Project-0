@@ -117,8 +117,8 @@ function M.Start()
 				task.wait(1) -- their own scene starts now; the sky keeps the secret until it is over
 			end
 			local stop = os.clock() + 90
-			while (workspace:FindFirstChild("NG_HatchScene") or running) and os.clock() < stop do
-				task.wait(0.3)
+			while (UiKit.PopupUp() or running) and os.clock() < stop do
+				task.wait(0.1)
 			end
 			if os.clock() < stop then
 				FightScreen.After("mythicSky", function()

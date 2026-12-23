@@ -153,6 +153,20 @@ local function beat(winner, loser, health)
 	end
 	return call("Duel", winner).phase
 end
+-- XP is only for a real fight (D-123): the thief must have hit back at least once
+local function hitOnce(from, to)
+	local t = os.clock()
+	while os.clock() - t < 10 and call("CombatState", to).health >= 110 do
+		local c = call("Duel", from).centre
+		to.Character:PivotTo(CFrame.new(c + Vector3.new(8, 3.2, 3)))
+		from.Character:PivotTo(CFrame.lookAt(c + Vector3.new(8, 3.2, -2), c + Vector3.new(8, 3.2, 3)))
+		task.wait(0.15)
+		call("CombatAct", from, "strike", Vector3.zAxis)
+		task.wait(0.4)
+	end
+	return call("CombatState", to).health < 110
+end
+check("the thief hits back once", hitOnce(thief, owner), call("CombatState", owner).health)
 beat(owner, thief, 110)
 check("real hits decide it (110 health)", call("Duel", owner).phase == "over")
 local dd = data(owner)
@@ -245,6 +259,7 @@ thief.Character:PivotTo(workspace.NightgardenMap.CropFarmDistrict:FindFirstChild
 check("the thief reaches home: the crop is delivered", untilTrue(function() return not call("IsCarrying", thief) end, 5))
 ripe()
 r = grab()
+if not r.ok then task.wait(1.5) r = grab() end -- the movement check may put a teleported test player back once
 d = call("Duel", owner)
 r = call("DuelAct", owner, "accept", d.offer)
 check("leaving: the duel starts", r.ok == true, code(r))

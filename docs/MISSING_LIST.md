@@ -11,26 +11,26 @@ User, 2026-12-22 (D-119):
 - **Night:** remove the night theme but keep the events (their rewards stay, in a daytime look).
 - **ForgeGUI:** use the user's other account, open in Chrome (about 10,000 credits, said by the user): create there, download, upload to Roblox.
 - **3D models:** made in code by Claude (D-121). ForgeGUI refuses 3D on the free plan.
-- **Name:** keep Nightgarden while building; show 10 names before launch.
+- **Name:** keep Nightgarden while building; show 10 names before launch. Ideas (2026-12-23, not checked whether they are free): Crops & Claws, Harvest Rumble, Plant & Punch, Raid My Farm, Sprout Brawl, Moonbond Farm, Pets & Plots, Grow and Fight, Crop Clash, Farm Rascals.
 - **Paid pet pick that can't be used:** it stays saved and also works for a second copy or any cheaper pet.
 
 ## Part 1: UI and visual style
 - [x] Menus in the new bright look (D-124). Still old: the Seed Shop panel and the seed bar have no crop pictures.
 - [x] (D-129) The whole map was grey boxes with painted labels. Some stalls say "placeholder" or "LOCKED" (Animal shop, Battle Token shop, Animal merge).
 - [x] (D-125) The night mood was still there: the game starts at night. Lighting, sky and effects must change.
-- [ ] D-117: animation on everything, store menus and buildings, redesigned map.
+- [x] (2026-12-23, D-124, D-129) D-117: moving menus, store menus and buildings, redesigned map.
 - [x] (2026-12-23) Pets menu has no search and no "Best for farming / fighting" buttons (check wording in SUCCESS_PLAN before building).
-- [ ] No text while watching another player fight.
+- [x] (2026-12-23, seen with three players and on the phone size) No text while watching another player fight.
 
 ## Part 2: Hatching
 - [x] Server logic: dice, luck, 7 variations, Huge.
 - [x] (D-123, D-126) What the player sees: punches instead of dice, luck climbing, egg tension, reveal with the stat boost, new real odds after the roll.
-- [ ] A clear look for each variation on finished pets. Samples: 4 of 12 eggs, 12 of 105 egg pets (`tools/look_samples/9` to `11`).
+- [x] (2026-12-23: every finished pet takes all 7 looks, `PetKit.Dress`) A clear look for each variation on finished pets. Older samples: 4 of 12 eggs, 12 of 105 egg pets (`tools/look_samples/9` to `11`).
 - [x] (built 2026-12-23) Sky effect for a Mythic hatch: not found in the code.
 
 ## Part 3: Missing features
-- [ ] Legendary and Mythic pet surprises (12) and special Worker powers (6).
-- [ ] "New seed!" lesson.
+- [x] (2026-12-23, D-134, all seen in the game) Legendary and Mythic pet surprises (12) and special Worker powers (6).
+- [x] (2026-12-23) "New seed!" lesson: the "Level 5! New: ..." card says it.
 - [x] All 120 pets have finished models (seen in the game 2026-12-22). Crops are finished models now (8 crops, 6 looks each).
 - [x] (2026-12-23, D-133) Shop items marked "coming soon": effects, supporter pack, decorations, titles, trails.
 - [x] (2026-12-23, their Roblox numbers are still 0) Badges.
@@ -46,12 +46,12 @@ User, 2026-12-22 (D-119):
 
 ## Part 5: Walking and fighting
 - Measured in a public Chess Battlegrounds video: about 0.7 s per full stride, strong lean forward, wide arm swing across the chest, high knees, body rolls and bobs. That game uses the old R6 body (6 parts); ours uses R15 (15 parts), so a copy can come close but not be identical.
-- [ ] Film and fix every move; two-player check.
-- [ ] The stage13 check still fails (78/79: the Grip hold against the helpless limit).
+- [x] (2026-12-23: filmed, two and three players checked. Small flaw left: the feet sink for about 2 frames after a double jump) Film and fix every move; two-player check.
+- [x] (2026-12-23: 79 of 79) The stage13 check failed (the Grip hold against the helpless limit).
 
 ## Part 6: Ultimates and pet attacks
-- [ ] 60 ultimates are in the code, but none has its own finished look or sound.
-- [ ] Pet normal attacks need finished looks.
+- [x] (2026-12-23; the sounds wait for the upload, `docs/SOUNDS.md`) 60 ultimates with their own finished look and sound.
+- [x] (2026-12-23, 16 moves) Pet normal attacks need finished looks.
 
 ## Part 7: The Robux shop
 - [x] (2026-12-23, D-133) No bundles, exclusive items or season pass.
@@ -65,7 +65,7 @@ User, 2026-12-22 (D-119):
 - [x] (2026-12-23, D-131) About 25 standard Roblox sounds to remove. No music.
 
 ## Part 10: Every device
-- [ ] Not tested on a real phone, tablet, console or controller, nor with a full server.
+- [ ] Checked on simulated screens (phone, iPad, PC). Not tested on a real phone, tablet, console or controller, nor with a full server.
 
 ## Part 11: Bugs and final check
 - [ ] Max Players is 60 and must be 16 (the user sets it on Roblox).

@@ -265,3 +265,12 @@ Task: movement and fighting as shown in the user's videos. Branch main, this wor
 - **Fresh review (nightgarden-reviewer-high):** three real bugs, all fixed and the first two tested: a faked "game pass bought" event, an old server erasing the season and its paid pass, a bought pet shown as a rabbit.
 - **Not tested:** the full run of all saved tests (going on), two and three players, a real controller and phone, real purchases.
 - **Studio:** UseTestStore and NGQuiet on, NG_Tests in the place, not saved since version 245. ForgeGUI credits 0; ElevenLabs 33 of 36 free credits.
+
+## 2026-12-23T15:52:44+0100 [Europe/Rome] COMPLETE: finish plan checked in play, two and three players tested, saved (S28-finish-game)
+- **Tests really run in Studio (test store):** two players: stage15_duel_2p 59/59 (its old XP check expected XP without a real fight, D-123; corrected). Three players: stage17_arena_3p 48/48, somebody quitting an Arena fight checked separately (win, prize, court freed), stage23_friends 72/72 with the owner leaving. One player: surprises part 1 21/21, worker_powers 20/20, stage24_ui 99/99. All other saved tests were run earlier today (commit e40f6a8).
+- **Seen in play and fixed:** big windows no longer open on top of each other, of a hatch, of a Mythic in the sky or of the pet menu (`UiKit.PopupUp`); the strip for watching a fight lay on the menu buttons and cut long names; the "!" warning lay on the health bar; Worker effects close to the camera filled the screen; the Dune Scorpion's fire looked like yellow blocks; the pet filter buttons were too small in a small window and on a phone.
+- **Seen in play and fine:** the last four surprises, all six Worker effects, the Mythic hatch, fights of two players on both screens, a bot fight on the phone size.
+- **Seen once, not explained:** the character was gone for a moment during a test's profile reset and came back at the spawn; not repeated in 10 more resets.
+- **Not tested:** real people, real phone, real controller, real purchases, four or more players. This Mac runs out of memory with four Studio windows (a client dropped out twice).
+- **Studio:** saved as version 277, equal to the repo (129 406994405), not published. NG_Tests and NG_ClientTests removed from the place (all in `tools/tests`, helpers in `tools/tests/kit`), UseTestStore and NGQuiet nil. ForgeGUI credits 0.
+- **Next:** the user's own steps at the top of `docs/PROJECT_STATUS.md`.

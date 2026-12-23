@@ -11,14 +11,15 @@
 | **Waiting for the user's approval** | Stages 2, 8, 9, 9A, 9B, 9C, 9D, 10–17, 22, 23, 24, map v2.1, D-111 |
 | **Next in the build order** | Stages 25 and 26 (full testing, Core Complete). Do not start before the user says so |
 | **Not before launch** | Stages 18–21 |
-| **Studio** | Saved, equal to the repo, **not published**. Save version 227 |
+| **Studio** | Saved, equal to the repo, **not published**. Save version 277 |
 | **ForgeGUI credits spent** | 6,400 (4 images). Account 1 has 1,106 left until 2027-01-13; one image costs 1,600 |
-| **In progress** | Finishing the whole game: `docs/FINISH_PLAN.md` (the user's plan), `docs/MISSING_LIST.md` (what is missing, progress). In the game now also: 60 ultimates and 16 pet moves with their own look, 12 pet surprises, 6 Worker powers, looks, packs and a season (D-133, D-134), a tutorial under 3 minutes (D-132), our own sounds (D-131), pet search and best teams |
+| **Finish plan** | Everything in `docs/FINISH_PLAN.md` that Claude can do is built and tested (`docs/MISSING_LIST.md`). What is left needs the user, see below |
 
-**Next steps**
-0. The finish plan goes on: checking everything in play, phone, controller, two and three players, all saved tests in one run, final save and push.
-1. Riccardo's Claude creates the shop products: `docs/CREATE_SHOP_PRODUCTS_TASK.md` (1 game pass, 18 developer products). Until then every shop item says "Not available yet".
-2. The user tries and approves the waiting stages, or lists changes.
+**Next steps (the user)**
+1. Play it, approve or list changes. Decide: Guardians alone win only 2% (Level 1) and 6% (Level 15) of chases, the wish was about 10% and 20%.
+2. Pick the background music, and share the folder `sounds` in Studio so our own sounds can be uploaded (`docs/SOUNDS.md`).
+3. Riccardo's Claude creates the shop products and badges: `docs/CREATE_SHOP_PRODUCTS_TASK.md`. Until then every shop item says "Not available yet".
+4. Before launch: Max Players 16, `Config.Seasons[1].start` = launch day, choose the name (10 ideas in `MISSING_LIST.md`), publish.
 
 **Not tested yet**
 - Real people online, a real phone, a real controller, weak devices.
@@ -28,12 +29,10 @@
 
 **Known gaps**
 - Our own sounds wait for the upload (`docs/SOUNDS.md`); music: the user chooses it (D-131). All product and badge numbers are 0 until they exist on Roblox.
-- `Config.Seasons[1].start` must be set to launch day.
 - Heavy's stun after a full combo is only 0.45 s. Damage numbers are provisional.
-- One stage13 combat check still failed on 2026-12-21 (78/79: the Grip hold against the helpless limit).
-- Max Players must be set to 16 by the user.
+- After a double jump the feet sink for about 2 frames. Once in a test the character was put back at the spawn during a profile reset; it did not happen again in 10 more tries.
 
-**Before running saved tests:** set `ServerStorage.UseTestStore` to true, because saving in Studio is real. Set it back afterwards.
+**Before running saved tests:** set `ServerStorage.UseTestStore` to true, because saving in Studio is real. The tests are not in the place: `python3 tools/tests/make_studio_file.py` makes one file to insert into ServerStorage. Afterwards delete the folder and set UseTestStore back.
 
 **Still open for the user:** the game's public name, carrying your own Giant or Colossal crop by hand (`DECISIONS.md`), pet names (`PET_CATALOGUE.md`), and Claude's provisional numbers and rules in D-089, D-092, D-093, D-095, D-096, D-110 to D-114.
 

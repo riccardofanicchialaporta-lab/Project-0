@@ -895,9 +895,12 @@ DRAW["DesertSting/cracks"] = function(show, d)
 				table.insert(parts, block(show, Vector3.new(0.6, 0.12, long * 1.04), CFrame.lookAlong(spot + UP * 0.04, d.way) * CFrame.Angles(0, (i % 2 - 0.5) * 0.5, 0), color:Lerp(WHITE, 0.25), 1))
 			end
 			local area = block(show, Vector3.new(d.wide * 2, 0.06, d.distance), CFrame.lookAlong(at + right * lane + d.way * d.distance / 2, d.way), color, 1, PLAIN)
-			local fire = {}
+			local fire = {} -- three thin tongues in a row, the middle one tall and lighter
 			for i = 1, 7 do
-				table.insert(fire, block(show, Vector3.new(d.wide * 1.5, 0.1, 2.4), CFrame.new(at - UP * 20), if i % 2 == 0 then rgb(255, 190, 70) else rgb(255, 120, 40), 0.05))
+				for n = -1, 1 do
+					local tongue = block(show, Vector3.one, CFrame.new(at - UP * 20), if n == 0 then rgb(255, 132, 30) else rgb(226, 58, 20), if n == 0 then 0.1 else 0.2)
+					table.insert(fire, { part = tongue, row = i, side = n, high = (if n == 0 then 6.5 else 3.8) * (0.75 + 0.5 * math.random()), fat = if n == 0 then 0.95 else 1.25, turn = CFrame.Angles(math.random() * 0.3 - 0.15, 0, -n * 0.16) * CFrame.Angles(0, math.pi / 4, 0) })
+				end
 			end
 			act(show, function(t)
 				local k = part(t, warn, warn + 0.25)
@@ -906,13 +909,13 @@ DRAW["DesertSting/cracks"] = function(show, d)
 				for i, p in ipairs(parts) do
 					p.Transparency = 1 - math.clamp(part(t, warn, warn + 0.3) * 8 - i + 1, 0, 1) * (1 - gone)
 				end
-				for i, p in ipairs(fire) do
-					local along = i / 7.5 * d.distance
+				for _, f in ipairs(fire) do
+					local along = f.row / 7.5 * d.distance
 					local hit = launch + along / d.distance * d.seconds
 					local h = smooth(part(t, hit - 0.05, hit + 0.05)) * (1 - smooth(part(t, hit + 0.08, hit + 0.3)))
-					local tall = 0.1 + 6.5 * h
-					p.Size = Vector3.new(d.wide * 1.5, tall, 2.4)
-					p.CFrame = CFrame.lookAlong(at + right * lane + d.way * along + UP * (if h > 0 then tall / 2 else -20), d.way)
+					local tall = 0.1 + f.high * h
+					f.part.Size = Vector3.new(f.fat * (1.2 - 0.5 * h), tall, f.fat * (1.2 - 0.5 * h))
+					f.part.CFrame = CFrame.lookAlong(at + right * (lane + f.side * d.wide * 0.55) + d.way * along + UP * (if h > 0 then tall / 2 else -20), d.way) * f.turn
 				end
 				return gone < 1
 			end)

@@ -354,6 +354,24 @@ function M.Popup(name: string, w: number, h: number, color: Color3, biggest: num
 	return pop
 end
 
+-- Is one of those big windows open, or a hatch, or a Mythic in the sky? What comes by itself waits for it, so
+-- two never lie on each other.
+function M.PopupUp(): boolean
+	if workspace:FindFirstChild("NG_HatchScene") or workspace:FindFirstChild("NG_SkyMomentWorld") then
+		return true
+	end
+	local menu = game:GetService("Players").LocalPlayer.PlayerGui:FindFirstChild("PetMenuGui")
+	if menu and menu:FindFirstChild("PetMenu") and menu.PetMenu.Visible then
+		return true -- eggs, pets, season or shop are open
+	end
+	for _, root in ipairs(if popupGui then popupGui:GetChildren() else {}) do
+		if root:IsA("GuiObject") and root.Visible then
+			return true
+		end
+	end
+	return false
+end
+
 ------------------------------------------------------------------------------------------
 -- 3D pictures. Models are built a few per frame, so opening a menu never freezes the game.
 ------------------------------------------------------------------------------------------

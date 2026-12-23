@@ -6,7 +6,7 @@ This is the single shared register of work currently in progress across Claude s
 
 | Session label | Started (ISO-8601 with offset) | Status | Branch/worktree | Task scope | Intended files | Last update |
 |---|---|---|---|---|---|---|
-| S28-finish-game (Riccardo, Opus 5.6; takes over S27-ui-redesign) | 2026-12-22T16:48:04+0100 | Active | main, this working tree | Finish the whole game after `docs/FINISH_PLAN.md`. Everything is built; now testing (all saved tests, 2 and 3 players), then save | everything under src/, tools/, docs/ | 2026-12-23T12:01:47+0100 |
+| S28-finish-game (Riccardo, Opus 5.6; takes over S27-ui-redesign) | 2026-12-22T16:48:04+0100 | Complete | main, this working tree | Finished the game after `docs/FINISH_PLAN.md`; what is left needs the user (top of `docs/PROJECT_STATUS.md`) | everything under src/, tools/, docs/ | 2026-12-23T15:52:44+0100 |
 
 **Important:** This empty package snapshot does not prove that no other Claude is currently working. Every new session must inspect the actual shared repository, Git state, remote, file modifications, and latest `CLAUDE_WORK_LOG.md` entries before editing.
 

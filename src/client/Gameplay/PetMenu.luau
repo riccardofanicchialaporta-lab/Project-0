@@ -762,10 +762,10 @@ end
 
 -- Your own pets: find one by its name, or show only the farm or the fight pets (PET_CATALOGUE 6).
 local only, findText = "all", ""
-local FILTER = 50
+local FILTER = 64 -- tall enough for a thumb on a phone and in a small window
 local function filterRow(list: ScrollingFrame, cells: any, items: { any })
 	local gw = list.Size.X.Offset
-	local row = new("Frame", { Name = "Filter", BackgroundTransparency = 1, Position = UDim2.fromOffset(list.Position.X.Offset + 4, -2), Size = UDim2.fromOffset(gw - 18, 42) }, pageHolder)
+	local row = new("Frame", { Name = "Filter", BackgroundTransparency = 1, Position = UDim2.fromOffset(list.Position.X.Offset + 4, -2), Size = UDim2.fromOffset(gw - 18, 58) }, pageHolder)
 	local chipW = if SMALL then 54 else 104
 	local chips = {}
 	local none = Text(pageHolder, "No pet like that.", 24, { Visible = false, Position = UDim2.fromOffset(list.Position.X.Offset + 16, FILTER + 20), Size = UDim2.fromOffset(gw - 30, 40) }, true)
@@ -785,7 +785,7 @@ local function filterRow(list: ScrollingFrame, cells: any, items: { any })
 		end
 	end
 	for i, c in ipairs({ { "all", "All", "All" }, { "farm", "🌱 Farm", "🌱" }, { "fight", "⚔ Fight", "⚔" } }) do
-		local b = Button(row, if SMALL then c[3] else c[2], rgb(30, 60, 130), { Name = "Only_" .. c[1], Position = UDim2.new(1, -(4 - i) * (chipW + 4) + 4, 0, 0), Size = UDim2.fromOffset(chipW, 44) }, function()
+		local b = Button(row, if SMALL then c[3] else c[2], rgb(30, 60, 130), { Name = "Only_" .. c[1], Position = UDim2.new(1, -(4 - i) * (chipW + 4) + 4, 0, 0), Size = UDim2.fromOffset(chipW, 58) }, function()
 			only = c[1]
 			apply()
 		end)
@@ -793,8 +793,8 @@ local function filterRow(list: ScrollingFrame, cells: any, items: { any })
 	end
 	local boxW = gw - 18 - 3 * (chipW + 4) - 4
 	if boxW >= 90 then
-		local back = new("Frame", { Size = UDim2.fromOffset(boxW, 38), BackgroundColor3 = INK }, row)
-		UiKit.Round(back, 19)
+		local back = new("Frame", { Size = UDim2.fromOffset(boxW, 52), BackgroundColor3 = INK }, row)
+		UiKit.Round(back, 24)
 		local box = new("TextBox", { Name = "Find", BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -24, 1, 0), Text = findText, PlaceholderText = "🔍 Find a pet", PlaceholderColor3 = rgb(170, 176, 210), TextColor3 = WHITE, TextSize = if SMALL then 17 else 20, FontFace = UiKit.HEAVY, TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, ClipsDescendants = true }, back)
 		box:GetPropertyChangedSignal("Text"):Connect(function()
 			findText = string.sub(box.Text, 1, 30)
