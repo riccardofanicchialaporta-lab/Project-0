@@ -1623,8 +1623,8 @@ function M.Caster(x)
 	local run = if u.speed > 0 then u.distance / u.speed else 0
 	local beats = if u.kind == "Quake" then u.beats or 3 else 1
 	local a = Stage.Act(u.windup + math.max(run, u.show) + 0.45)
-	local pet = body(a, x, 5.6 + x.tier * 0.35)
-	local cf = CFrame.lookAlong(x.at, x.dir) * CF(if u.kind == "Howl" or u.kind == "Quake" or u.kind == "Ring" then 0 else 3.6, -2.9, if u.kind == "Howl" or u.kind == "Ring" then 3.4 else 1.2)
+	local pet = body(a, x, 4.4 + x.tier * 0.25)
+	local cf = CFrame.lookAlong(x.at, x.dir) * CF(5, -2.9, -1.5) -- beside and a little in front: it never hides its owner from the camera behind
 	a.step = function(t)
 		local w = u.windup
 		local come = Back(K(t, 0, 0.25))

@@ -2222,7 +2222,7 @@ function M.Init(c: any)
 	guidePanel, guideList = ctx.sidePanel("FieldGuide", "Field Guide", Color3.fromRGB(20, 34, 28), 360)
 	farmPanel, farmList = ctx.sidePanel("FarmHelpers", "Friends on your farm", Color3.fromRGB(20, 28, 38), 360)
 	topsPanel, topsList = ctx.sidePanel("Leaderboards", "Leaderboards", Color3.fromRGB(30, 24, 38), 360)
-	levelPanel, levelList = ctx.sidePanel("LevelPanel", "Level and traits", Color3.fromRGB(38, 32, 18), 400)
+	levelPanel, levelList = ctx.sidePanel("LevelPanel", "Your Level", Color3.fromRGB(38, 32, 18), 400)
 	-- Stage 24A (D-113): tiles of the top-left menu. Level is in the row; the rest in "More".
 	levelButton = ctx.topButton({ id = "level", icon = "⭐", label = "Level", tip = "Level and powers", key = Enum.KeyCode.K, more = true, order = 8, onClick = function()
 		M.Toggle("Level")

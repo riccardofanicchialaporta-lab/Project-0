@@ -30,7 +30,7 @@ local TOGGLES = {
 }
 local VOLUMES = {
 	{ name = "soundVolume", picture = "sound", label = "Sound" },
-	{ name = "musicVolume", picture = "music", label = "Music (coming soon)" },
+	{ name = "musicVolume", picture = "music", label = "Music" },
 }
 
 local ctx: any = nil

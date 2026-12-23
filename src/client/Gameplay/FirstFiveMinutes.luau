@@ -194,6 +194,10 @@ local bestDistance = math.huge
 local shownWords = ""
 local lessonTarget: { kind: string, untilAt: number }? = nil -- a later lesson shows its place for a while
 
+local face: (string?) -> ()
+local distance: (Vector3?) -> number
+local placeOf: (string?) -> Vector3?
+
 local function buildGuide()
 	guide = make("Frame", { Name = "Guide", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.new(0, 460, 0, 150), BackgroundTransparency = 1, Visible = false }, ctx.gui)
 	guide:SetAttribute("Skip", true)
@@ -224,6 +228,16 @@ local function buildGuide()
 	end)
 	homeButton = UiKit.Button(inner, "Go home!", UiKit.GREEN, { Name = "GoHome", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 94), Size = UDim2.fromOffset(280, 64), Visible = false }, function()
 		TutorialAction:FireServer("go")
+		task.spawn(function() -- there: look where the player looks
+			for _ = 1, 30 do
+				task.wait(0.1)
+				if distance(placeOf("empty")) < 40 then
+					task.wait(0.15)
+					face(nil)
+					return
+				end
+			end
+		end)
 	end)
 	-- small and far from everything else, always there
 	skipButton = make("TextButton", { Name = "Skip", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 1, -12), Size = UDim2.fromOffset(150, 44), BackgroundColor3 = UiKit.INK, BackgroundTransparency = 0.3, TextColor3 = Color3.new(1, 1, 1), FontFace = UiKit.BODY, TextSize = 20, Text = "Skip", Visible = false }, ctx.gui)
@@ -267,7 +281,7 @@ end
 
 local shopAt: Vector3? = nil -- far parts may not be on this device yet: the last known place stays
 -- Where the current step wants the player to go (a world position), or nil.
-local function placeOf(kind: string?): Vector3?
+function placeOf(kind: string?): Vector3?
 	if kind == "eggs" then
 		local pad = servicePad("EggPetShop")
 		return pad and pad.Position
@@ -375,7 +389,7 @@ local function clearMarkers()
 	end
 end
 
-local function distance(target: Vector3?): number
+function distance(target: Vector3?): number
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if not target or not root then
@@ -423,15 +437,15 @@ local function drawGuide()
 	guide.Visible = not open -- the shop has its own pointing hand
 end
 
--- The very first picture: the camera stands behind the player and looks at the big ripe crop.
-local function faceFirstCrop()
+-- The camera stands behind the player and looks at the place: the very first picture, and after a trip.
+function face(kind: string?)
 	for _ = 1, 40 do
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		local at = placeOf("ripe")
+		local at = if kind then placeOf(kind) else root and root.Position + root.CFrame.LookVector * 10
 		local cam = workspace.CurrentCamera
 		if root and at and cam then
-			task.wait(0.4) -- the spawn has put its own camera first
+			task.wait(if kind then 0.4 else 0) -- the spawn has put its own camera first
 			local way = (at - root.Position) * Vector3.new(1, 0, 1)
 			if way.Magnitude > 1 then
 				cam.CFrame = CFrame.lookAt(root.Position - way.Unit * 12 + Vector3.new(0, 6.5, 0), root.Position + way.Unit * 6)
@@ -445,7 +459,7 @@ end
 local function showTutorial(state: any)
 	local before = tutorial
 	if not state.done and state.id == "pull" and before.id ~= "pull" then
-		task.spawn(faceFirstCrop)
+		task.spawn(face, "ripe")
 	end
 	tutorial = state
 	tutorialChangedAt = os.clock()
@@ -867,7 +881,7 @@ local function showHint(w: Waiting): boolean
 	local new = if w.level then opens(w.level) else nil
 	local words = if def then def.words elseif new then "Level " .. w.level .. "! New: " .. new.text else "Level " .. tostring(w.level) .. "!"
 	-- not a button and not Active: a click goes through it
-	local card = make("Frame", { Name = "Lesson", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 78), Size = UDim2.fromOffset(0, 58), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = UiKit.INK, BackgroundTransparency = 0.12, ZIndex = 15 }, ctx.gui)
+	local card = make("Frame", { Name = "Lesson", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, if ctx.gui.AbsoluteSize.Y < 500 then 144 else 78), Size = UDim2.fromOffset(0, 58), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = UiKit.INK, BackgroundTransparency = 0.12, ZIndex = 15 }, ctx.gui)
 	card:SetAttribute("Skip", true)
 	UiKit.Round(card, 18)
 	make("UIStroke", { Color = if w.level then UiKit.GOLD else Color3.new(1, 1, 1), Thickness = 3 }, card)

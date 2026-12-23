@@ -73,17 +73,17 @@ function M.root(c)
 end
 function M.flame(c)
 	return {
-		{ V(1.5, 1.6, 1.5), CF(0, 0.7, 0) * A(0, 0.78, 0), c.m, N },
+		{ V(1.5, 1.6, 1.5), CF(0, 0.7, 0) * A(0, 0.78, 0), c.m },
 		{ V(1.05, 1.5, 1.05), CF(0.1, 1.9, 0) * A(0.1, 0.3, 0.15), c.g, N },
 		{ V(0.55, 1.1, 0.55), CF(-0.05, 3, 0) * A(0, 0.78, -0.15), c.l, N },
 	}
 end
-function M.geyser(c) -- a tall fire
+function M.geyser(c) -- a tall fire; only its heart glows, or nine of them blind the player
 	return {
-		{ V(2.6, 2.4, 2.4), CF(0, 1.1, 0) * A(0, 0.3, 0), c.m, N, 0.95 },
-		{ V(1.9, 2.6, 1.8), CF(0.15, 3.3, 0) * A(0, 0.8, 0.08), c.g, N, 0.95 },
-		{ V(1.1, 2.2, 1.1), CF(-0.1, 5.4, 0) * A(0, 0.4, -0.12), c.l, N },
-		{ V(0.7, 1.3, 0.7), CF(1.1, 3.6, 0) * A(0, 0.5, -0.4), c.g, N },
+		{ V(2.5, 2, 2.3), CF(0, 0.9, 0) * A(0, 0.3, 0), c.m },
+		{ V(1.8, 2, 1.7), CF(0.15, 2.7, 0) * A(0, 0.8, 0.08), c.g },
+		{ V(0.95, 1.5, 0.95), CF(-0.1, 4.2, 0) * A(0, 0.4, -0.12), c.l, N },
+		{ V(0.7, 1.1, 0.7), CF(1.1, 2.8, 0) * A(0, 0.5, -0.4), c.g },
 	}
 end
 function M.quill(c) -- point down, tip at the origin

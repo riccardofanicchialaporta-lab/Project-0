@@ -81,6 +81,9 @@ local function describeWeather(w: any): string
 end
 
 local function showBanner(text: string)
+	if game:GetService("Players").LocalPlayer:GetAttribute("PanelOpen") == true then
+		return -- not over an open panel; the pill at the top says it too
+	end
 	banner.Text = text
 	banner.Visible = true
 	banner.TextTransparency = 0

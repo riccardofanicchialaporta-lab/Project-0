@@ -46,10 +46,14 @@ local function kept(who: any, move: string): any
 	return lasting[tostring(who) .. "/" .. move]
 end
 
--- The colours and the kind of pet somebody fights with
+-- The colours and the kind of pet somebody fights with (the Lynx is made by hand: no colour list)
+local LYNX = { "quad", "D98A4A", "FFEFD0", "5A3420", "7CE04C" }
 local function about(who: any)
 	local id = World.Attribute(who, "BattlePet")
 	local look = PetLooks.Looks[id] or PetLooks.Looks.GravelHound
+	if not look[5] then
+		look = LYNX
+	end
 	local def = Config.Combat.pets[id]
 	local root = World.RootOf(World.ModelOf(who))
 	return {

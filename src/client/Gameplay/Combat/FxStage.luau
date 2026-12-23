@@ -130,12 +130,16 @@ local Act = {}
 Act.__index = Act
 function Act:Prop(list: { any })
 	local th = setmetatable({ parts = {}, offsets = {}, sizes = {}, alphas = {}, scale = 1, shown = 1, hidden = true }, Thing)
+	local calm = ClientSettings.Get("reduceFlashing") == true -- "Fewer flashes": the same blocks, without the glow
 	for _, d in list do
 		local p = take()
 		if p then
 			local alpha = d[5] or 1
 			p.Shape = d[6] or Enum.PartType.Block
 			p.Size, p.Color, p.Material, p.Transparency = d[1], d[3], d[4] or Enum.Material.SmoothPlastic, 1 - alpha
+			if calm and p.Material == Enum.Material.Neon then
+				p.Material = Enum.Material.SmoothPlastic
+			end
 			table.insert(th.parts, p)
 			table.insert(th.sizes, d[1])
 			table.insert(th.offsets, d[2])

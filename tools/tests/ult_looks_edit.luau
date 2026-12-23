@@ -33,7 +33,7 @@ for _,low in {false,true} do CS.v.lowEffects=low
 	table.insert(out,(low and "low" or "full").." acts "..count.." average blocks "..math.floor(sum/count).." most "..most.." "..who.." | over 250: "..table.concat(hist,", "))
 end
 CS.v.lowEffects=false
-local man=Instance.new("Model") man.Name="FXP_Man" man.Archivable=false for n,o in {HumanoidRootPart=Vector3.zero,RightHand=Vector3.new(1,0,-1)} do local p=Instance.new("Part") p.Name=n p.Anchored=true p.Position=Vector3.new(0,1503,0)+o p.Parent=man end man.Parent=workspace
+local man=Instance.new("Model") man.Name="FXP_Man" for n,o in {HumanoidRootPart=Vector3.zero,RightHand=Vector3.new(1,0,-1)} do local p=Instance.new("Part") p.Name=n p.Anchored=true p.Position=Vector3.new(0,1503,0)+o p.Parent=man end man.Parent=workspace
 local foe=man:Clone() foe:PivotTo(CFrame.new(0,1503,-9)) foe.Parent=workspace
 local moves=0
 for id,pet in C.pets do man:SetAttribute("BattlePet",id) local m=C.petMoves[pet.move] moves+=1

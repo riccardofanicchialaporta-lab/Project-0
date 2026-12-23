@@ -384,7 +384,7 @@ function M.Bar()
 			s.button.Visible = n > 0
 		end
 	end
-	bar.Visible = kinds >= 1 and M.AtFarm == true and not ctx.tutorialActive()
+	bar.Visible = kinds >= 1 and M.AtFarm == true and not ctx.tutorialActive() and player:GetAttribute("PanelOpen") ~= true
 end
 
 -- Am I on (or right at) a farm where I may plant? Only my own farm counts when I stand far from all.
@@ -409,6 +409,7 @@ function M.Init(c: any)
 	buildShop()
 	bar = new("Frame", { Name = "SeedBar", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.new(0, 0, 0, SLOT), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, Visible = false }, ctx.gui)
 	bar:SetAttribute("Skip", true)
+	player:GetAttributeChangedSignal("PanelOpen"):Connect(M.Bar)
 	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, bar)
 	task.spawn(function()
 		while bar.Parent do

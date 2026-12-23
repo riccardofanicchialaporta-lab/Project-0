@@ -44,6 +44,8 @@ type Body = {
 	gait: Gait.State,
 	busyArms: boolean, -- a block or an attack clip moves the upper body
 	lookAt: number, -- when that was looked up last
+	dip: number, -- a hard landing presses the body this much under its height, for a moment
+	dipUntil: number,
 	jolted: any, -- the last hit on the guard that was shown
 	spin: Spin?,
 	calmUntil: number, -- just dashed: the turn after it is not a bend to lean into
@@ -195,6 +197,7 @@ local function jumpLooks(b: Body, now: number, v: Vector3)
 	end
 	if v.Y < 4 and now - b.airSince > 0.08 and grounded(b) then
 		b.air = false
+		b.dipUntil = now + 0.6
 		streaks(b, false)
 		if (b.jumped or now - b.airSince > 0.3) and b.fallSpeed > 12 then
 			ring(feet(b), 1.5, 6, 0.4, 28)
@@ -235,6 +238,12 @@ local function walk(b: Body, now: number, dt: number)
 	local jolt = b.model:GetAttribute("GuardHit")
 	local hit = jolt ~= b.jolted
 	b.jolted = jolt
+	b.dip = 0
+	if now < b.dipUntil then
+		local floor = workspace:Raycast(b.root.Position, Vector3.new(0, -(b.standing + 0.6), 0), b.params)
+		b.dip = if floor then math.clamp(b.standing - floor.Distance, 0, 1.2) else 0
+	end
+	BodyPose.Floor(b.model, b.dip)
 	Gait.Step(b.model, b.gait, {
 		velocity = b.root.CFrame:VectorToObjectSpace(flat(b.root.AssemblyLinearVelocity)) * Vector3.new(1, 0, 1),
 		turn = math.clamp(turn / math.max(dt, 1e-3), -12, 12),
@@ -276,7 +285,7 @@ local function drawWhole(b: Body, now: number)
 	if pose then
 		turned = turned * pose
 	end
-	local out = Gait.Whole(b.gait, base) * turned
+	local out = Gait.Whole(b.gait, base, b.dip) * turned
 	joint.Transform = out
 	b.base, b.wrote = base, out
 end
@@ -354,7 +363,7 @@ local function addBody(model: Model, owner: Instance)
 	bodies[model] = {
 		model = model, root = root, hum = hum, player = owner, joint = joint, params = params,
 		standing = root.Size.Y / 2 + hum.HipHeight,
-		air = false, airSince = 0, fallSpeed = 0, jumped = false, yaw = 0, gait = Gait.New(), busyArms = false, lookAt = 0, jolted = nil, spin = nil, calmUntil = 0, base = nil, wrote = nil,
+		air = false, airSince = 0, fallSpeed = 0, jumped = false, yaw = 0, gait = Gait.New(), busyArms = false, lookAt = 0, dip = 0, dipUntil = 0, jolted = nil, spin = nil, calmUntil = 0, base = nil, wrote = nil,
 		streaks = makeStreaks(model),
 	}
 	model.Destroying:Once(function()

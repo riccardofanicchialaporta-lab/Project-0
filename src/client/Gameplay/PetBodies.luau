@@ -126,7 +126,7 @@ local function spirit(e: any, model: Model, passed: number)
 		local halo = Instance.new("Highlight")
 		halo.DepthMode = Enum.HighlightDepthMode.Occluded
 		local look = PetLooks.Looks[e.body:GetAttribute("Species")]
-		halo.FillColor = Color3.fromHex(look[5])
+		halo.FillColor = Color3.fromHex(look and look[5] or "9CF07C") -- (the few hand-made pets have no colour list)
 		halo.OutlineColor = halo.FillColor:Lerp(Color3.new(1, 1, 1), 0.45)
 		halo.FillTransparency = 0.82
 		halo.OutlineTransparency = 0.1
@@ -268,7 +268,7 @@ local function step(dt: number)
 		local hop = math.abs(math.sin(e.stride)) * 0.75 * run * scale
 		local cf = CFrame.new(e.at + Vector3.new(0, hop, 0)) * CFrame.Angles(0, e.turn, 0) * CFrame.Angles(0.16 * run + math.sin(e.stride * 2) * 0.07 * run, 0, math.sin(e.stride) * 0.06 * run)
 		if not body:GetAttribute("Follow") then
-			spirit(e, model, passed)
+			pcall(spirit, e, model, passed) -- a look may fail; the pets must not
 			local act = (e :: any).act
 			if act then
 				local rate = RunService:IsStudio() and workspace:GetAttribute("FxRate") -- tests: slow motion, like FxStage

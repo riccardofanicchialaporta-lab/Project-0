@@ -476,6 +476,8 @@ local function anyPanelOpen()
 		open = open or p.Visible
 	end
 	player:SetAttribute("PanelOpen", open or nil) -- the key guide makes room
+	gui.DisplayOrder = if open then 7 else 0 -- over the phone's HIT and Dash buttons while a panel is open
+	menu.Visible = not open -- (on a phone the shield button stands where the panel opens)
 end
 local function sidePanel(name: string, title: string, _color: Color3?, height: number?): (Frame, ScrollingFrame)
 	local frame = make("Frame", {
@@ -804,7 +806,10 @@ do
 			limit.MaxSize = Vector2.new(math.max(140, free), math.huge)
 		end
 		fit()
-		gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+		gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+			fit()
+			task.delay(0.6, fit) -- the HIT button finds its new place a moment later
+		end)
 		uiScale:GetPropertyChangedSignal("Scale"):Connect(fit)
 		TopMenu.Frames():GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 		UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()

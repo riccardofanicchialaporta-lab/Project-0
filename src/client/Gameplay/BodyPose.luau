@@ -131,6 +131,7 @@ type Live = {
 	moving: number, -- 0 stands, 1 walks
 	movedFor: number,
 	walk: number, -- how much the hips stay over walking feet
+	floor: number, -- see BodyPose.Floor
 	grip: number, -- how much the hips sink for the feet ...
 	sunk: number, -- ... in studs, last frame
 	sinkLeft: number, -- what is left of that from the pose before
@@ -154,6 +155,7 @@ local live: { [Model]: Live } = {}
 local between: ((number) -> ())? = nil
 local before: ((number) -> ())? = nil
 local afterAll: (() -> ())? = nil
+local floors: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 local adopted: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 local busy = false -- between the upper bodies and the legs: Play and Stop wait
 local waiting: { () -> () } = {}
@@ -528,7 +530,7 @@ local function watchWalking(entry: Live, dt: number)
 	end
 	entry.movedFor = if fast then math.min(entry.movedFor + dt, 1) else 0
 	local goal = if entry.movedFor >= WALKS_AFTER then 1 else 0
-	entry.moving = if entry.fresh then goal else entry.moving + (goal - entry.moving) * (1 - math.exp(-14 * dt))
+	entry.moving = if entry.fresh then goal else entry.moving + (goal - entry.moving) * (1 - math.exp(-26 * dt))
 end
 
 -- A joint (or the whole body): its goal at this moment and what is left of the old movement.
@@ -560,6 +562,7 @@ local function aimFoot(entry: Live, leg: Leg, curve: Curve?, lean: CFrame, t: nu
 	local goal, pole: Vector3
 	if curve then
 		goal, pole = footGoal(leg, sample(curve, t), entry.scale)
+		goal += Vector3.new(0, entry.floor, 0)
 	else
 		goal, pole = footOf(leg, lean, leg.hip.base, leg.knee.base, leg.ankle.base)
 	end
@@ -680,6 +683,7 @@ local function upperBody(model: Model, entry: Live, now: number, frame: number):
 	end
 
 	-- where the feet go
+	entry.floor = floors[model] or 0
 	local lean = entry.root0 * entry.lean * entry.root1:Inverse()
 	local standing = if #entry.legs > 0 then 1 else 0
 	-- in the middle of a flip there is no floor to stand on
@@ -700,7 +704,7 @@ local function upperBody(model: Model, entry: Live, now: number, frame: number):
 
 	-- While walking the hips stay over the walking feet, and the waist does the turning.
 	local goal = entry.moving * standing
-	local walk = if entry.fresh then goal else entry.walk + (goal - entry.walk) * (1 - math.exp(-16 * dt))
+	local walk = if entry.fresh then goal else entry.walk + (goal - entry.walk) * (1 - math.exp(-60 * dt))
 	entry.walk = walk
 	local hips = IDENTITY:Lerp(body.Rotation, 1 - 0.7 * walk)
 	if waist and (curves.Waist or waist.track.on or walk > 0.001) then
@@ -713,6 +717,18 @@ local function upperBody(model: Model, entry: Live, now: number, frame: number):
 	entry.grip = math.clamp(entry.grip + (if entry.stopping then -dt else dt) / 0.14, 0, 1)
 	local sink = 0
 	local pelvis = entry.root0 * entry.lean * shown * entry.root1:Inverse()
+	-- legs that walk were set for hips without this pose: they must not be pushed into the floor by it
+	if entry.moving > 0.01 then
+		local right, now2 = math.huge, math.huge
+		for _, leg in ipairs(entry.legs) do
+			right = math.min(right, (footOf(leg, lean, leg.hip.base, leg.knee.base, leg.ankle.base)).Position.Y)
+			now2 = math.min(now2, (footOf(leg, pelvis, leg.hip.base, leg.knee.base, leg.ankle.base)).Position.Y)
+		end
+		if right > now2 then
+			shown += Vector3.new(0, (right - now2) * entry.moving, 0)
+			pelvis = entry.root0 * entry.lean * shown * entry.root1:Inverse()
+		end
+	end
 	local soft = 0.04 * entry.scale -- no hard edge where it starts
 	for _, leg in ipairs(entry.legs) do
 		if leg.stand > 0 then
@@ -829,7 +845,7 @@ local function newEntry(model: Model, name: string, made: Made, now: number): Li
 		bodyTrack = newTrack(IDENTITY), body = nil,
 		chest1 = chest, chest0 = chest, pelvis1 = pelvis, pelvis0 = pelvis,
 		moving = 0, movedFor = if Vector3.new(v.X, 0, v.Z).Magnitude > WALKS then 1 else 0, -- already walking
-		walk = 0, grip = 0, sunk = 0, sinkLeft = 0,
+		walk = 0, floor = 0, grip = 0, sunk = 0, sinkLeft = 0,
 	}
 end
 
@@ -928,6 +944,12 @@ end
 -- ... and before everything (the walk, Gait, which the poses are laid over) and after everything.
 function BodyPose.Around(first: (number) -> (), last: () -> ())
 	before, afterAll = first, last
+end
+
+-- The body stands this much lower (studs) than it should: a hard landing presses it down for a moment.
+-- The planted feet stay on the real floor.
+function BodyPose.Floor(model: Model, studs: number)
+	floors[model] = if studs > 0.01 then studs else nil
 end
 
 -- MoveLooks draws the whole-body turn of this body too, like a player's (an Arena bot).

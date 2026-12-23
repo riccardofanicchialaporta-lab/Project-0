@@ -59,12 +59,12 @@ check("seeds gone, Coins left: back to the shop", reach("shop", 6), step())
 
 -- 6. a full farm at "plant it"
 h:Invoke("GiveSeeds", p, "Emberroot", 30)
-for i = 1, 16 do h:Invoke("TryPlant", p, p:GetAttribute("CropPlotId"), i, "Emberroot") local x, z = Land.Spot(math.min(16, i + 1)) stand(x, z) end
+for i = 1, 16 do local x, z = Land.Spot(i) stand(x, z) h:Invoke("TryPlant", p, p:GetAttribute("CropPlotId"), i, "Emberroot") end
 h:Invoke("SetTutorial", p, 7) check("a full farm does not block the end", reach("done", 12), step())
 
 -- 7. saves from the older, longer first session
 for old = 2, 8 do
-	fresh() h:Invoke("SetTutorial", p, old) rejoin()
+	fresh() h:Invoke("SetCoins", p, 100) h:Invoke("SetTutorial", p, old) rejoin()
 	local s = step()
 	check("old step " .. old .. " goes on", (old <= 3 and s == "shop") or (old == 4 and (s == "sell" or s == "shop")) or (old == 6 and s == "shop") or (old == 7 and s == "home") or ((old == 5 or old == 8) and reach("done", 9)), s)
 end

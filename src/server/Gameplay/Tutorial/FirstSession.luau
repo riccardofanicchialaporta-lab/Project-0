@@ -456,7 +456,7 @@ function Tutorial.Help(player: Player, test: boolean?, go: boolean?)
 			local x, z = FarmLand.Spot(index)
 			local at = FarmLand.World(lot, x, z)
 			if at then
-				put(character, (at * CFrame.new(0, 3, -7)).Position, at.Position)
+				put(character, (at * CFrame.new(0, 3, 6)).Position, at.Position) -- on the soil, looking at the gate
 				if not go and Crops.TryPlant(player, plotId, index, seed).ok then
 					Tutorial.OnPlanted(player)
 				end
@@ -494,7 +494,7 @@ function Tutorial.PlaceOnFarm(player: Player, character: Model)
 		return
 	end
 	local spot = Config.TileLayout[Config.Tutorial.ripeSpot].offset
-	local back = if t.step <= STEP.pull then 10 else 13 -- the first crop is in reach at once
+	local back = if t.step <= STEP.pull then 7.5 else 13 -- the first crop is in reach at once (its prompt: 10 studs)
 	local from = (starter.CFrame * CFrame.new(spot.X, 4, spot.Z - back)).Position
 	local look = (starter.CFrame * CFrame.new(spot.X, 4, spot.Z)).Position
 	character:PivotTo(CFrame.lookAt(from, look))

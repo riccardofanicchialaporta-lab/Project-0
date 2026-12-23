@@ -16,7 +16,7 @@ local SeedShop = require(Here:WaitForChild("SeedShop")) :: any
 
 local M = {}
 local new, Text, rgb, INK, WHITE = UiKit.New, UiKit.Text, Color3.fromRGB, UiKit.INK, UiKit.WHITE
-local ZOOM = { Small = 0.74, Normal = 0.88, Large = 1, Giant = 1.12, Colossal = 1.22 }
+local ZOOM = { Small = 0.95, Normal = 1.12, Large = 1.25, Giant = 1.36, Colossal = 1.45 }
 local ctx: any
 local panel: Frame
 local list: ScrollingFrame

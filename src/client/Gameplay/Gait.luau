@@ -12,7 +12,7 @@
 -- A CFrame here is a joint's Transform (see BodyPose). Phase 0 of a leg: its foot touches down.
 local Gait = {}
 
-export type Rig = { joints: { [string]: any }, upper: number, lower: number, high: number, toe: number, hip: Vector3, stand: number, seed: number, madeAt: number }
+export type Rig = { joints: { [string]: any }, upper: number, lower: number, high: number, toe: number, heel: number, hip: Vector3, stand: number, seed: number, madeAt: number }
 export type State = {
 	rig: Rig?,
 	phase: number,
@@ -105,7 +105,7 @@ end
 
 -- How far under the hip the lowest point of the sole is.
 local function depth(rig: Rig, hip: number, knee: number, foot: number): number
-	return cos(hip) * rig.upper + cos(hip - knee) * rig.lower + cos(foot) * rig.high + math.abs(sin(foot)) * rig.toe
+	return cos(hip) * rig.upper + cos(hip - knee) * rig.lower + cos(foot) * rig.high + (if foot < 0 then -sin(foot) * rig.toe else sin(foot) * rig.heel)
 end
 
 local function smooth(t: number): number
@@ -151,8 +151,10 @@ local function rigOf(model: Model): Rig?
 	local upper = (seat(joints.RightKnee, false) - seat(joints.RightHip, true)).Magnitude
 	local lower = (seat(joints.RightAnkle, false) - seat(joints.RightKnee, true)).Magnitude
 	local high = foot.Size.Y / 2 + seat(joints.RightAnkle, true).Y
+	-- the ankle often sits closer to the heel: how far the sole goes on in front of it and behind it
+	local ahead = seat(joints.RightAnkle, true).Z
 	local hip = seat(joints.RightHip, false) - seat(joints.Root, true)
-	return { joints = joints, upper = upper, lower = lower, high = high, toe = foot.Size.Z * 0.46, hip = hip, stand = upper + lower + high, seed = #model:GetFullName() * 1.7 % 20, madeAt = os.clock() }
+	return { joints = joints, upper = upper, lower = lower, high = high, toe = math.max(0, foot.Size.Z * 0.47 + ahead), heel = math.max(0, foot.Size.Z * 0.47 - ahead), hip = hip, stand = upper + lower + high, seed = #model:GetFullName() * 1.7 % 20, madeAt = os.clock() }
 end
 
 function Gait.Step(model: Model, s: State, m: Move, dt: number)
@@ -351,7 +353,7 @@ function Gait.Step(model: Model, s: State, m: Move, dt: number)
 			local thigh = pelvis * out[side .. "Hip"].Rotation
 			local shin = thigh * out[side .. "Knee"].Rotation
 			local sole = shin * out[side .. "Ankle"].Rotation
-			local under = -hipAt.Y + rig.hip.Y + thigh.UpVector.Y * rig.upper + shin.UpVector.Y * rig.lower + sole.UpVector.Y * rig.high + math.abs(sole.LookVector.Y) * rig.toe
+			local under = -hipAt.Y + rig.hip.Y + thigh.UpVector.Y * rig.upper + shin.UpVector.Y * rig.lower + sole.UpVector.Y * rig.high + (if sole.LookVector.Y < 0 then -sole.LookVector.Y * rig.toe else sole.LookVector.Y * rig.heel)
 			lift = math.max(lift, under - rig.stand)
 		end
 	end
@@ -373,8 +375,8 @@ function Gait.Done(s: State)
 end
 
 -- The hips: what the animation wants -> how they are drawn, before a pose is added.
-function Gait.Whole(s: State, base: CFrame): CFrame
-	return base:Lerp(ID, math.max(s.on, s.still)) * (CFrame.Angles(s.pitch, 0, s.roll) * s.whole.Rotation + s.whole.Position)
+function Gait.Whole(s: State, base: CFrame, up: number): CFrame
+	return CFrame.new(0, up, 0) * base:Lerp(ID, math.max(s.on, s.still)) * (CFrame.Angles(s.pitch, 0, s.roll) * s.whole.Rotation + s.whole.Position)
 end
 
 return Gait

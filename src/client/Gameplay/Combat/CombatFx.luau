@@ -1088,7 +1088,7 @@ function Fx.OnServer(fx: any)
 			A.Play("Ultimate", 0.08) -- calling the pet's spirit
 		end
 		local ground = World.GroundUnder(attacker, at)
-		Shapes.Moon(at + Vector3.new(0, 4, 0), 14, 0.9)
+		Shapes.Moon(at + Vector3.new(0, 6, 0), 8, 0.6) -- small and above the head: it must not hide the fight
 		Shapes.Ring(ground.position, ground.normal, MOON, 3, 18, 0.6, 18)
 		Shapes.Sparks(at, UP, MOON, 24, 40, 0.8, 70)
 		Debris.Petals(at, UP, color, 24, 28, 90)

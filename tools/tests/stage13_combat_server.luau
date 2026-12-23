@@ -351,11 +351,11 @@ place(stand, 5)
 do
 	local rec = watch(stand)
 	local gripAt, gripOk
-	-- four hits and a Full Bloom, which still knocks down. After a whole combo the knockdown alone
-	-- reaches the limit (D-105), so nothing would be left of the hold to measure.
-	set("comboStep", LAST - 5)
+	-- a whole combo with a Full Bloom, which still knocks down: at the speed of D-108 about 2.7 s, so
+	-- roughly 0.6 s of the hold still fits under the limit
+	set("comboStep", 0)
 	set("bloomGap", (C.bloom.from + C.bloom.to) / 2)
-	strikeUntil(rec, 5, 6)
+	strikeUntil(rec, LAST, 6)
 	local down = rec.first("Downed", true)
 	if down then
 		task.wait(math.max(0, rec.t0 + down.t + C.getUpSeconds - C.petMoves.Grip.windup + 0.06 - os.clock()))
@@ -366,7 +366,7 @@ do
 	rec.stop()
 	-- join the helpless times; a gap under 0.4 s still counts as "in a row"
 	local stun, downNow, since, runStart, lastEnd, longest = false, false, nil, nil, nil, 0
-	local stunAfterUp = 0
+	local stunAfterUp, room = 0, nil
 	local upAt = down and rec.first("Downed", false, down.t)
 	for _, e in ipairs(rec.ev) do
 		local was = stun or downNow
@@ -378,12 +378,12 @@ do
 		elseif was and not is then
 			lastEnd = e.t
 			longest = math.max(longest, e.t - runStart)
-			if upAt and since >= upAt.t - 0.01 then stunAfterUp = math.max(stunAfterUp, e.t - since) end
+			if upAt and since >= upAt.t - 0.01 then stunAfterUp, room = math.max(stunAfterUp, e.t - since), C.fairness.maxHelplessSeconds - (since - runStart) end
 		end
 	end
 	check("Grip was used as the dummy got up", gripOk == true and upAt ~= nil and gripAt ~= nil, gripAt and upAt and string.format("pressed %.2f, up %.2f", gripAt, upAt.t))
-	-- (how much is left of it depends on the combo's speed: since D-108 five hits and the fall take about 2.4 s of the 3.3 s)
-	check("the 1 s hold is cut short by the helpless limit", stunAfterUp > 0.02 and stunAfterUp < C.petMoves.Grip.holdSeconds - 0.05, f2(stunAfterUp))
+	-- exactly what the limit leaves, and clearly less than a full hold
+	check("the 1 s hold is cut short by the helpless limit", room ~= nil and near(stunAfterUp, room, 0.1) and stunAfterUp < C.petMoves.Grip.holdSeconds - 0.2, f2(stunAfterUp) .. " of " .. f2(room))
 	check("helpless in a row is never above 2 s (and the limit was reached)", longest <= C.fairness.maxHelplessSeconds + 0.12 and longest >= C.fairness.maxHelplessSeconds - 0.15, f2(longest))
 end
 
