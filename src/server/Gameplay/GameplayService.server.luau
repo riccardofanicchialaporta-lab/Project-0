@@ -656,6 +656,12 @@ Net.PetAction.OnServerEvent:Connect(function(player, action, petId, choice)
 		r = Pets.Equip(player, petId)
 	elseif action == "unequip" then
 		r = Pets.Unequip(player, petId)
+	elseif action == "best" then -- `petId` is "farm" or "fight"
+		if Combat.Busy(player) then
+			r = { ok = false, code = "fighting", message = "You can't change your pets during a fight." }
+		else
+			r = Pets.EquipBest(player, petId)
+		end
 	elseif action == "lock" then
 		r = Pets.ToggleLock(player, petId)
 	elseif action == "merge" then -- Stage 10; Pets.Merge checks the pet, the copies and the Coins
@@ -1281,6 +1287,8 @@ if RunService:IsStudio() then
 			return Pets.Hatch(player, a, b)
 		elseif action == "Equip" then
 			return Pets.Equip(player, a)
+		elseif action == "EquipBest" then
+			return Pets.EquipBest(player, a)
 		elseif action == "Unequip" then
 			return Pets.Unequip(player, a)
 		elseif action == "Battle" then

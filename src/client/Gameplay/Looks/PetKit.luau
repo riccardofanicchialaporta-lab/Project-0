@@ -48,10 +48,9 @@ local function eyes(x, y, z, c, s, brow)
 	s = s or 1
 	B(V(1.75 * s, 1.7 * s, 0.4), x, y, z, BK)
 	B(V(1.35 * s, 1.35 * s, 0.3), x, y, z + 0.14, c, N)
-	if detail == 2 then
-		B(V(0.6 * s, 1.15 * s, 0.3), x - 0.12 * s, y, z + 0.24, BK)
-		for _, k in { -1, 1 } do P(V(0.42 * s, 0.42 * s, 0.3), k * x - 0.32 * s, y + 0.38 * s, z + 0.32, WH, N) end
-	end
+	-- always a pupil and a light spot: a plain glowing square looks dead
+	B(V(0.6 * s, 1.15 * s, 0.3), x - 0.12 * s, y, z + 0.24, BK)
+	for _, k in { -1, 1 } do P(V(0.42 * s, 0.42 * s, 0.3), k * x - 0.32 * s, y + 0.38 * s, z + 0.32, WH, N) end
 	if brow then B(V(2 * s, 0.5 * s, 0.7), x, y + 1.05 * s, z + 0.2, brow, nil, 0, 0, 0.22) end
 end
 local function leaf(c, s, col)
@@ -498,7 +497,7 @@ end
 local SPECIAL_IDS = SPECIAL
 function M.IsSpecial(id) return SPECIAL_IDS[id] ~= nil end
 
--- Colours of the variations (D-111): the whole pet changes, only the glowing eyes stay.
+-- Colours of the variations (D-111): the whole pet changes, only the eyes stay (glow, rim and pupil).
 local VARIANT = {
 	Silver = { rgb(214, 224, 238), MT, 0.72 }, Gold = { rgb(255, 196, 48), MT, 0.74 },
 	Diamond = { rgb(150, 232, 255), ICE, 0.7 }, Ruby = { rgb(236, 30, 74), ICE, 0.7 },
@@ -506,7 +505,7 @@ local VARIANT = {
 function M.Dress(model, variant)
 	local v = VARIANT[variant]
 	for _, p in model:GetDescendants() do
-		if p:IsA("BasePart") and p.Material ~= N then
+		if p:IsA("BasePart") and p.Material ~= N and (math.abs(p.Color.R - BK.R) + math.abs(p.Color.G - BK.G) + math.abs(p.Color.B - BK.B)) > 0.02 then
 			local h, s, b = p.Color:ToHSV()
 			if v then
 				p.Color = p.Color:Lerp(v[1]:Lerp(BK, (1 - b) * 0.45):Lerp(WH, math.max(0, b - 0.8) * 1.2 * (1 - s)), v[3])

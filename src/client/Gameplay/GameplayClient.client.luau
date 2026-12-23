@@ -618,6 +618,9 @@ end
 -- Keyboard shortcuts. None of these keys is used by movement or by combat
 -- (F, Q, R, G, Space; W twice runs, A or D twice jumps aside; Shift is shift lock).
 local function onInput(key: Enum.KeyCode, inputType: Enum.UserInputType, processed: boolean)
+	if player:GetAttribute("HatchScene") then
+		return -- an egg is opening: no menu behind it
+	end
 	-- Stage 24A: close a panel with Esc (Roblox also opens its own menu on Esc), with B on a
 	-- controller while the selection is in our menus, or with a click or tap on the world.
 	if key == Enum.KeyCode.Escape then

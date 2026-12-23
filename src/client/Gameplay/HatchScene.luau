@@ -194,6 +194,7 @@ function M.Play(info: any, options: any): any
 		end
 	end
 	self.keep = keep
+	player:SetAttribute("HatchScene", true) -- menus and the key guide wait
 	camera.CameraType = Enum.CameraType.Scriptable
 	local color = new("ColorCorrectionEffect", { Name = "NG_HatchColor" }, Lighting)
 	local bloom = new("BloomEffect", { Name = "NG_HatchBloom", Intensity = 0.3, Size = 24, Threshold = 1.6 }, Lighting)
@@ -439,6 +440,7 @@ function M.Play(info: any, options: any): any
 		if keep.walk then
 			keep.walk.Enabled = true
 		end
+		player:SetAttribute("HatchScene", nil)
 		for _, g in ipairs(keep.guis) do
 			if g.Parent then
 				g.Enabled = true

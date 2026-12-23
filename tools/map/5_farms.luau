@@ -39,6 +39,7 @@ for id = 1, 16 do
 	for i = 0, 21 do P(V(rnd:NextNumber(10, 11.4), 0.4, 7.4), o * CF(rnd:NextNumber(-0.3, 0.3), 0.06, -35 + i * 8) * A(0, rnd:NextNumber(-0.04, 0.04), 0), rgb(200, 188, 166):Lerp(rgb(160, 150, 134), rnd:NextNumber()), M.Slate, { CastShadow = false }) end
 	local s = o * CF(-60, 0, -29) * A(0, math.pi, 0)
 	P(V(18, 9, 11), s * CF(0, 4.5, 0), rgb(255, 240, 214), M.WoodPlanks) P(V(18.4, 1.4, 11.4), s * CF(0, 0.7, 0), STONE, M.Slate) P(V(5, 7, 0.6), s * CF(-3, 3.8, 5.6), WOOD, M.WoodPlanks) P(V(3.6, 3.2, 0.6), s * CF(5, 5.6, 5.6), rgb(130, 214, 255), nil, NS) P(V(4.4, 0.6, 0.9), s * CF(5, 3.8, 5.7), DARK, nil, NS)
+	P(V(17.6, 1.4, 10.6), s * CF(0, 9.6, 0), rgb(255, 240, 214), M.WoodPlanks, { Name = "ShedTop", CastShadow = false }) -- closes the gap under the roof, or the camera slips in
 	for _, k in { -1, 1 } do for i = 0, 2 do P(V(20.4, 0.8, 3.2), s * CF(0, 13.8 - i * 1.75, k * (1.2 + i * 2.3)) * A(k * 0.65, 0, 0), if i == 1 then roof:Lerp(rgb(255, 246, 228), 0.6) else roof, M.WoodPlanks) end end
 	for _, x in { -9, 9 } do P(V(0.8, 2.4, 9), s * CF(x * 0.99, 10, 0), rgb(255, 240, 214), M.WoodPlanks) P(V(0.8, 2.2, 4.6), s * CF(x * 0.99, 12, 0), rgb(255, 240, 214), M.WoodPlanks) end
 	local c = o * CF(62, 0, -28)

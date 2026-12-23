@@ -635,21 +635,12 @@ function Crops.TryHarvest(player: Player, plotId: any, tileIndex: any, opts: { b
 		Badges.Give(player, "FirstHarvest")
 	end
 
-	local desc = crop.displayName
-	if tile.size ~= "Normal" or tile.mutation ~= "None" then
-		local extra = {}
-		if tile.size ~= "Normal" then
-			table.insert(extra, tile.size)
-		end
-		if tile.mutation ~= "None" then
-			table.insert(extra, tile.mutation)
-		end
-		desc ..= " (" .. table.concat(extra, ", ") .. ")"
-	end
+	-- short, it floats over the farm: "+3 Small Frozen Emberroot"
+	local desc = (if tile.size ~= "Normal" then tile.size .. " " else "") .. (if tile.mutation ~= "None" then tile.mutation .. " " else "") .. crop.displayName
 	return {
 		ok = true,
 		code = "harvested",
-		message = string.format("Harvested %d %s.%s%s", quantity, desc, extraSize and " (+1 Large from your Worker pet)" or bonusCrop and " (+1 from your Worker pet)" or "", seedBack and " Your pet found the seed!" or ""),
+		message = string.format("+%d %s%s%s", quantity, desc, if extraSize then " and 1 " .. extraSize else "", if seedBack then " and a seed!" else ""),
 		bonusCoins = bonusCoins,
 		crop = tile.crop,
 		size = tile.size,

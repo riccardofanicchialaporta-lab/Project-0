@@ -16,6 +16,7 @@ local Log = require(Gameplay.Log)
 local Badges = require(Gameplay.Social.Badges)
 local RaidRest = require(script.Parent.RaidRest)
 local BattlePet = require(Gameplay.Combat.BattlePet)
+local WorkerEffects = require(script.Parent.WorkerEffects)
 
 local Pets = {}
 
@@ -236,6 +237,7 @@ function Pets.RefreshFollowers(player: Player)
 			bb.Size = UDim2.fromOffset(120, 22)
 			bb.StudsOffset = Vector3.new(0, if pet.huge then 4.4 else 2.4, 0)
 			bb.MaxDistance = 60
+			bb.PlayerToHideFrom = player -- your own pets: you know them, and the names lay over your screen
 			bb.Parent = ball
 			local t = Instance.new("TextLabel")
 			t.Size = UDim2.fromScale(1, 1)
@@ -645,6 +647,110 @@ function Pets.Unequip(player: Player, petId: any): Result
 	Net.MarkStateDirty(player)
 	Pets.RefreshFollowers(player)
 	return { ok = true, code = "unequipped", message = "" }
+end
+
+-- "Best for farming" / "Best for fighting" (PET_CATALOGUE 6): puts the best of your own pets out.
+--   farm   your best Harvester, then the Workers that together fill the most of the effect limits
+--   fight  your strongest Guardians and Raiders; the strongest one fights beside you
+-- Free places keep the pets that were out before. Changes nothing but the list of pets that are out.
+local RANK: { [string]: number } = {}
+for i, r in ipairs(Config.PetRarities) do
+	RANK[r.id] = i
+end
+function Pets.EquipBest(player: Player, goal: any): Result
+	if goal ~= "farm" and goal ~= "fight" then
+		return fail("bad_request", "That can't be done.")
+	end
+	if not Net.Allow(player, "petAction") then
+		return fail("rate_limited", "Slow down a little.")
+	end
+	local profile = Bridge.GetWritable(player)
+	if not profile then
+		return fail("not_ready", "Your data isn't loaded.")
+	end
+	local pets, slots = profile.pets, Bridge.PetSlots(profile)
+	type Entry = { id: string, pet: Bridge.Pet, def: Config.PetDef, power: number }
+	local fighters: { Entry }, workers: { Entry }, harvesters: { Entry } = {}, {}, {}
+	for id, pet in pairs(pets.owned) do
+		local def = Config.GetPet(pet.species)
+		if def then
+			local grown = 1 + Config.PetMerge.levelBonus * (pet.level - 1)
+			local e = { id = id, pet = pet, def = def, power = 0 }
+			if def.class then
+				e.power = (RANK[def.rarity] or 0) * 10 * (1 + Pets.Boost(pet, "fight")) + pet.level
+				table.insert(fighters, e)
+			elseif def.role == "Harvester" then
+				e.power = (RANK[def.rarity] or 0) + grown
+				table.insert(harvesters, e)
+			elseif def.role == "Worker" then
+				table.insert(workers, e)
+			end
+		end
+	end
+	local function strongest(a: Entry, b: Entry): boolean
+		return if a.power ~= b.power then a.power > b.power else (tonumber(a.id) or 0) < (tonumber(b.id) or 0)
+	end
+	table.sort(fighters, strongest)
+	table.sort(harvesters, strongest)
+	table.sort(workers, function(a, b)
+		return (tonumber(a.id) or 0) < (tonumber(b.id) or 0)
+	end)
+
+	local out: { string } = {}
+	if goal == "fight" then
+		for i = 1, math.min(slots, #fighters) do
+			out[i] = fighters[i].id
+		end
+		if #out == 0 then
+			return fail("none", "You have no fighter yet. Guardians and Raiders hatch from eggs.")
+		end
+	else
+		if harvesters[1] then
+			table.insert(out, harvesters[1].id)
+		end
+		-- one Worker after the other: always the one that adds the most to what is there
+		local team: { any } = {}
+		local before = 0
+		while #out < slots and #workers > 0 do
+			local best, bestSum = nil :: number?, before + 1e-6
+			for i, e in ipairs(workers) do
+				table.insert(team, { species = e.pet.species, level = e.pet.level, variant = e.pet.variant, huge = e.pet.huge })
+				local sum = 0
+				for effect, v in pairs(WorkerEffects.Compute(team) :: any) do
+					sum += v / (Config.WorkerCaps :: any)[effect]
+				end
+				table.remove(team)
+				if sum > bestSum then
+					best, bestSum = i, sum
+				end
+			end
+			if not best then
+				break
+			end
+			local e = table.remove(workers, best) :: Entry
+			table.insert(team, { species = e.pet.species, level = e.pet.level, variant = e.pet.variant, huge = e.pet.huge })
+			table.insert(out, e.id)
+			before = bestSum
+		end
+		if #out == 0 then
+			return fail("none", "You have no farm pet yet. They hatch from the Meadow Egg.")
+		end
+	end
+	for _, id in ipairs(pets.equipped) do
+		local pet = pets.owned[id]
+		local def = pet and Config.GetPet(pet.species)
+		if #out < slots and def and not table.find(out, id) and not (goal == "farm" and def.role == "Harvester") then
+			table.insert(out, id)
+		end
+	end
+	pets.equipped = out
+	if goal == "fight" then
+		pets.battle = out[1]
+	end
+	Bridge.MarkDirty(player)
+	Net.MarkStateDirty(player)
+	Pets.RefreshFollowers(player)
+	return { ok = true, code = "best", message = if goal == "farm" then "Your best farm pets are out!" else "Your strongest fighters are out!" }
 end
 
 -- Lock/favourite: protects the pet from being used up by future pet merging (Stage 10).

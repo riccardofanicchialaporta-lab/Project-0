@@ -167,7 +167,7 @@ local function buildFoot()
 	show()
 	refresh.luck = show
 	local total, have = 0, 0
-	local count = new("Frame", { Visible = not (SMALL and tab == "Pets" and state.fighterOffer), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 8), Size = UDim2.fromOffset(if SMALL then 260 else 440, 54), BackgroundColor3 = INK }, foot)
+	local count = new("Frame", { Visible = not (tab == "Pets" and view == "mine"), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 8), Size = UDim2.fromOffset(if SMALL then 260 else 440, 54), BackgroundColor3 = INK }, foot)
 	UiKit.Round(count, 27)
 	local cin = new("Frame", { Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 1, -12), BackgroundTransparency = 1 }, count)
 	local cfill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = UiKit.GOLD }, cin)
@@ -718,13 +718,13 @@ local function bestOwned(species: string): (any, number)
 end
 
 -- the grid in the middle and the big card on the right, for any list of pets
-local function gridAndCard(left: number, items: { any }, current: any, specOf: (any) -> any?, empty: string?): ScrollingFrame
+local function gridAndCard(left: number, items: { any }, current: any, specOf: (any) -> any?, empty: string?, top: number?): (ScrollingFrame, any)
 	local h, room = pageHolder.Size.Y.Offset, pageHolder.Size.X.Offset
 	local dw = math.floor(if SMALL then math.clamp(room * 0.48, 380, 480) else math.clamp(room * 0.3, 300, 390))
 	local gw = room - left - dw - 22
 	local columns = math.max(2, math.floor(gw / (if SMALL then 150 else 215)))
 	local size = math.floor((gw - 16 - (columns - 1) * 8) / columns)
-	local list = scroller(pageHolder, { Name = "Grid", Position = UDim2.fromOffset(left, -8), Size = UDim2.fromOffset(gw, h + 8), AutomaticCanvasSize = Enum.AutomaticSize.Y })
+	local list = scroller(pageHolder, { Name = "Grid", Position = UDim2.fromOffset(left, -8 + (top or 0)), Size = UDim2.fromOffset(gw, h + 8 - (top or 0)), AutomaticCanvasSize = Enum.AutomaticSize.Y })
 	new("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingLeft = UDim.new(0, 4), PaddingBottom = UDim.new(0, 10) }, list)
 	new("UIGridLayout", { CellSize = UDim2.fromOffset(size, size), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }, list)
 	local side = new("Frame", { Name = "Detail", BackgroundTransparency = 1, Position = UDim2.fromOffset(room - dw, 0), Size = UDim2.fromOffset(dw, h) }, pageHolder)
@@ -757,7 +757,53 @@ local function gridAndCard(left: number, items: { any }, current: any, specOf: (
 		local note = Text(pageHolder, empty, 28, { Position = UDim2.fromOffset(left + 20, 40), Size = UDim2.fromOffset(gw + dw - 40, 200), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top }, true)
 		note.Name = "Empty"
 	end
-	return list
+	return list, cells
+end
+
+-- Your own pets: find one by its name, or show only the farm or the fight pets (PET_CATALOGUE 6).
+local only, findText = "all", ""
+local FILTER = 50
+local function filterRow(list: ScrollingFrame, cells: any, items: { any })
+	local gw = list.Size.X.Offset
+	local row = new("Frame", { Name = "Filter", BackgroundTransparency = 1, Position = UDim2.fromOffset(list.Position.X.Offset + 4, -2), Size = UDim2.fromOffset(gw - 18, 42) }, pageHolder)
+	local chipW = if SMALL then 54 else 104
+	local chips = {}
+	local none = Text(pageHolder, "No pet like that.", 24, { Visible = false, Position = UDim2.fromOffset(list.Position.X.Offset + 16, FILTER + 20), Size = UDim2.fromOffset(gw - 30, 40) }, true)
+	local function apply()
+		local text, shown = string.lower(findText), 0
+		for _, item in ipairs(items) do
+			local def = Config.GetPet(item.species)
+			local kind = if def.move then "fight" else "farm"
+			local ok = (only == "all" or only == kind)
+				and (text == "" or string.find(string.lower(item.name .. " " .. def.name .. " " .. def.rarity .. " " .. def.crop), text, 1, true) ~= nil)
+			cells[item.key].button.Visible = ok
+			shown += if ok then 1 else 0
+		end
+		none.Visible = shown == 0
+		for id, face in pairs(chips) do
+			face.BackgroundColor3 = if id == only then UiKit.GOLD else rgb(30, 60, 130)
+		end
+	end
+	for i, c in ipairs({ { "all", "All", "All" }, { "farm", "🌱 Farm", "🌱" }, { "fight", "⚔ Fight", "⚔" } }) do
+		local b = Button(row, if SMALL then c[3] else c[2], rgb(30, 60, 130), { Name = "Only_" .. c[1], Position = UDim2.new(1, -(4 - i) * (chipW + 4) + 4, 0, 0), Size = UDim2.fromOffset(chipW, 44) }, function()
+			only = c[1]
+			apply()
+		end)
+		chips[c[1]] = b:FindFirstChild("Face")
+	end
+	local boxW = gw - 18 - 3 * (chipW + 4) - 4
+	if boxW >= 90 then
+		local back = new("Frame", { Size = UDim2.fromOffset(boxW, 38), BackgroundColor3 = INK }, row)
+		UiKit.Round(back, 19)
+		local box = new("TextBox", { Name = "Find", BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -24, 1, 0), Text = findText, PlaceholderText = "🔍 Find a pet", PlaceholderColor3 = rgb(170, 176, 210), TextColor3 = WHITE, TextSize = if SMALL then 17 else 20, FontFace = UiKit.HEAVY, TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, ClipsDescendants = true }, back)
+		box:GetPropertyChangedSignal("Text"):Connect(function()
+			findText = string.sub(box.Text, 1, 30)
+			apply()
+		end)
+	else
+		findText = ""
+	end
+	apply()
 end
 
 local petScroll = 0
@@ -820,9 +866,21 @@ local function pagePets()
 			end
 			return tostring(a.key) < tostring(b.key)
 		end)
-		gridAndCard(lw + 6, items, picked, function(item)
+		local many = #items >= 5
+		local grid, cells = gridAndCard(lw + 6, items, picked, function(item)
 			return petSpec(byId[item.key])
-		end, "No pets yet. Open a Meadow Egg!")
+		end, "No pets yet. Open a Meadow Egg!", if many then FILTER else 0)
+		if many then
+			filterRow(grid, cells, items)
+		end
+		if #items >= 2 and not (SMALL and state.fighterOffer) then
+			local bw, bh = if SMALL then 200 else 216, if SMALL then 68 else 62
+			for i, b in ipairs({ { "farm", "Best for farming", UiKit.GREEN }, { "fight", "Best for fighting", UiKit.RED } }) do
+				Button(foot, b[2], b[3], { Name = "Best_" .. b[1], AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -(2 - i) * (bw + 8), 0, 4), Size = UDim2.fromOffset(bw, bh) }, function()
+					PetAction:FireServer("best", b[1])
+				end)
+			end
+		end
 		if state.fighterOffer then
 			local b = Button(foot, "Free fighter!", UiKit.GOLD, { Position = UDim2.fromOffset(if SMALL then 480 else 590, 4), Size = UDim2.fromOffset(250, if SMALL then 68 else 62) }, function()
 				ctx.togglePanel(nil)
@@ -1315,6 +1373,7 @@ function M.Toggle(which: string, open: boolean?)
 	tab, picking, picked = id, nil, nil
 	if id == "Pets" then
 		view = "mine"
+		only, findText = "all", ""
 	end
 	if which == "Harvesters" then
 		ShopPage.Open("Pets", nil)

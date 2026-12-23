@@ -245,7 +245,7 @@ function Social.OnCrop(player: Player, crop: string, size: string, mutation: str
 		Bridge.MarkDirty(player)
 		Net.MarkStateDirty(player)
 		local name = (size ~= "Normal" and (size .. " ") or "") .. (mutation ~= "None" and (mutation .. " ") or "") .. crop
-		Net.Tell(player, "New in your Field Guide: " .. name .. "!", "success")
+		Net.Tell(player, "First " .. name .. "!", "success")
 	end
 end
 
