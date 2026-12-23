@@ -276,7 +276,7 @@ function WEAR.StrawHat(at: CFrame, w: number, _: number, add: any)
 	add(V(w * 0.8, 1.2, w * 0.74), at * CF(0, 1.4, 0), rgb(246, 214, 128))
 end
 function WEAR.RoyalCrown(at: CFrame, w: number, _: number, add: any)
-	local s = w * 0.62
+	local s = w * 0.7
 	add(V(s, 0.75, s), at * CF(0, 0.35, 0), GOLD, METAL)
 	for i = 0, 3 do
 		local side = at * A(0, i * pi / 2, 0) * CF(0, 1, s / 2 - 0.3)
@@ -324,7 +324,18 @@ function M.Dress(model: Model, id: any)
 	end
 	local s = skull.Size
 	local k = model:GetScale() -- the builders above think in the pet kit's own size
-	local top = skull.CFrame * CF(0, s.Y / 2, 0)
+	local lift = 0 -- fur on top of the skull (not ears or horns, they are much higher): sit on the fur
+	for _, p in ipairs(head:GetDescendants()) do
+		if p:IsA("BasePart") and p ~= skull then
+			local rel = skull.CFrame:ToObjectSpace(p.CFrame)
+			local half = (rel.RightVector * p.Size.X).Y
+			local up = rel.Y + (math.abs(half) + math.abs(rel.UpVector.Y * p.Size.Y) + math.abs(rel.LookVector.Y * p.Size.Z)) / 2 - s.Y / 2
+			if math.abs(rel.X) < s.X * 0.3 and up > lift and up < s.Y * 0.32 then
+				lift = up
+			end
+		end
+	end
+	local top = skull.CFrame * CF(0, s.Y / 2 + lift * 0.85, 0)
 	local chin = skull.CFrame * CF(0, -s.Y / 2 - 0.1 * k, s.Z / 2)
 	make(top, s.X / k, s.Z / k, function(size: Vector3, cf: CFrame, color: Color3, mat: any?)
 		-- places were given in kit studs around the top or the chin: bring them to this scale
@@ -499,10 +510,10 @@ function M.Stage(frame: ViewportFrame, item: any): (number) -> ()
 		local made = if slot == "trail" then M.Trail(id, frame) else M.Aura(id, frame)
 		local runs = slot == "trail" or id == "FlowerSteps"
 		local ahead = #id * 1.3 -- not everybody in the same place
-		local r = if runs then 3 else 0
-		look(V(0, 8, if runs then 17.5 else 15.5), V(0, 2.4, 0))
+		local r = if runs then 2.3 else 0
+		look(V(0, if runs then 7 else 8, 15.5), V(0, 2.4, 0))
 		return function(t: number)
-			local w = if runs then 3 else 0
+			local w = if runs then 3.6 else 0
 			local a = -t * w - ahead
 			local feet = if runs then CF(cos(a) * r, 0, sin(a) * r) * A(0, -a, 0) else A(0, pi + sin(t * 0.6) * 0.5, 0)
 			pose(feet, t, runs)
@@ -510,7 +521,7 @@ function M.Stage(frame: ViewportFrame, item: any): (number) -> ()
 		end
 	elseif slot == "title" then
 		local pose = farmer(frame)
-		look(V(0, 4.6, 13), V(0, 4.3, 0))
+		look(V(0, 5.3, 13.6), V(0, 5, 0))
 		return function(t: number)
 			pose(A(0, pi + sin(t * 0.7) * 0.45, 0), t, false)
 		end
@@ -536,18 +547,18 @@ function M.Stage(frame: ViewportFrame, item: any): (number) -> ()
 	elseif slot == "fence" then
 		local c = M.Fences[id]
 		local folder = Instance.new("Model")
-		for i = -2, 2 do
+		for i = -1, 1 do
 			part(V(1.8, 5, 1.8), CF(i * 7, 2.5, 0), c.post[1], c.post[2], folder)
 			part(V(2.3, 0.6, 2.3), CF(i * 7, 5.3, 0), c.cap[1], c.cap[2], folder)
 		end
-		part(V(30, 0.8, 0.8), CF(0, 1.8, 0), c.rail[1], c.rail[2], folder)
-		part(V(30, 0.8, 0.8), CF(0, 3.8, 0), c.rail[1], c.rail[2], folder)
-		part(V(34, 1, 9), CF(0, -0.5, 0), rgb(120, 200, 90), SM, folder)
-		part(V(33, 1.4, 8), CF(0, -1.4, 0), rgb(134, 88, 56), SM, folder)
+		part(V(16, 0.8, 0.8), CF(0, 1.8, 0), c.rail[1], c.rail[2], folder)
+		part(V(16, 0.8, 0.8), CF(0, 3.8, 0), c.rail[1], c.rail[2], folder)
+		part(V(20, 1, 8), CF(0, -0.5, 0), rgb(120, 200, 90), SM, folder)
+		part(V(19, 1.4, 7), CF(0, -1.4, 0), rgb(134, 88, 56), SM, folder)
 		folder.Parent = frame
 		return function(t: number)
 			local a = 0.5 + sin(t * 0.4) * 0.25
-			look(V(sin(a) * 34, 15, cos(a) * 34), V(0, 1.4, 0))
+			look(V(sin(a) * 40, 17, cos(a) * 40), V(0, 1.6, 0))
 		end
 	end
 	-- things of the farm turn slowly in front of you

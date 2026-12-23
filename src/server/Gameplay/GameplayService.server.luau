@@ -768,6 +768,8 @@ Net.TutorialAction.OnServerEvent:Connect(function(player, action)
 		Tutorial.Skip(player)
 	elseif joined[player] and action == "help" then
 		Tutorial.Help(player)
+	elseif joined[player] and action == "go" then
+		Tutorial.Help(player, nil, true)
 	end
 end)
 
@@ -1542,7 +1544,7 @@ if RunService:IsStudio() then
 			Tutorial.Skip(player)
 			return true
 		elseif action == "TutorialHelp" then -- the "Help me!" button, without its waiting time
-			Tutorial.Help(player, true)
+			Tutorial.Help(player, true, a == "go")
 			return true
 		elseif action == "SetTutorial" then -- (step)
 			Bridge.GetWritable(player).tutorial.step = a

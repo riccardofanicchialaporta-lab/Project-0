@@ -2,7 +2,7 @@
 -- Shows a movement with a small moving picture of what the player is holding right now: the keys or
 -- the mouse, the controller, or a thumb on the screen (TUTORIAL.md section 3, rule 3).
 --   local h = HowTo.Make(parent, { Position = ... })   a box of 130 by 64
---   h.Show("move")  "look" | "press" | "hold" | "tap" | "run" | "jump" | "side" | "punch" | "none"
+--   h.Show("press")  "hold" | "tap" | "none"   (walking and jumping are never taught)
 -- Changes by itself when the player takes another device.
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -43,13 +43,6 @@ local function dot(box: Instance, size: number, color: Color3, t: number): Frame
 	return f
 end
 
-local function stick(box: Instance): Frame
-	dot(box, 56, rgb(96, 100, 132), 0.2).Position = UDim2.fromOffset(65, 32)
-	local knob = dot(box, 28, WHITE, 0)
-	knob.ZIndex += 1
-	return knob
-end
-
 local function thumb(box: Instance, size: number?): any
 	return Icons.Make(box, "hand", { AnchorPoint = Vector2.new(0.4, 0.1), Size = UDim2.fromOffset(size or 46, size or 46), ZIndex = box.ZIndex + 4 })
 end
@@ -78,43 +71,6 @@ local HOLD, REST = 0.75, 0.55 -- seconds down, seconds up
 
 -- each returns what happens at time t
 local BUILD: { [string]: (Frame, string) -> (number) -> () } = {
-	move = function(box, kind)
-		if kind == "keys" then
-			local w = key(box, "W", 50, 0, 30, 31)
-			key(box, "A", 18, 32, 30, 31)
-			key(box, "S", 50, 32, 30, 31)
-			key(box, "D", 82, 32, 30, 31)
-			return function(t)
-				w.press(t % 1.4 < 0.9)
-			end
-		end
-		local knob = stick(box)
-		local hand = if kind == "touch" then thumb(box) else nil
-		return function(t)
-			local up = math.clamp(math.sin(t * 3) * 1.4, 0, 1) * 15
-			knob.Position = UDim2.fromOffset(65, 32 - up)
-			if hand then
-				hand.Position = knob.Position
-			end
-		end
-	end,
-	look = function(box, kind)
-		if kind == "keys" then
-			local body = mouse(box, true)
-			return function(t)
-				body.Position = UDim2.fromOffset(65 + math.sin(t * 2.6) * 32, 32)
-			end
-		elseif kind == "pad" then
-			local knob = stick(box)
-			return function(t)
-				knob.Position = UDim2.fromOffset(65 + math.sin(t * 2.6) * 15, 32)
-			end
-		end
-		local hand = thumb(box, 54)
-		return function(t)
-			hand.Position = UDim2.fromOffset(65 + math.sin(t * 2.6) * 38, 8)
-		end
-	end,
 	press = function(box, kind)
 		local cap = if kind == "touch" then dot(box, 46, LIT, 0) else key(box, if kind == "pad" then "X" else "E", 42, 10, 46, 46, kind == "pad")
 		local hand = if kind == "touch" then thumb(box) else nil
@@ -164,49 +120,6 @@ local BUILD: { [string]: (Frame, string) -> (number) -> () } = {
 		local hand = thumb(box, 56)
 		return function(t)
 			hand.Position = UDim2.fromOffset(60, if t % 1 < 0.35 then 4 else 14)
-		end
-	end,
-	run = function(box, kind)
-		local a = key(box, if kind == "keys" then "W" else "L3", 18, 12, 42, 42, kind ~= "keys")
-		local b = if kind == "keys" then key(box, "W", 70, 12, 42, 42) else a
-		return function(t)
-			local at = t % 1.3
-			a.press(at < 0.16)
-			b.press(at > 0.3 and at < 1)
-		end
-	end,
-	jump = function(box, kind)
-		local text = if kind == "keys" then "Space" elseif kind == "pad" then "A" else "Jump"
-		local cap = key(box, text, 24, 14, 82, 40, kind ~= "keys")
-		return function(t)
-			local at = t % 1.4
-			cap.press(at < 0.14 or (at > 0.34 and at < 0.5))
-		end
-	end,
-	side = function(box, kind)
-		if kind ~= "keys" then
-			local cap = key(box, "Dash", 24, 12, 82, 42, true)
-			return function(t)
-				cap.press(t % 1.2 < 0.3)
-			end
-		end
-		local a, b = key(box, "D", 18, 12, 42, 42), key(box, "D", 70, 12, 42, 42)
-		return function(t)
-			local at = t % 1.3
-			a.press(at < 0.16)
-			b.press(at > 0.3 and at < 0.46)
-		end
-	end,
-	punch = function(box, kind)
-		if kind == "keys" then
-			local _, part = mouse(box, false)
-			return function(t)
-				part.BackgroundColor3 = if t % 0.4 < 0.2 then LIT else rgb(226, 228, 240)
-			end
-		end
-		local cap = key(box, if kind == "pad" then "RT" else "HIT", 38, 6, 54, 54, true)
-		return function(t)
-			cap.press(t % 0.4 < 0.2)
 		end
 	end,
 }

@@ -9,6 +9,8 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local SoundService = game:GetService("SoundService")
+local GuiService = game:GetService("GuiService")
+local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 local Shared = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gameplay")
@@ -180,7 +182,8 @@ local hintText: TextLabel
 local skipButton: TextButton
 local helpButton: TextButton
 local stepDots: { Frame } = {}
-local loopPicture: Frame
+local goButton: TextButton
+local homeButton: TextButton
 local glim: Model? = nil
 local glimAt = CFrame.identity
 local arrow: BillboardGui? = nil
@@ -204,7 +207,7 @@ local function buildGuide()
 	make("UITextSizeConstraint", { MaxTextSize = 32 }, guideText)
 	local row = make("Frame", { Position = UDim2.new(0, 150, 0, 61), Size = UDim2.new(1, -166, 0, 8), BackgroundTransparency = 1 }, card)
 	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 6) }, row)
-	for i = 1, #Config.TutorialSteps do
+	for i = 1, T.steps do
 		local d = make("Frame", { Name = "Dot" .. i, Size = UDim2.fromOffset(16, 8), BackgroundColor3 = UiKit.INK }, row)
 		UiKit.Round(d, 4)
 		stepDots[i] = d
@@ -215,37 +218,20 @@ local function buildGuide()
 		stuckSince = os.clock() - T.stuckHintSeconds
 		TutorialAction:FireServer("help")
 	end)
-	-- small and far from everything else; one press asks, the second one skips
-	skipButton = make("TextButton", { Name = "Skip", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 1, -12), Size = UDim2.fromOffset(150, 44), BackgroundColor3 = UiKit.INK, BackgroundTransparency = 0.45, TextColor3 = Color3.new(1, 1, 1), FontFace = UiKit.BODY, TextSize = 16, Text = "I know how to play", Visible = false }, ctx.gui)
+	-- long ways are a button, never a walk
+	goButton = UiKit.Button(inner, "Go to the shop!", UiKit.GREEN, { Name = "GoShop", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 94), Size = UDim2.fromOffset(280, 64), Visible = false }, function()
+		TutorialAction:FireServer("go")
+	end)
+	homeButton = UiKit.Button(inner, "Go home!", UiKit.GREEN, { Name = "GoHome", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 94), Size = UDim2.fromOffset(280, 64), Visible = false }, function()
+		TutorialAction:FireServer("go")
+	end)
+	-- small and far from everything else, always there
+	skipButton = make("TextButton", { Name = "Skip", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 1, -12), Size = UDim2.fromOffset(150, 44), BackgroundColor3 = UiKit.INK, BackgroundTransparency = 0.3, TextColor3 = Color3.new(1, 1, 1), FontFace = UiKit.BODY, TextSize = 20, Text = "Skip", Visible = false }, ctx.gui)
 	skipButton:SetAttribute("Skinned", true)
 	UiKit.Round(skipButton, 12)
-	local asked = 0
 	skipButton.Activated:Connect(function()
-		if os.clock() - asked < 4 then
-			TutorialAction:FireServer("skip")
-			return
-		end
-		asked = os.clock()
-		skipButton.Text = "Skip? Press again"
-		skipButton.BackgroundColor3 = UiKit.RED
-		task.delay(4, function()
-			skipButton.Text = "I know how to play"
-			skipButton.BackgroundColor3 = UiKit.INK
-		end)
+		TutorialAction:FireServer("skip")
 	end)
-	-- the whole game in one picture: plant → pull → sell → upgrade (shown at the end)
-	loopPicture = make("Frame", { Name = "Loop", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.6), Size = UDim2.new(0, 330, 0, 330), BackgroundTransparency = 1, Visible = false }, ctx.gui)
-	loopPicture:SetAttribute("Skip", true)
-	local items = { { "sprout", "Plant", UiKit.GREEN }, { "hand", "Pull", Color3.fromRGB(255, 140, 50) }, { "market", "Sell", UiKit.GOLD }, { "level", "Upgrade", Color3.fromRGB(164, 92, 250) } }
-	for i, it in ipairs(items) do
-		local a = math.rad(-90 + (i - 1) * 90)
-		local f = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5 + 0.34 * math.cos(a), 0.5 + 0.34 * math.sin(a)), Size = UDim2.new(0, 112, 0, 112), Active = true }, loopPicture)
-		UiKit.Window(f, it[3])
-		Icons.Make(f, it[1], { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(66, 66) })
-		UiKit.Text(f, it[2], 20, { Position = UDim2.new(0, 0, 1, -40), Size = UDim2.new(1, 0, 0, 26), TextXAlignment = Enum.TextXAlignment.Center })
-		local b = math.rad(-45 + (i - 1) * 90)
-		Icons.Make(loopPicture, "down", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5 + 0.36 * math.cos(b), 0.5 + 0.36 * math.sin(b)), Size = UDim2.fromOffset(44, 44), Rotation = -45 + (i - 1) * 90 })
-	end
 	local function placeGuide()
 		local s = math.max(0.01, guide.AbsoluteSize.X / math.max(1, guide.Size.X.Offset))
 		local free = ctx.gui.AbsoluteSize.X / s
@@ -257,7 +243,6 @@ local function buildGuide()
 	placeGuide()
 	ctx.gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeGuide)
 	FightScreen.Slide(guide, UDim2.new(0.5, 0, 0, -360))
-	FightScreen.Slide(loopPicture, UDim2.fromScale(0.5, -1.2))
 end
 
 local function servicePad(name: string): BasePart?
@@ -283,7 +268,10 @@ end
 local shopAt: Vector3? = nil -- far parts may not be on this device yet: the last known place stays
 -- Where the current step wants the player to go (a world position), or nil.
 local function placeOf(kind: string?): Vector3?
-	if kind == "shop" then
+	if kind == "eggs" then
+		local pad = servicePad("EggPetShop")
+		return pad and pad.Position
+	elseif kind == "shop" then
 		local pad = servicePad("SeedShop")
 		shopAt = if pad then pad.Position else shopAt
 		return shopAt or Vector3.new(0, 4, 0) -- the plaza is in the middle of the map
@@ -387,76 +375,52 @@ local function clearMarkers()
 	end
 end
 
--- How far, and is the place on the screen?
-local function look(target: Vector3?): (number, boolean)
+local function distance(target: Vector3?): number
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	local cam = workspace.CurrentCamera
-	if not target or not root or not cam then
-		return 0, true
+	if not target or not root then
+		return 0
 	end
-	local _, on = cam:WorldToViewportPoint(target + Vector3.new(0, 3, 0))
-	return ((target - root.Position) * Vector3.new(1, 0, 1)).Magnitude, on
+	return ((target - root.Position) * Vector3.new(1, 0, 1)).Magnitude
 end
 
-local offScreenSince: number? = nil
--- The words and the picture for this very moment: first walk there, then the key to press.
-local function moment(): (string, string, string?, string?)
-	local id, kind, words = tutorial.id, tutorial.target, tutorial.text
-	if id == "gift" then
-		return words, "none", "egg", tutorial.hint
-	elseif id == "loop" then
-		return words, "none", "level", nil
-	elseif kind == "growing" then
-		return words, "none", "sprout", tutorial.hint
+local STEP_ICON = { pull = "sprout", grow = "sprout", sell = "market", shop = "seeds", home = "sprout", plant = "sprout", gift = "egg", loop = "egg" }
+-- The picture for this very moment: what to press when it is in reach, else what it is about.
+local function moment(far: number): string
+	local kind = tutorial.target
+	if kind == "none" or far > (NEAR[kind] or 11) then
+		return "none"
+	elseif kind == "ripe" then
+		return "hold"
+	elseif kind == "shop" and SeedShop.IsOpen() then
+		return "tap"
 	end
-	local far, on = look(placeOf(kind))
-	if on then
-		offScreenSince = nil
-	else
-		offScreenSince = offScreenSince or os.clock()
-	end
-	if offScreenSince and os.clock() - offScreenSince > 2.5 and far > 8 then
-		return "Look around!", "look", nil, "Follow the light."
-	end
-	if far > (NEAR[kind] or 11) then
-		if id == "pull" then
-			return "Walk to the big crop!", "move", nil, "Follow the light."
-		elseif id == "sell" then
-			return "Bring them to the trader!", "move", nil, "He waits at your gate."
-		elseif far > 60 and math.floor((os.clock() - stuckSince) / 5) % 2 == 1 then
-			return "Run! It is faster.", "run", nil, nil
-		end
-		return words, "move", nil, if far > 20 then "Follow the light." else "Go closer!"
-	end
-	if id == "pull" or kind == "ripe" then
-		return words, "hold", nil, tutorial.hint
-	elseif kind == "shop" then
-		return words, if SeedShop.IsOpen() then "tap" else "press", nil, tutorial.hint
-	end
-	return words, "press", nil, tutorial.hint
+	return "press"
 end
 
 local function drawGuide()
-	local words, how, icon, hint = moment()
-	if words ~= shownWords then
-		shownWords = words
-		guideText.Text = words
+	local far = distance(placeOf(tutorial.target))
+	local how = moment(far)
+	if tutorial.text ~= shownWords then
+		shownWords = tutorial.text
+		guideText.Text = tutorial.text
 		guidePop.Scale = 1.1
 		UiKit.Tween(guidePop, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
 	end
 	howTo.Show(how)
-	guideIcon.Visible = icon ~= nil
-	if icon then
-		Icons.Set(guideIcon, icon)
+	guideIcon.Visible = how == "none"
+	Icons.Set(guideIcon, STEP_ICON[tutorial.id] or "sprout")
+	local stuck, open = os.clock() - stuckSince, SeedShop.IsOpen()
+	local toShop, toHome = tutorial.id == "shop" and far > 20 and not open, tutorial.id == "home" and far > 40 and not open
+	if (toShop and not goButton.Visible or toHome and not homeButton.Visible) and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		GuiService.SelectedObject = if toShop then goButton else homeButton
 	end
-	local stuck = os.clock() - stuckSince
-	hintText.Text = hint or ""
-	hintText.Visible = hint ~= nil and stuck > T.stuckHintSeconds and not SeedShop.IsOpen()
-	local waits = tutorial.id == "gift" or tutorial.id == "loop" or tutorial.target == "growing"
-	helpButton.Visible = stuck > T.helpButtonSeconds and not waits and not SeedShop.IsOpen()
-	guide.Visible = not SeedShop.IsOpen() -- the shop has its own pointing hand
-	loopPicture.Visible = tutorial.id == "loop"
+	goButton.Visible, homeButton.Visible = toShop, toHome
+	local go = toShop or toHome
+	hintText.Text = tutorial.hint or ""
+	hintText.Visible = hintText.Text ~= "" and stuck > T.stuckHintSeconds and not go
+	helpButton.Visible = stuck > T.helpButtonSeconds and tutorial.target ~= "none" and not open and not go
+	guide.Visible = not open -- the shop has its own pointing hand
 end
 
 -- The very first picture: the camera stands behind the player and looks at the big ripe crop.
@@ -488,9 +452,12 @@ local function showTutorial(state: any)
 	if not guideText then
 		buildGuide()
 	end
+	if before.id == "shop" and state.id == "home" then
+		task.delay(0.8, SeedShop.Close) -- bought: the window has done its job
+	end
 	player:SetAttribute("InTutorial", if state.done then nil else true)
 	if state.done then
-		guide.Visible, skipButton.Visible, loopPicture.Visible = false, false, false
+		guide.Visible, skipButton.Visible = false, false
 		clearMarkers()
 		return
 	end
@@ -515,7 +482,7 @@ task.spawn(function()
 	while true do
 		task.wait(0.15)
 		if ctx and tutorial.done == false then
-			local far = look(placeOf(tutorial.target))
+			local far = distance(placeOf(tutorial.target))
 			if far < bestDistance - 8 then -- still walking the right way: not stuck
 				bestDistance, stuckSince = far, os.clock()
 			end
@@ -845,17 +812,16 @@ function M.Init(context: any)
 end
 
 ------------------------------------------------------------------------------------------
--- Glim's later lessons (TUTORIAL.md sections 3 and 5, D-088): one picture and at most 7
--- words, shown once, the first time it matters. Which ones were seen is saved by the server
--- (settings.lessons), so a lesson never comes back after a rejoin. A Level up shows a card
--- too, with what it opened.
+-- Later hints (TUTORIAL.md section 5): one small line with a picture, once, the first time it
+-- matters, never in the way. Which ones were seen is saved by the server (settings.lessons). A
+-- Level up shows the same small line with what it opened.
 ------------------------------------------------------------------------------------------
-local LESSON_SECONDS = 6 -- how long a card stays (a tap closes it sooner)
-local LESSON_GAP = 40 -- quiet time between two lessons; urgent ones (rank 70 and up) wait less
+local LESSON_SECONDS = 5 -- how long a hint stays
+local LESSON_GAP = 75 -- quiet time between two hints; urgent ones (rank 90 and up) do not wait
 local lessonsSeen: { [string]: boolean } = {}
 local lessonsKnown = false -- true once the server has said which lessons were seen
 local toSave: { [string]: boolean } = {} -- seen, but the server has not confirmed it yet
-type Waiting = { id: string?, rank: number, level: number?, crop: string? }
+type Waiting = { id: string?, rank: number, level: number? }
 local lessonQueue: { Waiting } = {}
 local lessonBusy = false
 local lastCardAt = -math.huge
@@ -875,104 +841,57 @@ task.spawn(function()
 	end
 end)
 
--- What a Level opens, in short: the crops first.
-local function opens(level: number): { any }
-	local out = {}
+-- What a Level opens, in short: a crop first.
+local function opens(level: number): any
 	for _, id in ipairs(Config.CropOrder) do
 		if Config.Crops[id].level == level then
-			table.insert(out, { crop = id, text = Config.Crops[id].displayName })
+			return { crop = id, text = Config.Crops[id].displayName .. " seeds" }
 		end
 	end
 	local ICON = { ["🥚"] = "egg", ["🧺"] = "basket", ["🃏"] = "card", ["🧱"] = "field", ["👊"] = "luck", ["🏃"] = "run", ["🐕"] = "shield" }
 	for _, u in ipairs(Config.LevelUnlocks) do
-		if u.level == level and not u.soon and u.picture ~= "🌱" and #out < 3 then
+		if u.level == level and not u.soon then
 			local short = string.match(u.text, "^[^:(]+") or u.text
-			table.insert(out, { icon = ICON[u.picture] or "level", text = (string.gsub(short, "%s+$", "")) })
+			return { icon = ICON[u.picture] or "level", text = (string.gsub(short, "%s+$", "")) }
 		end
 	end
-	return out
+	return nil
 end
 
 -- Returns false when a fight cut it off before it could be read: then it counts as not seen.
-local function showCard(w: Waiting): boolean
+local function showHint(w: Waiting): boolean
 	local def = w.id and Config.Lessons[w.id]
 	if w.id and ctx.onLesson then
-		ctx.onLesson(w.id) -- Stage 24A: the menu tile for this lesson glows
+		ctx.onLesson(w.id) -- the menu tile for this hint glows
 	end
-	local list = if w.level then opens(w.level) else {}
-	local s = math.max(0.01, ctx.gui:FindFirstChildOfClass("UIScale").Scale)
-	local wide = math.clamp(ctx.gui.AbsoluteSize.X / s - 2 * 236, 330, 470)
-	local high = if w.level then (if #list > 0 then 172 else 92) else 100
-	local card = make("TextButton", {
-		Name = "Lesson",
-		Text = "",
-		AutoButtonColor = false,
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 78), -- under the top-left menu row
-		Size = UDim2.new(0, wide, 0, high),
-		ZIndex = 15,
-	}, ctx.gui)
+	local new = if w.level then opens(w.level) else nil
+	local words = if def then def.words elseif new then "Level " .. w.level .. "! New: " .. new.text else "Level " .. tostring(w.level) .. "!"
+	-- not a button and not Active: a click goes through it
+	local card = make("Frame", { Name = "Lesson", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 78), Size = UDim2.fromOffset(0, 58), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = UiKit.INK, BackgroundTransparency = 0.12, ZIndex = 15 }, ctx.gui)
 	card:SetAttribute("Skip", true)
-	UiKit.Window(card, if w.level then Color3.fromRGB(240, 164, 36) else Color3.fromRGB(148, 88, 244))
+	UiKit.Round(card, 18)
+	make("UIStroke", { Color = if w.level then UiKit.GOLD else Color3.new(1, 1, 1), Thickness = 3 }, card)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 18) }, card)
+	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, card)
 	local scale = make("UIScale", { Scale = 0.6 }, card)
-	local closed = false
-	card.Activated:Connect(function()
-		closed = true
-	end)
-	local function text(t: string, size: number, x: number, y: number, h: number, big: boolean?): TextLabel
-		local l = UiKit.Text(card, t, size, { Position = UDim2.fromOffset(x, y), Size = UDim2.new(1, -x - 16, 0, h), TextScaled = true, TextWrapped = true, ZIndex = 17 }, big)
-		make("UITextSizeConstraint", { MaxTextSize = size }, l)
-		return l
+	if new and new.crop then
+		UiKit.CropPicture(card, { Size = UDim2.fromOffset(54, 54), ZIndex = 17 }).Show(new.crop)
+	else
+		Icons.Make(card, if def then def.icon elseif new then new.icon else "level", { Size = UDim2.fromOffset(50, 50), ZIndex = 17 })
 	end
-	if w.level then
-		Icons.Make(card, "level", { Position = UDim2.fromOffset(12, 4), Size = UDim2.fromOffset(74, 74), ZIndex = 17 })
-		text("LEVEL " .. w.level .. "!", 40, 98, 12, 56, true)
-		local n = #list
-		for i, it in ipairs(list) do
-			local cell = make("Frame", { Position = UDim2.new((i - 1) / n, 14, 0, 78), Size = UDim2.new(1 / n, -20, 0, 74), BackgroundColor3 = UiKit.INK, BackgroundTransparency = 0.35, ZIndex = 16 }, card)
-			UiKit.Round(cell, 12)
-			if it.crop then
-				UiKit.CropPicture(cell, { Position = UDim2.new(0.5, -32, 0, 0), Size = UDim2.fromOffset(64, 52), ZIndex = 17 }).Show(it.crop)
-			else
-				Icons.Make(cell, it.icon, { Position = UDim2.new(0.5, -24, 0, 2), Size = UDim2.fromOffset(48, 48), ZIndex = 17 })
-			end
-			local l = UiKit.Text(cell, it.text, 16, { Position = UDim2.new(0, 4, 1, -24), Size = UDim2.new(1, -8, 0, 22), TextScaled = true, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 17 })
-			make("UITextSizeConstraint", { MaxTextSize = 16 }, l)
-		end
-	elseif def then
-		local x = 100
-		if w.crop and w.id == "newSeed" then -- the crop itself, with its time, price and sale as pictures
-			UiKit.CropPicture(card, { Position = UDim2.fromOffset(10, 4), Size = UDim2.fromOffset(86, 82), ZIndex = 17 }).Show(w.crop)
-			local crop = Config.Crops[w.crop]
-			text(def.words, 28, x, 8, 40, true)
-			local facts = make("Frame", { Position = UDim2.fromOffset(x, 50), Size = UDim2.new(1, -x - 12, 0, 32), BackgroundTransparency = 1, ZIndex = 16 }, card)
-			for i, f in ipairs({ { "clock", SeedShop.GrowText(crop.growSeconds) }, { "seeds", ctx.commas(crop.seedPrice) }, { "market", ctx.commas(crop.sellPrice * crop.harvestQuantity) } }) do
-				Icons.Make(facts, f[1], { Position = UDim2.new((i - 1) / 3, 0, 0, 0), Size = UDim2.fromOffset(32, 32), ZIndex = 17 })
-				UiKit.Text(facts, f[2], 18, { Position = UDim2.new((i - 1) / 3, 34, 0, 0), Size = UDim2.new(1 / 3, -34, 1, 0), ZIndex = 17, TextColor3 = if i == 3 then Color3.fromRGB(255, 226, 96) else Color3.new(1, 1, 1) })
-			end
-		else
-			if def.how then
-				x = 154
-				HowTo.Make(card, { Position = UDim2.fromOffset(16, 14), ZIndex = 17 }).Show(def.how)
-			else
-				Icons.Make(card, def.icon, { Position = UDim2.fromOffset(12, 7), Size = UDim2.fromOffset(78, 78), ZIndex = 17 })
-			end
-			text(def.words, 28, x, 10, 70, true)
-		end
-	end
+	UiKit.Text(card, words, 23, { Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, ZIndex = 17 })
 	TweenService:Create(scale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	if not w.level then
 		Sounds.Play("lesson")
 	end
 	if def and def.target then
-		lessonTarget = { kind = def.target, untilAt = os.clock() + 45 }
+		lessonTarget = { kind = def.target, untilAt = os.clock() + 25 }
 	end
 	local began = os.clock()
-	local stay = if w.level then 4 else LESSON_SECONDS
-	while os.clock() - began < stay and not closed and not FightScreen.Fighting() do
+	while os.clock() - began < (if w.level then 3.5 else LESSON_SECONDS) and not FightScreen.Fighting() do
 		task.wait(0.1)
 	end
-	local read = closed or os.clock() - began > 2
+	local read = os.clock() - began > 2
 	if read and w.id then
 		saw(w.id) -- seen: the server remembers it
 	end
@@ -1000,7 +919,7 @@ local function quietFor(w: Waiting): boolean
 	if w.level then
 		return true
 	end
-	return os.clock() >= lessonQuietUntil and os.clock() - lastCardAt >= (if w.rank >= 70 then 6 else LESSON_GAP)
+	return os.clock() >= lessonQuietUntil and os.clock() - lastCardAt >= (if w.rank >= 90 then 3 else LESSON_GAP)
 end
 
 local function pumpLessons()
@@ -1023,7 +942,7 @@ local function pumpLessons()
 				lessonsSeen.defend = nil -- the raid is over: teach it at the next one
 				continue
 			end
-			local ok, result = pcall(showCard, w)
+			local ok, result = pcall(showHint, w)
 			if not ok then
 				warn("[Lessons] " .. tostring(result))
 			elseif not result then
@@ -1043,12 +962,12 @@ local function enqueue(w: Waiting)
 end
 
 -- Shows a lesson if this player has never seen it. Safe to call again and again.
-function M.Lesson(id: string, crop: string?)
+function M.Lesson(id: string)
 	if not ctx or not lessonsKnown or not Config.Lessons or not Config.Lessons[id] or lessonsSeen[id] then
 		return
 	end
 	lessonsSeen[id] = true
-	enqueue({ id = id, rank = Config.Lessons[id].rank or 10, crop = crop })
+	enqueue({ id = id, rank = Config.Lessons[id].rank or 10 })
 end
 
 -- nil while the server has not said which lessons were seen; then true if `id` is still new.
@@ -1066,12 +985,11 @@ function M.Replay(id: string)
 	end
 	lessonsSeen[id] = true
 	lastCardAt = -math.huge
-	enqueue({ id = id, rank = 1000, crop = if id == "newSeed" then Config.CropOrder[2] else nil })
+	enqueue({ id = id, rank = 1000 })
 end
 
--- A new Level: one card with what it opened (several Levels at once: only the last one), and the
--- first time a new crop opens, the "New seed!" lesson.
-function M.LevelUp(from: number, to: number)
+-- A new Level: one small line with what it opened (several Levels at once: only the last one).
+function M.LevelUp(_: number, to: number)
 	if not ctx or tutorial.done == false then
 		return
 	end
@@ -1081,12 +999,6 @@ function M.LevelUp(from: number, to: number)
 		end
 	end
 	enqueue({ level = to, rank = 200 })
-	for _, id in ipairs(Config.CropOrder) do
-		local at = Config.Crops[id].level
-		if at > from and at <= to then
-			M.Lesson("newSeed", id)
-		end
-	end
 end
 
 -- The lessons of the fight screen (CombatHud) are remembered too: it sets LessonSeen_<id>.
@@ -1106,66 +1018,20 @@ local function checkLessons(s: any)
 	local level = tonumber(s.level) or 0
 	local coins = tonumber(s.coins) or 0
 	local farm = type(s.farm) == "table" and s.farm or {}
-	local social = s.social
-	if type(social) == "table" then
-		if social.dailyReady == true and level >= 2 then
-			M.Lesson("daily")
-		end
-		for _, t in ipairs(social.tasks or {}) do
-			if not t.claimed and (tonumber(t.progress) or 0) >= (tonumber(t.goal) or math.huge) then
-				M.Lesson("tasks")
-			end
-		end
-		local g = social.guide
-		local finds = 0
-		for _ in pairs(type(g) == "table" and type(g.crops) == "table" and g.crops or {}) do
-			finds += 1
-		end
-		if finds >= 5 then
-			M.Lesson("guide")
-		end
-		if (tonumber(social.friendBoost) or 0) > 0 then
-			M.Lesson("friends")
-		end
-	end
-	-- the farm
 	for _, item in ipairs(s.inventory or {}) do
 		if item.mutation ~= "None" then
 			M.Lesson("mutation")
-		elseif item.size ~= "Normal" and item.size ~= "Small" then
-			M.Lesson("big")
 		end
 	end
 	local e = s.nextExpansion
 	if e and level >= e.level and coins >= e.coins then
 		M.Lesson("field")
 	end
-	if workspace:GetAttribute("NG_Moon") == true then
-		M.Lesson("harvestMoon")
-	elseif workspace:GetAttribute("NG_Night") == true and level >= 2 then
-		M.Lesson("glow")
-	end
-	if workspace:GetAttribute("NG_Weather") ~= nil and workspace:GetAttribute("NG_Weather") ~= "" and level >= 2 then
-		M.Lesson("weather")
-	end
-	-- moving and fighting
 	if level >= 2 and (farm.planted or 0) > 0 and (farm.ready or 0) == 0 then
 		M.Lesson("fightBots") -- the first fights fill the time while the crops grow
 	end
-	if level >= 3 then
-		M.Lesson("doubleJump")
-	end
-	if level >= 4 then
-		M.Lesson("sideDash")
-		if type(s.nextUnlock) == "table" then
-			M.Lesson("locked")
-		end
-	end
 	if level >= Config.Steal.minLevel then
 		M.Lesson("ward")
-	end
-	if level >= 7 then
-		M.Lesson("codes")
 	end
 	if (tonumber(player:GetAttribute("FightLuck")) or 0) > 0 then
 		M.Lesson("luck")
@@ -1173,25 +1039,14 @@ local function checkLessons(s: any)
 	if type(s.traits) == "table" and type(s.traits.offer) == "table" then
 		M.Lesson("traits")
 	end
-	-- pets
 	local pets = type(s.pets) == "table" and s.pets or {}
 	if #pets <= 1 and coins >= Config.Eggs[Config.FirstEgg].price then
 		M.Lesson("egg")
-	elseif #pets >= 2 then
-		M.Lesson("twoPets")
 	end
 	for _, pet in ipairs(pets) do
 		local m = pet.merge
 		if type(m) == "table" and m.maxed ~= true and (tonumber(m.need) or 0) > 0 and (tonumber(m.have) or 0) >= (tonumber(m.need) or 0) then
 			M.Lesson("merge")
-		end
-		if pet.role == "Harvester" then
-			M.Lesson("harvester")
-		elseif pet.role == "Guardian" and pet.equipped then
-			M.Lesson("guardian")
-		end
-		if (tonumber(pet.rank) or 0) >= 3 and not pet.locked then
-			M.Lesson("lock")
 		end
 	end
 end
@@ -1214,18 +1069,6 @@ local function watchMoments()
 			if t:GetAttribute("Ready") == true and (size == "Giant" or size == "Colossal") then
 				M.Lesson("giant")
 			end
-			if t:FindFirstChild("Lightpillar") then
-				M.Lesson("pillar")
-			end
-			local crop = t:GetAttribute("Crop")
-			if crop and not lessonsSeen.loves and (t.Position - root.Position).Magnitude < 40 then
-				for _, pet in ipairs(s.pets or {}) do
-					if pet.equipped and pet.role == "Worker" and pet.crop == crop then
-						M.Lesson("loves", crop)
-						break
-					end
-				end
-			end
 		end
 		if level >= Config.Steal.minLevel and not lessonsSeen.steal then
 			local map = workspace:FindFirstChild("NightgardenMap")
@@ -1242,12 +1085,6 @@ local function watchMoments()
 		end
 	end
 end
-player:GetAttributeChangedSignal("Downed"):Connect(function()
-	if player:GetAttribute("Downed") == true then
-		M.Lesson("lostFight")
-	end
-end)
-
 -- "You were robbed": the moment someone picks up a crop of mine (their CarryingFrom is me).
 local function watchThief(p: Player)
 	if p == player then

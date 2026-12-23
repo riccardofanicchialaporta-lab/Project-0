@@ -76,7 +76,7 @@ function M.Draw(parent: Instance, e: any, props: any): (((number) -> ())?, Insta
 	end
 	local step = Build.Stage(v, item)
 	if item.slot == "title" then
-		local l = Text(v, item.name, 30, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.03), Size = UDim2.fromScale(0.94, 0.17), TextScaled = true, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = v.ZIndex + 1 }, true)
+		local l = Text(v, item.name, 30, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.12), Size = UDim2.fromScale(0.94, 0.17), TextScaled = true, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = v.ZIndex + 1 }, true)
 		new("UIGradient", { Rotation = 90, Color = CosmeticsWorld.TitleColors(item.id) }, l)
 	end
 	step(0)
@@ -177,7 +177,7 @@ local function celebrate(title: string, under: string?, entries: { any }, big: b
 	UiKit.Button(c, if wear then "Later" else "Great!", if wear then UiKit.BLUE else UiKit.GREEN, { Name = "Close", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, if wear then -130 else 0, 1, -14), Size = UDim2.fromOffset(240, 66), ZIndex = 6 }, close)
 	pop.root.Visible = true
 	if big then
-		Sounds.Play("happy", 1.05)
+		Sounds.Play("win")
 		if ClientSettings.Get("lowEffects") ~= true then -- a handful of paper falls once
 			local colors = { rgb(255, 214, 80), rgb(255, 110, 150), rgb(110, 220, 255), rgb(150, 240, 120), WHITE }
 			for i = 1, 22 do

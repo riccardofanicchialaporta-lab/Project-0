@@ -382,7 +382,8 @@ do
 		end
 	end
 	check("Grip was used as the dummy got up", gripOk == true and upAt ~= nil and gripAt ~= nil, gripAt and upAt and string.format("pressed %.2f, up %.2f", gripAt, upAt.t))
-	check("the 1 s hold is cut short by the 2 s limit", stunAfterUp > 0.02 and stunAfterUp < 0.6, f2(stunAfterUp))
+	-- (how much is left of it depends on the combo's speed: since D-108 five hits and the fall take about 2.4 s of the 3.3 s)
+	check("the 1 s hold is cut short by the helpless limit", stunAfterUp > 0.02 and stunAfterUp < C.petMoves.Grip.holdSeconds - 0.05, f2(stunAfterUp))
 	check("helpless in a row is never above 2 s (and the limit was reached)", longest <= C.fairness.maxHelplessSeconds + 0.12 and longest >= C.fairness.maxHelplessSeconds - 0.15, f2(longest))
 end
 

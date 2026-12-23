@@ -115,7 +115,7 @@ local helpList: ScrollingFrame
 
 local function renderHelp()
 	ctx.clearList(helpList)
-	ctx.note(helpList, 0, "Every lesson. Tap Show to see one again.", SOFT)
+	ctx.note(helpList, 0, "Tap Show to see a hint again.", SOFT)
 	local ids = {}
 	for id in pairs(Config.Lessons) do
 		table.insert(ids, id)

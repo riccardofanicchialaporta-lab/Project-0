@@ -41,12 +41,12 @@ M.List = {
 	punchAir = { own = { "punchAir" }, ownVolume = 0.45, volume = 0.6, also = { { "swing" } } },
 	punchHit = { own = { "punchHit" }, ownVolume = 0.75, volume = 0.6, also = { { "hit" } } },
 	punchMega = { own = { "punchMega" }, ownVolume = 0.9, volume = 0.6, also = { { "hit", 0.8 }, { "boom", 1.3, 0.4 } } },
-	crack = { own = { "crackA", "crackB", "crackC" }, ownVolume = 0.6, ids = { 9113959343, 9113958797, 9113959071 }, volume = 0.6, spread = 0.05 },
+	crack = { own = { "crackA", "crackB", "crackC" }, ownVolume = 0.6, ids = { 9113959343, 9113958797, 9113959071 }, volume = 0.45, spread = 0.05, gap = 0.13 },
 	note = { own = { "star" }, ownVolume = 0.35, ids = { 9126073001 }, volume = 0.5 },
 	lucky = { own = { "lucky" }, ownVolume = 0.7, volume = 0.6, also = { { "chime", 1.25 }, { "boom", 1.4, 0.4 } } },
 	tension = { own = { "tension" }, ownVolume = 0.6, volume = 0.6, also = { { "rumble", 1.2 } } },
 	burst = { own = { "burst" }, ownVolume = 0.95, volume = 0.6, also = { { "boom" }, { "crack", 0.7 } } },
-	tick = { own = { "tick" }, ownVolume = 0.35, ids = { 9126073001 }, volume = 0.25 },
+	tick = { own = { "tick" }, ownVolume = 0.35, ids = { 9126073001 }, volume = 0.16, gap = 0.1 },
 	step = { own = { "reveal3" }, ownVolume = 0.45, volume = 0.6, also = { { "chime", 1 }, { "boom", 1.4, 0.3 } } },
 	breath = { own = { "charge" }, ownVolume = 0.45, volume = 0.6, also = { { "rise", 1.1 } } },
 	reveal1 = { own = { "reveal1" }, ownVolume = 0.6, volume = 0.6, also = { { "chime" }, { "boom", 1.3, 0.4 }, { "sparkle" } } },
@@ -112,8 +112,10 @@ function M.Play(name: string, speed: number?, volume: number?): Sound?
 		finish(s)
 		return s
 	end
+	-- (a pitch made for the length of our own piece would make a library sound squeak)
+	local calm = math.clamp(speed or 1, 0.75, 1.3)
 	for _, extra in ipairs(def.also or {}) do
-		M.Play(extra[1], (extra[2] or 1) * (speed or 1), extra[3])
+		M.Play(extra[1], (extra[2] or 1) * calm, extra[3])
 	end
 	if not def.ids then
 		s:Destroy()

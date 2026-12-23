@@ -95,20 +95,11 @@ local LOW_HEALTH = 0.3 -- the bar pulses red from here down
 local COMBO_SECONDS = 2.5 -- a combo number nobody adds to is gone after this
 
 local LESSONS: { [string]: { text: string, action: string } } = {
-	combo = { text = "Keep hitting: hit 6 is BOOM!", action = "Strike" },
 	block = { text = "Hold to block!", action = "Block" },
 	slam = { text = "He blocks? Jump and hit!", action = "Jump" },
-	breakout = { text = "Roll up fast!", action = "Breakout" },
-	petMove = { text = "Your pet can help!", action = "PetMove" },
 	moonbond = { text = "Your pet is ready. GO BIG!", action = "Moonbond" },
-	-- D-100: the three endings and the Full Bloom
-	endStand = { text = "Last hit standing: air ball, they freeze!", action = "Strike" },
-	endJump = { text = "Hold Jump, last hit: up they go!", action = "Jump" },
-	endAir = { text = "Last hit in the air: SMASH!", action = "Jump" },
-	bloom = { text = "Wait for the glint, then hit!", action = "Strike" },
 }
--- In the test yard these come one by one, each after a finished combo.
-local YARD_LESSONS = { "endStand", "endJump", "endAir", "bloom" }
+local YARD_LESSONS: { string } = {}
 -- What to press, shown as a small key picture next to the words (phones also light up the button).
 local KEYS: { [string]: { [string]: string } } = {
 	KeyboardAndMouse = { Strike = "Click", Block = "F", Jump = "Space", Breakout = "Q", Moonbond = "G", PetMove = "R", Dodge = "Q" },

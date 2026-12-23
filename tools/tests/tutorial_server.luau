@@ -25,64 +25,66 @@ local function rejoin() h:Invoke("Rejoin", p, 1) task.wait(1) end
 fresh()
 check("starts at pull with a ripe crop", step() == "pull" and next(data().farming.tiles) ~= nil, step())
 rejoin() check("rejoin at pull", step() == "pull" and next(data().farming.tiles) ~= nil, step())
-pullAll() check("pull -> plant", reach("plant"), step())
-rejoin() check("rejoin at plant", step() == "plant", step())
-plant(3) check("three seeds -> grow", reach("grow"), step())
-rejoin() check("rejoin at grow", step() == "grow", step())
-pullAll() check("all pulled -> sell", reach("sell"), step())
+pullAll() check("pull -> sell", reach("sell"), step())
 rejoin() check("rejoin at sell: the trader is there", step() == "sell" and lot():FindFirstChild("TutorialTrader") ~= nil, step())
-local r = sell() check("the trader buys", r.ok and pets() == 1, r.code)
-check("sell -> gift", step() == "gift" or step() == "shop", step())
-rejoin() check("rejoin at gift goes on to the shop", reach("shop", 10), step())
-check("the present is given once", pets() == 1, pets())
+local r = sell() check("the trader buys -> shop, no pet yet", r.ok and reach("shop") and pets() == 0, r.code .. " " .. step())
+check("the trader is gone and pays once", lot():FindFirstChild("TutorialTrader") == nil and not h:Invoke("TraderSell", p).ok)
 rejoin() check("rejoin at shop", step() == "shop", step())
 r = h:Invoke("BuySeeds", p, "Emberroot", 1) check("shop -> home", r.ok and reach("home"), step())
 rejoin() check("rejoin at home", step() == "home", step())
-plant(1) plant(5) check("home -> loop", reach("loop") or step() == "done", step())
-rejoin() check("rejoin at loop: the session ends", reach("done", 12), step())
+plant(1) check("home -> the first pet", reach("gift", 3) or step() == "done", step())
+check("the first seeds grow in 10 s", (function() for _, t in data().farming.tiles do if t.readyAt - t.plantedAt > Config.Tutorial.firstPlantSeconds + 1 then return false end end return true end)())
+rejoin() check("rejoin at the pet: it ends, one pet", reach("done", 9) and pets() == 1, step() .. " " .. pets())
 rejoin() check("it stays finished", step() == "done" and pets() == 1, step())
 
--- 2. skipping
+-- 2. skipping at once
 fresh() h:Invoke("TutorialSkip", p) task.wait(0.6) h:Invoke("TutorialSkip", p) task.wait(0.3)
 check("skip ends it, one present", step() == "done" and pets() == 1, pets())
 
--- 3. everything planted at once, the slow seeds may go on growing
-fresh() pullAll() reach("plant") plant(6)
-check("six seeds -> grow", reach("grow"), step())
-for i = 1, 3 do local k for key, t in data().farming.tiles do if not k or t.readyAt < data().farming.tiles[k].readyAt then k = key end end h:Invoke("SetTileReadyNow", p, tonumber(k)) task.wait(0.3) h:Invoke("HelpHarvest", p, tonumber(k)) end
-check("the fast ones are enough, no wait of two minutes", reach("sell", 8), step())
+-- 3. everything planted before anything else
+fresh() plant(6) pullAll()
+check("planting first is no problem", reach("sell") or step() == "shop", step())
 
 -- 4. sold at the Market before the trader
-h:Invoke("SellAll", p) task.wait(0.3) r = sell()
-check("nothing left to sell: the present still comes", r.ok and pets() == 1, r.code)
+fresh() pullAll() reach("sell") h:Invoke("SellAll", p)
+check("nothing left for the trader: on to the shop", reach("shop", 8), step())
 
--- 5. at the shop without Coins
-check("on to the shop", reach("shop", 12), step())
+-- 5. at the shop without Coins, then at home without seeds
 h:Invoke("SetCoins", p, 0) h:Invoke("GiveSeeds", p, "Emberroot", -seeds())
 check("no Coins and no seeds: free seeds, go home", reach("home", 9) and seeds() > 0, step() .. " " .. seeds())
+h:Invoke("GiveSeeds", p, "Emberroot", -seeds()) task.wait(4)
+check("the same at home", step() == "home" and seeds() > 0, step() .. " " .. seeds())
+h:Invoke("GiveSeeds", p, "Emberroot", -seeds()) h:Invoke("SetCoins", p, 500)
+check("seeds gone, Coins left: back to the shop", reach("shop", 6), step())
 
--- 6. a full farm at "go home and plant"
-h:Invoke("GiveSeeds", p, "Emberroot", 30) h:Invoke("SetTutorial", p, 5)
+-- 6. a full farm at "plant it"
+h:Invoke("GiveSeeds", p, "Emberroot", 30)
 for i = 1, 16 do h:Invoke("TryPlant", p, p:GetAttribute("CropPlotId"), i, "Emberroot") local x, z = Land.Spot(math.min(16, i + 1)) stand(x, z) end
-h:Invoke("SetTutorial", p, 7) check("a full farm does not block the end", reach("loop", 6) or step() == "done", step())
+h:Invoke("SetTutorial", p, 7) check("a full farm does not block the end", reach("done", 12), step())
 
--- 7. dying
+-- 7. saves from the older, longer first session
+for old = 2, 8 do
+	fresh() h:Invoke("SetTutorial", p, old) rejoin()
+	local s = step()
+	check("old step " .. old .. " goes on", (old <= 3 and s == "shop") or (old == 4 and (s == "sell" or s == "shop")) or (old == 6 and s == "shop") or (old == 7 and s == "home") or ((old == 5 or old == 8) and reach("done", 9)), s)
+end
+
+-- 8. dying
 fresh()
 local old = p.Character old.Humanoid.Health = 0
 local c = os.clock() while (p.Character == old or not p.Character) and os.clock() - c < 12 do task.wait(0.2) end task.wait(1.2)
-local x, z = Land.Local(lot(), p.Character:GetPivot().Position)
-check("after dying: on the own farm, same step", step() == "pull" and Land.Outside(lot(), p.Character:GetPivot().Position) <= 0, step() .. " " .. tostring(x) .. " " .. tostring(z))
+check("after dying: on the own farm, same step", step() == "pull" and Land.Outside(lot(), p.Character:GetPivot().Position) <= 0, step())
 
--- 8. the Help button does each step
-local function help() h:Invoke("TutorialHelp", p) task.wait(0.7) end
-help() check("help: pull", reach("plant", 4), step())
-for _ = 1, 3 do help() end check("help: plant", reach("grow", 4), step())
-ripen() for _ = 1, 3 do help() end check("help: pull them all", reach("sell", 5), step())
+-- 9. the Help button does each step; "go" only travels
+local function help(go) h:Invoke("TutorialHelp", p, go) task.wait(0.7) end
+help() check("help: pull", reach("sell", 4), step())
 help() local t = lot():FindFirstChild("TutorialTrader") check("help: beside the trader", t and (t.PrimaryPart.Position - p.Character:GetPivot().Position).Magnitude < 12)
-sell() reach("shop", 12) help()
+sell() reach("shop", 5) help("go")
 local pad = workspace.NightgardenMap.ServiceRow.SeedShop.ServicePoint_Reserved
-check("help: at the Seed Shop", (pad.Position - p.Character:GetPivot().Position).Magnitude < 14, (pad.Position - p.Character:GetPivot().Position).Magnitude)
-h:Invoke("BuySeeds", p, "Emberroot", 1) reach("home") help() check("help: plant at home", reach("loop", 4), step())
-check("and it ends", reach("done", 12), step())
+check("go: at the Seed Shop", (pad.Position - p.Character:GetPivot().Position).Magnitude < 14, (pad.Position - p.Character:GetPivot().Position).Magnitude)
+h:Invoke("BuySeeds", p, "Emberroot", 1) reach("home") help("go")
+check("go: at home, not planted for you", step() == "home" and Land.Outside(lot(), p.Character:GetPivot().Position) <= 0, step())
+help() check("help: plants", reach("gift", 3) or step() == "done", step())
+check("and it ends", reach("done", 9) and pets() == 1, step())
 help() check("help does nothing afterwards", step() == "done")
 return "pass " .. pass .. " fail " .. #fails .. "\n" .. table.concat(fails, "\n")

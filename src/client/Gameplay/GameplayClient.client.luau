@@ -751,7 +751,7 @@ FirstFiveMinutes.Init({
 	rarityColor = rarityColor,
 	-- Stage 24A: lessons about a menu button make that tile glow (a tile in More lights More)
 	onLesson = function(id: string)
-		local tile = ({ daily = "daily", guide = "guide", levels = "level", locked = "level", traits = "level", settings = "settings", helper = "farmcrew", crew = "farmcrew", arena = "arena", codes = "codes", shop = "shop", egg = "pets", twoPets = "pets", lock = "pets", merge = "pets", luck = "pets", tasks = "daily", friends = "farmcrew", fightBots = "arena" })[id]
+		local tile = ({ traits = "level", egg = "pets", merge = "pets", luck = "pets", fightBots = "arena" })[id]
 		if tile then
 			TopMenu.GlowOne(tile, 6)
 		end
@@ -1107,7 +1107,6 @@ local cachedExpansionPrompts: { ProximityPrompt } = {}
 -- State updates: HUD text plus floating feedback for what changed
 ------------------------------------------------------------------------------------------
 local lastState: { [string]: any }? = nil
-local menuTaught = false
 local function refreshMenuText(s: { [string]: any })
 	local keys = preferredInput() == "KeyboardAndMouse"
 	-- with a Harvester out the bag has a limit for it (Stage 16), so show how full it is
@@ -1168,17 +1167,7 @@ StateRemote.OnClientEvent:Connect(function(s)
 	end
 	local step = type(s.tutorial) == "table" and tonumber(s.tutorial.step) or 0
 	TopMenu.SetShown("bag", not tutorialOn or step >= 2) -- after the first crop
-	TopMenu.SetShown("pets", not tutorialOn or step >= 6) -- after the first pet
-	local pending = FirstFiveMinutes.LessonPending("topMenu")
-	if not tutorialOn and not menuTaught and pending ~= nil then
-		menuTaught = true
-		if pending then
-			FirstFiveMinutes.Lesson("topMenu") -- "Your buttons are up here!" (once, saved)
-			task.delay(1, function()
-				TopMenu.Glow(6)
-			end)
-		end
-	end
+	TopMenu.SetShown("pets", not tutorialOn or step >= 5) -- after the first pet
 	BagPanel.OnState(s.inventory or {})
 	local okPets, errPets = pcall(PetMenu.OnState, s)
 	if not okPets then

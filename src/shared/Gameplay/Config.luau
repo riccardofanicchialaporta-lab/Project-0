@@ -875,102 +875,64 @@ Config.Reveal = {
 	messageGapSeconds = 20, -- at most one server message every 20 s
 }
 
--- Stage 9A: the first five minutes (TUTORIAL.md section 4). Words are at most 7 per line.
--- target: where Glim and the arrow point. kind "tile" = a tile of the player's own farm.
+-- The first session: the core loop by doing it, 3 minutes at most (TUTORIAL.md section 4).
+-- A save keeps the step as its number in this list, so the numbers stay. The first session goes
+-- pull (1) > sell (4) > shop (6) > home (7) > gift (5). 2, 3 and 8 are old: a save that still has
+-- one is moved on by FirstSession. order = the place in the row of dots. target: where Glim and
+-- the arrow point.
 Config.TutorialSteps = {
-	{ id = "pull", text = "Pull it out!", hint = "Keep it pressed. Let go in the glow!", target = "ripe" },
-	{ id = "plant", text = "Plant a seed!", hint = "Stand on the brown soil and press.", target = "empty" },
-	{ id = "grow", text = "Watch it grow!", hint = "Plant more seeds while you wait.", target = "growing" },
-	{ id = "sell", text = "Sell them!", hint = "The trader at your gate buys your crops.", target = "trader" },
-	{ id = "gift", text = "A present!", hint = "The trader gave you an egg.", target = "none" },
-	{ id = "shop", text = "Let's buy seeds!", hint = "Follow the golden light to the Seed Shop.", target = "shop" },
-	{ id = "home", text = "Go home and plant!", hint = "Follow the light back to your farm.", target = "empty" },
-	{ id = "loop", text = "You did it!", hint = "Plant, pull, sell, upgrade. That is the game!", target = "none" },
+	{ id = "pull", order = 1, text = "Pull it out!", hint = "Hold, then let go in the glow!", target = "ripe" },
+	{ id = "plant", order = 4, text = "Plant it!", hint = "", target = "empty" },
+	{ id = "grow", order = 2, text = "Pull it out!", hint = "", target = "ripe" },
+	{ id = "sell", order = 2, text = "Sell it!", hint = "The trader at your gate buys it.", target = "trader" },
+	{ id = "gift", order = 5, text = "Your first pet!", hint = "", target = "none" },
+	{ id = "shop", order = 3, text = "Buy a seed!", hint = "Press the green button to go there.", target = "shop" },
+	{ id = "home", order = 4, text = "Plant it!", hint = "Anywhere on the brown soil.", target = "empty" },
+	{ id = "loop", order = 5, text = "Well done!", hint = "", target = "none" },
 }
 Config.Tutorial = {
-	firstPlantSeconds = 15, -- a player's first plantings ever grow in 15 s
+	firstPlantSeconds = 10, -- a player's first plantings ever grow this fast
 	firstPlantCount = 3,
 	giftPet = "DuskRabbit", -- fixed, not random
 	ripeTile = 1, -- its number in the save
 	ripeSpot = 4, -- where it stands: the usual place number 4, next to the path and the gate
-	stuckHintSeconds = 10,
-	stuckHelpSeconds = 20,
-	helpButtonSeconds = 30, -- then a "Help me!" button: Glim takes you there and does it with you
+	steps = 5,
+	stuckHintSeconds = 6,
+	stuckHelpSeconds = 12,
+	helpButtonSeconds = 20, -- then a "Help me!" button: Glim takes you there and does it with you
 	helpWaitSeconds = 12, -- (server) not before the step is this old, and this long between two helps
 }
 
 Config.ExpansionOfferSeconds = 30
 
--- Glim's short lessons for later features (TUTORIAL.md sections 3 and 5, D-088): one picture
--- and at most 7 words, shown once, the first time it matters. Seen ones are saved in the
--- player's settings (settings.lessons).
--- icon: client Icons. how: a moving picture of the keys (client HowTo) instead. rank: the highest one
--- waiting comes first (nothing = 10). target: Glim and the arrow show the place for a while.
+-- Tiny hints for later features (TUTORIAL.md section 5): one picture and a few words, shown once,
+-- the first time it matters, gone after some seconds. Only what a player cannot guess: keep it
+-- short. Seen ones are saved in the player's settings (settings.lessons).
+-- icon: client Icons. rank: the highest one waiting comes first; 90 and up does not wait for the
+-- pause between hints. target: the arrow shows the place for a while.
 Config.Lessons = {
-	-- the farm
-	newSeed = { picture = "🌱", icon = "seeds", words = "New seed! Try it!", rank = 80, target = "shop" },
-	big = { picture = "🥕", icon = "big", words = "Bigger means more Coins!", rank = 40 },
-	mutation = { picture = "✨", icon = "glow", words = "Lucky! Worth much more!", rank = 60 },
-	giant = { picture = "🥕", icon = "big", words = "So big! Pull three times!", rank = 75, target = "giant" },
-	pillar = { picture = "💡", icon = "pillar", words = "Something rare grew there!", rank = 30, target = "pillar" },
-	field = { picture = "🟫", icon = "field", words = "Make your farm bigger!", rank = 70, target = "sign" },
-	glow = { picture = "✨", icon = "glow", words = "Glow Time! Lucky crops!", rank = 35 },
-	weather = { picture = "⛈", icon = "storm", words = "Weather! It changes your crops!", rank = 34 },
-	-- pets
-	egg = { picture = "🥚", icon = "egg", words = "Get a new friend!", rank = 65 },
-	twoPets = { picture = "🐾", icon = "pets", words = "Four can help you!", rank = 36 },
-	loves = { picture = "❤️", icon = "heart", words = "It loves this crop!", rank = 20 },
-	lock = { picture = "🔒", icon = "lock", words = "Lock it. Keep it forever!", rank = 32 },
-	-- moving and fighting
-	fightBots = { picture = "🥊", icon = "arena", words = "Crops grow. Go fight a bot!", rank = 50 },
-	doubleJump = { picture = "⬆️", icon = "jump", how = "jump", words = "Jump again in the air!", rank = 25 },
-	sideDash = { picture = "👟", icon = "run", how = "side", words = "Tap twice: dash aside!", rank = 24 },
-	steal = { picture = "🏃", icon = "run", words = "Take one. Run home!", rank = 55 },
-	lostFight = { picture = "❤️", icon = "heart", words = "You keep all your things!", rank = 85 },
-	wilds = { picture = "⚔️", icon = "arena", words = "Players can fight in here!", rank = 95 },
-	friends = { picture = "🤝", icon = "farmcrew", words = "Together you earn more!", rank = 28 },
-	tasks = { picture = "📋", icon = "daily", words = "Three small jobs. Nice prizes!", rank = 15 },
+	field = { icon = "field", words = "You can open a new field!", rank = 70, target = "sign" },
+	egg = { icon = "egg", words = "You can buy an egg!", rank = 65, target = "eggs" },
+	mutation = { icon = "glow", words = "Rare crop! Worth much more!", rank = 60 },
+	giant = { icon = "big", words = "So big! Pull three times!", rank = 75, target = "giant" },
+	merge = { icon = "merge", words = "Two the same? Make one stronger!", rank = 30 },
+	fightBots = { icon = "arena", words = "Crops grow. Go fight a bot!", rank = 50 },
+	luck = { icon = "luck", words = "Fights fill your Luck. Open an egg!", rank = 64 }, -- D-123
+	traits = { icon = "card", words = "Pick a power!", rank = 66 },
+	-- stealing
+	ward = { icon = "shield", words = "Shield up! Nobody gets in!", rank = 72 },
+	steal = { icon = "run", words = "Take one. Run home!", rank = 55 },
+	defend = { icon = "alarm", words = "Press Defend! Go fight the thief!", rank = 100 },
+	robbed = { icon = "run", words = "You can win it back!", rank = 90 },
+	wilds = { icon = "arena", words = "Players can fight in here!", rank = 95 },
 	-- shown by the fight screen itself (client CombatHud), remembered here
-	combo = { picture = "🥊", icon = "fist", words = "Keep hitting: hit 6 is BOOM!" },
-	block = { picture = "🛡️", icon = "shield", words = "Hold to block!" },
-	slam = { picture = "⬆️", icon = "jump", words = "He blocks? Jump and hit!" },
-	breakout = { picture = "⬆️", icon = "jump", words = "Roll up fast!" },
-	moonbond = { picture = "🐾", icon = "pets", words = "Your pet is ready. GO BIG!" },
-	petMove = { picture = "🐾", icon = "pets", words = "Your pet can help!" },
-	endStand = { picture = "🥊", icon = "fist", words = "Last hit standing: air ball!" },
-	endJump = { picture = "⬆️", icon = "jump", words = "Hold Jump, last hit: up they go!" },
-	endAir = { picture = "🥊", icon = "fist", words = "Last hit in the air: SMASH!" },
-	bloom = { picture = "✨", icon = "glow", words = "Wait for the glint, then hit!" },
-	-- the first ones
-	daily = { picture = "🎁", icon = "daily", words = "A gift every day!", rank = 22 },
-	guide = { picture = "📖", icon = "guide", words = "Collect them all!", rank = 18 },
-	ward = { picture = "🛡️", icon = "shield", words = "Shield up! Nobody gets in!", rank = 72 },
-	robbed = { picture = "🏃", icon = "run", words = "You can win it back!", rank = 90 },
-	merge = { picture = "✨", icon = "merge", words = "Two the same? Make one stronger!", rank = 30 },
-	helper = { picture = "🤝", icon = "farmcrew", words = "They can help on your farm!", rank = 50 },
-	harvester = { picture = "🧺", icon = "basket", words = "It pulls crops for you!", rank = 40 },
-	guardian = { picture = "🐕", icon = "shield", words = "It fights thieves at your farm!", rank = 40 },
-	defend = { picture = "🚨", icon = "alarm", words = "Press Defend! Go fight the thief!", rank = 100 },
-	-- Stage 15. These two are cards of their own (client Combat/DuelScreen), only remembered here.
-	duelRules = { picture = "⚔️", icon = "arena", words = "Steal? They can fight you 1v1!" },
-	duelOffer = { picture = "⚔️", icon = "arena", words = "Fight 1v1! Winner takes the crop!" },
-	arena = { picture = "🏟️", icon = "arena", words = "Fight for fun. Lose nothing!", rank = 60 }, -- Stage 17
-	-- Stage 22 (TUTORIAL.md section 5)
-	levels = { picture = "⭐", icon = "level", words = "You grew! New things open!" },
-	traits = { picture = "🃏", icon = "card", words = "Pick a power!", rank = 66 },
-	locked = { picture = "🔒", icon = "lock", words = "Locked! Reach its Level first.", rank = 12 },
-	luck = { picture = "👊", icon = "luck", words = "Fights fill your Luck. Open an egg!", rank = 64 }, -- D-123
-	-- Stage 23 (D-112)
-	crew = { picture = "🌱", icon = "farmcrew", words = "Plant and pull for your friend!", rank = 70 },
-	blockInvites = { picture = "🚫", icon = "stop", words = "Don't want invites? Tap Block.", rank = 70 },
-	-- Stage 24A (D-113)
-	topMenu = { picture = "👆", icon = "hand", words = "Your buttons are up here!", rank = 99 },
-	settings = { picture = "⚙️", icon = "settings", words = "Make the game feel right for you!" },
-	-- Stage 24B (D-114). No lesson sells anything (TUTORIAL.md rule 9).
-	codes = { picture = "🎟️", icon = "codes", words = "Got a code? Put it here!", rank = 8 },
-	harvestMoon = { picture = "🎉", icon = "party", words = "Harvest Festival! Crops go wild!", rank = 45 },
-	shop = { picture = "🛍️", icon = "shop", words = "You can earn it all by playing!" },
-} :: { [string]: { picture: string, icon: string, words: string, rank: number?, target: string?, how: string? } }
+	block = { icon = "shield", words = "Hold to block!" },
+	slam = { icon = "jump", words = "He blocks? Jump and hit!" },
+	moonbond = { icon = "pets", words = "Your pet is ready. GO BIG!" },
+	-- two cards of their own (client Combat/DuelScreen), only remembered here
+	duelRules = { icon = "arena", words = "Steal? They can fight you 1v1!" },
+	duelOffer = { icon = "arena", words = "Fight 1v1! Winner takes the crop!" },
+} :: { [string]: { icon: string, words: string, rank: number?, target: string? } }
 
 -- Stage 9C (SUCCESS_PLAN A4, A5, A8, A9). ALL PLACEHOLDERS (D-093).
 -- Daily gift: seven gifts in a row; a missed day pauses the row and never resets it.
