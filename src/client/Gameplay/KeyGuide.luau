@@ -18,8 +18,9 @@ local ROWS = {
 	{ what = "Run", keyboard = "W  W", gamepad = "L3" },
 	{ what = "Dash + punch", keyboard = "Q", gamepad = "B" },
 	{ what = "Double jump", keyboard = "Space ×2", gamepad = "A ×2" },
-	{ what = "Side dash", keyboard = "A A / D D", gamepad = "" },
-	{ what = "Lock camera", keyboard = "Shift", gamepad = "" },
+	{ what = "Side dash", keyboard = "A A / D D", gamepad = "◀ ▶ + B" },
+	{ what = "Lock camera", keyboard = "Shift", gamepad = "LT" },
+	{ what = "Menus", keyboard = "", gamepad = "D-pad ▲" },
 }
 local ROW_HEIGHT = 20
 local WIDTH = 170

@@ -264,9 +264,14 @@ local function flush()
 	end
 end
 
-local wake = World.Register(function(_dt: number, now: number): boolean
+local STUDIO = game:GetService("RunService"):IsStudio()
+local wake = World.Register(function(dt: number, now: number): boolean
+	local rate = STUDIO and workspace:GetAttribute("FxRate") -- tests: 0.1 = ten times slower, to look at it
 	for i = #acts, 1, -1 do
 		local a = acts[i]
+		if rate then
+			a.from += dt * (1 - rate)
+		end
 		local t = now - a.from
 		local ok, err = true, nil
 		if not a.done and t < a.life then

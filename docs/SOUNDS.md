@@ -1,8 +1,12 @@
 # Every sound and how to hear it (D-131)
 
-Few sounds, only where they make a moment better. Not every button has one. All come from Roblox's licensed professional libraries (Pro Sound Effects, APM Music, Roblox): free and allowed in every game. The game can use other files later: only the numbers in two files change (`src/client/Gameplay/Sounds.luau`, `src/shared/Gameplay/CombatAssets.luau`; music: `Music.luau`).
+Few sounds, only where they make a small moment better. Not every button has one, and nothing plays all the time.
 
-**Why not ElevenLabs or sounds made with code (2026-12-22):** the ElevenLabs account had 36 credits left, and more would cost money. Files made on this Mac can only be uploaded after the user allows a folder in Studio (Assistant Settings, MCP Permissions, Local file access).
+**Our own sounds (user, 2026-12-23).** 64 short sounds, made with our own code (`tools/sounds/make_sounds.py`) and with ElevenLabs (`tools/sounds/elevenlabs/`), all in one file: `sounds/nightgarden_sounds.flac`. The game plays small pieces of that file (`src/shared/Gameplay/SoundSheet.luau`).
+
+**Not switched on yet:** the file must be uploaded to Roblox first. For that the user shares the folder `sounds` in Studio (Assistant settings, MCP Permissions, Local file access); then its number goes into `SoundSheet.id`. Until then the game plays short sound effects from Roblox's own licensed libraries, the ones below. ElevenLabs: 33 of the 36 free credits are used.
+
+**No music at all until the user chooses it.** `Music.luau` has two empty lists, `calm` and `fight`; put the numbers of the chosen tracks there. No stings, no jingles.
 
 ## Farm
 | Sound | How to hear it |
@@ -37,9 +41,6 @@ swing, hit, crack, bell (every punch), rise and rumble (before the egg opens), b
 click: only a real press, very soft. pop: a window or a notice. Nothing on hover.
 
 ## Music
-| Mood | When |
-|---|---|
-| calm (3 tracks) | On the farm and in town. After each track 25 to 60 s without music |
-| fight (2 tracks) | 1v1, Arena and bot fights |
+None. The user chooses it himself.
 
 Both volumes are in Settings.

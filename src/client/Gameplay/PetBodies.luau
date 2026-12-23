@@ -271,6 +271,10 @@ local function step(dt: number)
 			spirit(e, model, passed)
 			local act = (e :: any).act
 			if act then
+				local rate = RunService:IsStudio() and workspace:GetAttribute("FxRate") -- tests: slow motion, like FxStage
+				if rate then
+					act.from += dt * (1 - rate)
+				end
 				local t = now - act.from
 				if t >= act.seconds then
 					(e :: any).act = nil

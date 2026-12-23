@@ -1,5 +1,5 @@
 --!strict
--- Shift lock (user, 2026-12-19, D-097): Shift turns it on and off.
+-- Shift lock (user, 2026-12-19, D-097): Shift (controller: left trigger) turns it on and off.
 -- While on: (i) the mouse stays in the middle of the screen, (ii) the camera sits a little to the
 -- right, (iii) the character always faces where the camera looks (RotationType CameraRelative).
 -- Roblox's own shift lock is switched off (StarterPlayer.EnableMouseLockOption = false), so it
@@ -68,7 +68,8 @@ function ShiftLock.Start()
 		if processed or UserInputService:GetFocusedTextBox() or GuiService.MenuIsOpen then
 			return
 		end
-		if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
+		if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift
+			or input.KeyCode == Enum.KeyCode.ButtonL2 then -- (R3 is Roblox's own zoom)
 			ShiftLock.Set(not on)
 		end
 	end)
