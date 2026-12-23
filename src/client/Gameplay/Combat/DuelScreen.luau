@@ -486,8 +486,8 @@ local function step()
 end
 
 local function build()
-	gui = make("ScreenGui", { Name = "DuelScreen", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 30, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, nil)
-	fade = make("Frame", { Name = "Fade", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(8, 8, 20), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 1 }, gui)
+	gui = make("ScreenGui", { Name = "DuelScreen", ResetOnSpawn = false, IgnoreGuiInset = true, ClipToDeviceSafeArea = false, DisplayOrder = 30, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, nil)
+	fade = make("Frame", { Name = "Fade", Position = UDim2.fromOffset(-160, -120), Size = UDim2.new(1, 320, 1, 240), BackgroundColor3 = Color3.fromRGB(8, 8, 20), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 1 }, gui)
 	local holder = make("Frame", { Name = "Cards", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2 }, gui)
 	scale = make("UIScale", { Scale = 1 }, holder)
 

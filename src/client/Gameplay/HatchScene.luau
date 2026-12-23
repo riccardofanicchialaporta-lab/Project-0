@@ -201,11 +201,11 @@ function M.Play(info: any, options: any): any
 	local world = new("Folder", { Name = "NG_HatchScene" }, workspace)
 
 	--------------------------------------------------------------------------- the screen parts
-	local gui = new("ScreenGui", { Name = "HatchGui", IgnoreGuiInset = true, DisplayOrder = 60, ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, player.PlayerGui)
+	local gui = new("ScreenGui", { Name = "HatchGui", IgnoreGuiInset = true, ClipToDeviceSafeArea = false, DisplayOrder = 60, ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, player.PlayerGui)
 	local ui = new("Frame", { Name = "Center", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = 1, Size = UDim2.fromOffset(1280, 720), ZIndex = 5 }, gui)
 	local uiScale = new("UIScale", {}, ui)
 	local tap = new("TextButton", { Name = "Tap", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, Modal = true, ZIndex = 1 }, gui)
-	local fade = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = theme[1], BackgroundTransparency = 0, ZIndex = 20 }, gui)
+	local fade = new("Frame", { Position = UDim2.fromOffset(-160, -120), Size = UDim2.new(1, 320, 1, 240), BackgroundColor3 = theme[1], BackgroundTransparency = 0, ZIndex = 20 }, gui)
 	local function fit()
 		local s = camera.ViewportSize
 		uiScale.Scale = math.clamp(math.min(s.X / 1180, s.Y / 700), 0.42, 1.35)

@@ -1418,8 +1418,8 @@ end
 function M.Init(c: any)
 	ctx = c
 	ShopMoments.Init()
-	gui = new("ScreenGui", { Name = "PetMenuGui", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 8, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, player:WaitForChild("PlayerGui"))
-	root = new("Frame", { Name = "PetMenu", Size = UDim2.fromScale(1, 1), BackgroundColor3 = INK, BackgroundTransparency = 0.6, Visible = false }, gui)
+	gui = new("ScreenGui", { Name = "PetMenuGui", ResetOnSpawn = false, IgnoreGuiInset = true, ClipToDeviceSafeArea = false, DisplayOrder = 8, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, player:WaitForChild("PlayerGui"))
+	root = new("Frame", { Name = "PetMenu", Position = UiKit.FULL.Position, Size = UiKit.FULL.Size, BackgroundColor3 = INK, BackgroundTransparency = 0.6, Visible = false }, gui)
 	local holder = new("Frame", { Name = "Holder", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 26), Size = UDim2.fromOffset(10, 10), BackgroundTransparency = 1 }, root)
 	scale = new("UIScale", {}, holder)
 	window = new("Frame", { Name = "Window", Active = true, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = INK }, holder)

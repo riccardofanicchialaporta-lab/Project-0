@@ -309,14 +309,18 @@ function M.Skin(root: Instance)
 	end
 end
 
+-- The whole screen, also behind a phone's notch: for dark backgrounds and flashes. The screen it is on
+-- needs ClipToDeviceSafeArea = false. What stands in its middle stays in the middle.
+M.FULL = { Position = UDim2.fromOffset(-160, -120), Size = UDim2.new(1, 320, 1, 240) }
+
 -- A big window in the middle for one question. live: functions run every frame while it is open.
 local popupGui: ScreenGui? = nil
 function M.Popup(name: string, w: number, h: number, color: Color3, biggest: number?): any
 	if not popupGui then
-		popupGui = new("ScreenGui", { Name = "PopupGui", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 9, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui"))
+		popupGui = new("ScreenGui", { Name = "PopupGui", ResetOnSpawn = false, IgnoreGuiInset = true, ClipToDeviceSafeArea = false, DisplayOrder = 9, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui"))
 	end
 	local gui = popupGui :: ScreenGui
-	local root = new("Frame", { Name = name, Size = UDim2.fromScale(1, 1), BackgroundColor3 = M.INK, BackgroundTransparency = 0.5, Visible = false, Active = true }, gui)
+	local root = new("Frame", { Name = name, Position = M.FULL.Position, Size = M.FULL.Size, BackgroundColor3 = M.INK, BackgroundTransparency = 0.5, Visible = false, Active = true }, gui)
 	local holder = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 10), Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1 }, root)
 	local fitScale = new("UIScale", {}, holder)
 	local window = new("Frame", { Name = "Window", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1) }, holder)

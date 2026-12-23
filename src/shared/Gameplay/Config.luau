@@ -1192,7 +1192,7 @@ Config.Movement = {
 	sprintTapSeconds = 0.3, -- two taps on W this close together start it
 	touchSprintSeconds = 0.6, -- phone: the stick fully pushed this long
 	-- Character Controller Library abilities the game does not use (kept off on every spawn)
-	disabledAbilities = { "Sprinting", "Crouching" },
+	disabledAbilities = { "Sprinting", "Crouching", "Grab", "Hold", "TriggerHeld", "OrientHeld", "PositionHeld", "Throw", "Manipulate" }, -- (nothing in this game is held or thrown)
 	doubleJump = { height = 8, perAir = 1, minGap = 0.3 }, -- once per time in the air
 	-- Dodge (the player sees "Dash"): a burst in any direction. Forward it ends in a punch, sideways the
 	-- body slides over and keeps looking ahead (D-127), back it is a backflip, hopUp high. In the air once per air time.

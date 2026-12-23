@@ -564,7 +564,8 @@ end
 
 -- Red light from the four sides when a hit hurts you; the middle stays clear.
 local function buildEdges(parent: Instance)
-	local screen = make("ScreenGui", { Name = "CombatEdges", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 5 }, nil)
+	local screen = make("ScreenGui", { Name = "CombatEdges", ResetOnSpawn = false, ScreenInsets = Enum.ScreenInsets.None, DisplayOrder = 5 }, nil) -- (None: right to the edge of a phone with a notch)
+	flashFrame = make("Frame", { Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 1 }, screen)
 	for _, e in ipairs({
 		{ 0, 0, UDim2.fromScale(0.16, 1), 0 },
 		{ 1, 0, UDim2.fromScale(0.16, 1), 180 },
@@ -590,7 +591,6 @@ local function build()
 	local screen: ScreenGui = make("ScreenGui", { Name = "CombatHUD", ResetOnSpawn = false, DisplayOrder = 6, ZIndexBehavior = Enum.ZIndexBehavior.Sibling })
 	gui = screen
 
-	flashFrame = make("Frame", { Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 1 }, screen)
 	buildOwnBars(screen)
 	buildTarget(screen)
 	buildCombo(screen)
@@ -675,7 +675,7 @@ local function layoutTouch()
 	if not screen then
 		return
 	end
-	local jx, jy, jw = jumpRect(screen)
+	local jx, jy, jw, jh = jumpRect(screen)
 	local right = jx + jw
 	local blockY = jy - GAP - SMALL
 	local strikeX = right - BIG
@@ -691,6 +691,9 @@ local function layoutTouch()
 	local comboX = petX
 	if moonY >= 4 then
 		buttons.moon.Position = UDim2.fromOffset(petX, moonY)
+	elseif jy + jh - SMALL - (petY + SMALL) >= SMALL then
+		-- a phone on its side: between PET and Dash (beside PET it lay on the enemy's health)
+		buttons.moon.Position = UDim2.fromOffset(petX, (petY + SMALL + jy + jh - SMALL - SMALL) / 2)
 	else
 		comboX = petX - GAP - SMALL -- very small screens
 		buttons.moon.Position = UDim2.fromOffset(comboX, petY)

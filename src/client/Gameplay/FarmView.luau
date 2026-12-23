@@ -236,7 +236,7 @@ local function remove(tile: Instance)
 		return
 	end
 	local at = item.home.Position
-	if item.ripe and (at - eye()).Magnitude < 130 and item.lot:GetAttribute("OwnerUserId") ~= nil then
+	if item.ripe and (at - eye()).Magnitude < 130 and item.lot and item.lot:GetAttribute("OwnerUserId") ~= nil then
 		-- pulled: up out of the soil and to the farmer
 		local crop = Config.Crops[item.crop]
 		M.Burst(at + Vector3.new(0, 0.6, 0), rgb(122, 80, 48), "dirt", 18)

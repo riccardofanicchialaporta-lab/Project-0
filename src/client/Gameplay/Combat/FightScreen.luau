@@ -284,12 +284,14 @@ end
 local BAR_GUI = "AbilitiesGui"
 local BAR_NAME = "AbilityKeybindBar"
 local barFound = false
+-- Its phone buttons for holding things: this game has none, and "Dash" would lie on one of them.
+local UNUSED = { GrabButton = true, TriggerButton = true, DropButton = true, OrientButton = true, PositionButton = true }
 
 local function hideBar(bar: Instance)
-	if bar.Name ~= BAR_NAME or not bar:IsA("GuiObject") then
+	if (bar.Name ~= BAR_NAME and not UNUSED[bar.Name]) or not bar:IsA("GuiObject") then
 		return
 	end
-	barFound = true
+	barFound = barFound or bar.Name == BAR_NAME
 	bar.Visible = false
 	bar:GetPropertyChangedSignal("Visible"):Connect(function()
 		if bar.Visible then
@@ -299,7 +301,7 @@ local function hideBar(bar: Instance)
 end
 
 local function watchAbilitiesGui(gui: Instance)
-	if gui.Name ~= BAR_GUI then
+	if gui.Name ~= BAR_GUI and gui.Name ~= "TouchGui" then
 		return
 	end
 	gui.DescendantAdded:Connect(hideBar)
