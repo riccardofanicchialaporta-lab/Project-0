@@ -6,7 +6,8 @@
 -- charge and the new pet, so a hatch is all-or-nothing and cannot be repeated by spamming.
 local Gameplay = script:FindFirstAncestor("Gameplay") :: Instance
 local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Config)
-local SignLook = require(game:GetService("ReplicatedStorage").Shared.Gameplay.SignLook)
+local FarmLand = require(game:GetService("ReplicatedStorage").Shared.Gameplay.FarmLand)
+local FarmPlots = require(Gameplay.Farming.FarmPlots)
 local Bridge = require(Gameplay.Data.PlayerDataBridge)
 local Clock = require(Gameplay.Data.Clock)
 local Social = require(Gameplay.Social.Social)
@@ -75,8 +76,12 @@ function Pets.Boost(pet: Bridge.Pet?, context: string): number
 	return Config.PetBoost(pet.variant, pet.huge, context)
 end
 
-local function isEquipped(pets: Bridge.PetsData, id: string): boolean
-	return table.find(pets.equipped, id) ~= nil
+-- Two places (fix plan section 2): "farm" (pets.equipped) and "with" (pets.battle). nil: in the collection.
+function Pets.PlaceOf(pets: Bridge.PetsData, id: string): string?
+	if id ~= "" and pets.battle == id then
+		return "with"
+	end
+	return if table.find(pets.equipped, id) then "farm" else nil
 end
 
 -- 1234567 -> "1,234,567" (Harvester prices are long numbers)
@@ -98,94 +103,74 @@ function Pets.HarvesterOut(pets: Bridge.PetsData): (string?, Config.PetDef?)
 	return nil, nil
 end
 
--- Stage 14: the pet that fights beside this player, as (pet id, pet, definition). The marked
--- one if it is out, otherwise the first Guardian or Raider that is out. nil: no fighter out.
+-- The saved pet that goes with this player, as (pet id, pet, definition). nil: none (or it rests).
 function Pets.BattlePet(pets: Bridge.PetsData, resting: ((id: string) -> boolean)?): (string?, Bridge.Pet?, Config.PetDef?)
-	local function fighter(id: string): (Bridge.Pet?, Config.PetDef?)
-		local pet = pets.owned[id]
-		local def = pet and Config.GetPet(pet.species)
-		if pet and def and def.class and not (resting and resting(id)) then
-			return pet, def
-		end
-		return nil, nil
-	end
-	if pets.battle ~= "" and isEquipped(pets, pets.battle) then
-		local pet, def = fighter(pets.battle)
-		if pet then
-			return pets.battle, pet, def
-		end
-	end
-	for _, id in ipairs(pets.equipped) do
-		local pet, def = fighter(id)
-		if pet then
-			return id, pet, def
-		end
+	local id = pets.battle
+	local pet = if id ~= "" then pets.owned[id] else nil
+	local def = pet and Config.GetPet(pet.species)
+	if pet and def and def.class and not (resting and resting(id)) then
+		return id, pet, def
 	end
 	return nil, nil, nil
 end
 
--- Every Guardian that is out, in the order they guard the farm: the ones that stay at home
--- first, the one that fights beside the player last.
+-- A borrowed fighter (the bot tutorial): it goes with the player instead of their own pet. Never saved, and
+-- in no list of pets, so it cannot be merged, sold, locked or put on the farm.
+Pets.LENT = "lent" -- its id in a fight; never a real pet id
+local lent: { [Player]: Bridge.Pet } = {}
+function Pets.Lend(player: Player, species: string, level: number?): boolean
+	local def = Config.GetPet(species)
+	if not def or not def.class or player.Parent == nil then
+		return false
+	end
+	lent[player] = { species = species, level = math.clamp(math.floor(level or 1), 1, Config.PetMerge.maxLevel), locked = true, obtainedAt = 0, choice = 0, variant = "Normal", huge = false }
+	Net.MarkStateDirty(player)
+	return true
+end
+function Pets.EndLend(player: Player)
+	if lent[player] then
+		lent[player] = nil
+		Net.MarkStateDirty(player)
+	end
+end
+function Pets.Lent(player: Player): Bridge.Pet?
+	return lent[player]
+end
+
+-- The pet that fights beside this player now: the borrowed one, else their own (not one that rests).
+function Pets.With(player: Player): (string?, Bridge.Pet?, Config.PetDef?)
+	local borrowed = lent[player]
+	if borrowed then
+		return Pets.LENT, borrowed, Config.GetPet(borrowed.species)
+	end
+	local profile = Bridge.Get(player)
+	if not profile then
+		return nil, nil, nil
+	end
+	return Pets.BattlePet(profile.pets, function(id)
+		return RaidRest.Left(player, id) > 0
+	end)
+end
+
+-- Every Guardian on the farm, in the order they guard it. The pet that goes with the player is not at home.
 function Pets.Guardians(pets: Bridge.PetsData): { string }
-	local battle = Pets.BattlePet(pets)
-	local out, last = {}, nil
+	local out = {}
 	for _, id in ipairs(pets.equipped) do
 		local pet = pets.owned[id]
 		local def = pet and Config.GetPet(pet.species)
 		if def and def.role == "Guardian" then
-			if id == battle then
-				last = id
-			else
-				table.insert(out, id)
-			end
+			table.insert(out, id)
 		end
-	end
-	if last then
-		table.insert(out, last)
 	end
 	return out
 end
 
--- Marks an owned, equipped Guardian or Raider as the Battle Pet. The caller refuses it during
--- a fight (Combat.Busy).
-function Pets.SetBattle(player: Player, petId: any): Result
-	if not Net.Allow(player, "petAction") then
-		return fail("rate_limited", "Slow down a little.")
-	end
-	if type(petId) ~= "string" or #petId > 12 then
-		return fail("bad_request", "That pet doesn't exist.")
-	end
-	local profile = Bridge.GetWritable(player)
-	local pet = profile and profile.pets.owned[petId]
-	if not profile or not pet then
-		return fail("not_owned", "That pet doesn't exist.")
-	end
-	local def = Config.GetPet(pet.species) :: Config.PetDef
-	if not def.class then
-		return fail("no_fighter", def.name .. " is a farm pet. Only Guardians and Raiders fight.")
-	end
-	if not isEquipped(profile.pets, petId) then
-		return fail("not_equipped", "Equip " .. def.name .. " first.")
-	end
-	profile.pets.battle = petId
-	Bridge.MarkDirty(player)
-	Net.MarkStateDirty(player)
-	Pets.RefreshFollowers(player)
-	return { ok = true, code = "battle", message = def.name .. " fights beside you now." }
-end
-
 ------------------------------------------------------------------------------------------
--- Followers: a small placeholder ball per equipped pet, welded beside the character.
+-- The Workers and the Harvester on the farm: one unseen part per pet at its place beside the path. Each
+-- screen draws the real pet there and lets it stroll about (client PetBodies, "Roam"): nothing moves on the
+-- server. Guardians have bodies of their own (Combat/Guardians).
 ------------------------------------------------------------------------------------------
--- one spot per slot (4 base slots + the Robux slot, D-073), so followers never overlap
-local FOLLOW_OFFSETS = {
-	-- beside the player, never straight behind: a pet there would fill the camera (D-123)
-	Vector3.new(4.4, 0.5, 1),
-	Vector3.new(-4.4, 0.5, 1),
-	Vector3.new(7.4, 0.5, 3.4),
-	Vector3.new(-7.4, 0.5, 3.4),
-	Vector3.new(10.2, 0.5, 1.2),
-}
+local HOMES = { { -9, -14 }, { 9, -14 }, { -9, 6 }, { 9, 6 }, { -9, 26 } } -- farm places (FarmLand)
 -- when each Worker effect takes hold (WorkerEffects header), said when the pet is equipped
 local EFFECT_TIMING = {
 	growth = "Crops you plant from now on grow faster.",
@@ -195,62 +180,66 @@ local EFFECT_TIMING = {
 	sell = "Your crops sell for more at the Market.",
 }
 
+local bodies: Folder? = nil
 function Pets.RefreshFollowers(player: Player)
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not character or not root then
-		return
+	local home = bodies
+	if not home or not home.Parent then
+		local made = Instance.new("Folder")
+		made.Name = "FarmPets"
+		made.Parent = workspace
+		bodies, home = made, made
 	end
-	local old = character:FindFirstChild("NightgardenPets")
+	local name = tostring(player.UserId)
+	local old = (home :: Folder):FindFirstChild(name)
 	if old then
 		old:Destroy()
 	end
-	local profile = Bridge.Get(player)
-	if not profile or #profile.pets.equipped == 0 then
+	local profile, plotId = Bridge.Get(player), FarmPlots.PlotOf(player)
+	local lot = plotId and FarmPlots.GetLot(plotId)
+	if not profile or not lot or player.Parent == nil then
 		return
 	end
 	local folder = Instance.new("Folder")
-	folder.Name = "NightgardenPets"
-	local battle = Pets.BattlePet(profile.pets)
+	folder.Name = name
 	for slot, id in ipairs(profile.pets.equipped) do
 		local pet = profile.pets.owned[id]
 		local def = pet and Config.GetPet(pet.species)
-		-- the Battle Pet has its own body (Combat/BattlePet), and the other Guardians stand on
-		-- the farm (Combat/Guardians), so neither is shown a second time here
-		if def and id ~= battle and def.role ~= "Guardian" then
-			local ball = Instance.new("Part")
-			ball.Name = "Pet_" .. id
-			ball.Shape = Enum.PartType.Ball
-			ball.Size = Vector3.new(1.8, 1.8, 1.8) * (if pet.huge then Config.PetVariants.huge.scale else 1)
-			ball.Color = def.color
-			ball.Material = Enum.Material.SmoothPlastic
-			ball.CanCollide = false
-			ball.CanQuery = false
-			ball.CanTouch = false
-			ball.Massless = true
-			ball.CFrame = root.CFrame * CFrame.new(FOLLOW_OFFSETS[slot] or Vector3.new(0, 1, 3))
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0 = root
-			weld.Part1 = ball
-			weld.Parent = ball
-			local bb = Instance.new("BillboardGui")
-			bb.Size = UDim2.fromOffset(120, 22)
-			bb.StudsOffset = Vector3.new(0, if pet.huge then 4.4 else 2.4, 0)
-			bb.MaxDistance = 60
-			bb.PlayerToHideFrom = player -- your own pets: you know them, and the names lay over your screen
-			bb.Parent = ball
-			local t = Instance.new("TextLabel")
-			t.Size = UDim2.fromScale(1, 1)
-			SignLook.Dress(t, nil, 2)
-			t.TextScaled = true
-			t.Text = Config.PetTitle(def.name, pet.variant, pet.huge)
-			t.Parent = bb
-			BattlePet.Dress({ ball }, pet.variant)
-			BattlePet.Mark(ball, pet.species, pet.variant, if pet.huge then Config.PetVariants.huge.scale else 1, true)
-			ball.Parent = folder
+		local spot = HOMES[slot] or HOMES[1]
+		local at = FarmLand.World(lot, spot[1], spot[2], 1)
+		if def and at and def.role ~= "Guardian" then
+			local body = Instance.new("Part")
+			body.Name = "Pet_" .. id
+			body.Size = Vector3.one
+			body.Transparency = 1
+			body.Anchored = true
+			body.CanCollide, body.CanQuery, body.CanTouch = false, false, false
+			body.CFrame = at
+			local owner = Instance.new("ObjectValue") -- its hat or bow (client CosmeticsWorld)
+			owner.Name = "Owner"
+			owner.Value = player
+			owner.Parent = body
+			body:SetAttribute("Roam", true)
+			BattlePet.Mark(body, pet.species, pet.variant, if pet.huge then Config.PetVariants.huge.scale else 1)
+			body.Parent = folder
 		end
 	end
-	folder.Parent = character
+	folder.Parent = home
+end
+
+-- A new pet goes straight to work if its place is free: a fighter goes with the player, else a Guardian, a
+-- Worker or the one Harvester onto the farm. Returns "farm", "with" or nil (it waits in the collection).
+local function settle(profile: Bridge.Profile, id: string): string?
+	local pets = profile.pets
+	local def = Config.GetPet(pets.owned[id].species) :: Config.PetDef
+	if def.class and pets.battle == "" then
+		pets.battle = id
+		return "with"
+	end
+	if def.role ~= "Raider" and #pets.equipped < Bridge.PetSlots(profile) and not (def.role == "Harvester" and Pets.HarvesterOut(pets)) then
+		table.insert(pets.equipped, id)
+		return "farm"
+	end
+	return nil
 end
 
 ------------------------------------------------------------------------------------------
@@ -419,9 +408,7 @@ function Pets.GrantGift(player: Player, species: string): string?
 	local id = tostring(profile.pets.nextId)
 	profile.pets.nextId += 1
 	profile.pets.owned[id] = { species = species, level = 1, locked = false, obtainedAt = Clock.Now(), choice = 0, variant = "Normal", huge = false }
-	if #profile.pets.equipped < Bridge.PetSlots(profile) then
-		table.insert(profile.pets.equipped, id)
-	end
+	settle(profile, id)
 	Bridge.MarkDirty(player)
 	Net.MarkStateDirty(player)
 	Net.PetHatched:FireClient(player, { name = def.name, species = def.id, rarity = def.rarity, color = def.color, gift = true })
@@ -444,9 +431,7 @@ function Pets.GrantBought(player: Player, species: string): string?
 	local id = tostring(profile.pets.nextId)
 	profile.pets.nextId += 1
 	profile.pets.owned[id] = { species = species, level = 1, locked = true, obtainedAt = Clock.Now(), choice = 0, variant = "Normal", huge = false }
-	if #profile.pets.equipped < Bridge.PetSlots(profile) and not (def.role == "Harvester" and Pets.HarvesterOut(profile.pets)) then
-		table.insert(profile.pets.equipped, id)
-	end
+	settle(profile, id)
 	Bridge.MarkDirty(player)
 	Net.MarkStateDirty(player)
 	Social.OnPet(player, species)
@@ -500,11 +485,11 @@ function Pets.ChooseFreeFighter(player: Player, species: any): Result
 	Bridge.MarkDirty(player)
 	Analytics.Event(player, "FreeFighter", 1, "Pet - " .. species)
 	local def = Config.GetPet(species) :: Config.PetDef
-	local out = isEquipped(profile.pets, id)
+	local place = Pets.PlaceOf(profile.pets, id)
 	return {
 		ok = true,
 		code = "fighter",
-		message = out and (def.name .. " is yours! It fights beside you.") or (def.name .. " is yours! Your pet slots are full: put it out in your pet list."),
+		message = def.name .. (if place == "with" then " is yours! It fights beside you." elseif place == "farm" then " is yours! It guards your farm." else " is yours! Find it in your pets."),
 		pet = id,
 	}
 end
@@ -549,11 +534,7 @@ function Pets.BuyHarvester(player: Player, species: any): Result
 	profile.economy.coins -= price.coins
 	profile.pets.nextId += 1
 	profile.pets.owned[id] = { species = def.id, level = 1, locked = true, obtainedAt = Clock.Now(), choice = 0, variant = "Normal", huge = false }
-	local out = false
-	if #profile.pets.equipped < Bridge.PetSlots(profile) and not Pets.HarvesterOut(profile.pets) then
-		table.insert(profile.pets.equipped, id) -- straight to work if a slot is free
-		out = true
-	end
+	local out = settle(profile, id) ~= nil -- straight to work if a place is free
 	Bridge.MarkDirty(player)
 	Net.MarkStateDirty(player)
 	Net.PetHatched:FireClient(player, { name = def.name, species = def.id, rarity = def.rarity, color = def.color, bought = true })
@@ -573,7 +554,7 @@ function Pets.BuyHarvester(player: Player, species: any): Result
 end
 
 ------------------------------------------------------------------------------------------
--- Equip / unequip / lock
+-- The two places, and lock
 ------------------------------------------------------------------------------------------
 local function ownedPet(player: Player, petId: any): (Bridge.Profile?, Bridge.Pet?, Result?)
 	if type(petId) ~= "string" or #petId > 12 then
@@ -590,69 +571,130 @@ local function ownedPet(player: Player, petId: any): (Bridge.Profile?, Bridge.Pe
 	return profile, pet, nil
 end
 
+-- Is the player in a fight? Set by GameplayService (Combat.Busy). The pet with you cannot change then.
+Pets.Busy = function(_player: Player): boolean
+	return false
+end
+
+-- Puts a pet in a place. `swapWithId`: the pet that makes room. If the two just trade places, both stay out.
+local function put(player: Player, petId: any, where: string, swapWithId: any): Result
+	local prof, pet, err = ownedPet(player, petId)
+	if err then
+		return err
+	end
+	local profile = prof :: Bridge.Profile
+	local pets = profile.pets
+	local def = Config.GetPet((pet :: Bridge.Pet).species) :: Config.PetDef
+	local now = Pets.PlaceOf(pets, petId)
+	if (where == "store" and not now) or where == now then
+		return fail("already", if now == "with" then def.name .. " is with you already." elseif now then def.name .. " is on your farm already." else "")
+	end
+	local swap: string? = if type(swapWithId) == "string" and swapWithId ~= petId and Pets.PlaceOf(pets, swapWithId) == where then swapWithId else nil
+	local message = ""
+	local oldName: string? = nil
+	if swap then
+		oldName = (Config.GetPet(pets.owned[swap].species) :: Config.PetDef).name
+	end
+	if (where == "with" or now == "with") and Pets.Busy(player) then
+		return fail("fighting", "You can't change your fighter during a fight.")
+	end
+	if where == "with" then
+		if not def.class then
+			return fail("farm_only", def.name .. " works on your farm.")
+		end
+		if pets.battle ~= "" and not swap then
+			return fail("full", "One pet goes with you. Swap it?")
+		end
+		local at = table.find(pets.equipped, petId)
+		if at then
+			table.remove(pets.equipped, at)
+			local old = swap and Config.GetPet(pets.owned[swap].species)
+			if swap and old and old.role ~= "Raider" then
+				table.insert(pets.equipped, at, swap)
+			end
+		end
+		pets.battle = petId
+		message = def.name .. " goes with you now."
+	elseif where == "farm" then
+		if def.role == "Raider" then
+			return fail("raider", "Raiders go with you.")
+		end
+		if def.role == "Harvester" then
+			local otherId, other = Pets.HarvesterOut(pets)
+			if other and otherId ~= swap then
+				return fail("one_harvester", string.format("Only one Harvester works at a time. Put %s away first.", other.name))
+			end
+		end
+		if not swap and #pets.equipped >= Bridge.PetSlots(profile) then
+			return fail("full", "Your farm is full. Swap a pet?")
+		end
+		local at = #pets.equipped + 1
+		if swap then
+			at = table.find(pets.equipped, swap) :: number
+			table.remove(pets.equipped, at)
+		end
+		if now == "with" then
+			local old = swap and Config.GetPet(pets.owned[swap].species)
+			pets.battle = if swap and old and old.class then swap else ""
+		end
+		table.insert(pets.equipped, at, petId)
+		message = def.name
+			.. (if def.role == "Guardian" then " guards your farm." elseif def.role == "Harvester" then " pulls your ripe crops." else " helps on your farm. " .. (EFFECT_TIMING[def.effect] or ""))
+	else -- store
+		if now == "with" then
+			pets.battle = ""
+		else
+			table.remove(pets.equipped, table.find(pets.equipped, petId) :: number)
+		end
+	end
+	Bridge.MarkDirty(player)
+	Net.MarkStateDirty(player)
+	Pets.RefreshFollowers(player)
+	return { ok = true, code = if where == "store" then "stored" else where, message = message, pet = petId, swapped = oldName } :: any
+end
+
+-- The menu's request: `where` is "farm", "with" or "store". Codes: "farm" | "with" | "stored" (done), "full"
+-- (send swapWithId), "raider" | "farm_only" (wrong place), "one_harvester", "fighting", "already",
+-- "not_owned", "bad_request", "rate_limited", "not_ready".
+function Pets.Place(player: Player, petId: any, where: any, swapWithId: any): Result
+	if where ~= "farm" and where ~= "with" and where ~= "store" then
+		return fail("bad_request", "That can't be done.")
+	end
+	if not Net.Allow(player, "petAction") then
+		return fail("rate_limited", "Slow down a little.")
+	end
+	return put(player, petId, where, swapWithId)
+end
+
+-- The older calls. Equip: a Raider goes with the player (in place of the one there), the others to the farm.
 function Pets.Equip(player: Player, petId: any): Result
 	if not Net.Allow(player, "petAction") then
 		return fail("rate_limited", "Slow down a little.")
 	end
-	local profile, pet, err = ownedPet(player, petId)
+	local prof, pet, err = ownedPet(player, petId)
 	if err then
 		return err
 	end
-	local pets = (profile :: Bridge.Profile).pets
-	if isEquipped(pets, petId) then
-		return fail("already", "That pet is already equipped.")
-	end
-	local slots = Bridge.PetSlots(profile :: Bridge.Profile)
-	if #pets.equipped >= slots then
-		return fail("slots", string.format("All %d pet slots are full. Unequip a pet first.", slots))
-	end
+	local pets = (prof :: Bridge.Profile).pets
 	local def = Config.GetPet((pet :: Bridge.Pet).species) :: Config.PetDef
-	if def.role == "Harvester" then
-		local _, other = Pets.HarvesterOut(pets)
-		if other then
-			return fail("one_harvester", string.format("Only one Harvester works at a time. Put %s away first.", other.name))
-		end
+	if Pets.PlaceOf(pets, petId) then
+		return fail("already", "That pet is out already.")
 	end
-	table.insert(pets.equipped, petId)
-	Bridge.MarkDirty(player)
-	Net.MarkStateDirty(player)
-	Pets.RefreshFollowers(player)
-	if def.role == "Harvester" then
-		return { ok = true, code = "equipped", message = def.name .. " is out. It pulls ripe crops on your farm while you are in the game." }
-	end
-	if def.role == "Guardian" then
-		return { ok = true, code = "equipped", message = def.name .. " guards your farm. It fights thieves while you are in the game." }
-	elseif def.role == "Raider" then
-		return { ok = true, code = "equipped", message = def.name .. " is out. It fights with its own move." }
-	end
-	local timing = EFFECT_TIMING[def.effect]
-	return { ok = true, code = "equipped", message = def.name .. " is helping on your farm." .. (timing and (" " .. timing) or "") }
+	return put(player, petId, if def.role == "Raider" then "with" else "farm", if def.role == "Raider" then pets.battle else nil)
 end
-
 function Pets.Unequip(player: Player, petId: any): Result
-	if not Net.Allow(player, "petAction") then
-		return fail("rate_limited", "Slow down a little.")
-	end
-	local profile, _pet, err = ownedPet(player, petId)
-	if err then
-		return err
-	end
-	local pets = (profile :: Bridge.Profile).pets
-	local index = table.find(pets.equipped, petId)
-	if not index then
-		return fail("not_equipped", "That pet isn't equipped.")
-	end
-	table.remove(pets.equipped, index)
-	Bridge.MarkDirty(player)
-	Net.MarkStateDirty(player)
-	Pets.RefreshFollowers(player)
-	return { ok = true, code = "unequipped", message = "" }
+	return Pets.Place(player, petId, "store", nil)
+end
+-- This Guardian or Raider goes with the player, in place of the one there.
+function Pets.SetBattle(player: Player, petId: any): Result
+	local profile = Bridge.Get(player)
+	return Pets.Place(player, petId, "with", profile and profile.pets.battle)
 end
 
 -- "Best for farming" / "Best for fighting" (PET_CATALOGUE 6): puts the best of your own pets out.
---   farm   your best Harvester, then the Workers that together fill the most of the effect limits
---   fight  your strongest Guardians and Raiders; the strongest one fights beside you
--- Free places keep the pets that were out before. Changes nothing but the list of pets that are out.
+--   farm   on the farm: your best Harvester, then the Workers that together fill the most of the effect
+--          limits, then the pets that were there, then your strongest Guardians
+--   fight  your strongest Guardian or Raider goes with you
 local RANK: { [string]: number } = {}
 for i, r in ipairs(Config.PetRarities) do
 	RANK[r.id] = i
@@ -696,61 +738,63 @@ function Pets.EquipBest(player: Player, goal: any): Result
 		return (tonumber(a.id) or 0) < (tonumber(b.id) or 0)
 	end)
 
-	local out: { string } = {}
 	if goal == "fight" then
-		for i = 1, math.min(slots, #fighters) do
-			out[i] = fighters[i].id
-		end
-		if #out == 0 then
+		local best = fighters[1]
+		if not best then
 			return fail("none", "You have no fighter yet. Guardians and Raiders hatch from eggs.")
 		end
-	else
-		if harvesters[1] then
-			table.insert(out, harvesters[1].id)
+		if pets.battle == best.id then
+			return { ok = true, code = "best", message = best.def.name .. " is your strongest. It is with you." }
 		end
-		-- one Worker after the other: always the one that adds the most to what is there
-		local team: { any } = {}
-		local before = 0
-		while #out < slots and #workers > 0 do
-			local best, bestSum = nil :: number?, before + 1e-6
-			for i, e in ipairs(workers) do
-				table.insert(team, { species = e.pet.species, level = e.pet.level, variant = e.pet.variant, huge = e.pet.huge })
-				local sum = 0
-				for effect, v in pairs(WorkerEffects.Compute(team) :: any) do
-					sum += v / (Config.WorkerCaps :: any)[effect]
-				end
-				table.remove(team)
-				if sum > bestSum then
-					best, bestSum = i, sum
-				end
-			end
-			if not best then
-				break
-			end
-			local e = table.remove(workers, best) :: Entry
+		return put(player, best.id, "with", pets.battle)
+	end
+	local out: { string } = {}
+	if harvesters[1] then
+		table.insert(out, harvesters[1].id)
+	end
+	-- one Worker after the other: always the one that adds the most to what is there
+	local team: { any } = {}
+	local before = 0
+	while #out < slots and #workers > 0 do
+		local best, bestSum = nil :: number?, before + 1e-6
+		for i, e in ipairs(workers) do
 			table.insert(team, { species = e.pet.species, level = e.pet.level, variant = e.pet.variant, huge = e.pet.huge })
-			table.insert(out, e.id)
-			before = bestSum
+			local sum = 0
+			for effect, v in pairs(WorkerEffects.Compute(team) :: any) do
+				sum += v / (Config.WorkerCaps :: any)[effect]
+			end
+			table.remove(team)
+			if sum > bestSum then
+				best, bestSum = i, sum
+			end
 		end
-		if #out == 0 then
-			return fail("none", "You have no farm pet yet. They hatch from the Meadow Egg.")
+		if not best then
+			break
 		end
+		local e = table.remove(workers, best) :: Entry
+		table.insert(team, { species = e.pet.species, level = e.pet.level, variant = e.pet.variant, huge = e.pet.huge })
+		table.insert(out, e.id)
+		before = bestSum
+	end
+	if #out == 0 then
+		return fail("none", "You have no farm pet yet. They hatch from the Meadow Egg.")
 	end
 	for _, id in ipairs(pets.equipped) do
-		local pet = pets.owned[id]
-		local def = pet and Config.GetPet(pet.species)
-		if #out < slots and def and not table.find(out, id) and not (goal == "farm" and def.role == "Harvester") then
+		local def = Config.GetPet(pets.owned[id].species)
+		if #out < slots and def and def.role ~= "Harvester" and not table.find(out, id) then
 			table.insert(out, id)
 		end
 	end
-	pets.equipped = out
-	if goal == "fight" then
-		pets.battle = out[1]
+	for _, e in ipairs(fighters) do
+		if #out < slots and e.def.role == "Guardian" and e.id ~= pets.battle and not table.find(out, e.id) then
+			table.insert(out, e.id)
+		end
 	end
+	pets.equipped = out
 	Bridge.MarkDirty(player)
 	Net.MarkStateDirty(player)
 	Pets.RefreshFollowers(player)
-	return { ok = true, code = "best", message = if goal == "farm" then "Your best farm pets are out!" else "Your strongest fighters are out!" }
+	return { ok = true, code = "best", message = "Your best farm pets are out!" }
 end
 
 -- Lock/favourite: protects the pet from being used up by future pet merging (Stage 10).
@@ -779,7 +823,7 @@ end
 local function spareCopies(pets: Bridge.PetsData, targetId: string, species: string): { string }
 	local out = {}
 	for id, pet in pairs(pets.owned) do
-		if id ~= targetId and pet.species == species and pet.level == 1 and not pet.locked and not isEquipped(pets, id) and pet.variant == "Normal" and not pet.huge then
+		if id ~= targetId and pet.species == species and pet.level == 1 and not pet.locked and not Pets.PlaceOf(pets, id) and pet.variant == "Normal" and not pet.huge then
 			table.insert(out, id)
 		end
 	end
@@ -893,11 +937,12 @@ function Pets.Snapshot(player: Player): { any }
 	for i, r in ipairs(Config.PetRarities) do
 		order[r.id] = i
 	end
-	local battle = Pets.BattlePet(profile.pets)
 	for id, pet in pairs(profile.pets.owned) do
 		local def = Config.GetPet(pet.species) :: Config.PetDef
+		local place = Pets.PlaceOf(profile.pets, id)
 		table.insert(list, {
-			battle = id == battle,
+			place = place, -- "farm" | "with" | nil
+			battle = place == "with", -- (older names for the same)
 			restUntil = if RaidRest.Left(player, id) > 0 then workspace:GetServerTimeNow() + RaidRest.Left(player, id) else 0, -- Raid Recovery
 			id = id,
 			species = def.id,
@@ -917,7 +962,7 @@ function Pets.Snapshot(player: Player): { any }
 			choices = Config.PetChoices[def.effect],
 			merge = Pets.MergeInfo(profile, id),
 			locked = pet.locked,
-			equipped = isEquipped(profile.pets, id),
+			equipped = place ~= nil,
 			rank = order[def.rarity] or 0,
 		})
 	end
@@ -933,24 +978,28 @@ function Pets.Snapshot(player: Player): { any }
 	return list
 end
 
--- Followers come back every time the character respawns (one watcher per player).
-local watching: { [Player]: RBXScriptConnection } = {}
-function Pets.Watch(player: Player)
-	if not watching[player] then
-		watching[player] = player.CharacterAdded:Connect(function()
-			task.defer(Pets.RefreshFollowers, player)
-		end)
+-- What the menu needs beside the list: how full both places are, and a borrowed fighter.
+function Pets.Places(player: Player): { farm: number, farmMax: number, with: number, lent: any }?
+	local profile = Bridge.Get(player)
+	if not profile then
+		return nil
 	end
-	if player.Character then
-		Pets.RefreshFollowers(player)
-	end
+	local borrowed = lent[player]
+	local def = borrowed and Config.GetPet(borrowed.species)
+	return {
+		farm = #profile.pets.equipped,
+		farmMax = Bridge.PetSlots(profile),
+		with = if profile.pets.battle ~= "" then 1 else 0,
+		lent = if borrowed and def then { species = def.id, name = def.name, level = borrowed.level } else nil,
+	}
 end
 
 function Pets.Forget(player: Player)
-	local c = watching[player]
-	if c then
-		c:Disconnect()
-		watching[player] = nil
+	lent[player] = nil
+	local home = bodies
+	local mine = home and home:FindFirstChild(tostring(player.UserId))
+	if mine then
+		mine:Destroy()
 	end
 end
 

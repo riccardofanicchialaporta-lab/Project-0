@@ -46,10 +46,10 @@ local function build(buy: () -> ())
 	out.title = Text(gui, "", 50, { Position = UDim2.fromOffset(10, 14), Size = UDim2.new(1, -20, 0, 64), TextScaled = true, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = rgb(150, 255, 110) }, true)
 	out.gain = Text(gui, "", 38, { Position = UDim2.fromOffset(10, 84), Size = UDim2.new(1, -20, 0, 48), TextScaled = true, TextXAlignment = Enum.TextXAlignment.Center })
 	local b = new("TextButton", { Name = "Buy", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -22), Size = UDim2.fromOffset(410, 144), BackgroundColor3 = UiKit.INK }, gui)
-	UiKit.Round(b, 32)
-	out.face = new("Frame", { Position = UDim2.fromOffset(8, 8), Size = UDim2.new(1, -16, 1, -24), BackgroundColor3 = rgb(58, 200, 84) }, b)
-	UiKit.Round(out.face, 24)
-	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(rgb(255, 255, 255), rgb(196, 196, 208)) }, out.face)
+	UiKit.Round(b, 22)
+	out.face = new("Frame", { Position = UDim2.fromOffset(5, 5), Size = UDim2.new(1, -10, 1, -14), BackgroundColor3 = UiKit.GREEN }, b)
+	UiKit.Round(out.face, 18)
+	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(rgb(255, 255, 255), rgb(214, 214, 222)) }, out.face)
 	local line = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, out.face)
 	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 16), SortOrder = Enum.SortOrder.LayoutOrder }, line)
 	out.coin = UiKit.Coin(line, 62)
@@ -106,9 +106,9 @@ function M.Refresh()
 	sign.gui.Enabled = true
 	local levelOk, coinsOk = state.level >= e.level, state.coins >= e.coins
 	sign.title.Text = "OPEN " .. string.upper(e.name)
-	sign.gain.Text = string.format("+%d plants", e.addedTiles)
-	sign.coin.Visible = levelOk
-	sign.price.Text = if levelOk then Config.Commas(e.coins) else "LEVEL " .. e.level
+	sign.gain.Text = if levelOk then string.format("+%d plants", e.addedTiles) else "Needs Level " .. e.level
+	sign.gain.TextColor3 = if levelOk then rgb(255, 255, 255) else rgb(255, 196, 90)
+	sign.price.Text = Config.Commas(e.coins)
 	sign.face.BackgroundColor3 = if not levelOk then rgb(120, 124, 148) elseif coinsOk then rgb(58, 200, 84) else rgb(214, 70, 72)
 	sign.prompt.ObjectText = if levelOk then Config.Commas(e.coins) .. " Coins" else "Needs Level " .. e.level
 	sign.can = levelOk and coinsOk

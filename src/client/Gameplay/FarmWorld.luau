@@ -1,7 +1,7 @@
 --!strict
 -- Glow Time and weather on screen (a small clock, a banner when it changes, light, simple rain or
 -- snow), and the door to the Seed Shop window and the seed bar (SeedShop).
--- Display only: buying and planting are decided by the server (Economy.BuySeeds, Economy.SeedToPlant).
+-- Display only: buying and planting are decided by the server (Economy.BuySeeds, Economy.HeldSeed).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Lighting = game:GetService("Lighting")
 local TweenService = game:GetService("TweenService")
@@ -12,6 +12,7 @@ local Config = require(Shared:WaitForChild("Config")) :: any
 local UiKit = require(script.Parent:WaitForChild("UiKit")) :: any
 local Icons = require(script.Parent:WaitForChild("Icons")) :: any
 local SeedShop = require(script.Parent:WaitForChild("SeedShop")) :: any
+local SeedBar = require(script.Parent:WaitForChild("SeedBar")) :: any
 
 local M = {}
 local ctx: any = nil
@@ -43,15 +44,12 @@ local function seedShopPad(): BasePart?
 end
 M.ShopPad = seedShopPad
 
--- The seed that goes in next, and how many of it you have.
-function M.Seed(): (string?, number)
-	local id = state.seedToPlant
-	return id, id and (state.seeds or {})[id] or 0
-end
+-- The seed in your hand (nil = none), and how many of it you have (D-137).
+M.Seed = SeedBar.Held :: () -> (string?, number)
 
 function M.PlantText(): string
-	local id = state.seedToPlant
-	return id and ("Plant " .. Config.Crops[id].displayName) or "Plant (no seeds)"
+	local id = SeedBar.Held()
+	return if id then "Plant " .. Config.Crops[id].displayName else "Pick a seed"
 end
 
 ------------------------------------------------------------------------------------------

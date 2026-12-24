@@ -1,6 +1,7 @@
 --!nonstrict
--- D-122, D-123: the look of the big menus (docs/look_v7): bright windows with a white rim and a thick
--- dark outline, chunky buttons, stickers, and pictures that are real 3D pets and eggs.
+-- D-136: the look of every menu (user, 2026-12-24: like Snipe for an Animal, but cleaner). A window is
+-- near-black and neutral with ONE coloured header strip; thin outlines, small corners, white rounded words;
+-- one green button for the thing to do, everything else quiet. Pictures are real 3D pets and eggs.
 -- Only drawing: it knows nothing about the game's state.
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -14,10 +15,15 @@ local EggLooks = require(Looks:WaitForChild("EggLooks"))
 
 local M = {}
 local rgb = Color3.fromRGB
-M.INK = rgb(24, 12, 40)
+M.INK = rgb(13, 13, 17) -- outlines, wells
+M.DARK = rgb(29, 30, 36) -- the inside of a window
+M.CARD = rgb(45, 46, 55) -- a card or row on it
+M.LINE = rgb(74, 76, 90) -- a thin light edge
 M.WHITE = Color3.new(1, 1, 1)
-M.GREEN, M.BLUE, M.RED, M.GOLD, M.GREY = rgb(58, 190, 62), rgb(58, 138, 244), rgb(255, 64, 88), rgb(255, 184, 46), rgb(112, 112, 128)
-M.BIG = Font.new("rbxasset://fonts/families/BuilderExtended.json", Enum.FontWeight.ExtraBold)
+M.SOFT = rgb(176, 180, 196) -- less important words
+M.GREEN, M.BLUE, M.RED, M.GOLD, M.GREY = rgb(82, 190, 72), rgb(62, 142, 234), rgb(226, 66, 62), rgb(255, 196, 62), rgb(80, 82, 96)
+M.PURPLE = rgb(120, 82, 226)
+M.BIG = Font.new("rbxasset://fonts/families/FredokaOne.json")
 M.BODY = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
 M.RAYS, M.GLOW, M.PAWS = "rbxassetid://114860366098923", "rbxassetid://90327563459576", "rbxassetid://93109299172727"
 
@@ -41,10 +47,10 @@ function M.Tween(o: Instance, t: number, goal: any, style: any?, dir: any?): Twe
 	return tw
 end
 
--- White words with a dark edge. big = the wide title font.
+-- White words with a thin dark edge. big = the round title font.
 function M.Text(parent: Instance, text: string, size: number, props: any?, big: boolean?): TextLabel
 	local l = new("TextLabel", { BackgroundTransparency = 1, TextColor3 = M.WHITE, FontFace = if big then M.BIG else M.BODY, TextSize = size, Text = text, Size = UDim2.new(1, 0, 0, size + 8), TextXAlignment = Enum.TextXAlignment.Left }, nil)
-	new("UIStroke", { Color = M.INK, Thickness = math.clamp(size / 9, 1.6, 6), LineJoinMode = Enum.LineJoinMode.Round }, l)
+	new("UIStroke", { Color = M.INK, Thickness = math.clamp(size / 14, 1, 2.6), LineJoinMode = Enum.LineJoinMode.Round }, l)
 	for k, v in pairs(props or {}) do
 		l[k] = v
 	end
@@ -96,25 +102,24 @@ function M.Lively(b: GuiButton, big: number?, onHover: ((boolean) -> ())?)
 	end)
 end
 
--- A chunky glossy button. icon: "coin" | "robux" | nil
+-- A flat button with a soft light on top. icon: "coin" | "robux" | nil
 function M.Button(parent: Instance, text: string, color: Color3, props: any?, onClick: (() -> ())?, icon: string?): TextButton
 	local b = new("TextButton", { BackgroundColor3 = M.INK, Text = "", AutoButtonColor = false, Size = UDim2.fromOffset(200, 60) }, nil)
 	for k, v in pairs(props or {}) do
 		b[k] = v
 	end
-	M.Round(b, 18)
-	local face = new("Frame", { Name = "Face", Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 1, -12), BackgroundColor3 = color }, b)
-	M.Round(face, 14)
-	new("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, M.WHITE), ColorSequenceKeypoint.new(0.48, rgb(238, 238, 244)), ColorSequenceKeypoint.new(0.5, rgb(212, 212, 222)), ColorSequenceKeypoint.new(1, rgb(196, 196, 208)) }) }, face)
-	local shine = new("Frame", { Position = UDim2.new(0, 10, 0, 4), Size = UDim2.new(1, -20, 0.34, 0), BackgroundColor3 = M.WHITE, BackgroundTransparency = 0.72 }, face)
-	M.Round(shine, 9)
+	M.Round(b, 11)
+	local face = new("Frame", { Name = "Face", Position = UDim2.fromOffset(2, 2), Size = UDim2.new(1, -4, 1, -5), BackgroundColor3 = color }, b)
+	M.Round(face, 9)
+	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(M.WHITE, rgb(214, 214, 222)) }, face)
+	new("UIStroke", { Color = M.WHITE, Transparency = 0.78, Thickness = 1 }, face)
 	local row = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, face)
 	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }, row)
 	local h = b.Size.Y.Offset
 	if icon then
 		M.Coin(row, math.max(18, h * 0.46), icon)
 	end
-	local size = math.clamp(math.floor(h * 0.42), 15, 34)
+	local size = math.clamp(math.floor(h * 0.4), 14, 30)
 	if b.Size.X.Offset > 0 then -- long words get smaller, never cut (a letter is about 0.7 of the text size wide)
 		local room = b.Size.X.Offset - 30 - (if icon then h * 0.46 + 10 else 0)
 		size = math.clamp(math.floor(room / (math.max(1, utf8.len(text) or #text) * 0.64)), 11, size)
@@ -135,7 +140,7 @@ function M.Coin(parent: Instance, size: number, kind: string?): Frame
 	local robux = kind == "robux"
 	local c = new("Frame", { Size = UDim2.fromOffset(size, size), BackgroundColor3 = if robux then rgb(230, 240, 230) else rgb(255, 190, 40), LayoutOrder = 1, Rotation = if robux then 45 else 0 }, parent)
 	new("UICorner", { CornerRadius = UDim.new(if robux then 0.24 else 0.5, 0) }, c)
-	new("UIStroke", { Color = M.INK, Thickness = math.max(2, size / 11) }, c)
+	new("UIStroke", { Color = if robux then M.INK else rgb(150, 92, 12), Thickness = math.clamp(size / 16, 1, 2.5) }, c)
 	if robux then
 		local hole = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.36, 0.36), BackgroundColor3 = rgb(40, 130, 60) }, c)
 		M.Round(hole, 2)
@@ -153,25 +158,24 @@ function M.Card(parent: Instance, color: Color3, props: any?): (TextButton, Fram
 		b[k] = v
 	end
 	local body = new("Frame", { Name = "Body", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundColor3 = M.INK }, b)
-	M.Round(body, 26)
-	local rim = new("Frame", { Name = "Rim", Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 1, -20), BackgroundColor3 = color }, body)
-	M.Round(rim, 21)
-	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(M.WHITE, rgb(205, 205, 216)) }, rim)
-	local inside = new("Frame", { Name = "Inside", Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 1, -12), BackgroundColor3 = rgb(34, 22, 58), ClipsDescendants = true }, rim)
-	M.Round(inside, 16)
+	M.Round(body, 14)
+	local rim = new("Frame", { Name = "Rim", Position = UDim2.fromOffset(2, 2), Size = UDim2.new(1, -4, 1, -5), BackgroundColor3 = color }, body)
+	M.Round(rim, 12)
+	local inside = new("Frame", { Name = "Inside", Position = UDim2.fromOffset(2, 2), Size = UDim2.new(1, -4, 1, -4), BackgroundColor3 = M.CARD, ClipsDescendants = true }, rim)
+	M.Round(inside, 10)
 	b.Parent = parent
 	return b, inside, rim
 end
 
 function M.Sticker(parent: Instance, text: string, color: Color3, props: any?): Frame
-	local f = new("Frame", { BackgroundColor3 = color, Size = UDim2.fromOffset(0, 40), AutomaticSize = Enum.AutomaticSize.X, Rotation = 5, ZIndex = 6 }, nil)
+	local f = new("Frame", { BackgroundColor3 = color, Size = UDim2.fromOffset(0, 32), AutomaticSize = Enum.AutomaticSize.X, Rotation = 0, ZIndex = 6 }, nil)
 	for k, v in pairs(props or {}) do
 		f[k] = v
 	end
-	M.Round(f, 12)
-	new("UIStroke", { Color = M.INK, Thickness = 5 }, f)
-	new("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }, f)
-	M.Text(f, text, 21, { Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 7 }, true)
+	M.Round(f, 8)
+	new("UIStroke", { Color = M.INK, Thickness = 2 }, f)
+	new("UIPadding", { PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 9) }, f)
+	M.Text(f, text, 17, { Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 7 }, true)
 	f.Parent = parent
 	return f
 end
@@ -179,36 +183,58 @@ end
 ------------------------------------------------------------------------------------------
 -- One look for every panel (D-124): Window dresses a frame, Skin dresses what is put in it.
 ------------------------------------------------------------------------------------------
-function M.Window(frame: Frame, color: Color3): Frame
+-- head: height of the coloured strip. Returns the coloured part: give it another colour and only the strip changes.
+function M.Window(frame: Frame, color: Color3, head: number?): Frame
 	for _, c in ipairs(frame:GetChildren()) do
 		if c:IsA("UICorner") or c:IsA("UIStroke") then
 			c:Destroy()
 		end
 	end
+	local high = head or 58
 	frame.BackgroundColor3, frame.BackgroundTransparency = M.INK, 0
-	M.Round(frame, 22)
+	M.Round(frame, 16)
 	frame:SetAttribute("Plain", true)
 	local z = frame.ZIndex
-	local rim = new("Frame", { Name = "Rim", Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 1, -13), BackgroundColor3 = M.WHITE, ZIndex = z }, nil)
-	rim:SetAttribute("Plain", true)
-	M.Round(rim, 19)
-	local floor = new("Frame", { Name = "Floor", Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 1, -6), BackgroundColor3 = color, ZIndex = z }, rim)
-	floor:SetAttribute("Plain", true)
-	M.Round(floor, 16)
-	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(M.WHITE, rgb(172, 168, 190)) }, floor)
-	local paws = new("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = M.PAWS, ImageTransparency = 0.91, ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(170, 170), ZIndex = z }, floor)
-	M.Round(paws, 16)
+	local function part(name: string, at: UDim2, size: UDim2, c: Color3, r: number, parent: Instance?): Frame
+		local f = new("Frame", { Name = name, Position = at, Size = size, BackgroundColor3 = c, ZIndex = z, BorderSizePixel = 0 }, nil)
+		f:SetAttribute("Plain", true)
+		if r > 0 then
+			M.Round(f, r)
+		end
+		f.Parent = parent
+		return f
+	end
+	local rim = part("Rim", UDim2.fromOffset(2, 2), UDim2.new(1, -4, 1, -4), M.LINE, 14)
+	local floor = part("Floor", UDim2.fromOffset(1, 1), UDim2.new(1, -2, 1, -2), color, 13, rim)
+	new("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, M.WHITE), ColorSequenceKeypoint.new(math.clamp(high / 420, 0.05, 0.4), rgb(206, 206, 216)), ColorSequenceKeypoint.new(1, rgb(206, 206, 216)) }) }, floor)
+	-- two soft slanted lights on the strip
+	local strip = new("Frame", { Name = "Shine", Size = UDim2.new(1, 0, 0, high), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = z }, floor)
+	strip:SetAttribute("Skip", true)
+	for i, w in ipairs({ 46, 18 }) do
+		new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.62, (i - 1) * 52, 0.5, 0), Size = UDim2.new(0, w, 3, 0), Rotation = 24, BackgroundColor3 = M.WHITE, BackgroundTransparency = 0.9, BorderSizePixel = 0, ZIndex = z }, strip)
+	end
+	-- the quiet inside: round below, straight above
+	part("Inside", UDim2.new(0, 0, 0, high), UDim2.new(1, 0, 1, -high), M.DARK, 12, floor)
+	part("Edge", UDim2.new(0, 0, 0, high), UDim2.new(1, 0, 0, 16), M.DARK, 0, floor)
+	part("Line", UDim2.new(0, 0, 0, high - 1), UDim2.new(1, 0, 0, 2), M.INK, 0, floor)
 	rim.Parent = frame
 	return floor
 end
 
--- dull colours become bright ones; greys become one grey; white stays white
+-- Every colour becomes one of a few: the whole game uses the same green, blue, red, gold and purple.
+local PALETTE = { { 0, M.RED }, { 0.045, rgb(238, 126, 46) }, { 0.13, M.GOLD }, { 0.33, M.GREEN }, { 0.47, rgb(44, 172, 150) }, { 0.59, M.BLUE }, { 0.72, M.PURPLE }, { 0.9, rgb(220, 82, 150) }, { 1, M.RED } }
 function M.Vivid(c: Color3): Color3
 	local h, s, v = c:ToHSV()
-	if s < 0.3 then
+	if s < 0.3 or v < 0.2 then
 		return if v > 0.75 then c else M.GREY
 	end
-	return Color3.fromHSV(h, math.max(s, 0.64), math.max(v, 0.8))
+	local best, gap = c, 9
+	for _, p in ipairs(PALETTE) do
+		if math.abs(p[1] - h) < gap then
+			best, gap = p[2], math.abs(p[1] - h)
+		end
+	end
+	return best
 end
 
 local HEAVY = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.ExtraBold)
@@ -235,7 +261,7 @@ local function words(o: any, thickness: number)
 	if string.find(o.Font.Name, "Gotham") then
 		o.FontFace = HEAVY
 		if not o.TextScaled then
-			o.TextSize = math.floor(o.TextSize * 1.12 + 0.5)
+			o.TextSize = math.floor(o.TextSize * 1.08 + 0.5)
 		end
 	end
 	local _, _, v = o.TextColor3:ToHSV()
@@ -266,15 +292,15 @@ local function skin(o: Instance, root: Instance)
 		if o.BackgroundTransparency < 0.95 then
 			o.BackgroundTransparency = math.min(o.BackgroundTransparency, 0.05)
 			bright(o)
-			edge(o, 3)
-			new("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, M.WHITE), ColorSequenceKeypoint.new(0.48, rgb(240, 240, 246)), ColorSequenceKeypoint.new(0.52, rgb(214, 214, 224)), ColorSequenceKeypoint.new(1, rgb(200, 200, 212)) }) }, o)
+			edge(o, 1.5)
+			new("UIGradient", { Rotation = 90, Color = ColorSequence.new(M.WHITE, rgb(214, 214, 222)) }, o)
 			local round = o:FindFirstChildOfClass("UICorner")
-			if round and round.CornerRadius.Offset < 12 then
-				round.CornerRadius = UDim.new(0, 12)
+			if round then
+				round.CornerRadius = UDim.new(0, math.clamp(round.CornerRadius.Offset, 8, 10))
 			end
 		end
 		if o.Text ~= "" or not o:FindFirstChildOfClass("TextLabel") then
-			words(o, 1.8)
+			words(o, 1.2)
 		end
 		o.MouseEnter:Connect(function()
 			Sounds.Play("hover", 1.5, 0.15)
@@ -287,12 +313,17 @@ local function skin(o: Instance, root: Instance)
 		if o.BackgroundTransparency < 0.6 and o:FindFirstChildOfClass("UICorner") then
 			o.BackgroundTransparency = 0
 			bright(o)
-			edge(o, 3)
+			edge(o, 1.5)
 		end
-		words(o, 1.5)
+		words(o, 1)
 	elseif o:IsA("Frame") and o.BackgroundTransparency < 0.6 and o:FindFirstChildOfClass("UICorner") then
 		o:SetAttribute("Skinned", true)
-		edge(o, 2.5)
+		local _, s, v = o.BackgroundColor3:ToHSV()
+		if v < 0.75 or s > 0.3 then -- boxes inside a window are quiet cards, whatever colour they had
+			o.BackgroundColor3 = M.CARD
+			o.BackgroundTransparency = 0
+		end
+		edge(o, 1)
 	end
 end
 -- Dresses everything inside root, now and later. An attribute "Skip" on a frame leaves all of it alone.
@@ -307,6 +338,16 @@ function M.Skin(root: Instance)
 			skin(o, root)
 		end
 	end
+end
+
+-- The world behind an open window is soft. Every window asks under its own name.
+local blurs: { [string]: boolean } = {}
+local blur: BlurEffect? = nil
+function M.Blur(who: string, on: boolean)
+	blurs[who] = on or nil
+	local soft = blur or new("BlurEffect", { Name = "NG_MenuBlur", Size = 0 }, game:GetService("Lighting"))
+	blur = soft
+	M.Tween(soft, 0.2, { Size = if next(blurs) then 16 else 0 })
 end
 
 -- The whole screen, also behind a phone's notch: for dark backgrounds and flashes. The screen it is on
@@ -324,7 +365,7 @@ function M.Popup(name: string, w: number, h: number, color: Color3, biggest: num
 	local holder = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 10), Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1 }, root)
 	local fitScale = new("UIScale", {}, holder)
 	local window = new("Frame", { Name = "Window", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1) }, holder)
-	M.Window(window, color)
+	M.Window(window, color, 74)
 	local popScale = new("UIScale", {}, window)
 	local function fit()
 		fitScale.Scale = math.min(gui.AbsoluteSize.X / (w + 50), gui.AbsoluteSize.Y / (h + 70), biggest or 1.3)
@@ -334,6 +375,12 @@ function M.Popup(name: string, w: number, h: number, color: Color3, biggest: num
 	local pop = { root = root, window = window, live = {}, opened = nil :: any }
 	local loop: RBXScriptConnection? = nil
 	root:GetPropertyChangedSignal("Visible"):Connect(function()
+		M.Blur(name, root.Visible)
+		local any = false
+		for _, r in ipairs(gui:GetChildren()) do
+			any = any or (r:IsA("GuiObject") and r.Visible)
+		end
+		game:GetService("Players").LocalPlayer:SetAttribute("PopupOpen", any or nil)
 		if root.Visible then
 			popScale.Scale = 0.8
 			M.Tween(popScale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)

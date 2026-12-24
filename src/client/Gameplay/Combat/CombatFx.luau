@@ -92,15 +92,15 @@ local HEAVY: { [string]: boolean } = { finisher = true, uppercut = true, downsla
 -- Seconds both bodies move slowly after a hit, and how slowly. Nothing stops dead.
 type Stop = { seconds: number, speed: number }
 local STOP: { [string]: Stop } = {
-	strike = { seconds = 0.06, speed = 0.18 },
-	ending = { seconds = 0.11, speed = 0.12 },
+	strike = { seconds = 0.085, speed = 0.05 },
+	ending = { seconds = 0.14, speed = 0.05 },
 	bloom = { seconds = 0.17, speed = 0.1 },
 	perfect = { seconds = 0.13, speed = 0.12 },
 	wall = { seconds = 0.09, speed = 0.15 },
 	block = { seconds = 0.04, speed = 0.3 },
 	ko = { seconds = 0.28, speed = 0.15 },
 }
-local THROW_SECONDS = 0.05 -- the body that is hit is thrown first; only then it slows down too
+local THROW_SECONDS = 0.035 -- the body that is hit is thrown first; only then it slows down too
 local CLIPS_FROM = 0.08 -- shorter moments leave the clips alone
 local AIR_STUN: number = C.airBall and C.airBall.stunSeconds or 0.8
 local GUARD_STUN: number = C.block and C.block.perfectStagger or 0.6
@@ -332,7 +332,8 @@ local function showWindup(who: any, model: Model, move: string, step: number, se
 			-- only the push draws a streak: the hands come down from the kick first, across the face
 			task.delay(seconds * 0.55, Body.LimbTrail, model, key, color, seconds * 0.45 + 0.1, width, lasts)
 		else
-			Body.LimbTrail(model, key, color, seconds + 0.14, width, lasts) -- with the follow-through
+			-- a wide streak of air, only while the fist really whips forward (with the follow-through)
+			task.delay(seconds * 0.45, Body.LimbTrail, model, key, color, seconds * 0.55 + 0.12, width * 1.5, lasts * 0.8)
 		end
 	end
 	if move == "strike" then
@@ -499,6 +500,17 @@ local function showEnding(i: Impact, color: Color3, rich: number, point: Vector3
 	Assets.Sound(if move == "uppercut" then "uppercut" elseif fromAbove then "downslam" else "finisher", i.at)
 end
 
+-- The punch pushes off the ground: dust behind the attacker's back foot.
+local function pushOff(i: Impact, size: number)
+	local root = World.RootOf(i.attacker)
+	if root and i.attacker then
+		local ground = World.GroundUnder(i.attacker, root.Position)
+		if ground.found and root.Position.Y - ground.position.Y < 5 then
+			Shapes.Dust(ground.position - i.dir * 1.3, (UP * 0.7 - i.dir).Unit, ground.color, 3 + 2 * size, 9 + 3 * size, 1 + 0.4 * size, 32)
+		end
+	end
+end
+
 local function showHit(i: Impact, early: boolean)
 	local color = colorFor(i.who)
 	local rich = richness(i.who)
@@ -511,10 +523,15 @@ local function showHit(i: Impact, early: boolean)
 	end
 	if i.heavy then
 		showEnding(i, color, rich, point)
+		pushOff(i, 3)
 	else
 		-- each hit a little bigger than the one before: s goes from 1 to 3 over the combo
 		local s = 1 + 2 * (math.clamp(i.step, 1, BEFORE) - 1) / (BEFORE - 1)
 		Shapes.Star(point, color, 1.5 + 0.35 * s, 0.09 + 0.01 * s)
+		-- the push goes through the body: a ring across the line of the punch, and streaks out behind it
+		Shapes.Ring(point + i.dir * 0.4, i.dir, WHITE, 0.8, 3 + 0.7 * s, 0.2, 26)
+		Debris.Needles(i.at + i.dir * 1.1 + Vector3.new(0, height, 0), i.dir, WHITE, 2 + s, 62, 2.2 + 0.5 * s, 16)
+		pushOff(i, s)
 		Shapes.Glow(point, color, 0.9 + 0.25 * s) -- small: hits come fast now (D-108)
 		-- a bright burst that opens into a clean ring: what the eye follows until the next hit
 		Shapes.Burst(point, color:Lerp(WHITE, 0.55), 1, 2.3 + 0.4 * s, 0.22 + 0.015 * s, 16 + 2 * s)
@@ -534,11 +551,10 @@ local function showHit(i: Impact, early: boolean)
 			Cam.Shake(0.4)
 			Cam.Fov(3)
 		else
-			-- calm on ordinary hits: a small push that swings back, hardly any sway
-			Cam.Kick(i.dir, (if i.onMe then 0.14 else 0.06) + 0.02 * i.step)
-			if i.onMe then
-				Cam.Shake(0.2)
-			end
+			-- ordinary hits: a short push along the punch that swings back, and a blink closer; little sway
+			Cam.Kick(i.dir, 0.16 + 0.03 * i.step)
+			Cam.Fov(-0.8 - 0.2 * i.step)
+			Cam.Shake(if i.onMe then 0.22 else 0.12)
 		end
 	end
 end
@@ -971,7 +987,7 @@ function Fx.OnServer(fx: any)
 	local tRoot: BasePart? = World.RootOf(target)
 	local position = vector(fx.position)
 	if not position then
-		local byAttacker = kind == "windup" or kind == "miss" or kind == "moonbond" or kind == "petMove"
+		local byAttacker = kind == "windup" or kind == "miss" or kind == "petMove"
 		local part = if byAttacker then aRoot or tRoot else tRoot or aRoot
 		position = if part then part.Position else nil
 	end
@@ -1069,41 +1085,22 @@ function Fx.OnServer(fx: any)
 			A.Up()
 		end
 	elseif kind == "petMove" then
-		local again = fx.move == "Flare" and fx.duration == nil -- only the glow that goes into the punch
+		local def = C.petMoves[fx.move]
+		-- (the same attack again: its second stamp, somebody in the trap, the glow that goes into the punch)
+		local again = def ~= nil and ((fx.beat or 1) > 1 or (def.kind == "trap" and fx.target ~= nil) or (def.kind == "buff" and fx.duration == nil))
 		if not PetActs.Move(fx) then
 			local ground = World.GroundUnder(attacker, at)
 			Shapes.Ring(ground.position, ground.normal, color, 2, 10, 0.35, 16)
 			Shapes.Sparks(at, nil, color, 16, 30, 0.6)
 		end
 		if not again then
-			Shapes.Number(at, moveLabel(fx.move, "Pet move!"), color, 24, 1)
+			-- the quick first attack comes often: it needs no name in the air
+			if not def or def.slot > 1 then
+				Shapes.Number(at, if def then def.name else moveLabel(fx.move, ""), color, if def and def.slot == 2 then 20 else 24, 0.9)
+			end
 			Assets.Sound("petMove", at)
 		end
-	elseif kind == "moonbond" then
-		if attacker then
-			Body.Aura(attacker, color, number(fx.duration) or 8)
-		end
-		local A = if mine then anims() else nil
-		if A then
-			A.Play("Ultimate", 0.08) -- calling the pet's spirit
-		end
-		local ground = World.GroundUnder(attacker, at)
-		Shapes.Moon(at + Vector3.new(0, 6, 0), 8, 0.6) -- small and above the head: it must not hide the fight
-		Shapes.Ring(ground.position, ground.normal, MOON, 3, 18, 0.6, 18)
-		Shapes.Sparks(at, UP, MOON, 24, 40, 0.8, 70)
-		Debris.Petals(at, UP, color, 24, 28, 90)
-		Shapes.Number(at, "MOONBOND!", MOON, 32, 1.2)
-		Assets.Sound("moonbond", at)
-		if mine then
-			Cam.Fov(5)
-			if screenFlash then
-				screenFlash(MOON, 0.45)
-			end
-		end
 	elseif kind == "ultimate" then
-		if attacker then
-			Body.Aura(attacker, color, 0) -- the spirit fades after its one ultimate
-		end
 		-- UltLooks and FxSurprises draw what happens; here only its name, its sound and one small shake
 		Shapes.Number(at + Vector3.new(0, 3, 0), moveLabel(fx.move, "ULTIMATE!"), color:Lerp(WHITE, 0.25), 34, 1.4)
 		if damage and damage > 0 then

@@ -93,12 +93,12 @@ local function poseAt(s: Style, m: Moment, angle: number, foot: number): { [stri
 
 	-- the hips are pushed and sink, so the knees give; the feet stay on the floor, one steps along
 	-- (BodyPose works the legs out, and lets somebody who walks walk on)
-	local shift = s.shift * m.legs
+	local shift = s.shift * 1.25 * m.legs
 	local long = LEG * math.cos(math.rad(s.knee * m.legs / 2))
 	local drop = LEG - math.sqrt(math.max(0.5, long * long - shift * shift))
-	pose.Body = CFrame.new(x * shift, s.lift * m.legs - drop, z * shift) * tilt(x, z, s.body * m.legs) * turnY(s.twist * 0.4 * m.torso)
-	pose.Waist = tilt(x, z, s.lean * m.torso) * turnY(s.twist * 0.6 * m.torso)
-	pose.Neck = tilt(x, z, s.head * m.head) * turnY(s.twist * 0.7 * m.head)
+	pose.Body = CFrame.new(x * shift, s.lift * m.legs - drop, z * shift) * tilt(x, z, s.body * 1.6 * m.legs) * turnY(s.twist * 0.4 * m.torso)
+	pose.Waist = tilt(x, z, s.lean * 1.3 * m.torso) * turnY(s.twist * 0.6 * m.torso)
+	pose.Neck = tilt(x, z, s.head * 1.25 * m.head) * turnY(s.twist * 0.7 * m.head)
 
 	for _, side in ipairs({ RIGHT, LEFT }) do
 		local name = if side == RIGHT then "Right" else "Left"

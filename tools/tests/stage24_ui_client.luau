@@ -1,5 +1,5 @@
 -- datamodel: Client (during a playtest, one player, ServerStorage.UseTestStore = true). Stage 24A
--- UI test (D-113): the top-left menu, one panel at a time, every way to close, keys, the
+-- UI test (D-113, D-136): the top icons and side tiles, one panel at a time, every way to close, keys, the
 -- teleport tiles, settings sent to the server and shown again, the fight hiding the menu, and
 -- no overlapping frames at the current screen size. Takes about 1 minute (the four teleports
 -- wait out the 10 s cooldown).
@@ -16,7 +16,8 @@ local Remotes = game:GetService("ReplicatedStorage").Shared.Gameplay.Remotes
 local p = Players.LocalPlayer
 local hud = p.PlayerGui:WaitForChild("GameplayHUD")
 local hook = hud:WaitForChild("NG_UITest", 10)
-local row = hud:WaitForChild("TopMenu")
+local row = hud:WaitForChild("TopRow"):WaitForChild("TopMenu") -- round icons in Roblox's top row
+local side = hud:WaitForChild("SideRow"):WaitForChild("SideMenu") -- Shop, Bag, Pets (D-136)
 local more = hud:WaitForChild("MoreList")
 local out, pass, fail = {}, 0, 0
 local function check(name, ok, info)
@@ -54,10 +55,10 @@ local function overlap(a, b)
 	local b0, b1 = rect(b)
 	return a0.X < b1.X - 1 and b0.X < a1.X - 1 and a0.Y < b1.Y - 1 and b0.Y < a1.Y - 1
 end
-local function visibleTiles()
+local function visibleTiles(from)
 	local ids = {}
 	local tiles = {}
-	for _, b in ipairs(row:GetChildren()) do
+	for _, b in ipairs((from or row):GetChildren()) do
 		if b:IsA("GuiButton") and b.Visible then table.insert(tiles, b) end
 	end
 	table.sort(tiles, function(x, y) return x.LayoutOrder < y.LayoutOrder end)
@@ -77,7 +78,7 @@ if not LAYOUT_ONLY then
 	if not row.Btn_farm.Visible then
 		local ids = table.concat(visibleTiles(), ",")
 		-- Part 8: the Bag comes after the first crop (step 2), Pets after the first pet (step 6)
-		check("tutorial: only what the player has met is shown", ids == "more" or ids == "bag,more" or ids == "bag,pets,more", ids)
+		check("tutorial: no places in the top row yet", ids == "more", ids)
 		local moreIds = {}
 		for _, b in ipairs(more:GetChildren()) do if b:IsA("GuiButton") and b.Visible then table.insert(moreIds, b.Name) end end
 		check("tutorial: More holds only Settings", table.concat(moreIds, ",") == "Btn_settings", table.concat(moreIds, ","))
@@ -85,21 +86,24 @@ if not LAYOUT_ONLY then
 	else
 		table.insert(out, "SKIP tutorial view: this profile has finished the tutorial")
 	end
-	check("after the tutorial the full row shows", waitFor(function() return row.Btn_farm.Visible and row.Btn_shop.Visible end, 10))
+	check("after the tutorial the full row shows", waitFor(function() return row.Btn_farm.Visible and side.Btn_shop.Visible end, 10))
 	task.wait(1.5) waitFor(function() return not p:GetAttribute("HatchScene") end, 60) -- D-126: skipping gives the first pet with its hatch show; menu keys wait for it
 
-	-- 1. the row: at most 7 tiles, touch-sized, keys on a computer
+	-- 1. four round icons and three tiles, touch-sized
 	local ids = table.concat(visibleTiles(), ",")
-	check("row: 7 tiles in order", ids == "farm,market,arena,bag,pets,shop,more", ids)
+	check("top row: 4 icons in order", ids == "farm,spawn,arena,more", ids)
+	ids = table.concat(visibleTiles(side), ",")
+	check("side: 3 tiles in order", ids == "shop,bag,pets", ids)
 	local small = {}
-	for _, b in ipairs(row:GetChildren()) do
-		if b:IsA("GuiButton") and (b.Size.X.Offset < 44 or b.Size.Y.Offset < 44) then table.insert(small, b.Name) end
+	for _, from in ipairs({ row, side }) do
+		for _, b in ipairs(from:GetChildren()) do
+			if b:IsA("GuiButton") and (b.Size.X.Offset < 44 or b.Size.Y.Offset < 44) then table.insert(small, b.Name) end
+		end
 	end
 	check("row: every tile is at least 44 x 44 (before screen scaling)", #small == 0, table.concat(small, ","))
-	local kb = game:GetService("UserInputService").PreferredInput == Enum.PreferredInput.KeyboardAndMouse
-	check("row: key badges show with a keyboard (I on Bag, P on Pets)", not kb or (row.Btn_bag.Key.Visible and row.Btn_bag.Key.Text == "I" and row.Btn_pets.Key.Text == "P"))
 	check("row: no Ranked tile (D-079)", hud:FindFirstChild("Btn_ranked", true) == nil)
-	check("row: sits under the Roblox top bar (top-bar inset kept)", hud.IgnoreGuiInset == false and row.AbsolutePosition.Y >= 0)
+	local free = game:GetService("GuiService").TopbarInset
+	check("row: stands in the free part of Roblox's top row", hud.IgnoreGuiInset == false and row.AbsolutePosition.Y + row.AbsoluteSize.Y <= 1 and row.AbsolutePosition.X >= free.Min.X - 1, tostring(row.AbsolutePosition) .. " free from " .. free.Min.X)
 
 	-- 2. every tile opens its panel, alone
 	for id, name in pairs(PANELS) do
@@ -175,24 +179,24 @@ if not LAYOUT_ONLY then
 	-- 7. teleport tiles (the server moves the player; 10 s apart)
 	local function pos() return p.Character and p.Character:GetPivot().Position end
 	local spots = {}
-	for i, id in ipairs({ "spawn", "market", "arena", "farm" }) do
+	for i, id in ipairs({ "spawn", "arena", "farm" }) do
 		if i > 1 then task.wait(Config.Travel.cooldownSeconds + 0.5) end
 		local before = pos()
-		press(id) -- (Spawn is in the More list; the hook presses it anyway)
+		press(id)
 		local moved = waitFor(function() return (pos() - before).Magnitude > 15 end, 3)
 		spots[id] = pos()
 		check("teleport: " .. id .. " moves the player", moved, math.floor((pos() - before).Magnitude))
 		if id == "spawn" then
 			task.wait(0.3)
 			local here = pos()
-			press("market")
+			press("arena")
 			task.wait(0.6)
 			check("teleport: a second trip inside 10 s is refused", (pos() - here).Magnitude < 3)
-			check("teleport: tiles fade while waiting", row.Btn_market.BackgroundTransparency > 0.3)
+			check("teleport: tiles fade while waiting", row.Btn_arena.Icon.ImageTransparency > 0.3)
 		end
 	end
-	local spot = workspace.NightgardenMap.ArenaDistrict:FindFirstChild("ArenaPromptSpot")
-	check("teleport: Arena lands at the Arena board (within 10 studs)", spot and (spots.arena - spot.Position).Magnitude < 10, spot and math.floor((spots.arena - spot.Position).Magnitude))
+	local spot = workspace.NightgardenMap.ArenaDistrict:FindFirstChild("ArrivalSpot")
+	check("teleport: Arena lands on the way to the gate (within 10 studs)", spot and (spots.arena - spot.Position).Magnitude < 10, spot and math.floor((spots.arena - spot.Position).Magnitude))
 
 	-- 8. settings: sent to the server, saved, and shown again from the state
 	local S = Remotes.SetSetting
@@ -225,28 +229,28 @@ if not LAYOUT_ONLY then
 		task.wait(0.4)
 	end
 	task.wait(1)
-	check("settings: back to defaults (key guide shown again)", p.PlayerGui.KeyGuide.Enabled == (game:GetService("UserInputService").PreferredInput ~= Enum.PreferredInput.Touch))
+	check("settings: back to defaults (key guide again, below Level 4)", p.PlayerGui.KeyGuide.Enabled == (game:GetService("UserInputService").PreferredInput ~= Enum.PreferredInput.Touch and (p:GetAttribute("Level") or 1) < 4))
 
 	-- 9a. a fight hides the menu (D-100) and brings it back
 	press("more")
 	p:SetAttribute("InFight", true)
 	task.wait(0.8)
-	check("fight: the menu and the More list are hidden", row.Visible == false and not more.Visible)
+	check("fight: the menu and the More list are hidden", row.Visible == false and side.Visible == false and not more.Visible)
 	p:SetAttribute("InFight", nil)
 	-- the farm HUD comes back after a short calm moment and a slide (about 1 s)
-	check("fight over: the menu is back", waitFor(function() return row.Visible == true and row.Position.Y.Offset == 8 end, 4))
+	check("fight over: the menu is back", waitFor(function() return row.Visible == true and row.Position.Y.Offset == 0 and side.Position.X.Offset == 0 end, 4))
 end
 
 -- 9. nothing overlaps at this screen size
 local vp = workspace.CurrentCamera.ViewportSize
-local column = hud:FindFirstChild("Column")
+local column = hud.PurseCorner.Column
 local pill = hud:FindFirstChild("WorldPill", true)
 local keys = p.PlayerGui:FindFirstChild("KeyGuide")
 local keyList = keys and keys:FindFirstChild("Keys")
 local H = hud.AbsoluteSize -- the HUD area (the screen under the Roblox top bar)
-local function inside(o) local a, b = rect(o) return a.X >= -1 and a.Y >= -1 and b.X <= H.X + 1 and b.Y <= H.Y + 1 end
+local function inside(o) local a, b = rect(o) return a.X >= -1 and a.Y >= -60 and b.X <= H.X + 1 and b.Y <= H.Y + 1 end
 check(("layout %dx%d: the menu row is on screen"):format(vp.X, vp.Y), inside(row), tostring(row.AbsoluteSize))
-check("layout: menu row and left column do not overlap", not overlap(row, column))
+check("layout: the top icons, the side tiles and the purse corner do not overlap", not overlap(row, column) and not overlap(side, column) and not overlap(row, side))
 if pill and pill.Visible and pill.Text ~= "" then
 	check("layout: menu row and the night/weather pill do not overlap", not overlap(row, pill))
 	local hit = p.PlayerGui:FindFirstChild("CombatHUD") and p.PlayerGui.CombatHUD:FindFirstChild("Strike")
@@ -255,8 +259,10 @@ if pill and pill.Visible and pill.Text ~= "" then
 	end
 end
 local smallest = math.huge
-for _, b in ipairs(row:GetChildren()) do
-	if b:IsA("GuiButton") and b.Visible then smallest = math.min(smallest, b.AbsoluteSize.X, b.AbsoluteSize.Y) end
+for _, from in ipairs({ row, side }) do
+	for _, b in ipairs(from:GetChildren()) do
+		if b:IsA("GuiButton") and b.Visible then smallest = math.min(smallest, b.AbsoluteSize.X, b.AbsoluteSize.Y) end
+	end
 end
 check("layout: every menu tile is at least 44 px on this screen", smallest >= 44, math.floor(smallest))
 hook:Invoke("key", "Escape")
@@ -278,7 +284,7 @@ for id, name in pairs(PANELS) do
 	end
 	-- Part 8: panels open in the middle, over the farm screen, and stay clear of the menu row
 	check("layout: " .. name .. " is on screen and clear of the menu", f and inside(f) and not overlap(f, row), f and tostring(f.AbsoluteSize))
-	check("layout: " .. name .. " hides the key guide", not keys or not keys.Enabled)
+	check("layout: " .. name .. " hides the key guide, the tiles and the purse", (not keys or not keys.Enabled) and not hud.SideRow.Visible and not hud.PurseCorner.Visible)
 	hook:Invoke("key", "Escape")
 end
 press("more")

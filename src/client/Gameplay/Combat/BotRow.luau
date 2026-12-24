@@ -1,5 +1,5 @@
 --!nonstrict
--- D-128: the five Arena bots, standing in a row before the Arena, each in the rank YOU gave it, with a
+-- D-128: the five Arena bots, standing in the open before the Arena's gate (the map's BotSpot_1 to 5), each in the rank YOU gave it, with a
 -- wooden sign: what a win pays, and the next rank for Coins. Two ways to use each: the sign's button
 -- (mouse, finger) and the prompts (E / X: fight, U / Y: upgrade). Built on this device, near the Arena only.
 -- Display only: the server (Combat/Bots) checks the place, the Coins and the fight.
@@ -130,11 +130,8 @@ local function sign(stand: any)
 	stand.fight.ObjectText = RANKS[rank].name .. " " .. def.name .. " · " .. def.level
 end
 
-local function build(id: number, ground: BasePart)
-	local def, row = B.list[id], Config.BotRow
-	local top = ground.Position.Y + ground.Size.Y / 2
-	local spot = Vector3.new(ground.Position.X + row.x, top, ground.Position.Z + row.first + (id - 1) * row.step)
-	local at = CFrame.lookAt(spot, spot - Vector3.xAxis) -- they look at the plaza
+local function build(id: number, at: CFrame) -- at: on the ground, looking at those who arrive
+	local def = B.list[id]
 	local f = new("Folder", { Name = "Bot" .. id }, folder)
 	local stand: any = { id = id, at = at, folder = f, trims = {}, rank = 0 }
 	-- the stone stand with two bands in the rank's colour
@@ -258,13 +255,13 @@ function M.Start()
 	task.spawn(function()
 		local map = Workspace:WaitForChild("NightgardenMap", 30)
 		local district = map and map:WaitForChild("ArenaDistrict", 30)
-		local ground = district and district:WaitForChild("DistrictGround", 600)
-		if not ground then
+		local first = district and district:WaitForChild("BotSpot_1", 3600)
+		if not first then
 			return
 		end
 		while true do
 			local cam = Workspace.CurrentCamera
-			if cam and (cam.CFrame.Position - ground.Position).Magnitude < NEAR then
+			if cam and (cam.CFrame.Position - first.Position).Magnitude < NEAR then
 				break
 			end
 			task.wait(1)
@@ -272,7 +269,10 @@ function M.Start()
 		folder = new("Folder", { Name = "BotRow" }, Workspace)
 		ReplicatedStorage:WaitForChild("BotModels", 60)
 		for id = 1, #B.list do
-			table.insert(stands, build(id, ground))
+			local spot = district:WaitForChild("BotSpot_" .. id, 60)
+			if spot then
+				table.insert(stands, build(id, spot.CFrame))
+			end
 			task.wait()
 		end
 		M.Refresh()

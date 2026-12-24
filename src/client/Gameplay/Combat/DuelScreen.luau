@@ -125,7 +125,7 @@ local function layout()
 	noButton.Text = "No, I'll chase" .. keyHint(NO)
 	rulesButton.Text = "Got it!" .. keyHint(YES)
 	againButton.Text = if again then "Waiting..." elseif result and result.bot then (if result.won == true and result.again ~= result.foe then "NEXT: " .. string.upper(tostring(result.again)) else "FIGHT AGAIN!") .. keyHint(YES) else "REMATCH!" .. keyHint(YES)
-	leaveButton.Text = "Leave" .. keyHint(NO)
+	leaveButton.Text = (if result and result.lesson then "Go on" else "Leave") .. keyHint(NO)
 end
 
 -- The raid card (Panels) makes room while the offer is up.
@@ -136,7 +136,7 @@ local function setOffer(o: any)
 	if o then
 		layout()
 		offerTitle.Text = string.format("%s stole your\n%s!", tostring(o.thief), tostring(o.crop))
-		offerNote.Text = if o.first then "You will be moved to a small arena. If you lose, you only lose this crop." else "Winner takes the crop!"
+		offerNote.Text = if o.lesson then "Beat him in a 1v1!" elseif o.first then "You will be moved to a small arena. If you lose, you only lose this crop." else "Winner takes the crop!"
 		offerRing.Size = UDim2.new(1, -28, 0, 8)
 		pop(offerCard)
 		Sounds.Play("round", 1.15)
@@ -163,6 +163,8 @@ end
 local function describe(side: any, bot: boolean?): string
 	if bot then
 		return tostring(side.class) .. " bot"
+	elseif side.lines then -- a team of the 2v2: both with their pets
+		return tostring(side.lines)
 	end
 	if type(side.pet) == "string" then
 		return string.format("with %s\n%s · %s", side.pet, tostring(side.rarity or ""), tostring(side.class))
@@ -189,7 +191,7 @@ local function showSigns(on: boolean)
 			sign.Enabled = on
 		end
 	end
-	for i = 1, #Config.Arena.court.offsets do
+	for i = 1, 3 do
 		local court = workspace:FindFirstChild("ArenaCourt_" .. i)
 		local score = court and court:FindFirstChild("Score")
 		local sign = score and score:FindFirstChildWhichIsA("BillboardGui")
@@ -244,14 +246,15 @@ local function begin(d: any)
 	shownCount, faced, overtimeShown = -1, false, false
 	layout()
 	local left, right = d.me or {}, d.foe or {}
-	sides[1].name.Text = "YOU"
+	sides[1].name.Text = if d.team then "YOUR TEAM" else "YOU"
 	sides[1].info.Text = describe(left)
-	sides[2].name.Text = tostring(right.name or "?")
+	sides[2].name.Text = if d.team then "OTHER TEAM" else tostring(right.name or "?")
 	sides[2].info.Text = describe(right, d.bot ~= nil)
 	stake.Text = "WINNER TAKES THE CROP\n" .. tostring(d.crop or "")
 	if d.arena then
 		stake.Text = if (tonumber(d.round) or 1) > 1
-			then string.format("ROUND %d\nYou %d : %d %s", d.round, d.mine, d.theirs, tostring(right.name or "?"))
+			then string.format("ROUND %d\nYou %d : %d %s", d.round, d.mine, d.theirs, if d.team then "them" else tostring(right.name or "?"))
+			elseif d.lesson then "FIGHT FOR THE CROP!\n" .. tostring(d.crop or "")
 			elseif d.bot then "BEAT THE BOT\nOne round, winner takes the XP"
 			else "FRIENDLY FIGHT\nFirst to win 2 rounds"
 	end
@@ -279,6 +282,11 @@ end
 local function finishArena(r: any)
 	resultTitle.Text = if r.won == true then "YOU WIN!" elseif r.won == false then "YOU LOST" else "DRAW!"
 	resultTitle.TextColor3 = if r.won == true then GOLD elseif r.won == false then Color3.fromRGB(255, 150, 140) else WHITE
+	if r.lesson then -- the rival of the tutorial: the crop stays either way
+		resultText.RichText = false
+		resultText.Text = if r.won == true then "The " .. tostring(r.crop) .. " is yours!" else "You keep the " .. tostring(r.crop) .. " anyway.\nTry again?"
+		return
+	end
 	if r.bot then
 		local won = r.won == true
 		local text = { if won then "You beat " .. tostring(r.foe) .. "!" elseif r.won == false then tostring(r.foe) .. " was too strong this time." else "The time is up. Nobody was ahead." }
@@ -304,21 +312,22 @@ local function finishArena(r: any)
 	resultText.RichText = false
 	local lines = { string.format("You %d : %d %s", r.mine, r.theirs, tostring(r.foe)) }
 	if r.why == "left" then
-		table.insert(lines, if r.won == true then "The other player gave up." else "The match was stopped.")
+		table.insert(lines, if r.won == true then (if r.team then "The other team gave up." else "The other player gave up.") else "The match was stopped.")
 	end
 	if (tonumber(r.coins) or 0) > 0 or (tonumber(r.xp) or 0) > 0 then
 		table.insert(lines, string.format("+%d Coins   +%d XP", tonumber(r.coins) or 0, tonumber(r.xp) or 0))
 	else
 		table.insert(lines, "No prize this time, just for fun.")
 	end
-	table.insert(lines, string.format("🏆 Arena wins: %d", tonumber(r.wins) or 0))
+	table.insert(lines, string.format("Arena wins: %d", tonumber(r.wins) or 0))
+	table.insert(lines, "Again? Step into a circle!")
 	resultText.Text = table.concat(lines, "\n")
 end
 
 -- Rematch or Leave, on the Arena's result card.
 local function choose(what: string)
 	local r = result
-	if r and r.arena and not r.back and arenaRemote then
+	if r and r.bot and not r.back and arenaRemote then
 		if what == "rematch" then
 			if again or not againButton.Visible then
 				return
@@ -340,9 +349,9 @@ local function finish(r: any)
 	between, again = false, false
 	againButton.Visible = r.arena == true and r.rematch == true
 	againButton.BackgroundColor3 = GREEN
-	leaveButton.Visible = r.arena == true
-	resultCard.Size = UDim2.fromOffset(480, if r.arena then 268 else 220)
-	resultText.Size = UDim2.new(1, -32, 1, if r.arena then -152 else -84)
+	leaveButton.Visible = r.bot ~= nil -- (a match between players ends by itself: the circles are the rematch)
+	resultCard.Size = UDim2.fromOffset(480, if r.bot then 268 else 232)
+	resultText.Size = UDim2.new(1, -32, 1, if r.bot then -152 else -84)
 	if r.arena then
 		finishArena(r)
 		layout()

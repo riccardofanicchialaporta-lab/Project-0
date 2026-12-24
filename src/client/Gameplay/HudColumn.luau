@@ -1,6 +1,7 @@
 --!nonstrict
--- The left side of the main screen, as small as it can be: Coins, the Level bar (tap: Level and
+-- The purse corner, as small as it can be: Coins as plain big words, the Level bar (tap: Level and
 -- powers), the Egg Luck bar that fights fill (tap: the eggs), and one line with the next step.
+-- At the bottom left; on a phone at the top left, away from the thumbstick (D-136).
 -- Only drawing. GameplayClient gives it the state.
 local Players = game:GetService("Players")
 
@@ -32,6 +33,7 @@ local luck: any
 local boost: any
 local shownCoins: number? = nil
 local coinRun = 0
+local purse: Frame
 
 local function pop(scale: UIScale, big: number)
 	scale.Scale = big
@@ -40,19 +42,17 @@ end
 
 -- a round badge with a thin bar behind it; the whole row is a button
 local function meter(parent: Instance, name: string, order: number, badgeColor: Color3, fillColor: Color3): any
-	local row = new("TextButton", { Name = name, LayoutOrder = order, Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1, Text = "", AutoButtonColor = false }, nil)
-	local back = new("Frame", { Position = UDim2.fromOffset(18, 8), Size = UDim2.new(1, -18, 0, 18), BackgroundColor3 = INK }, row)
-	UiKit.Round(back, 9)
-	local inner = new("Frame", { Position = UDim2.fromOffset(14, 3), Size = UDim2.new(1, -17, 1, -6), BackgroundTransparency = 1 }, back)
+	local row = new("TextButton", { Name = name, LayoutOrder = order, Size = UDim2.new(1, 0, 0, 26), BackgroundTransparency = 1, Text = "", AutoButtonColor = false }, nil)
+	local back = new("Frame", { Position = UDim2.fromOffset(15, 5), Size = UDim2.new(1, -15, 0, 16), BackgroundColor3 = INK, BackgroundTransparency = 0.15 }, row)
+	UiKit.Round(back, 8)
+	local inner = new("Frame", { Position = UDim2.fromOffset(10, 2), Size = UDim2.new(1, -12, 1, -4), BackgroundTransparency = 1 }, back)
 	local fill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = fillColor }, inner)
 	UiKit.Round(fill, 6)
-	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, rgb(196, 196, 214)) }, fill)
-	local words = Text(back, "", 14, { Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -17, 1, 0), TextXAlignment = Enum.TextXAlignment.Center, FontFace = UiKit.HEAVY })
-	local badge = new("Frame", { Size = UDim2.fromOffset(34, 34), BackgroundColor3 = badgeColor }, row)
-	UiKit.Round(badge, 17)
-	new("UIStroke", { Color = INK, Thickness = 3 }, badge)
-	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, rgb(206, 200, 216)) }, badge)
-	local mark = Text(badge, "", 17, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center }, true)
+	local words = Text(back, "", 13, { Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -14, 1, 0), TextXAlignment = Enum.TextXAlignment.Center, FontFace = UiKit.HEAVY })
+	local badge = new("Frame", { Size = UDim2.fromOffset(26, 26), BackgroundColor3 = badgeColor }, row)
+	UiKit.Round(badge, 13)
+	new("UIStroke", { Color = INK, Thickness = 2 }, badge)
+	local mark = Text(badge, "", 14, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center }, true)
 	row.Parent = parent
 	return { row = row, fill = fill, words = words, badge = badge, mark = mark, scale = new("UIScale", {}, badge) }
 end
@@ -96,7 +96,7 @@ local function rain(gain: number)
 		return
 	end
 	lastRain = os.clock()
-	local gui = column.Parent
+	local gui = column:FindFirstAncestorWhichIsA("ScreenGui")
 	local s = column.AbsoluteSize.X / math.max(1, column.Size.X.Offset)
 	local to = (coin.AbsolutePosition - gui.AbsolutePosition) / s
 	local mid = gui.AbsoluteSize / s * Vector2.new(0.5, 0.55)
@@ -150,19 +150,19 @@ function M.Build(frame: Frame, c: any)
 	panel:SetAttribute("Skip", true)
 	new("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }, panel)
 
-	local purse = new("Frame", { Name = "Coins", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1 }, panel)
-	coin = UiKit.Coin(purse, 32)
-	coin.Position = UDim2.fromOffset(1, 1)
+	purse = new("Frame", { Name = "Coins", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1 }, panel)
+	coin = UiKit.Coin(purse, 30)
+	coin.Position = UDim2.fromOffset(0, 5)
 	coinScale = new("UIScale", {}, coin)
-	coinText = Text(purse, "0", 26, { Position = UDim2.fromOffset(42, 0), Size = UDim2.new(1, -42, 1, 0), TextColor3 = rgb(255, 222, 84) }, true)
+	coinText = Text(purse, "0", 34, { Position = UDim2.fromOffset(38, 0), Size = UDim2.new(1, 60, 1, 0), TextColor3 = rgb(255, 214, 72) }, true)
 
-	level = meter(panel, "Level", 2, rgb(255, 186, 48), rgb(74, 186, 255))
+	level = meter(panel, "Level", 2, UiKit.GOLD, UiKit.BLUE)
 	level.row.Activated:Connect(function()
 		Sounds.Play("click")
 		ctx.openLevel()
 	end)
-	luck = meter(panel, "Luck", 3, rgb(255, 255, 255), rgb(255, 146, 44))
-	Icons.Make(luck.badge, "luck", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(30, 30) })
+	luck = meter(panel, "Luck", 3, UiKit.CARD, rgb(255, 146, 44))
+	Icons.Make(luck.badge, "luck", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(24, 24) })
 	luck.row.Activated:Connect(function()
 		Sounds.Play("click")
 		ctx.openEggs()
@@ -185,14 +185,22 @@ function M.Build(frame: Frame, c: any)
 	Icons.Make(boost, "bolt", { Position = UDim2.fromOffset(5, 0), Size = UDim2.fromOffset(24, 24) })
 	boost = { row = boost, words = Text(boost, "", 16, { Position = UDim2.fromOffset(38, 0), Size = UDim2.new(1, -38, 1, 0), TextColor3 = rgb(214, 160, 255), FontFace = UiKit.HEAVY }) }
 
-	-- the next step: a picture and a few words, no box
-	goal = new("Frame", { Name = "Goal", LayoutOrder = 5, Size = UDim2.new(1, 0, 0, 40), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, panel)
-	goalIcon = Icons.Make(goal, "sprout", { Position = UDim2.fromOffset(0, 2), Size = UDim2.fromOffset(36, 36) })
-	goalText = Text(goal, "", 17, { Position = UDim2.fromOffset(40, 0), Size = UDim2.new(1, -40, 0, 40), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true, FontFace = UiKit.HEAVY })
+	-- the next step: a picture and a few words on a quiet dark strip
+	goal = new("Frame", { Name = "Goal", LayoutOrder = 5, Size = UDim2.new(0, 0, 0, 34), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = INK, BackgroundTransparency = 0.35 }, panel)
+	UiKit.Round(goal, 17)
+	new("UIPadding", { PaddingLeft = UDim.new(0, 38), PaddingRight = UDim.new(0, 14) }, goal)
+	goalIcon = Icons.Make(goal, "sprout", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, -19, 0.5, 0), Size = UDim2.fromOffset(28, 28) })
+	goalText = Text(goal, "", 16, { Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, FontFace = UiKit.HEAVY })
 
 	player:GetAttributeChangedSignal("FightLuck"):Connect(luckChanged)
 	player:GetAttributeChangedSignal("Level"):Connect(luckChanged)
 	drawLuck()
+end
+
+-- low = a phone on its side: the corner stands at the top, so the Coins come first
+function M.Place(low: boolean)
+	purse.LayoutOrder = if low then 0 else 9
+	goal.LayoutOrder = if low then 5 else 0
 end
 
 local lastLevel: number? = nil
@@ -206,8 +214,8 @@ function M.State(s: any, view: any)
 	end
 	if view.icon ~= lastGoal then
 		lastGoal = view.icon
-		goalIcon.Size = UDim2.fromOffset(48, 48)
-		UiKit.Tween(goalIcon, 0.4, { Size = UDim2.fromOffset(36, 36) }, Enum.EasingStyle.Back)
+		goalIcon.Size = UDim2.fromOffset(42, 42)
+		UiKit.Tween(goalIcon, 0.4, { Size = UDim2.fromOffset(28, 28) }, Enum.EasingStyle.Back)
 	end
 	showCoins(tonumber(s.coins) or 0)
 

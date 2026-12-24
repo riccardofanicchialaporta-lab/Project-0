@@ -19,7 +19,7 @@ local ClientSettings = require(script.Parent:WaitForChild("ClientSettings")) :: 
 local M = {}
 local player = Players.LocalPlayer
 local rgb, new = Color3.fromRGB, UiKit.New
-local SOIL, WILD = rgb(156, 102, 62), rgb(98, 160, 66)
+local SOIL, WILD, ROPE, POST = rgb(156, 102, 62), rgb(76, 132, 52), rgb(226, 194, 140), rgb(126, 84, 52)
 local SEE, SEE_LOW, LABEL = 250, 130, 17 -- studs: a plant is drawn, on low effects, its words are shown
 local SPROUT_UNTIL = 0.28 -- share of the growing time shown as a young plant
 
@@ -297,9 +297,54 @@ local function words(item: any, now: number, me: Vector3?)
 end
 
 ------------------------------------------------------------------------------------------
--- Fields: brown soil when they are yours, wild high grass before
+-- Fields: brown soil in its wooden frame when they are yours. Before that there is only wild land: dark
+-- high grass behind a low rope. Open a field: the wild plants fly off, the bed rises out of the ground
+-- and the rope moves out.
 ------------------------------------------------------------------------------------------
-local function fields(lot: Instance, show: boolean)
+local opening: { [Instance]: number } = {} -- a field that was bought while nobody looked: its show waits
+
+local function bedParts(folder: Instance, bed: number): { BasePart }
+	local out = {}
+	local soil, frame = folder:FindFirstChild("Bed_" .. bed), folder:FindFirstChild("Frame_" .. bed)
+	if soil and soil:IsA("BasePart") then
+		table.insert(out, soil)
+	end
+	for _, p in ipairs(frame and frame:GetChildren() or {}) do
+		if p:IsA("BasePart") then
+			table.insert(out, p)
+		end
+	end
+	return out
+end
+local function showBed(folder: Instance, bed: number, open: boolean)
+	for _, p in ipairs(bedParts(folder, bed)) do
+		p.Transparency, p.CanCollide = if open then 0 else 1, open
+	end
+end
+
+local function rise(folder: Instance, bed: number)
+	local parts = bedParts(folder, bed)
+	for _, p in ipairs(parts) do
+		local home = p.CFrame
+		p.CFrame = home + Vector3.new(0, -2.6, 0)
+		TweenService:Create(p, TweenInfo.new(0.9, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, 0.25), { CFrame = home }):Play()
+	end
+end
+
+local function flyOff(wild: Model)
+	task.spawn(function()
+		local t0, pivot = os.clock(), wild:GetPivot()
+		while os.clock() - t0 < 0.55 and wild.Parent do
+			local t = (os.clock() - t0) / 0.55
+			wild:ScaleTo(math.max(0.05, 1 - t * t))
+			wild:PivotTo(pivot * CFrame.new(0, math.sin(t * math.pi) * 3, 0) * CFrame.Angles(0, t * 1.2, 0))
+			RunService.Heartbeat:Wait()
+		end
+		wild:Destroy()
+	end)
+end
+
+local function fields(lot: Instance)
 	local folder = lot:FindFirstChild("Beds")
 	local base = FarmLand.Frame(lot)
 	if not folder or not base then
@@ -311,49 +356,136 @@ local function fields(lot: Instance, show: boolean)
 	for bed = 1, FarmLand.beds do
 		local soil = folder:FindFirstChild("Bed_" .. bed)
 		if soil and soil:IsA("BasePart") then
-			if bed <= open then
-				local wild = set[bed]
-				soil.Material = Enum.Material.Ground
-				if wild then
-					set[bed] = nil
-					if show and (soil.Position - eye()).Magnitude < 260 then
-						-- the field opens: the wild plants fly off, the soil comes through
-						local x, z = FarmLand.BedCentre(bed)
-						for i = -2, 2 do
-							local at = (base * CFrame.new(x + i * 12, 2.5, z)).Position
-							task.delay((i + 2) * 0.09, function()
-								M.Burst(at, rgb(120, 190, 78), "leaf", 26)
-								M.Burst(at, rgb(255, 230, 120), "light", 16)
-							end)
-						end
-						Sounds.Play("field")
-						TweenService:Create(soil, TweenInfo.new(0.7), { Color = SOIL }):Play()
-						task.spawn(function()
-							local t0, pivot = os.clock(), wild:GetPivot()
-							while os.clock() - t0 < 0.55 do
-								local t = (os.clock() - t0) / 0.55
-								wild:ScaleTo(math.max(0.05, 1 - t * t))
-								wild:PivotTo(pivot * CFrame.new(0, math.sin(t * math.pi) * 3, 0) * CFrame.Angles(0, t * 1.2, 0))
-								RunService.RenderStepped:Wait()
-							end
-							wild:Destroy()
+			local x, z = FarmLand.BedCentre(bed)
+			local wild = set[bed]
+			local show = false
+			if bed <= open and opening[lot] == bed then
+				show = (soil.Position - eye()).Magnitude < 170
+			end
+			if bed <= open and (show or opening[lot] ~= bed) then
+				soil.Color, soil.Material = SOIL, Enum.Material.Ground
+				set[bed] = nil
+				showBed(folder, bed, true)
+				if show then
+					opening[lot] = nil
+					for i = -2, 2 do
+						local at = (base * CFrame.new(x + i * 12, 2.5, z)).Position
+						task.delay((i + 2) * 0.09, function()
+							M.Burst(at, rgb(120, 190, 78), "leaf", 22)
+							M.Burst(at, rgb(122, 80, 48), "dirt", 16)
+							M.Burst(at, rgb(255, 230, 120), "light", 12)
 						end)
+					end
+					Sounds.Play("field")
+					rise(folder, bed)
+				end
+				if wild then
+					if show then
+						flyOff(wild)
 					else
-						soil.Color = SOIL
 						wild:Destroy()
 					end
-				else
-					soil.Color = SOIL
 				end
-			elseif not set[bed] then
-				soil.Color, soil.Material = WILD, Enum.Material.Grass
-				local wild = make("Wild")
-				if wild then
-					local x, z = FarmLand.BedCentre(bed)
-					wild:PivotTo(base * CFrame.new(x, FarmLand.top - 0.8, z) * CFrame.Angles(0, if bed % 4 < 2 then 0 else math.pi, 0))
-					wild.Parent = lot
-					set[bed] = wild
+			else
+				showBed(folder, bed, false)
+				if not wild then
+					wild = make("Wild")
+					if wild then
+						wild:PivotTo(base * CFrame.new(x, 0.2, z) * CFrame.Angles(0, if bed % 4 < 2 then 0 else math.pi, 0))
+						wild.Parent = lot
+						set[bed] = wild
+					end
 				end
+			end
+		end
+	end
+end
+
+-- The rope before the first wild field on each side of the path, and the dark ground behind it. Only for
+-- farms near you; two ropes, five posts and one ground part for each side.
+local borders: { [Instance]: { [number]: any } } = {}
+local function placeBorder(b: any, base: CFrame, z: number)
+	b.z = z
+	b.model:PivotTo(base * CFrame.new(b.side * 43.5, 0, z))
+	local back = FarmLand.lot.z1 - 1.4
+	b.ground.Size = Vector3.new(70.5, 0.16, math.max(1, back - z))
+	b.ground.CFrame = base * CFrame.new(b.side * 43.2, 0.2, (back + z) / 2)
+end
+local function makeBorder(lot: Instance, side: number): any
+	local model = new("Model", { Name = "WildRope" }, nil)
+	local function part(size: Vector3, at: CFrame, color: Color3, material: Enum.Material, parent: Instance): Part
+		return new("Part", { Size = size, CFrame = at, Color = color, Material = material, Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, TopSurface = Enum.SurfaceType.Smooth, BottomSurface = Enum.SurfaceType.Smooth }, parent)
+	end
+	for i = -2, 2 do
+		part(Vector3.new(0.9, 3.4, 0.9), CFrame.new(i * 17, 1.7, 0), POST, Enum.Material.Wood, model)
+	end
+	for _, y in ipairs({ 1.5, 2.7 }) do
+		part(Vector3.new(69, 0.34, 0.34), CFrame.new(0, y, 0), ROPE, Enum.Material.Fabric, model)
+	end
+	model.WorldPivot = CFrame.new()
+	local ground = part(Vector3.one, CFrame.new(), WILD, Enum.Material.Grass, model)
+	ground.Name = "WildGround"
+	ground.Parent = lot
+	model.Parent = lot
+	return { side = side, model = model, ground = ground }
+end
+local function border(lot: Instance, at: Vector3)
+	local base = FarmLand.Frame(lot)
+	if not base then
+		return
+	end
+	local set = borders[lot]
+	local middle = (base * CFrame.new(0, 0, 50)).Position
+	local far = (middle - at).Magnitude > (if low() then 260 else 360)
+	if far then
+		if set then
+			for _, b in pairs(set) do
+				b.model:Destroy()
+				b.ground:Destroy()
+			end
+			borders[lot] = nil
+		end
+		return
+	end
+	set = set or {}
+	borders[lot] = set
+	local open = lot:GetAttribute("Beds") or FarmLand.startBeds
+	if opening[lot] then
+		open = math.min(open, opening[lot] - 1)
+	end
+	for _, side in ipairs({ -1, 1 }) do
+		local bed = open + 1
+		if (bed % 2 == 1) ~= (side == -1) then
+			bed += 1
+		end
+		local b = set[side]
+		if bed > FarmLand.beds then
+			if b then
+				set[side] = nil
+				b.model:Destroy()
+				b.ground:Destroy()
+			end
+		else
+			local _, z = FarmLand.BedCentre(bed)
+			z -= 15.5
+			if not b then
+				b = makeBorder(lot, side)
+				set[side] = b
+				placeBorder(b, base, z)
+			elseif b.goal ~= z and b.z ~= z then
+				b.goal = z
+				local from = b.z
+				task.spawn(function() -- the rope walks out to the new edge of your land
+					local t0 = os.clock()
+					while b.goal == z and b.model.Parent do
+						local t = math.min(1, (os.clock() - t0) / 1.1)
+						placeBorder(b, base, from + (z - from) * (t * t * (3 - 2 * t)))
+						if t >= 1 then
+							break
+						end
+						RunService.Heartbeat:Wait()
+					end
+				end)
 			end
 		end
 	end
@@ -367,12 +499,22 @@ local function popScale(t: number): number -- 0 to 1 with a bounce, over 0.5 s
 	return 1 + 2.7 * (x - 1) ^ 3 + 1.7 * (x - 1) ^ 2
 end
 
-local slow, wind = 0, 0
+local slow, wind, land = 0, 0, 0
 local function step(dt: number)
 	local clockNow = os.clock()
 	slow += dt
 	wind += dt
 	local at = eye()
+	land += dt
+	if land >= 0.8 then
+		land = 0
+		for lot in pairs(wilds) do
+			if opening[lot] then
+				fields(lot)
+			end
+			border(lot, at)
+		end
+	end
 	if slow >= 0.25 then
 		slow = 0
 		local now = clock()
@@ -457,15 +599,17 @@ function M.Start()
 		end
 		task.spawn(function()
 			local folder = lot:WaitForChild("Beds", 60)
-			fields(lot, false)
-			if folder then -- a field's part comes when you come near (streaming): give it the right look again
-				folder.ChildAdded:Connect(function(soil)
-					local bed = tonumber(string.match(soil.Name, "^Bed_(%d+)$"))
-					if bed and soil:IsA("BasePart") then
-						local open = bed <= (lot:GetAttribute("Beds") or FarmLand.startBeds)
-						soil.Color = if open then SOIL else WILD
-						soil.Material = if open then Enum.Material.Ground else Enum.Material.Grass
-						fields(lot, false)
+			fields(lot)
+			if folder then -- a field's parts come when you come near (streaming): give them the right look again
+				folder.DescendantAdded:Connect(function(p)
+					local bed = tonumber(string.match(p.Name, "^Bed_(%d+)$"))
+					if bed then
+						fields(lot)
+					elseif p:IsA("BasePart") and p.Parent then
+						bed = tonumber(string.match(p.Parent.Name, "^Frame_(%d+)$"))
+						if bed and (bed > (lot:GetAttribute("Beds") or FarmLand.startBeds) or opening[lot] == bed) then
+							p.Transparency, p.CanCollide = 1, false
+						end
 					end
 				end)
 			end
@@ -483,8 +627,10 @@ function M.Start()
 			local had = lot:GetAttribute("Beds") or FarmLand.startBeds
 			lot:GetAttributeChangedSignal("Beds"):Connect(function()
 				local n = lot:GetAttribute("Beds") or FarmLand.startBeds
-				fields(lot, n == had + 1) -- one more = bought; all at once = somebody joined
+				opening[lot] = if n == had + 1 then n else nil -- one more = bought; all at once = somebody joined
 				had = n
+				fields(lot)
+				border(lot, eye())
 			end)
 		end)
 		local function plants(folder: Instance)

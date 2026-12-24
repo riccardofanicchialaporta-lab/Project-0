@@ -53,7 +53,7 @@ BodyPose.Define("JumpRise", {
 	hold = true,
 	fadeIn = 0.13,
 	keys = {
-		{ t = 0, pose = sides({ arms = { { -20, 16, 40 }, { 60, 10, 60 } }, legs = { { 18, 3, 26 }, { -20, 3, 6 } }, toes = { -20, -38 }, waist = -2, twist = 6, look = 8 }) },
+		{ t = 0, pose = sides({ arms = { { -20, 16, 40 }, { 60, 10, 60 } }, legs = { { 44, 4, 78 }, { 10, 4, 58 } }, toes = { -20, -38 }, waist = 12, twist = 6, look = 10 }) }, -- coiled for a blink
 		{ t = 1, pose = sides({ arms = { { -30, 26, 46 }, { 112, 14, 48 } }, legs = { { 58, 4, 72 }, { -16, 4, 20 } }, toes = { -18, -34 }, waist = 6, twist = 12, look = 6 }) },
 	},
 })

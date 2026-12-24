@@ -318,11 +318,6 @@ local function refreshPrompts()
 				end
 			end
 		end
-		local trader = lot:FindFirstChild("TutorialTrader")
-		local tp = trader and trader:FindFirstChild("SellToTrader", true) :: ProximityPrompt?
-		if tp then
-			tp.Enabled = mine and FirstFiveMinutes.Target() == "trader" -- his turn comes after the first harvest
-		end
 	end
 end
 task.spawn(function()
@@ -388,29 +383,30 @@ task.spawn(function()
 end)
 
 ------------------------------------------------------------------------------------------
--- HUD (left side, under the menu; clear of the touch thumbstick)
+-- HUD: the purse corner at the bottom left; on a phone at the top left, clear of the thumbstick
 ------------------------------------------------------------------------------------------
+local corner3 = make("Frame", { Name = "PurseCorner", Size = UDim2.new(0, HudColumn.WIDTH, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, gui)
 local column = make("Frame", {
 	Name = "Column",
-	Position = UDim2.new(0, 14, 0, 82), -- under the top-left menu
 	Size = UDim2.new(0, HudColumn.WIDTH, 0, 0),
 	AutomaticSize = Enum.AutomaticSize.Y,
 	BackgroundTransparency = 1,
-}, gui)
+}, corner3)
 make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, column)
 
 -- What is in it: HudColumn (D-124).
 
--- Menu: under the column only the context buttons that Panels adds (Ward). Every other
--- button is a tile of the top-left menu (TopMenu, Stage 24A).
-local menu = make("Frame", { Name = "Menu", LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, column)
+-- Menu: the button that is only there when it can be used (Ward), which Panels adds: top right under
+-- the event pill, on a phone under the side tiles.
+local menuCorner = make("Frame", { Name = "MenuCorner", Size = UDim2.fromOffset(200, 0), BackgroundTransparency = 1 }, gui)
+local menu = make("Frame", { Name = "Menu", Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, menuCorner)
 make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, menu)
--- a low screen (a phone): beside the column, so the thumbstick stays free
 local function placeMenu()
-	local low = gui.AbsoluteSize.Y < 420
-	menu.Size = if low then UDim2.new(0, 200, 0, 0) else UDim2.new(1, 0, 0, 0)
-	menu.Position = UDim2.new(0, HudColumn.WIDTH + 26, 0, 82)
-	menu.Parent = if low then gui else column
+	local low = TopMenu.Low()
+	corner3.AnchorPoint = Vector2.new(0, if low then 0 else 1)
+	corner3.Position = if low then UDim2.fromOffset(14, 6) else UDim2.new(0, 16, 1, -14)
+	menuCorner.AnchorPoint = Vector2.new(if low then 0 else 1, 0)
+	menuCorner.Position = if low then UDim2.fromOffset(238, 78) else UDim2.new(1, -12, 0, 50)
 end
 placeMenu()
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeMenu)
@@ -425,8 +421,7 @@ local TravelRemote = Remotes:WaitForChild("Travel") :: RemoteEvent
 local travelReadyAt = 0
 local TRAVEL = {
 	{ id = "farm", icon = "🏡", label = "Farm", tip = "Go to my farm", order = 1 },
-	{ id = "spawn", icon = "⛲", label = "Spawn", tip = "Go to the plaza", order = 9, more = true },
-	{ id = "market", icon = "💰", label = "Market", tip = "Go sell crops", order = 3 },
+	{ id = "spawn", icon = "⛲", label = "Plaza", tip = "Go to the plaza", order = 2 },
 	{ id = "arena", icon = "🏟️", label = "Arena", tip = "Go fight for fun", order = 4 },
 }
 for _, place in ipairs(TRAVEL) do
@@ -436,7 +431,6 @@ for _, place in ipairs(TRAVEL) do
 		label = place.label,
 		tip = place.tip,
 		order = place.order,
-		more = place.more,
 		onClick = function()
 			TravelRemote:FireServer(place.id)
 			if os.clock() >= travelReadyAt then
@@ -461,7 +455,7 @@ end)
 
 -- Side panels open in the middle, under the top-left menu, each with a close button. Only one is
 -- open. They take the room there is: smaller on a phone (and scroll), bigger on a big screen.
-local PANEL_TOP = 74 -- just under the top-left menu row
+local PANEL_TOP = 6 -- just under Roblox's top row
 local PANEL_WIDTH = 640
 local sidePanels: { Frame } = {}
 local PANEL_COLOR = {
@@ -477,8 +471,20 @@ local function anyPanelOpen()
 	end
 	player:SetAttribute("PanelOpen", open or nil) -- the key guide makes room
 	gui.DisplayOrder = if open then 7 else 0 -- over the phone's HIT and Dash buttons while a panel is open
-	menu.Visible = not open -- (on a phone the shield button stands where the panel opens)
+	UiKit.Blur("panel", open)
 end
+-- While a window is open only that window counts: everything else steps back.
+local function quiet()
+	local on = player:GetAttribute("PanelOpen") == true or player:GetAttribute("PopupOpen") == true
+	corner3.Visible, menuCorner.Visible = not on, not on
+	TopMenu.Quiet(on)
+	local pill = gui:FindFirstChild("WorldPillHolder")
+	if pill and pill:IsA("GuiObject") then
+		pill.Visible = not on
+	end
+end
+player:GetAttributeChangedSignal("PanelOpen"):Connect(quiet)
+player:GetAttributeChangedSignal("PopupOpen"):Connect(quiet)
 local function sidePanel(name: string, title: string, _color: Color3?, height: number?): (Frame, ScrollingFrame)
 	local frame = make("Frame", {
 		Name = name,
@@ -587,10 +593,10 @@ local function togglePanel(which: Frame?, open: boolean?)
 		end
 	end
 end
-TopMenu.Add({ id = "bag", icon = "🎒", label = "Bag", tip = "My crops", key = Enum.KeyCode.I, order = 5, onClick = function()
+TopMenu.Add({ id = "bag", icon = "🎒", label = "Bag", tip = "My crops", key = Enum.KeyCode.I, side = true, order = 12, onClick = function()
 	togglePanel(invPanel)
 end })
-TopMenu.Add({ id = "pets", icon = "🐾", label = "Pets", tip = "My pets", key = Enum.KeyCode.P, order = 6, onClick = function()
+TopMenu.Add({ id = "pets", icon = "🐾", label = "Pets", tip = "My pets", key = Enum.KeyCode.P, side = true, order = 13, onClick = function()
 	PetMenu.Toggle("Pets")
 end })
 TopMenu.OnOpenMore(function()
@@ -804,8 +810,7 @@ do
 				reserved = math.max(0, gui.AbsoluteSize.X - hit.AbsolutePosition.X) / scale
 			end
 			pad.PaddingRight = UDim.new(0, reserved)
-			local row = TopMenu.Frames()
-			local free = gui.AbsoluteSize.X / scale - reserved - (row.Position.X.Offset + row.AbsoluteSize.X / scale) - 30
+			local free = gui.AbsoluteSize.X / scale * 0.4 - reserved
 			limit.MaxSize = Vector2.new(math.max(140, free), math.huge)
 		end
 		fit()
@@ -884,6 +889,7 @@ do
 	local okPets, errPets = pcall(PetMenu.Init, {
 		register = function(frame: Frame)
 			table.insert(sidePanels, frame)
+			frame:GetPropertyChangedSignal("Visible"):Connect(anyPanelOpen)
 		end,
 		togglePanel = togglePanel,
 		rarityColor = rarityColor,
@@ -905,7 +911,7 @@ do
 	end
 	PetBodies.Init()
 	-- D-129, D-130: the farms (plants, fields, planting, the sign at the next field) and the moving map
-	for _, name in ipairs({ "CosmeticsWorld", "FarmView", "FieldSign", "WorldMotion", "FarmPlanting", "RecordCrop", "WorkerPowers", "SkyMoment", "WatchStrip" }) do
+	for _, name in ipairs({ "CosmeticsWorld", "FarmView", "FieldSign", "WorldMotion", "FarmPlanting", "HeldSeed", "RecordCrop", "WorkerPowers", "SkyMoment", "WatchStrip" }) do
 		task.spawn(function()
 			local ok, err = pcall(function()
 				local module = require(script.Parent:WaitForChild(name)) :: any
@@ -920,7 +926,7 @@ do
 			end
 		end)
 	end
-	TopMenu.Add({ id = "shop", icon = "🛍️", label = "Shop", tip = "Shop", order = 7, onClick = function()
+	TopMenu.Add({ id = "shop", icon = "🛍️", label = "Shop", tip = "Shop", side = true, order = 11, onClick = function()
 		PetMenu.Toggle("Shop")
 	end })
 	TopMenu.Add({ id = "codes", icon = "🎟️", label = "Codes", tip = "Use a code", more = true, order = 46, onClick = function()
@@ -929,12 +935,12 @@ do
 end
 
 -- D-100: during a fight the farm HUD slides away and popups wait (Combat/FightScreen).
-FightScreen.Slide(column, UDim2.new(0, -420, 0, 82), true)
-FightScreen.Slide(menu, UDim2.new(0, -420, 0, 82), true)
+FightScreen.Slide(column, UDim2.fromOffset(-420, 0), true)
+FightScreen.Slide(menu, UDim2.fromOffset(0, -300), true)
 do -- the top-left menu goes up and away too (D-100, Stage 24A)
-	local row, more = TopMenu.Frames()
-	FightScreen.Slide(row, UDim2.new(0, 10, 0, -160), true)
-	FightScreen.Slide(more, UDim2.new(0, 10, 0, -600))
+	local row, _, side = TopMenu.Frames()
+	FightScreen.Slide(row, UDim2.fromOffset(0, -160), true)
+	FightScreen.Slide(side, UDim2.fromOffset(-420, 0), true)
 	FightScreen.OnChange(function(fighting: boolean)
 		if fighting then
 			TopMenu.ToggleMore(false)
@@ -1053,6 +1059,10 @@ HudColumn.Build(column, {
 		Panels.Toggle("Level")
 	end,
 })
+HudColumn.Place(TopMenu.Low())
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+	HudColumn.Place(TopMenu.Low())
+end)
 
 -- The next useful thing: a few words and a picture. From Level 10 on only what can be done right now.
 local function nextStep(s: { [string]: any }): (string, string)
@@ -1087,6 +1097,9 @@ local function nextStep(s: { [string]: any }): (string, string)
 	if seeds == 0 and (farm.free or 0) > 0 and coins >= seedPrice then
 		return "Buy seeds at the Seed Shop!", "seeds"
 	end
+	if exp and level >= exp.level and level >= 10 then
+		return string.format("Save %s Coins for %s!", commas(exp.coins - coins), string.lower(exp.name)), "field"
+	end
 	if level >= 10 then
 		return "", "clock"
 	end
@@ -1120,7 +1133,8 @@ local function refreshMenuText(s: { [string]: any })
 	-- with a Harvester out the bag has a limit for it (Stage 16), so show how full it is
 	local limit = type(s.harvester) == "table" and Config.Harvester and tonumber(Config.Harvester.bagLimit) or nil
 	local _ = keys -- the key shows on the tile's corner (TopMenu)
-	TopMenu.SetCaption("bag", string.format("Bag %d%s", sum(s.inventory, "count"), limit and ("/" .. limit) or ""))
+	local inBag = sum(s.inventory, "count")
+	TopMenu.SetCaption("bag", if limit and inBag >= limit then "Full!" elseif inBag > 0 then "Bag " .. inBag else "Bag")
 	TopMenu.SetCaption("pets", string.format("Pets %d", #(s.pets or {})))
 	TopMenu.OnInput()
 end
@@ -1173,7 +1187,7 @@ StateRemote.OnClientEvent:Connect(function(s)
 	for _, id in ipairs({ "farm", "spawn", "market", "arena", "help", "shop", "codes" }) do -- shop, codes: Stage 24B
 		TopMenu.SetShown(id, not tutorialOn)
 	end
-	local step = type(s.tutorial) == "table" and tonumber(s.tutorial.step) or 0
+	local step = type(s.tutorial) == "table" and (tonumber(s.tutorial.step) or 0) + (if s.tutorial.part == 2 then 6 else 0) or 0
 	TopMenu.SetShown("bag", not tutorialOn or step >= 2) -- after the first crop
 	TopMenu.SetShown("pets", not tutorialOn or step >= 5) -- after the first pet
 	BagPanel.OnState(s.inventory or {})

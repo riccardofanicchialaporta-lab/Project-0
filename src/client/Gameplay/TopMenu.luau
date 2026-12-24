@@ -1,14 +1,12 @@
 --!strict
--- Stage 24A (D-113): the small menu in the top-left corner. The user asked for few buttons on
--- screen and the small controls (go home, shop, Arena and so on) in the top left. Our own look:
--- round moonlit tiles with a picture and one word; the key shows in a corner on a computer.
--- It sits just under Roblox's own top bar (the ScreenGui keeps the top-bar inset), so it never
--- covers the Roblox menu, the phone thumbstick or the jump button.
---   * at most 8 tiles in the row; rarely used ones are in the "More" list under it
+-- D-136: the few buttons that are always on screen (user, 2026-12-24: like Snipe for an Animal, but cleaner).
+--   * the places (Farm, Plaza, Arena) and "More" are small round icons in Roblox's own top row
+--   * Shop, Bag and Pets are three quiet tiles: at the left middle, on a phone beside the Coins
+--   * everything else is a row in the More list
 --   * hover, long-press or controller selection shows a short tip (a few words)
---   * a dot marks a tile with something to claim; "More" gets the dot of what it hides
---   * controller: D-pad up (outside a fight) puts the selection on the first tile
--- Display only: every tile calls a function given by its owner (GameplayClient or Panels).
+--   * a red dot marks what has something to claim; "More" gets the dot of what it hides
+--   * controller: D-pad up (outside a fight) puts the selection on the first button
+-- Display only: every button calls a function given by its owner (GameplayClient or Panels).
 local GuiService = game:GetService("GuiService")
 local TweenService = game:GetService("TweenService")
 
@@ -17,9 +15,9 @@ local Icons = require(script.Parent:WaitForChild("Icons")) :: any
 
 local M = {}
 
-M.TILE = 54 -- width; height is TILE + 4. Still 44 px on a small phone (HUD scale 0.82).
-M.GAP = 6
-M.MAX_IN_ROW = 8
+M.ROUND = 44 -- a round icon in the top row (still a full thumb on a phone)
+M.TILE = 62 -- a side tile
+M.GAP = 8
 
 export type Def = {
 	id: string,
@@ -27,7 +25,8 @@ export type Def = {
 	label: string,
 	tip: string,
 	key: Enum.KeyCode?,
-	more: boolean?, -- in the More list instead of the row
+	more: boolean?, -- in the More list
+	side: boolean?, -- one of the tiles at the left
 	order: number,
 	onClick: () -> (),
 }
@@ -37,32 +36,112 @@ type Item = {
 	button: TextButton,
 	dot: Frame,
 	keyBadge: TextLabel?,
-	caption: TextLabel,
+	caption: TextLabel?,
 	shown: boolean,
 	hot: boolean,
 	tipText: string,
 }
 
-local MOON = Color3.fromRGB(226, 232, 255)
-local TILE_BG = Color3.fromRGB(104, 112, 148)
-local TILE_STROKE = Color3.fromRGB(24, 12, 40)
-local HOT = Color3.fromRGB(255, 226, 60)
-local DOT = Color3.fromRGB(255, 52, 76)
--- D-124: every tile has its own bright colour
-local COLORS: { [string]: Color3 } = {
-	farm = Color3.fromRGB(72, 196, 84), spawn = Color3.fromRGB(56, 176, 250), market = Color3.fromRGB(255, 176, 40), arena = Color3.fromRGB(250, 76, 84),
-	bag = Color3.fromRGB(40, 190, 170), pets = Color3.fromRGB(196, 130, 255), level = Color3.fromRGB(236, 84, 170),
-	daily = Color3.fromRGB(255, 146, 50), guide = Color3.fromRGB(40, 186, 146), farmcrew = Color3.fromRGB(64, 140, 246), top = Color3.fromRGB(148, 88, 244),
-	shop = Color3.fromRGB(62, 196, 80), codes = Color3.fromRGB(240, 84, 156), settings = Color3.fromRGB(255, 186, 60), help = Color3.fromRGB(52, 164, 226),
-}
--- the glossy face, the dark edge and the words of a tile
-local function dress(b: TextButton)
-	UiKit.New("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)), ColorSequenceKeypoint.new(0.48, Color3.fromRGB(240, 240, 246)), ColorSequenceKeypoint.new(0.52, Color3.fromRGB(214, 214, 224)), ColorSequenceKeypoint.new(1, Color3.fromRGB(196, 196, 208)) }) }, b)
+local INK, WHITE = UiKit.INK :: Color3, UiKit.WHITE :: Color3
+local RIM = Color3.fromRGB(96, 98, 114)
+local HOT = UiKit.GOLD :: Color3
+local DOT = Color3.fromRGB(240, 58, 62)
+
+local items: { [string]: Item } = {}
+local ordered: { Item } = {}
+local topHolder: Frame -- stands in Roblox's top row; the buttons slide inside it
+local row: Frame
+local sideHolder: Frame
+local side: Frame
+local moreList: Frame
+local moreButton: TextButton
+local moreDot: Frame
+local tip: TextLabel
+local keysShown = true
+local preferredInput: () -> string = function()
+	return "KeyboardAndMouse"
+end
+local onOpenMore: (() -> ())? = nil
+
+local function make(className: string, props: { [string]: any }, parent: Instance?): any
+	return UiKit.New(className, props, parent)
+end
+
+-- The HUD draws by global ZIndex, so a button and everything in it get their own level.
+local function lift(object: GuiObject, z: number)
+	object.ZIndex = z
+	for _, d in ipairs(object:GetDescendants()) do
+		if d:IsA("GuiObject") then
+			d.ZIndex = z + 1
+		end
+	end
+end
+
+local function hudScale(): number
+	return math.max(0.01, row.AbsoluteSize.Y / math.max(1, row.Size.Y.Offset))
+end
+
+local tipRun = 0
+local function showTip(b: GuiObject?, text: string?)
+	tipRun += 1
+	if not tip then
+		return
+	end
+	if not b or not text or not b.Visible then
+		tip.Visible = false
+		return
+	end
+	local gui = tip.Parent :: ScreenGui
+	local s = hudScale()
+	local at = (b.AbsolutePosition - gui.AbsolutePosition) / s
+	local size = b.AbsoluteSize / s
+	tip.Text = text
+	if b:IsDescendantOf(side) then -- beside a tile, under a round icon
+		tip.AnchorPoint = Vector2.new(0, 0.5)
+		tip.Position = UDim2.fromOffset(at.X + size.X + 10, at.Y + size.Y / 2)
+	else
+		tip.AnchorPoint = Vector2.new(0, 0)
+		tip.Position = UDim2.fromOffset(at.X, at.Y + size.Y + 8)
+	end
+	tip.Visible = true
+end
+local function tipOf(item: Item): string
+	local key = item.def.key
+	return item.tipText .. (if key and keysShown then "  [" .. key.Name .. "]" else "")
+end
+
+local function tips(b: GuiButton, text: () -> string)
+	b.MouseEnter:Connect(function()
+		showTip(b, text())
+	end)
+	b.MouseLeave:Connect(function()
+		showTip(nil)
+	end)
+	b.SelectionGained:Connect(function()
+		showTip(b, text())
+	end)
+	b.SelectionLost:Connect(function()
+		showTip(nil)
+	end)
+	b.TouchLongPress:Connect(function(_, state)
+		if state == Enum.UserInputState.Begin then
+			showTip(b, text())
+			local run = tipRun
+			task.delay(2, function()
+				if run == tipRun then
+					showTip(nil)
+				end
+			end)
+		end
+	end)
+end
+
+-- the picture grows a little under the mouse
+local function lively(b: GuiButton)
 	local icon = b:FindFirstChild("Icon")
 	local grow = UiKit.New("UIScale", {}, icon)
 	local function over(on: boolean)
-		UiKit.Tween(grow, 0.18, { Scale = if on then 1.22 else 1 }, Enum.EasingStyle.Back)
-		UiKit.Tween(icon, 0.18, { Rotation = if on then -8 else 0 }, Enum.EasingStyle.Back)
+		UiKit.Tween(grow, 0.16, { Scale = if on then 1.16 else 1 }, Enum.EasingStyle.Back)
 	end
 	b.MouseEnter:Connect(function()
 		over(true)
@@ -78,164 +157,69 @@ local function dress(b: TextButton)
 	end)
 end
 
-local items: { [string]: Item } = {}
-local ordered: { Item } = {}
-local row: Frame
-local moreList: Frame
-local moreButton: TextButton
-local moreDot: Frame
-local tip: TextLabel
-local keysShown = true
-local preferredInput: () -> string = function()
-	return "KeyboardAndMouse"
-end
-local onOpenMore: (() -> ())? = nil
-
-local function make(className: string, props: { [string]: any }, parent: Instance?): any
-	local i = Instance.new(className)
-	for k, v in pairs(props) do
-		(i :: any)[k] = v
-	end
-	if parent then
-		i.Parent = parent
-	end
-	return i
+local function addDot(b: GuiObject, at: UDim2): Frame
+	local dot = make("Frame", { Name = "Dot", AnchorPoint = Vector2.new(0.5, 0.5), Position = at, Size = UDim2.fromOffset(13, 13), BackgroundColor3 = DOT, Visible = false }, b)
+	UiKit.Round(dot, 7)
+	make("UIStroke", { Color = INK, Thickness = 2 }, dot)
+	return dot
 end
 
-local function round(parent: Instance, r: number)
-	make("UICorner", { CornerRadius = UDim.new(0, r) }, parent)
-end
-
--- The HUD draws by global ZIndex, so a tile and everything in it get their own level (the
--- frame of the More list must not cover its own tiles, and the left column must not show
--- through them).
-local function lift(object: GuiObject, z: number)
-	object.ZIndex = z
-	for _, d in ipairs(object:GetDescendants()) do
-		if d:IsA("GuiObject") then
-			d.ZIndex = z + 1
-		end
-	end
-end
-
--- Where a row tile starts, in the row's own (unscaled) pixels.
-local function xInRow(b: GuiObject): number
-	local scale = row.AbsoluteSize.Y / math.max(1, row.Size.Y.Offset)
-	return (b.AbsolutePosition.X - row.AbsolutePosition.X) / math.max(0.01, scale)
-end
-
-local function showTip(item: Item?)
-	if not tip then
-		return
-	end
-	if not item or not item.button.Visible then
-		tip.Visible = false
-		return
-	end
-	local b = item.button
-	local key = item.def.key
-	local keyText = if key and keysShown then "  [" .. key.Name .. "]" else ""
-	tip.Text = item.tipText .. keyText
-	tip.Position = UDim2.fromOffset(xInRow(b), M.TILE + 8)
-	tip.Visible = true
-end
-
--- a red "!" on a tile with something to claim
-local function mark(dot: Frame)
-	round(dot, 10)
-	make("UIStroke", { Color = TILE_STROKE, Thickness = 2 }, dot)
-	make("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, FontFace = UiKit.HEAVY, TextSize = 17, TextColor3 = Color3.new(1, 1, 1), Text = "!" }, dot)
-end
-
-local function tile(def: Def, parent: Instance, wide: boolean): Item
-	local w = if wide then 190 else M.TILE
-	local h = if wide then 46 else M.TILE + 4
+local function roundIcon(id: string, order: number, parent: Instance): TextButton
 	local b = make("TextButton", {
-		Name = "Btn_" .. def.id,
-		LayoutOrder = def.order,
-		Size = UDim2.fromOffset(w, h),
-		BackgroundColor3 = COLORS[def.id] or TILE_BG,
-		BackgroundTransparency = 0,
-		AutoButtonColor = true,
+		Name = "Btn_" .. id,
+		LayoutOrder = order,
+		Size = UDim2.fromOffset(M.ROUND, M.ROUND),
+		BackgroundColor3 = INK,
+		BackgroundTransparency = 0.25,
+		AutoButtonColor = false,
 		Text = "",
 		Active = true, -- a click on the menu is not a punch
 		Selectable = true,
 	}, parent)
-	round(b, 14)
-	make("UIStroke", { Name = "Edge", Thickness = 3.5, Color = TILE_STROKE, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
-	Icons.Make(b, if def.id == "spawn" then "plaza" elseif Icons.Has(def.id) then def.id else def.icon, {
-		Name = "Icon",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = if wide then UDim2.fromOffset(25, 23) else UDim2.new(0.5, 0, 0, 21),
-		Size = if wide then UDim2.fromOffset(38, 38) else UDim2.fromOffset(42, 42),
-	})
-	local caption = make("TextLabel", {
-		Name = "Caption",
-		BackgroundTransparency = 1,
-		TextColor3 = Color3.new(1, 1, 1),
-		FontFace = UiKit.HEAVY,
-		TextSize = if wide then 19 else 14,
-		TextXAlignment = if wide then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center,
-		Text = def.label,
-		Position = if wide then UDim2.fromOffset(50, 0) else UDim2.new(0, -4, 1, -17),
-		Size = if wide then UDim2.new(1, -86, 1, 0) else UDim2.new(1, 8, 0, 16),
-	}, b)
-	make("UIStroke", { Color = TILE_STROKE, Thickness = 2, LineJoinMode = Enum.LineJoinMode.Round }, caption)
+	UiKit.Round(b, M.ROUND / 2)
+	make("UIStroke", { Name = "Edge", Thickness = 0, Color = HOT, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+	return b
+end
+
+local function build(def: Def): Item
+	local picture = if def.id == "spawn" then "plaza" elseif Icons.Has(def.id) then def.id else def.icon
+	local b: TextButton
+	local dot: Frame
+	local caption: TextLabel? = nil
 	local keyBadge: TextLabel? = nil
-	if def.key then
-		keyBadge = make("TextLabel", {
-			Name = "Key",
-			AnchorPoint = Vector2.new(1, 0),
-			Position = if wide then UDim2.new(1, -8, 0.5, -10) else UDim2.new(1, -2, 0, 2),
-			Size = UDim2.fromOffset(if wide then 26 else 15, if wide then 20 else 15),
-			BackgroundColor3 = MOON,
-			BackgroundTransparency = 0.1,
-			TextColor3 = Color3.fromRGB(24, 26, 46),
-			Font = Enum.Font.GothamBold,
-			TextSize = if wide then 13 else 10,
-			Text = def.key.Name,
-		}, b)
-		round(keyBadge :: TextLabel, 5)
-		make("UIStroke", { Color = TILE_STROKE, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, keyBadge)
+	local z = 5
+	if def.more then
+		z = 7
+		b = make("TextButton", { Name = "Btn_" .. def.id, LayoutOrder = def.order, Size = UDim2.fromOffset(200, 46), BackgroundColor3 = UiKit.CARD, AutoButtonColor = true, Text = "", Active = true, Selectable = true }, moreList)
+		UiKit.Round(b, 10)
+		make("UIStroke", { Name = "Edge", Thickness = 0, Color = HOT, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+		Icons.Make(b, picture, { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(26, 23), Size = UDim2.fromOffset(34, 34) })
+		caption = UiKit.Text(b, def.label, 17, { Name = "Caption", Position = UDim2.fromOffset(52, 0), Size = UDim2.new(1, -84, 1, 0) })
+		if def.key then
+			keyBadge = UiKit.Text(b, def.key.Name, 14, { Name = "Key", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 0), Size = UDim2.new(0, 20, 1, 0), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = UiKit.SOFT })
+		end
+		dot = addDot(b, UDim2.new(1, -3, 0, 3))
+	elseif def.side then
+		b = make("TextButton", { Name = "Btn_" .. def.id, LayoutOrder = def.order, Size = UDim2.fromOffset(M.TILE, M.TILE), BackgroundColor3 = INK, BackgroundTransparency = 0.2, AutoButtonColor = false, Text = "", Active = true, Selectable = true }, side)
+		UiKit.Round(b, 12)
+		make("UIStroke", { Name = "Edge", Thickness = 1.5, Color = RIM, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+		Icons.Make(b, picture, { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 25), Size = UDim2.fromOffset(44, 44) })
+		caption = UiKit.Text(b, def.label, 15, { Name = "Caption", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 1), Size = UDim2.new(1, 20, 0, 20), TextXAlignment = Enum.TextXAlignment.Center }, true)
+		dot = addDot(b, UDim2.new(1, -3, 0, 3))
+	else
+		b = roundIcon(def.id, def.order, row)
+		Icons.Make(b, picture, { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(34, 34) })
+		dot = addDot(b, UDim2.new(1, -6, 0, 6))
 	end
-	local dot = make("Frame", {
-		Name = "Dot",
-		Position = UDim2.fromOffset(-6, -6),
-		Size = UDim2.fromOffset(20, 20),
-		BackgroundColor3 = DOT,
-		Visible = false,
-	}, b)
-	mark(dot)
-	lift(b, if wide then 7 else 5)
-	dress(b)
+	lift(b, z)
+	lively(b)
 	local item: Item = { def = def, button = b, dot = dot, keyBadge = keyBadge, caption = caption, shown = true, hot = false, tipText = def.tip }
 	b.Activated:Connect(function()
 		M.Press(def.id)
 	end)
-	if not wide then
-		b.MouseEnter:Connect(function()
-			showTip(item)
-		end)
-		b.MouseLeave:Connect(function()
-			if tip and tip.Visible then
-				tip.Visible = false
-			end
-		end)
-		b.SelectionGained:Connect(function()
-			showTip(item)
-		end)
-		b.SelectionLost:Connect(function()
-			showTip(nil)
-		end)
-		b.TouchLongPress:Connect(function(_, state)
-			if state == Enum.UserInputState.Begin then
-				showTip(item)
-				task.delay(2, function()
-					if tip and tip.Text:sub(1, #item.tipText) == item.tipText then
-						tip.Visible = false
-					end
-				end)
-			end
+	if not def.more then
+		tips(b, function(): string
+			return tipOf(item)
 		end)
 	end
 	return item
@@ -245,10 +229,6 @@ local function refreshDots()
 	local hiddenHot = false
 	for _, item in ipairs(ordered) do
 		item.dot.Visible = item.hot and item.shown
-		local edge = item.button:FindFirstChild("Edge") :: UIStroke?
-		if edge then
-			edge.Color = if item.hot then HOT else TILE_STROKE
-		end
 		if item.def.more and item.hot and item.shown then
 			hiddenHot = true
 		end
@@ -278,114 +258,107 @@ local function refreshShown()
 	refreshDots()
 end
 
--- Builds the row. `gui` is the HUD ScreenGui (top-bar inset kept), so (0, 0) is just under
--- the Roblox top bar.
-function M.Init(gui: ScreenGui, input: () -> string)
-	preferredInput = input
-	row = make("Frame", {
-		Name = "TopMenu",
-		Position = UDim2.fromOffset(10, 8),
-		Size = UDim2.fromOffset(0, M.TILE + 4),
-		AutomaticSize = Enum.AutomaticSize.X,
-		BackgroundTransparency = 1,
-		ZIndex = 5,
-	}, gui)
-	make("UIListLayout", {
-		FillDirection = Enum.FillDirection.Horizontal,
-		Padding = UDim.new(0, M.GAP),
-		SortOrder = Enum.SortOrder.LayoutOrder,
-	}, row)
-	-- the tip is placed from the row's corner: it lives in a holder at the row's spot
-	local holder = make("Frame", { Name = "TipHolder", Position = row.Position, Size = UDim2.fromOffset(1, 1), BackgroundTransparency = 1, ZIndex = 8 }, gui)
-	tip = make("TextLabel", {
-		Name = "Tip",
-		Size = UDim2.fromOffset(0, 26),
-		AutomaticSize = Enum.AutomaticSize.X,
-		BackgroundColor3 = Color3.fromRGB(14, 16, 32),
-		BackgroundTransparency = 0.1,
-		TextColor3 = MOON,
-		Font = Enum.Font.GothamBold,
-		TextSize = 14,
-		Visible = false,
-		ZIndex = 8,
-	}, holder)
-	make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, tip)
-	round(tip, 6)
+-- Is this a low screen (a phone on its side)?
+function M.Low(): boolean
+	local gui = topHolder.Parent :: ScreenGui
+	return gui.AbsoluteSize.Y < 480
+end
 
-	moreButton = make("TextButton", {
-		Name = "Btn_more",
-		LayoutOrder = 1000,
-		Size = UDim2.fromOffset(M.TILE, M.TILE + 4),
-		BackgroundColor3 = TILE_BG,
-		Text = "",
-		Selectable = true,
-	}, row)
-	round(moreButton, 14)
-	make("UIStroke", { Name = "Edge", Thickness = 3.5, Color = TILE_STROKE, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, moreButton)
-	make("TextLabel", { Name = "Icon", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 22), Size = UDim2.fromOffset(38, 38), Font = Enum.Font.GothamBlack, TextScaled = true, TextColor3 = Color3.new(1, 1, 1), Text = "•••" }, moreButton)
-	local more = make("TextLabel", { Name = "Caption", BackgroundTransparency = 1, Position = UDim2.new(0, 0, 1, -17), Size = UDim2.new(1, 0, 0, 16), TextColor3 = Color3.new(1, 1, 1), FontFace = UiKit.HEAVY, TextSize = 14, Text = "More" }, moreButton)
-	make("UIStroke", { Color = TILE_STROKE, Thickness = 2, LineJoinMode = Enum.LineJoinMode.Round }, more)
-	moreDot = make("Frame", { Name = "Dot", Position = UDim2.fromOffset(-6, -6), Size = UDim2.fromOffset(20, 20), BackgroundColor3 = DOT, Visible = false }, moreButton)
-	mark(moreDot)
-	lift(moreButton, 5)
-	dress(moreButton)
-	lift(tip, 9)
-
-	moreList = make("Frame", {
-		Name = "MoreList",
-		Position = UDim2.fromOffset(10, M.TILE + 4 + 8 + 4),
-		Size = UDim2.fromOffset(0, 0),
-		AutomaticSize = Enum.AutomaticSize.XY,
-		BackgroundColor3 = Color3.fromRGB(70, 104, 246),
-		Visible = false,
-		Active = true,
-		ZIndex = 6,
-	}, gui)
-	moreList:SetAttribute("Skip", true)
-	row:SetAttribute("Skip", true)
-	round(moreList, 18)
-	make("UIStroke", { Thickness = 5, Color = TILE_STROKE }, moreList)
-	make("UIPadding", { PaddingTop = UDim.new(0, 12), PaddingBottom = UDim.new(0, 12), PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }, moreList)
-	-- two columns, so it stays short enough for a phone held sideways
-	make("UIGridLayout", {
-		CellSize = UDim2.fromOffset(190, 46),
-		CellPadding = UDim2.fromOffset(10, 10),
-		FillDirection = Enum.FillDirection.Horizontal,
-		FillDirectionMaxCells = 2,
-		SortOrder = Enum.SortOrder.LayoutOrder,
-	}, moreList)
-
-	local function hover()
-		if tip then
-			tip.Text = "More buttons"
-			tip.Position = UDim2.fromOffset(xInRow(moreButton), M.TILE + 8)
-			tip.Visible = not moreList.Visible
+-- Where the buttons stand on this screen. Roblox says how much of its top row is free.
+local function place()
+	local gui = topHolder.Parent :: ScreenGui
+	local s = hudScale()
+	local free = GuiService.TopbarInset
+	local high = if free.Height > 0 then free.Height else 58
+	local left = math.max(free.Min.X - gui.AbsolutePosition.X, 0) + 6
+	-- a round button is 44 real pixels at least, also where the HUD is drawn smaller
+	local r = math.max(M.ROUND, math.ceil(M.ROUND / s))
+	for _, b in ipairs(row:GetChildren()) do
+		if b:IsA("GuiButton") then
+			b.Size = UDim2.fromOffset(r, r);
+			(b:FindFirstChildOfClass("UICorner") :: UICorner).CornerRadius = UDim.new(0.5, 0)
 		end
 	end
-	moreButton.MouseEnter:Connect(hover)
-	moreButton.SelectionGained:Connect(hover)
-	moreButton.MouseLeave:Connect(function()
-		tip.Visible = false
+	topHolder.Position = UDim2.fromOffset(left / s, -(high / 2) / s - r / 2)
+	topHolder.Size = UDim2.fromOffset(4 * r + 3 * M.GAP, r)
+	moreList.Position = UDim2.fromOffset(left / s, 8)
+	local list = side:FindFirstChildOfClass("UIListLayout") :: UIListLayout
+	if M.Low() then
+		list.FillDirection = Enum.FillDirection.Horizontal
+		sideHolder.AnchorPoint = Vector2.zero
+		sideHolder.Position = UDim2.fromOffset(238, 8)
+		sideHolder.Size = UDim2.fromOffset(3 * M.TILE + 2 * M.GAP, M.TILE)
+	else
+		list.FillDirection = Enum.FillDirection.Vertical
+		sideHolder.AnchorPoint = Vector2.new(0, 0.5)
+		sideHolder.Position = UDim2.new(0, 14, 0.44, 0)
+		sideHolder.Size = UDim2.fromOffset(M.TILE, 3 * M.TILE + 2 * M.GAP)
+	end
+end
+
+-- `gui` is the HUD ScreenGui (top-bar inset kept), so (0, 0) is just under the Roblox top row.
+function M.Init(gui: ScreenGui, input: () -> string)
+	preferredInput = input
+	topHolder = make("Frame", { Name = "TopRow", Size = UDim2.fromOffset(4 * (M.ROUND + M.GAP), M.ROUND), BackgroundTransparency = 1, ZIndex = 5 }, gui)
+	row = make("Frame", { Name = "TopMenu", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 5 }, topHolder)
+	row.Size = UDim2.new(1, 0, 0, M.ROUND)
+	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, M.GAP), SortOrder = Enum.SortOrder.LayoutOrder }, row)
+	sideHolder = make("Frame", { Name = "SideRow", BackgroundTransparency = 1, ZIndex = 5 }, gui)
+	side = make("Frame", { Name = "SideMenu", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 5 }, sideHolder)
+	make("UIListLayout", { Padding = UDim.new(0, M.GAP), SortOrder = Enum.SortOrder.LayoutOrder }, side)
+
+	tip = UiKit.Text(gui, "", 15, { Name = "Tip", Size = UDim2.fromOffset(0, 28), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = INK, BackgroundTransparency = 0.1, Visible = false, ZIndex = 9 })
+	tip:SetAttribute("Skip", true)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, tip)
+	UiKit.Round(tip, 8)
+
+	moreButton = roundIcon("more", 1000, row)
+	local bars = make("Frame", { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(20, 16), BackgroundTransparency = 1 }, moreButton)
+	for i = 0, 2 do
+		local bar = make("Frame", { Position = UDim2.fromOffset(0, i * 6.5), Size = UDim2.new(1, 0, 0, 3), BackgroundColor3 = WHITE }, bars)
+		UiKit.Round(bar, 2)
+	end
+	moreDot = addDot(moreButton, UDim2.new(1, -6, 0, 6))
+	lift(moreButton, 5)
+	lively(moreButton)
+
+	moreList = make("Frame", { Name = "MoreList", AutomaticSize = Enum.AutomaticSize.XY, BackgroundColor3 = UiKit.DARK, Visible = false, Active = true, ZIndex = 6 }, gui)
+	for _, o in ipairs({ moreList, row, side } :: { Instance }) do
+		o:SetAttribute("Skip", true)
+	end
+	UiKit.Round(moreList, 14)
+	make("UIStroke", { Thickness = 2, Color = INK }, moreList)
+	make("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10), PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, moreList)
+	-- two columns, so it stays short enough for a phone held sideways
+	make("UIGridLayout", { CellSize = UDim2.fromOffset(200, 46), CellPadding = UDim2.fromOffset(8, 8), FillDirection = Enum.FillDirection.Horizontal, FillDirectionMaxCells = 2, SortOrder = Enum.SortOrder.LayoutOrder }, moreList)
+
+	tips(moreButton, function(): string
+		return "More"
 	end)
 	moreButton.Activated:Connect(function()
 		M.Press("more")
 	end)
+	place()
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+	row:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(place)
 	refreshShown()
 end
 
--- Adds one tile. Returns its button (for tests and focus).
+-- Adds one button. Returns it (for tests and focus).
 function M.Add(def: Def): TextButton
-	local item = tile(def, if def.more then moreList else row, def.more == true)
+	local item = build(def)
 	items[def.id] = item
 	table.insert(ordered, item)
+	place()
 	refreshShown()
 	return item.button
 end
 
--- What a tap on a tile does ("more" is the More tile). Also used by the Studio UI test.
+-- What a tap on a button does ("more" opens the More list). Also used by the Studio UI test.
 function M.Press(id: string): boolean
+	showTip(nil)
 	if id == "more" then
-		tip.Visible = false
 		M.ToggleMore()
 		return true
 	end
@@ -393,7 +366,6 @@ function M.Press(id: string): boolean
 	if not item or not item.shown then
 		return false
 	end
-	showTip(nil)
 	if item.def.more and moreList.Visible then
 		moreList.Visible = false
 	end
@@ -431,20 +403,17 @@ end
 
 function M.SetDim(id: string, dim: boolean)
 	local item = items[id]
-	if item then
-		item.button.BackgroundTransparency = if dim then 0.55 else 0
-		local icon = item.button:FindFirstChild("Icon") :: any
-		if icon and icon:IsA("ViewportFrame") then
-			icon.ImageTransparency = if dim then 0.45 else 0
-		elseif icon then
-			icon.TextTransparency = if dim then 0.45 else 0
-		end
+	local icon = item and item.button:FindFirstChild("Icon") :: any
+	if icon and icon:IsA("ViewportFrame") then
+		icon.ImageTransparency = if dim then 0.55 else 0
+	elseif icon and icon:IsA("TextLabel") then
+		icon.TextTransparency = if dim then 0.55 else 0
 	end
 end
 
 function M.SetCaption(id: string, text: string)
 	local item = items[id]
-	if item then
+	if item and item.caption then
 		item.caption.Text = text
 	end
 end
@@ -486,7 +455,12 @@ function M.MoreOpen(): boolean
 	return moreList ~= nil and moreList.Visible
 end
 
--- Controller: put the selection on the first tile shown.
+-- While a window is open only that window counts: the side tiles step back.
+function M.Quiet(on: boolean)
+	sideHolder.Visible = not on
+end
+
+-- Controller: put the selection on the first button shown.
 function M.Focus()
 	local first: GuiObject? = nil
 	for _, item in ipairs(ordered) do
@@ -498,54 +472,47 @@ function M.Focus()
 end
 
 function M.Contains(object: Instance?): boolean
-	return object ~= nil and (object:IsDescendantOf(row) or object:IsDescendantOf(moreList))
+	return object ~= nil and (object:IsDescendantOf(row) or object:IsDescendantOf(side) or object:IsDescendantOf(moreList))
 end
 
--- The whole row glows for a few seconds (the "your buttons are up here" lesson).
+local function glow(button: GuiObject, seconds: number)
+	local e = button:FindFirstChild("Edge") :: UIStroke?
+	if not e or not button.Visible then
+		return
+	end
+	local edge = e :: UIStroke
+	local rest = if button.Parent == side then 1.5 else 0
+	edge.Color = HOT
+	edge.Thickness = 2.5
+	local t = TweenService:Create(edge, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, math.max(1, math.floor(seconds / 1.2)), true), { Thickness = 5 })
+	t:Play()
+	t.Completed:Connect(function()
+		edge.Thickness = rest
+		edge.Color = if rest > 0 then RIM else HOT
+	end)
+end
+
+-- All buttons glow for a few seconds (the "your buttons are here" lesson).
 function M.Glow(seconds: number)
 	for _, item in ipairs(ordered) do
-		local edge = item.button:FindFirstChild("Edge") :: UIStroke?
-		if edge and item.shown and not item.def.more then
-			edge.Color = HOT
-			edge.Transparency = 0
-			edge.Thickness = 4
-			local t = TweenService:Create(edge, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, math.max(1, math.floor(seconds / 1.2)), true), { Thickness = 7 })
-			t:Play()
-			t.Completed:Connect(function()
-				edge.Thickness = 3.5
-				refreshDots()
-			end)
+		if item.shown and not item.def.more then
+			glow(item.button, seconds)
 		end
 	end
 end
 
--- One tile glows for a few seconds, so a lesson can show where its button is. A tile inside
--- More makes the More tile glow instead.
+-- One button glows for a few seconds, so a lesson can show where it is. One inside More makes
+-- the More button glow instead.
 function M.GlowOne(id: string, seconds: number)
 	local item = items[id]
-	if not item then
-		return
+	if item then
+		glow(if item.def.more then moreButton else item.button, seconds)
 	end
-	local button: GuiObject = if item.def.more then moreButton else item.button
-	local edge = button:FindFirstChild("Edge") :: UIStroke?
-	if not edge or not button.Visible then
-		return
-	end
-	edge.Color = HOT
-	edge.Transparency = 0
-	edge.Thickness = 4
-	local t = TweenService:Create(edge, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, math.max(1, math.floor(seconds / 1.2)), true), { Thickness = 7 })
-	t:Play()
-	t.Completed:Connect(function()
-		edge.Thickness = 3.5
-		edge.Color = TILE_STROKE
-		refreshDots() -- a tile with something to claim keeps its warm edge
-	end)
 end
 
--- For FightScreen.Slide: the row and the More list.
-function M.Frames(): (Frame, Frame)
-	return row, moreList
+-- For FightScreen.Slide: the top row, the More list and the side tiles.
+function M.Frames(): (Frame, Frame, Frame)
+	return row, moreList, side
 end
 
 return M

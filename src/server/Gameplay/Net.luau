@@ -43,7 +43,7 @@ Net.Comeback = remote("Comeback") -- (card) the "while you were away" card, once
 Net.Leaders = remote("Leaders") -- (Social.Tops()) on join and after every leaderboard refresh
 -- Stage 13 combat (server/Gameplay/Combat). Times are workspace:GetServerTimeNow() seconds.
 -- CombatFx (fx) to players within Config.Combat.fxRange: { kind = "windup" | "hit" | "block" | "perfect" |
---   "guardBreak" | "knockdown" | "getup" | "petMove" | "moonbond" | "ultimate" | "miss", attacker: Instance?
+--   "guardBreak" | "knockdown" | "getup" | "petMove" | "look" | "ultimate" | "miss", attacker: Instance?
 --   (a Player or a dummy Model), target: Instance?, damage: number?, position: Vector3?, finisher: boolean?,
 --   move: string?, direction: Vector3?, duration: number? }
 -- D-100: "windup" and "hit" also carry bloom: boolean? (Full Bloom). "hit": combo (hits in this chain),
@@ -54,7 +54,7 @@ Net.Leaders = remote("Leaders") -- (Social.Tops()) on join and after every leade
 --   combo, total, health, maxHealth. Moves of the endings: "finisher" | "uppercut" | "downslam" | "meteor".
 Net.CombatFx = remote("CombatFx")
 -- CombatState (s) to the player only, on change, at most 10 a second: { health, maxHealth, inCombat,
---   blocking, downUntil, immuneUntil, petMoveReadyAt, breakoutReadyAt, bond (0 to 1), moonbondUntil,
+--   blocking, downUntil, immuneUntil, attackReadyAt { 3 }, petBusyUntil, breakoutReadyAt, bond (0 to 1), moonbondUntil,
 --   ultimateReady, class, pet, comboStep, stunUntil, lost }
 Net.CombatState = remote("CombatState")
 -- Stage 14, both ways. Server -> owner of a raided farm: { on, thieves (names), carrying, guardian (name),
@@ -71,9 +71,8 @@ Net.Duel = remote("Duel")
 -- Stage 17, both ways (Combat/Arena). The match itself is shown by Net.Duel, with arena = true:
 --   "start" also has round, mine, theirs (rounds won); { kind = "round", won (nil: nobody), mine, theirs };
 --   "result": won (nil: a draw), mine, theirs, coins, xp, wins, rematch (bool), backAt; { kind = "rematch", name }; { kind = "back", backAt }
--- Server -> client here: { kind = "status", queued, place, waiting, courts, free, wins, restUntil, people = { { id, name, level } } }
---   { kind = "found", id, name, pet, class, level, challenge (bool), untilTime, seconds }; { kind = "asked", id, name, untilTime, seconds } (you challenged); { kind = "foundGone" }; { kind = "accepted" }
--- Client -> server: ("open" | "close" | "join" | "leave" | "accept" | "decline" | "challenge" | "rematch" | "exit", number?).
+-- Client -> server only: ("open" | "go" | "bot" | "upgrade" | "rematch" | "exit", number?). Joining needs no message: the
+-- server sees who stands in a circle (player attribute ArenaCircle "court:circle"; the courts' Missing and StartsAt).
 Net.Arena = remote("Arena")
 -- client -> server
 Net.ToggleFavorite = remote("ToggleFavorite")
@@ -97,7 +96,7 @@ Net.RoleAnswer = remote("RoleAnswer") -- (id: string, accept: boolean | "block")
 Net.Ward = remote("Ward") -- () raise the Ward of my farm (or the farm I manage)
 Net.Travel = remote("Travel") -- (where: "farm" | "spawn" | "market") the teleport buttons
 Net.Strike = remote("Strike") -- () the same as Combat("strike"): kept from Stage 9D
--- (action: "strike" | "strikeUp" (Strike with Jump held) | "blockStart" | "blockEnd" | "petMove" | "moonbond" | "breakout", aim: Vector3?)
+-- (action: "strike" | "strikeUp" (Strike with Jump held) | "blockStart" | "blockEnd" | "attack1" | "attack2" | "attack3" | "ultimate" | "breakout", aim: Vector3?)
 -- Only a button press and the direction the player faces. The server decides everything else.
 Net.Combat = remote("Combat")
 -- Stage 22: ("pick", index 1-3) a trait card from the offer the server saved, or ("reset")

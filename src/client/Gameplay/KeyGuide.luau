@@ -91,7 +91,9 @@ function KeyGuide.Start()
 		-- not in the first lessons (they show one key at a time) and not beside an open panel
 		local busy = Players.LocalPlayer:GetAttribute("InTutorial") == true or Players.LocalPlayer:GetAttribute("PanelOpen") == true or Players.LocalPlayer:GetAttribute("HatchScene") == true
 		gui.Enabled = input ~= Enum.PreferredInput.Touch and ClientSettings.Get("keyGuide") ~= false and not busy
+			and (tonumber(Players.LocalPlayer:GetAttribute("Level")) or 1) < 4 -- by then the hands know them
 	end
+	Players.LocalPlayer:GetAttributeChangedSignal("Level"):Connect(refresh)
 	Players.LocalPlayer:GetAttributeChangedSignal("InTutorial"):Connect(refresh)
 	Players.LocalPlayer:GetAttributeChangedSignal("PanelOpen"):Connect(refresh)
 	Players.LocalPlayer:GetAttributeChangedSignal("HatchScene"):Connect(refresh)

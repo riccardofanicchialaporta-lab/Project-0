@@ -49,8 +49,7 @@ function M.OwnerOf(body: Instance): Player?
 	if value and value:IsA("ObjectValue") and value.Value and value.Value:IsA("Player") then
 		return value.Value
 	end
-	local holder = body:FindFirstAncestor("NightgardenPets")
-	return if holder and holder.Parent then Players:GetPlayerFromCharacter(holder.Parent) else nil
+	return nil
 end
 
 local shows: { any } = {}

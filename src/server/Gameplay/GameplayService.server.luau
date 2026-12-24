@@ -67,10 +67,10 @@ Combat.Start()
 CharacterAnimations.Start() -- our own walk/run/fight animations (D-098)
 
 ------------------------------------------------------------------------------------------
--- Service prompts at the Seed Shop, the two Selling Market counters and the Farm
+-- Service prompts at the Seed Shop, the Sell stall and the Farm
 -- Expansion stall. They sit on the stalls' reserved service pads from the Stage 1 map.
 ------------------------------------------------------------------------------------------
-local function servicePad(stallName: string): BasePart?
+local function servicePad(stallName: string, quiet: boolean?): BasePart?
 	local map = workspace:WaitForChild("NightgardenMap")
 	for _, model in ipairs({ map:FindFirstChild("ServiceRow"), map:FindFirstChild("MarketSquare") }) do
 		local stall = model and model:FindFirstChild(stallName)
@@ -79,8 +79,14 @@ local function servicePad(stallName: string): BasePart?
 			return pad
 		end
 	end
-	warn("[Gameplay] Stall not found: " .. stallName)
+	if not quiet then
+		warn("[Gameplay] Stall not found: " .. stallName)
+	end
 	return nil
+end
+-- The one place in the game where crops are sold (D-137): the Sell stall on the plaza.
+local function sellPad(): BasePart?
+	return servicePad("SellingMarket_West", true) or servicePad("SellingMarket_East")
 end
 
 local function servicePrompt(pad: BasePart, name: string, action: string, object: string, kind: string, extra: { [string]: any }?)
@@ -112,11 +118,9 @@ do
 	if seedPad then
 		servicePrompt(seedPad, "OpenShop", "Open Seed Shop", "Seed Shop", "OpenShop")
 	end
-	for _, name in ipairs({ "SellingMarket_West", "SellingMarket_East" }) do
-		local pad = servicePad(name)
-		if pad then
-			servicePrompt(pad, "SellAll", "Sell all crops", "Selling Market (keeps favourites)", "SellAll")
-		end
+	local market = sellPad()
+	if market then
+		servicePrompt(market, "SellAll", "Sell all crops", "Keeps your favourites", "SellAll")
 	end
 	local upgradePad = servicePad("FarmUpgrade")
 	if upgradePad then
@@ -236,6 +240,7 @@ local function snapshot(player: Player): { [string]: any }?
 		readOnly = Bridge.IsReadOnly(player),
 		persistent = Bridge.IsPersistent(),
 		pets = Pets.Snapshot(player),
+		petPlaces = Pets.Places(player), -- { farm, farmMax, with, lent = { species, name, level }? }
 		petSlots = Bridge.PetSlots(profile),
 		equippedCount = #profile.pets.equipped,
 		maxPets = Config.MaxPets,
@@ -246,7 +251,8 @@ local function snapshot(player: Player): { [string]: any }?
 			return { items = items, restockAt = restockAt }
 		end)(),
 		plantSeed = profile.farming.plantSeed,
-		seedToPlant = Economy.SeedToPlant(player),
+		heldSeed = Economy.HeldSeed(player), -- D-137
+		seedBar = Economy.SeedBar(player),
 		tutorial = Tutorial.State(player),
 		streak = Pull.StreakOf(player),
 		-- Stages 9C, 9D and 11
@@ -396,10 +402,9 @@ local function onPlayerAdded(player: Player)
 		Crops.ApplyOfflineCap(player)
 	end
 
-	Pets.Watch(player)
-
 	local plotId = FarmPlots.Assign(player)
 	if plotId then
+		Pets.RefreshFollowers(player) -- the Workers and the Harvester stand on the farm
 		player:SetAttribute("CropPlotId", plotId)
 		FarmPlots.ApplyExpansion(plotId, profile.farming.expansionTier)
 		Crops.RenderFarm(player)
@@ -518,6 +523,7 @@ Players.PlayerRemoving:Connect(function(player)
 	Pets.Forget(player)
 	Pull.Forget(player)
 	Crops.Forget(player)
+	Economy.ForgetHand(player)
 	Tutorial.Forget(player)
 	Badges.Forget(player)
 	Analytics.Forget(player)
@@ -588,14 +594,12 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt,
 		Net.Tell(player, "Move closer.")
 		return
 	end
-	if (kind == "OpenShop" or kind == "SellAll" or kind == "Trader") and Steal.IsCarrying(player) then
+	if (kind == "OpenShop" or kind == "SellAll") and Steal.IsCarrying(player) then
 		Net.Tell(player, CARRYING_REASON)
 		return
 	end
 	if kind == "OpenShop" then
 		Net.OpenPanel:FireClient(player, "Shop")
-	elseif kind == "Trader" then
-		report(player, Tutorial.SellToTrader(player, pad.Parent))
 	elseif kind == "SellAll" then
 		report(player, Economy.SellAll(player))
 	elseif kind == "ExpandFarm" then
@@ -647,21 +651,20 @@ local function nearEggShop(player: Player): boolean
 	return pad ~= nil and Net.IsNear(player, pad.Position, SERVICE_PROMPT_RANGE + 12)
 end
 
-Net.PetAction.OnServerEvent:Connect(function(player, action, petId, choice)
+Pets.Busy = Combat.Busy
+Net.PetAction.OnServerEvent:Connect(function(player, action, petId, choice, swapWithId)
 	if not joined[player] or type(action) ~= "string" then
 		return
 	end
 	local r
-	if action == "equip" then
+	if action == "place" then -- (petId, "farm" | "with" | "store", swapWithId?)
+		r = Pets.Place(player, petId, choice, swapWithId)
+	elseif action == "equip" then
 		r = Pets.Equip(player, petId)
 	elseif action == "unequip" then
 		r = Pets.Unequip(player, petId)
 	elseif action == "best" then -- `petId` is "farm" or "fight"
-		if Combat.Busy(player) then
-			r = { ok = false, code = "fighting", message = "You can't change your pets during a fight." }
-		else
-			r = Pets.EquipBest(player, petId)
-		end
+		r = Pets.EquipBest(player, petId)
 	elseif action == "lock" then
 		r = Pets.ToggleLock(player, petId)
 	elseif action == "merge" then -- Stage 10; Pets.Merge checks the pet, the copies and the Coins
@@ -686,11 +689,7 @@ Net.PetAction.OnServerEvent:Connect(function(player, action, petId, choice)
 		end
 		return
 	elseif action == "battle" then
-		if Combat.Busy(player) then
-			report(player, { ok = false, code = "fighting", message = "You can't change your fighter during a fight." })
-		else
-			report(player, Pets.SetBattle(player, petId))
-		end
+		report(player, Pets.SetBattle(player, petId))
 		return
 	elseif action == "freeFighter" then -- `petId` is the species
 		report(player, Pets.ChooseFreeFighter(player, petId))
@@ -719,7 +718,7 @@ end
 
 -- D-130, free planting: the client names a farm place; Crops.PlantAt checks all of it. Stage 11: a
 -- Helper plants with the OWNER's seeds, so the owner's seed choice is used.
-Net.Plant.OnServerEvent:Connect(function(player, plotId, x, z)
+local function plantAsked(player: Player, plotId: any, x: any, z: any)
 	if not joined[player] or not Net.IsInt(plotId, 1, 1000) or not Net.Allow(player, "plantAsk") then
 		return
 	end
@@ -727,19 +726,23 @@ Net.Plant.OnServerEvent:Connect(function(player, plotId, x, z)
 	if not owner or (owner ~= player and not FarmRoles.Can(owner, player, "plant")) then
 		return
 	end
-	local seed = Economy.SeedToPlant(owner)
+	local seed = if owner == player then Economy.HeldSeed(player) else Economy.SeedToPlant(owner)
 	local r = if seed
 		then Crops.PlantAt(player, plotId, x, z, seed)
 		else {
 			ok = false,
 			code = "no_seeds",
-			message = if owner == player then "You have no seeds. Buy some at the Seed Shop on the plaza." else owner.DisplayName .. " has no seeds to plant.",
+			message = if owner == player then "Pick a seed in your bag first." else owner.DisplayName .. " has no seeds to plant.",
 		}
 	report(player, r)
 	if r.ok then
+		if owner == player then
+			Economy.HeldSeed(player) -- was it the last one? Then the hand is empty
+		end
 		Tutorial.OnPlanted(owner) -- the farm's owner: their tutorial watches their farm
 	end
-end)
+end
+Net.Plant.OnServerEvent:Connect(plantAsked)
 
 Net.Land.OnServerEvent:Connect(function(player, step)
 	if joined[player] then
@@ -776,6 +779,8 @@ Net.TutorialAction.OnServerEvent:Connect(function(player, action)
 		Tutorial.Help(player)
 	elseif joined[player] and action == "go" then
 		Tutorial.Help(player, nil, true)
+	elseif joined[player] and action == "rival" then -- "Play the rival lesson" in Help
+		Tutorial.Replay(player)
 	end
 end)
 
@@ -788,14 +793,12 @@ Net.SellAll.OnServerEvent:Connect(function(player)
 		Net.Tell(player, CARRYING_REASON)
 		return
 	end
-	for _, name in ipairs({ "SellingMarket_West", "SellingMarket_East" }) do
-		local pad = servicePad(name)
-		if pad and Net.IsNear(player, pad.Position, SERVICE_PROMPT_RANGE + 6) then
-			report(player, Economy.SellAll(player))
-			return
-		end
+	local pad = sellPad()
+	if pad and Net.IsNear(player, pad.Position, SERVICE_PROMPT_RANGE + 6) then
+		report(player, Economy.SellAll(player))
+	else
+		Net.Tell(player, "Sell at the Sell stall on the plaza.")
 	end
-	Net.Tell(player, "Walk to the Market to sell.")
 end)
 
 local SETTINGS = { -- on/off settings
@@ -819,10 +822,18 @@ Net.SetSetting.OnServerEvent:Connect(function(player, name, value)
 	if not joined[player] or type(name) ~= "string" then
 		return
 	end
-	local seed = name == "plantSeed" and Config.GetCrop(value)
+	if name == "plantSeed" then -- D-137: a seed in the hand ("" = put it away)
+		if (value == "" or Config.GetCrop(value)) and Net.Allow(player, "holdSeed") then
+			local r = Economy.Hold(player, value)
+			if not r.ok then
+				Net.Tell(player, r.message)
+			end
+		end
+		return
+	end
 	-- ("lesson", id): the player has seen one of Glim's later lessons (it can only be set)
 	local lesson = name == "lesson" and type(value) == "string" and #value <= 24 and Config.Lessons[value] ~= nil
-	if not seed and not lesson and not (SETTINGS[name] and type(value) == "boolean") and not volumeOk(name, value) then
+	if not lesson and not (SETTINGS[name] and type(value) == "boolean") and not volumeOk(name, value) then
 		return
 	end
 	if not Net.Allow(player, "setting") then
@@ -830,9 +841,7 @@ Net.SetSetting.OnServerEvent:Connect(function(player, name, value)
 	end
 	local profile = Bridge.GetWritable(player)
 	if profile then
-		if seed then
-			profile.farming.plantSeed = seed.id
-		elseif lesson then
+		if lesson then
 			profile.settings.lessons[value] = true
 		else
 			(profile.settings :: any)[name] = value
@@ -859,7 +868,8 @@ Net.BuySeeds.OnServerEvent:Connect(function(player, cropId, amount)
 		report(player, { ok = false, code = "too_far", message = "Walk to the Seed Shop to buy seeds." })
 		return
 	end
-	local r = Economy.BuySeeds(player, cropId, amount)
+	local keep = Tutorial.BuyBlock(player)
+	local r = if keep then { ok = false, code = "egg_first", message = keep } else Economy.BuySeeds(player, cropId, amount)
 	report(player, r)
 	if r.ok then
 		Tutorial.OnBought(player)
@@ -1014,6 +1024,9 @@ end)
 -- Stage 15: the owner's answer to "Fight 1v1". Only a button name and the offer's number are sent.
 Net.Duel.OnServerEvent:Connect(function(player, what, id)
 	if joined[player] and Net.IsText(what, 8) then
+		if Tutorial.OnDuelAnswer(player, what, id) then
+			return -- the rival of the tutorial
+		end
 		report(player, Duels.Act(Combat, player, what, id))
 	end
 end)
@@ -1271,6 +1284,10 @@ if RunService:IsStudio() then
 			FarmPlots.Release(player)
 			Expansion.Forget(player)
 			Shop.Forget(player)
+			Economy.ForgetHand(player)
+			if b == "oldSeeds" then -- a save from before D-137
+				(Bridge.Get(player).farming :: any).recentSeeds = nil
+			end
 			Bridge.Release(player)
 			if type(a) == "number" then
 				Clock.AdvanceForTests(a)
@@ -1285,6 +1302,14 @@ if RunService:IsStudio() then
 			return HttpService:JSONEncode(Crops.FarmSummary(player))
 		elseif action == "Hatch" then
 			return Pets.Hatch(player, a, b)
+		elseif action == "Place" then -- (petId, "farm" | "with" | "store", swapWithId)
+			return Pets.Place(player, a, b, c)
+		elseif action == "Lend" then -- (species, level); nil ends it
+			if a then
+				return Pets.Lend(player, a, b)
+			end
+			Pets.EndLend(player)
+			return true
 		elseif action == "Equip" then
 			return Pets.Equip(player, a)
 		elseif action == "EquipBest" then
@@ -1363,6 +1388,8 @@ if RunService:IsStudio() then
 			return Arena.Debug(player)
 		elseif action == "ArenaAct" then -- (what, id)
 			return Arena.Act(Combat, player, a, b)
+		elseif action == "ArenaStandIn" then -- (court, circle, "name" or nil[, with a body])
+			return Arena.StandInForTests(a, b, c, d)
 		elseif action == "ArenaSkip" then -- (seconds)
 			Arena.SkipForTests(player, a)
 			return true
@@ -1488,6 +1515,12 @@ if RunService:IsStudio() then
 				profile.farming.plantSeed = a
 			end
 			return Economy.SeedToPlant(player)
+		elseif action == "Hold" then -- (cropId or nil): the real picking of a seed
+			return Economy.Hold(player, a)
+		elseif action == "PlantReal" then -- (plotId, x, z): exactly what the client's request does
+			plantAsked(player, a, b, c)
+		elseif action == "Held" then
+			return Economy.HeldSeed(player), Economy.SeedBar(player)
 		elseif action == "GiveSeeds" then
 			local profile = Bridge.GetWritable(player)
 			if profile and Config.GetCrop(a) and type(b) == "number" then
@@ -1547,13 +1580,17 @@ if RunService:IsStudio() then
 			return { Pull.Judge(a, b == true, c or 0, d) }
 		elseif action == "Tutorial" then
 			return HttpService:JSONEncode(Bridge.Get(player).tutorial)
-		elseif action == "TraderSell" then
-			local plot = FarmPlots.PlotOf(player)
-			local lot = plot and FarmPlots.GetLot(plot)
-			return Tutorial.SellToTrader(player, lot and lot:FindFirstChild("TutorialTrader"))
-		elseif action == "TutorialSkip" then
-			Tutorial.Skip(player)
+		elseif action == "TutorialSkip" then -- ("part": the real Skip button; nothing: both parts at once, no gifts)
+			Tutorial.Skip(player, a ~= "part")
 			return true
+		elseif action == "Rival" then -- ("state" | "answer", what | "replay")
+			if a == "answer" then
+				local d = Tutorial.RivalDebug(player)
+				return d ~= nil and Tutorial.OnDuelAnswer(player, b, d.offer)
+			elseif a == "replay" then
+				Tutorial.Replay(player)
+			end
+			return Tutorial.RivalDebug(player)
 		elseif action == "TutorialHelp" then -- the "Help me!" button, without its waiting time
 			Tutorial.Help(player, true, a == "go")
 			return true
@@ -1592,6 +1629,10 @@ if RunService:IsStudio() then
 			return Pets.Merge(player, a)
 		elseif action == "Choose" then
 			return Pets.Choose(player, a, b)
+		elseif action == "AddPet" then -- (species): the same without the scene on the screen
+			local id = Pets.GrantBought(player, a)
+			Pets.RefreshFollowers(player)
+			return id
 		elseif action == "GivePet" then -- (species): a free Level 1 copy, for merge tests
 			return Pets.GrantGift(player, a)
 		elseif action == "RoleInvite" then -- (target Player, role)

@@ -1,11 +1,7 @@
 --!strict
--- Stage 13: pet moves and ultimates as data plus small effect blocks (COMBAT_DESIGN 9).
--- The data is in Config.Combat.petMoves and Config.Combat.ultimates. A new animal that uses
--- an effect block that exists needs no new code here.
---   pet move blocks   hold (Grip), retreat (Ash Step), guard (Brace, Shelter), barrier (Wall),
---                     shockwave (Stomp), ram (Ram), interrupt (Screech), pull (Lash),
---                     slip (Slip), leap (Twin Leap), buff (Flare); Stage 22: trap (Snare),
---                     fade (Fade), upheaval (Upheaval), mark (Mark)
+-- The ultimates as data plus one function per kind (COMBAT_DESIGN 9), and the frame loop they share with the
+-- pets' own three attacks (Combat/PetStrikes). The data is in Config.Combat.ultimates. A new animal that
+-- uses a kind that exists needs no new code here.
 --   ultimate kinds    sweeps (things run forward in lanes): Pack, Wave, Charge, Line, Passes,
 --                     Rebound, Copies. Marked spots (a warning, then a burst): Crash, Dive, Rain,
 --                     Ring, Quake, Pull. Close by: Flurry. Stage 22: Swarm (Rain with a short
@@ -17,7 +13,8 @@ local Debris = game:GetService("Debris")
 local TweenService = game:GetService("TweenService")
 
 local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Config)
-local BattlePet = require(script.Parent.BattlePet)
+local Log = require((script:FindFirstAncestor("Gameplay") :: Instance).Log)
+local Strikes = require(script.Parent.PetStrikes)
 local Surprises = require(script.Parent.Surprises)
 
 local PetMoves = {}
@@ -45,7 +42,7 @@ local sweeps: { Sweep } = {}
 -- Things that run for a while (a shadow that follows, a ring that grows): called every frame
 -- with the time, until they return true.
 local running: { (now: number) -> boolean } = {}
-local walls: { BasePart } = {} -- the Wall move: standing walls, newest last
+local walls: { BasePart } = {} -- standing walls (a pet's barrier, Age of Ice), newest last
 local folder: Folder? = nil
 
 -- The looks are drawn on each player's screen (client Combat/UltLooks and Combat/PetMoveLooks),
@@ -93,65 +90,8 @@ local function ghost(name: string, size: Vector3, cf: CFrame, color: Color3, tra
 end
 
 ------------------------------------------------------------------------------------------
--- Pet moves
+-- Helpers
 ------------------------------------------------------------------------------------------
-local BLOCKS: { [string]: (core: any, f: any, move: Config.CombatMove, dir: Vector3) -> () } = {}
-
--- Grip: after a short wind-up the pet bites the nearest enemy in front and holds them.
--- A block does not stop a hold; a dodge or stepping out of reach does.
-BLOCKS.hold = function(core: any, f: any, move: Config.CombatMove, dir: Vector3)
-	local root: BasePart? = core.Root(f)
-	if not root then
-		return
-	end
-	local seconds = move.holdSeconds or 1
-	core.Fx({ kind = "windup", attacker = f.inst, position = root.Position, move = move.id, direction = dir, duration = move.windup })
-	core.After(move.windup, function()
-		local from: BasePart? = core.Root(f)
-		if not from then
-			return
-		end
-		local target = core.FindTarget(f, dir, move.range or 10, move.coneDegrees or 60)
-		local targetRoot: BasePart? = target and core.Root(target)
-		if not target or not targetRoot then
-			core.Fx({ kind = "miss", attacker = f.inst, position = from.Position, move = move.id })
-			return
-		end
-		local result = core.DealHit(f, target, { damage = 0, move = move.id, from = from.Position, stun = seconds, ignoreBlock = true })
-		if result ~= "hit" then
-			return
-		end
-		core.AddBond(f, C.bond.petMove)
-		local at = targetRoot.Position
-		core.Fx({ kind = "petMove", attacker = f.inst, target = target.inst, position = at, move = move.id, duration = seconds })
-		BattlePet.Lunge(f, at - Vector3.new(0, 0.5, 0), seconds)
-		local jaws = ghost("Grip", Vector3.new(0.8, 6.5, 6.5), CFrame.new(at) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(200, 190, 170), 0.4)
-		jaws.Shape = Enum.PartType.Cylinder
-		Debris:AddItem(jaws, seconds)
-	end)
-end
-
--- Ash Step: the player jumps back at once and leaves a cloud where they stood.
-BLOCKS.retreat = function(core: any, f: any, move: Config.CombatMove, dir: Vector3)
-	local root: BasePart? = core.Root(f)
-	if not root then
-		return
-	end
-	local at = root.Position
-	local seconds = move.cloudSeconds or 2
-	core.Fx({ kind = "petMove", attacker = f.inst, position = at, move = move.id, direction = -dir, duration = seconds })
-	if core.Threatened(f) then
-		core.AddBond(f, C.bond.petMove) -- used just as somebody was about to hit: well timed
-	end
-	core.Knock(f, -dir, move.distance or 14)
-	local radius = move.cloudRadius or 6
-	local cloud = ghost("AshCloud", Vector3.one * radius * 2, CFrame.new(at), Color3.fromRGB(70, 70, 80), 0.15)
-	cloud.Shape = Enum.PartType.Ball
-	cloud.Material = Enum.Material.SmoothPlastic
-	TweenService:Create(cloud, TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Transparency = 1 }):Play()
-	Debris:AddItem(cloud, seconds + 0.1)
-end
-
 -- A flat circle on the ground: "something lands here".
 local function marker(at: Vector3, radius: number, color: Color3, seconds: number): Part
 	local p = ghost("Marker", Vector3.new(0.3, radius * 2, radius * 2), CFrame.new(at) * CFrame.Angles(0, 0, math.pi / 2), color, 0.55)
@@ -169,7 +109,7 @@ local function here(core: any, f: any): boolean
 end
 
 -- Everybody `f` may hit in a circle. Returns how many were hit.
-type Burst = { damage: number, move: string, radius: number, jumpAvoids: boolean?, blockRatio: number?, knockdown: boolean?, stun: number?, big: boolean?, slow: { seconds: number, ratio: number }? }
+type Burst = { damage: number, move: string, radius: number, jumpAvoids: boolean?, blockRatio: number?, knockdown: boolean?, stun: number?, big: boolean? }
 local function burst(core: any, f: any, at: Vector3, b: Burst): number
 	local now = os.clock()
 	local n = 0
@@ -193,77 +133,12 @@ local function burst(core: any, f: any, at: Vector3, b: Burst): number
 					})
 					if result == "hit" then
 						n += 1
-						if b.slow then
-							core.Slow(t, b.slow.seconds, b.slow.ratio)
-						end
 					end
 				end
 			end
 		end
 	end
 	return n
-end
-
--- Brace and Shelter: a guard on yourself. Combat.DealHit asks it before anything else.
-BLOCKS.guard = function(core: any, f: any, move: Config.CombatMove, _dir: Vector3)
-	local root: BasePart? = core.Root(f)
-	if not root then
-		return
-	end
-	local seconds = move.seconds or 1.5
-	if core.Threatened(f) then
-		core.AddBond(f, C.bond.petMove)
-	end
-	f.guard = { untilTime = os.clock() + seconds, hits = move.hits or 1, throwBack = move.throwBack, knockback = move.knockback, move = move.id }
-	core.Fx({ kind = "petMove", attacker = f.inst, position = root.Position, move = move.id, duration = seconds })
-	local shell = ghost("Guard", Vector3.one * 8, root.CFrame, f.color or Color3.fromRGB(190, 215, 255), 0.6)
-	shell.Shape = Enum.PartType.Ball
-	shell.Material = Enum.Material.ForceField
-	local mine = f.guard
-	table.insert(running, function(now: number): boolean
-		local r: BasePart? = core.Root(f)
-		if f.guard ~= mine or now >= mine.untilTime or not r or not here(core, f) then
-			if f.guard == mine then
-				f.guard = nil
-			end
-			look(core, f, move.id, "end", root.Position, 0)
-			shell:Destroy()
-			return true
-		end
-		shell.CFrame = r.CFrame
-		return false
-	end)
-end
-
--- Wall: a real wall in front of you. Nobody walks or hits through it.
-BLOCKS.barrier = function(core: any, f: any, move: Config.CombatMove, dir: Vector3)
-	core.After(move.windup, function()
-		local root: BasePart? = core.Root(f)
-		if not root or not here(core, f) then
-			return
-		end
-		if core.Threatened(f) then
-			core.AddBond(f, C.bond.petMove)
-		end
-		local seconds = move.seconds or 3
-		local at = feet(root) + dir * (move.distance or 5) + Vector3.new(0, 4, 0)
-		core.Fx({ kind = "petMove", attacker = f.inst, position = at, move = move.id, direction = dir, duration = seconds })
-		local wall = ghost("PetWall", Vector3.new(14, 8, 1.6), CFrame.lookAt(at, at + dir), Color3.fromRGB(150, 130, 110), 0.1)
-		wall.Material = Enum.Material.Slate
-		wall.CanCollide, wall.CanQuery = true, true
-		if not GREY then
-			wall.Transparency = 1 -- the screen draws a finished one in the same place
-			wall.Parent = folder or workspace
-		end
-		table.insert(walls, wall)
-		core.After(seconds, function()
-			local i = table.find(walls, wall)
-			if i then
-				table.remove(walls, i)
-			end
-			wall:Destroy()
-		end)
-	end)
 end
 
 local wallParams = RaycastParams.new()
@@ -277,301 +152,10 @@ function PetMoves.Walled(from: Vector3, to: Vector3): boolean
 	return workspace:Raycast(from, to - from, wallParams) ~= nil
 end
 
--- Stomp: a shockwave around you that slows. Jump over it.
-BLOCKS.shockwave = function(core: any, f: any, move: Config.CombatMove, dir: Vector3)
-	local root: BasePart? = core.Root(f)
-	if not root then
-		return
-	end
-	local radius = move.radius or 12
-	core.Fx({ kind = "windup", attacker = f.inst, position = root.Position, move = move.id, direction = dir, duration = move.windup })
-	marker(feet(root), radius, Color3.fromRGB(200, 220, 255), move.windup + 0.2)
-	core.After(move.windup, function()
-		local r: BasePart? = core.Root(f)
-		if not r or not here(core, f) then
-			return
-		end
-		core.Fx({ kind = "petMove", attacker = f.inst, position = r.Position, move = move.id })
-		local hits = burst(core, f, r.Position, { damage = move.damage or 4, move = move.id, radius = radius, jumpAvoids = true, stun = 0.25, slow = { seconds = move.seconds or 2, ratio = move.slowRatio or 0.5 } })
-		if hits > 0 then
-			core.AddBond(f, C.bond.petMove)
-		end
-	end)
-end
-
--- One enemy in front, after a wind-up. `land` does the rest.
-local function strikeOne(core: any, f: any, move: Config.CombatMove, dir: Vector3, land: (target: any, targetRoot: BasePart, from: BasePart) -> ())
-	local root: BasePart? = core.Root(f)
-	if not root then
-		return
-	end
-	core.Fx({ kind = "windup", attacker = f.inst, position = root.Position, move = move.id, direction = dir, duration = move.windup })
-	core.After(move.windup, function()
-		local from: BasePart? = core.Root(f)
-		if not from or not here(core, f) then
-			return
-		end
-		local target = core.FindTarget(f, dir, move.range or 12, move.coneDegrees or 60)
-		local targetRoot: BasePart? = target and core.Root(target)
-		if not target or not targetRoot then
-			core.Fx({ kind = "miss", attacker = f.inst, position = from.Position, move = move.id })
-			return
-		end
-		land(target, targetRoot, from)
-	end)
-end
-
--- Ram: a far push. A block does not stop it.
-BLOCKS.ram = function(core: any, f: any, move: Config.CombatMove, dir: Vector3)
-	strikeOne(core, f, move, dir, function(target, targetRoot, from)
-		local result = core.DealHit(f, target, { damage = (move.damage or 5) * (1 + core.PetBoost(f)), move = move.id, from = from.Position, stun = 0.4, knockback = move.knockback or 24, ignoreBlock = true })
-		if result == "hit" then
-			core.AddBond(f, C.bond.petMove)
-			core.Fx({ kind = "petMove", attacker = f.inst, target = target.inst, position = targetRoot.Position, move = move.id })
-			BattlePet.Lunge(f, targetRoot.Position - Vector3.new(0, 1, 0), 0.4)
-		end
-	end)
-end
-
--- Lash: pulls the enemy to just in front of you. A block stops it.
-BLOCKS.pull = function(core: any, f: any, move: Config.CombatMove, dir: Vector3)
-	strikeOne(core, f, move, dir, function(target, targetRoot, from)
-		local across = (targetRoot.Position - from.Position) * Vector3.new(1, 0, 1)
-		local result = core.DealHit(f, target, { damage = (move.damage or 3) * (1 + core.PetBoost(f)), move = move.id, from = from.Position, stun = 0.35 })
-		if result == "hit" then
-			core.AddBond(f, C.bond.petMove)
-			core.Fx({ kind = "petMove", attacker = f.inst, target = target.inst, position = targetRoot.Position, move = move.id })
-			if across.Magnitude > 6 and target.lostUntil <= 0 then
-				core.Knock(target, -across.Unit, across.Magnitude - 5)
-			end
-			local middle = (from.Position + targetRoot.Position) / 2
-			local rope = ghost("Lash", Vector3.new(0.5, 0.5, math.max(across.Magnitude, 1)), CFrame.lookAt(middle, targetRoot.Position), Color3.fromRGB(150, 210, 140), 0.2)
-			Debris:AddItem(rope, 0.3)
-		end
-	end)
-end
-
--- Screech: whoever is winding up an attack close by is stopped. Nothing happens otherwise.
-BLOCKS.interrupt = function(core: any, f: any, move: Config.CombatMove, _dir: Vector3)
-	local root: BasePart? = core.Root(f)
-	if not root then
-		return
-	end
-	local radius = move.radius or 16
-	core.Fx({ kind = "petMove", attacker = f.inst, position = root.Position, move = move.id })
-	marker(feet(root), radius, Color3.fromRGB(220, 200, 255), 0.35)
-	local now = os.clock()
-	for _, t in pairs(core.Fighters()) do
-		local tRoot: BasePart? = if t ~= f and t.pending then core.Root(t) else nil
-		if tRoot and (tRoot.Position - root.Position).Magnitude <= radius and core.CanHit(f, t, now) then
-			if core.DealHit(f, t, { damage = 0, move = move.id, from = root.Position, stun = move.seconds or 0.7, ignoreBlock = true }) == "hit" then
-				core.AddBond(f, C.bond.petMove)
-			end
-		end
-	end
-end
-
-local placeParams = RaycastParams.new()
-placeParams.FilterType = Enum.RaycastFilterType.Exclude
-placeParams.RespectCanCollide = true
-
--- Slip: you are behind the enemy at once. Only where there is ground and no wall between.
-BLOCKS.slip = function(core: any, f: any, move: Config.CombatMove, dir: Vector3)
-	local root: BasePart? = core.Root(f)
-	local player: Player? = f.player
-	local character = player and player.Character
-	if not root or not character then
-		return
-	end
-	local target = core.FindTarget(f, dir, move.range or 18, move.coneDegrees or 80)
-	local tRoot: BasePart? = target and core.Root(target)
-	if not target or not tRoot then
-		core.Fx({ kind = "miss", attacker = f.inst, position = root.Position, move = move.id })
-		return
-	end
-	if core.Threatened(f) then
-		core.AddBond(f, C.bond.petMove)
-	end
-	local back = tRoot.CFrame.LookVector * Vector3.new(-1, 0, -1)
-	back = if back.Magnitude > 0.1 then back.Unit else dir
-	local ignore: { Instance } = { character }
-	if target.inst:IsA("Player") then
-		table.insert(ignore, (target.inst :: Player).Character :: Instance)
-	else
-		table.insert(ignore, target.inst)
-	end
-	placeParams.FilterDescendantsInstances = ignore
-	local studs = move.distance or 5
-	-- no wall between me and them, and none between them and the place behind them
-	if workspace:Raycast(root.Position, tRoot.Position - root.Position, placeParams) or workspace:Raycast(tRoot.Position, back * (studs + 1), placeParams) then
-		core.Fx({ kind = "miss", attacker = f.inst, position = root.Position, move = move.id })
-		return
-	end
-	local to = tRoot.Position + back * studs
-	local ground = workspace:Raycast(to + Vector3.new(0, 2, 0), Vector3.new(0, -12, 0), placeParams)
-	if not ground then
-		core.Fx({ kind = "miss", attacker = f.inst, position = root.Position, move = move.id })
-		return
-	end
-	core.Fx({ kind = "petMove", attacker = f.inst, position = root.Position, move = move.id })
-	local stand = Vector3.new(to.X, ground.Position.Y + 3, to.Z)
-	character:PivotTo(CFrame.lookAt(stand, Vector3.new(tRoot.Position.X, stand.Y, tRoot.Position.Z)))
-end
-
--- Twin Leap: the dodge is ready again and you run faster (not while carrying a stolen crop).
-BLOCKS.leap = function(core: any, f: any, move: Config.CombatMove, _dir: Vector3)
-	local root: BasePart? = core.Root(f)
-	if not root then
-		return
-	end
-	if core.Threatened(f) then
-		core.AddBond(f, C.bond.petMove)
-	end
-	core.Fx({ kind = "petMove", attacker = f.inst, position = root.Position, move = move.id, duration = move.seconds })
-	core.RefillDodge(f)
-	core.Haste(f, move.seconds or 2, move.speedRatio or 1.3)
-end
-
--- Flare: the next hit cannot be blocked. It glows until then, and that hit winds up longer.
-BLOCKS.buff = function(core: any, f: any, move: Config.CombatMove, _dir: Vector3)
-	local root: BasePart? = core.Root(f)
-	if not root then
-		return
-	end
-	local seconds = move.seconds or 4
-	f.flareUntil = os.clock() + seconds
-	core.Fx({ kind = "petMove", attacker = f.inst, position = root.Position, move = move.id, duration = seconds })
-	local glow = ghost("Flare", Vector3.one * 2.4, root.CFrame, Color3.fromRGB(255, 200, 80), 0.25)
-	glow.Shape = Enum.PartType.Ball
-	table.insert(running, function(now: number): boolean
-		local r: BasePart? = core.Root(f)
-		if now >= f.flareUntil or not r or not here(core, f) then
-			look(core, f, move.id, "end", root.Position, 0)
-			glow:Destroy()
-			return true
-		end
-		glow.CFrame = r.CFrame * CFrame.new(1.6, 0, -1)
-		return false
-	end)
-end
-
--- Stage 22. Snare: a trap on the ground in front. The first enemy who steps in is held.
-BLOCKS.trap = function(core: any, f: any, move: Config.CombatMove, dir: Vector3)
-	local root: BasePart? = core.Root(f)
-	if not root then
-		return
-	end
-	local at = feet(root) + dir * (move.distance or 6)
-	local radius = move.radius or 4
-	local untilAt = os.clock() + (move.windup or 0) + (move.seconds or 6)
-	core.Fx({ kind = "petMove", attacker = f.inst, position = at, move = move.id, duration = move.seconds })
-	local trap = marker(at, radius, Color3.fromRGB(200, 170, 90), (move.windup or 0) + (move.seconds or 6))
-	trap.Transparency = 0.35
-	local armedAt = os.clock() + (move.windup or 0)
-	table.insert(running, function(now: number): boolean
-		if now >= untilAt or not here(core, f) or not trap.Parent then
-			trap:Destroy()
-			return true
-		end
-		if now < armedAt then
-			return false
-		end
-		for _, t in pairs(core.Fighters()) do
-			local tRoot: BasePart? = if t ~= f then core.Root(t) else nil
-			if tRoot then
-				local rel = tRoot.Position - at
-				if Vector3.new(rel.X, 0, rel.Z).Magnitude <= radius and math.abs(rel.Y) <= 6 and core.CanHit(f, t, now) then
-					local result = core.DealHit(f, t, { damage = 0, move = move.id, from = at, stun = move.holdSeconds or 1, ignoreBlock = true })
-					if result == "hit" then
-						core.AddBond(f, C.bond.petMove)
-						core.Fx({ kind = "petMove", attacker = f.inst, target = t.inst, position = tRoot.Position, move = move.id, duration = move.holdSeconds or 1 })
-					end
-					trap:Destroy()
-					return true
-				end
-			end
-		end
-		return false
-	end)
-end
-
--- Fade: hard to see for a moment (almost see-through for everybody). Hits still land.
-BLOCKS.fade = function(core: any, f: any, move: Config.CombatMove, _dir: Vector3)
-	local root: BasePart? = core.Root(f)
-	local body = root and root.Parent
-	if not root or not body then
-		return
-	end
-	local seconds = move.seconds or 1.5
-	if core.Threatened(f) then
-		core.AddBond(f, C.bond.petMove)
-	end
-	core.Fx({ kind = "petMove", attacker = f.inst, position = root.Position, move = move.id, duration = seconds })
-	local was: { [BasePart]: number } = {}
-	for _, part in ipairs(body:GetDescendants()) do
-		if part:IsA("BasePart") and part.Transparency < 0.9 then
-			was[part] = part.Transparency
-			part.Transparency = 0.85
-		end
-	end
-	core.After(seconds, function()
-		for part, t in pairs(was) do
-			if part.Parent then
-				part.Transparency = t
-			end
-		end
-	end)
-end
-
--- Upheaval: the ground under the enemy in front cracks, then trips them.
-BLOCKS.upheaval = function(core: any, f: any, move: Config.CombatMove, dir: Vector3)
-	local root: BasePart? = core.Root(f)
-	if not root then
-		return
-	end
-	core.Fx({ kind = "windup", attacker = f.inst, position = root.Position, move = move.id, direction = dir, duration = move.windup })
-	core.After(move.windup, function()
-		local from: BasePart? = core.Root(f)
-		if not from or not here(core, f) then
-			return
-		end
-		local target = core.FindTarget(f, dir, move.range or 18, move.coneDegrees or 60)
-		local tRoot: BasePart? = target and core.Root(target)
-		if not target or not tRoot then
-			core.Fx({ kind = "miss", attacker = f.inst, position = from.Position, move = move.id })
-			return
-		end
-		local spot = feet(tRoot)
-		local delay = move.seconds or 0.6
-		marker(spot, move.radius or 4, Color3.fromRGB(255, 120, 60), delay)
-		look(core, f, move.id, "spot", spot, delay)
-		core.After(delay, function()
-			if here(core, f) then
-				core.Fx({ kind = "petMove", attacker = f.inst, position = spot, move = move.id })
-				if burst(core, f, spot, { damage = move.damage or 4, move = move.id, radius = move.radius or 4, knockdown = true, big = false }) > 0 then
-					core.AddBond(f, C.bond.petMove)
-				end
-			end
-		end)
-	end)
-end
-
--- Mark: the next last hit of the combo does more (Combat adds Config.Combat.markBonus).
-BLOCKS.mark = function(core: any, f: any, move: Config.CombatMove, _dir: Vector3)
-	local root: BasePart? = core.Root(f)
-	if not root then
-		return
-	end
-	local seconds = move.seconds or 6
-	f.markUntil = os.clock() + seconds
-	core.Fx({ kind = "petMove", attacker = f.inst, position = root.Position, move = move.id, duration = seconds })
-end
-
-function PetMoves.Run(core: any, f: any, move: Config.CombatMove, dir: Vector3)
-	local block = BLOCKS[move.kind]
-	if block then
-		block(core, f, move, dir)
-	end
+-- One of a pet's three attacks (shared PetAttacks).
+local kit = { running = running, walls = walls, look = look, feet = feet, here = here }
+function PetMoves.Run(core: any, f: any, attack: any, dir: Vector3)
+	Strikes.Run(kit, core, f, attack, dir)
 end
 
 ------------------------------------------------------------------------------------------
@@ -1075,12 +659,17 @@ local function stepSweep(core: any, s: Sweep, now: number): boolean
 	return front >= ult.distance
 end
 
--- Called every frame by Combat's one loop; does nothing while no ultimate is running.
+local lastWarning = -math.huge
+-- Called every frame by Combat's one loop; does nothing while no ultimate or attack is running.
 function PetMoves.Step(core: any, now: number)
 	for i = #running, 1, -1 do
 		local ok, done = pcall(running[i], now)
 		if not ok or done then
 			table.remove(running, i)
+		end
+		if not ok and now - lastWarning > 10 then
+			lastWarning = now
+			Log.Warn("Combat", "a pet attack stopped: %s", tostring(done))
 		end
 	end
 	if #sweeps == 0 then

@@ -17,6 +17,7 @@
 --   fadeOut   seconds back to the animation
 --   land      0..1, the moment of the hit. Then `seconds` in Play is the time until the hit, and
 --   after     the seconds the rest takes: at full speed on from the hit, then slower and slower
+--   whip      above 1: the way to the hit starts slowly and ends fast (1.4: a fist that cracks)
 --   lag       { [name] = share }: this joint comes that much later (minus: earlier) than the keys say
 --   plant     0..1: up to this moment the legs are the pose's even while the body goes fast (a dash)
 -- Names in a pose: the R15 joints (Waist, Neck, LeftShoulder ... RightAnkle), never "Root", and
@@ -41,6 +42,7 @@ export type Clip = {
 	fadeOut: number?,
 	land: number?,
 	after: number?,
+	whip: number?,
 	lag: { [string]: number }?,
 	plant: number?,
 }
@@ -300,11 +302,14 @@ local function share(entry: Live, clock: number): number
 	local land = entry.made.clip.land
 	if not land then
 		return clock / entry.seconds
-	elseif clock <= entry.seconds then
-		return land * clock / entry.seconds
+	end
+	local whip = entry.made.clip.whip or 1
+	if clock <= entry.seconds then
+		local u = clock / entry.seconds
+		return land * (if u > 0 and whip ~= 1 then u ^ whip else u)
 	end
 	local s = math.min((clock - entry.seconds) / entry.after, 1)
-	local speed = math.min(3, land / entry.seconds * entry.after / (1 - land))
+	local speed = math.min(3, whip * land / entry.seconds * entry.after / (1 - land))
 	return land + (1 - land) * (speed * (s * s * s - 2 * s * s + s) + s * s * (3 - 2 * s))
 end
 

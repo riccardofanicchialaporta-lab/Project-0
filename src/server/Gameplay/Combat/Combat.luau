@@ -42,7 +42,6 @@ local Arena = require(script.Parent.Arena)
 local Bridge = require(Gameplay.Data.PlayerDataBridge)
 local Pets = require(Gameplay.Pets.Pets)
 local WorkerEffects = require(Gameplay.Pets.WorkerEffects)
-local RaidRest = require(Gameplay.Pets.RaidRest)
 local FightLuck = require(Gameplay.Pets.FightLuck)
 local Traits = require(Gameplay.Progression.Traits)
 
@@ -54,7 +53,7 @@ local F = C.fairness
 local B = C.block
 local STEP_SECONDS = 0.1
 local QUEUE_SECONDS = 0.7 -- a buffered press older than this is forgotten
-local ACTIONS: { [string]: boolean } = { strike = true, strikeUp = true, blockStart = true, blockEnd = true, petMove = true, moonbond = true, breakout = true }
+local ACTIONS: { [string]: boolean } = { strike = true, strikeUp = true, blockStart = true, blockEnd = true, attack1 = true, attack2 = true, attack3 = true, ultimate = true, breakout = true }
 
 type Attack = {
 	kind: string, -- "strike" | "finisher" | "uppercut" | "downslam" | "slam" | "meteor" | "dash"
@@ -103,7 +102,6 @@ export type Fighter = {
 	petBoost: number, -- D-111: the pet's variant boost in a fight (at most Config.PetVariants.fightCap)
 	petVariant: string,
 	petHuge: boolean,
-	petAway: boolean, -- it is at home fighting a thief, so its body is put away here
 	picked: string?, -- "yard" or "test": a pick replaces the player's own pet and class
 	color: Color3?, -- of the pet, for its effects
 	guard: Guard?,
@@ -160,11 +158,16 @@ export type Fighter = {
 	chainAt: number,
 	lostUntil: number, -- above 0 while lying down after losing
 	-- pet and bond
-	petMoveReadyAt: number,
+	attackReadyAt: { number }, -- the pet's three attacks
+	petBusyUntil: number, -- the pet does one thing at a time
+	petUse: any?, -- the attack that is going on (PetStrikes)
+	petWaitId: number, -- counts presses that wait for the pet, so only the newest one counts
+	petShare: number, -- times the damage of the pet's attacks (bots; 1 for everybody else)
+	markMove: string?,
+	flareMove: string?,
 	breakoutReadyAt: number,
 	bond: number,
-	moonbondUntil: number,
-	ultimateReady: boolean,
+	moonbondUntil: number, -- until then its ultimate is running
 	-- who can be hit
 	chaserUntil: number,
 	struck: { [any]: number }, -- fighters I hit, and when (they may hit back)
@@ -368,11 +371,12 @@ local function stateOf(f: Fighter, now: number): { [string]: any }
 		blocking = f.blocking,
 		downUntil = if f.lostUntil > 0 then shared(f.lostUntil) elseif f.down then shared(f.downUntil) else 0,
 		immuneUntil = if f.immuneUntil > now then shared(f.immuneUntil) else 0,
-		petMoveReadyAt = shared(f.petMoveReadyAt),
+		attackReadyAt = { shared(f.attackReadyAt[1]), shared(f.attackReadyAt[2]), shared(f.attackReadyAt[3]) },
+		petBusyUntil = if f.petBusyUntil > now then shared(f.petBusyUntil) else 0,
 		breakoutReadyAt = shared(f.breakoutReadyAt),
 		bond = f.bond,
 		moonbondUntil = if f.moonbondUntil > now then shared(f.moonbondUntil) else 0,
-		ultimateReady = f.ultimateReady and f.moonbondUntil > now,
+		ultimateReady = f.pet ~= nil and f.bond >= 0.999,
 		class = f.class,
 		pet = f.pet or "",
 		comboStep = if now < f.fourthShownUntil then LAST else f.comboStep, -- hits done in this combo (0 to LAST)
@@ -462,6 +466,12 @@ end
 ------------------------------------------------------------------------------------------
 -- Who can be hit (COMBAT_DESIGN 6.5 and the Stage 13 contract)
 ------------------------------------------------------------------------------------------
+-- Two who fight side by side (the Arena's 2v2): nothing one of them does hurts the other.
+local function sameTeam(a: Fighter, t: Fighter): boolean
+	local teams = a.duel and a.duel == t.duel and a.duel.teams
+	return if teams then teams[a.inst] ~= nil and teams[a.inst] == teams[t.inst] else false
+end
+
 local function canHit(a: Fighter, t: Fighter, now: number): boolean
 	if a == t or t.lostUntil > 0 then
 		return false
@@ -480,7 +490,10 @@ local function canHit(a: Fighter, t: Fighter, now: number): boolean
 		end
 	end
 	if a.duel or t.duel then
-		return a.duel == t.duel and a.duel.live -- a duel: those two, and nobody from outside (D-084)
+		if a.duel and a.duel.lesson and not aPlayer and not tPlayer then
+			return false -- the rival and his Guardians are friends
+		end
+		return a.duel == t.duel and a.duel.live and not sameTeam(a, t) -- a duel: those in it, and nobody from outside (D-084)
 	end
 	if a.guardian or t.guardian then
 		return Guardians.CanFight(a, t) -- a Guardian and a thief on its own farm, nobody else
@@ -969,7 +982,7 @@ function Combat.DealHit(attacker: Fighter?, target: Fighter, spec: HitSpec): str
 		sendFx({ kind = "miss", attacker = aInst, target = target.inst, position = pos, move = "immune" })
 		return "immune"
 	end
-	if (target.duel or (attacker and attacker.duel)) and (not target.duel or not target.duel.live or (attacker and attacker.duel ~= target.duel)) then
+	if (target.duel or (attacker and attacker.duel)) and (not target.duel or not target.duel.live or (attacker and (attacker.duel ~= target.duel or (attacker ~= target and sameTeam(attacker, target))))) then
 		return "none" -- a move that began before the duel, or is still going on after it
 	end
 	local away = unitFlat(pos - spec.from, unitFlat(-root.CFrame.LookVector, Vector3.zAxis))
@@ -1149,7 +1162,7 @@ function Combat.DealHit(attacker: Fighter?, target: Fighter, spec: HitSpec): str
 	end
 
 	-- D-123: a hit that lands fills the attacker's Fight Luck bar
-	if attacker and attacker.player and not blocked and attacker ~= target then
+	if attacker and attacker.player and not blocked and attacker ~= target and not (attacker.duel and attacker.duel.lesson) then
 		FightLuck.Hit(attacker.player, target.health <= 0 and not target.bot, target.dummy ~= nil) -- (a beaten bot pays at the end of its fight)
 	end
 
@@ -1242,7 +1255,6 @@ lose = function(f: Fighter, attacker: Fighter?, now: number)
 	ragdoll(f, true)
 	f.stunUntil = 0
 	f.moonbondUntil = 0
-	f.ultimateReady = false
 	f.bond = 0
 	local root = rootOf(f)
 	local inYard = root ~= nil and Zones.InYard(root.Position)
@@ -1380,13 +1392,13 @@ local function startAttack(f: Fighter, aim: Vector3?, now: number, pressedAt: nu
 		attack.flare = true
 		attack.windup += 0.2
 		f.flareUntil = 0
-		sendFx({ kind = "petMove", attacker = f.inst, position = root.Position, move = "Flare" })
+		sendFx({ kind = "petMove", attacker = f.inst, position = root.Position, move = f.flareMove })
 	end
 	local marked: any = f
 	if attack.step == LAST and type(marked.markUntil) == "number" and now < marked.markUntil and not safe then
-		attack.damage += C.markBonus -- Stage 22: the Mark pet move
+		attack.damage += C.markBonus -- a pet's mark
 		marked.markUntil = nil
-		PetMoves.Look(Combat, f, "Mark", "end", root.Position, 0) -- the sign over the head goes out
+		PetMoves.Look(Combat, f, f.markMove or "", "end", root.Position, 0) -- the sign over the head goes out
 	end
 	f.pending = attack
 	f.busyUntil = now + attack.windup
@@ -1643,7 +1655,7 @@ local function tryStrike(f: Fighter, aim: Vector3?, now: number, up: boolean): b
 end
 
 ------------------------------------------------------------------------------------------
--- Block, Breakout, pet move, Moonbond
+-- Block, Breakout, the pet's three attacks and its ultimate
 ------------------------------------------------------------------------------------------
 local function startBlock(f: Fighter, now: number, fresh: boolean): boolean
 	if f.blocking then
@@ -1676,75 +1688,127 @@ local function facing(f: Fighter, aim: Vector3?): Vector3
 	return look
 end
 
--- Seconds until the pet move is ready again. Stage 22: the Pet Bond trait makes it shorter,
--- never in a raid duel or the Arena.
-local function petMoveCooldown(f: Fighter): number
-	local cls = C.classes[f.class]
-	local cooldown = cls and cls.petMoveCooldown or C.petMoveCooldown
-	if f.player and not f.duel then
-		cooldown = math.max(1, cooldown - Traits.Value(f.player, "PetBond"))
-	end
-	return cooldown
+-- Attack 1, 2 or 3 of the pet that fights here, or nil.
+local function attackOf(f: Fighter, slot: number): any
+	local pet = f.pet and C.pets[f.pet]
+	return if pet then C.petMoves[pet.attacks[slot]] else nil
 end
 
--- Studio tests (Stage 22): this player's healing delay and pet move cooldown right now.
+-- Seconds until this attack is ready again. The Pet Bond trait makes it shorter, never in a raid duel or
+-- the Arena.
+local function attackCooldown(f: Fighter, a: any): number
+	local cls = C.classes[f.class]
+	local seconds = a.cooldown * (cls and cls.petCooldownRatio or 1)
+	if f.player and not f.duel then
+		seconds *= 1 - Traits.Value(f.player, "PetBond")
+	end
+	return seconds
+end
+
+-- Studio tests (Stage 22): this player's healing delay and the share of the pet's cooldowns right now.
 function Combat.TraitTimes(player: Player): { regen: number, petMove: number }?
 	local f = fighters[player]
-	return if f then { regen = regenDelay(f), petMove = petMoveCooldown(f) } else nil
+	return if f then { regen = regenDelay(f), petMove = attackCooldown(f, { cooldown = 1 }) } else nil
 end
 
-local function tryPetMove(f: Fighter, aim: Vector3?, now: number): boolean
-	local pet = f.pet and C.pets[f.pet]
-	if not pet or not ready(f, now) or f.pending or now < f.petMoveReadyAt then
+-- One of the pet's three attacks. The pet does it, not its player: a punch, a combo or a block goes on.
+-- Also while carrying a stolen crop, as the old pet moves (the ultimate not).
+local function tryAttack(f: Fighter, slot: number, aim: Vector3?, now: number, waited: boolean?): boolean
+	local a = attackOf(f, slot)
+	if not a or not ready(f, now) or now < f.attackReadyAt[slot] or now < f.moonbondUntil then
 		return false
 	end
 	local root = rootOf(f) :: BasePart
 	if Zones.IsSafe(root.Position) then
 		return false
 	end
-	local move = C.petMoves[pet.move]
-	f.petMoveReadyAt = now + petMoveCooldown(f)
+	if now < f.petBusyUntil then
+		-- pressed a moment early: it comes as soon as the pet is free
+		local wait = f.petBusyUntil - now
+		if f.player and not waited and wait <= C.rate.bufferSeconds then
+			f.petWaitId += 1
+			local id = f.petWaitId
+			after(wait + 0.01, function()
+				if fighters[f.inst] == f and f.petWaitId == id then
+					tryAttack(f, slot, aim, os.clock(), true)
+				end
+			end)
+		end
+		return false
+	end
+	f.attackReadyAt[slot] = now + attackCooldown(f, a)
+	f.petBusyUntil = now + a.busy
 	f.dirty = true
-	PetMoves.Run(Combat, f, move, facing(f, aim))
+	PetMoves.Run(Combat, f, a, facing(f, aim))
 	return true
 end
 
-local function tryMoonbond(f: Fighter, aim: Vector3?, now: number): boolean
+-- Key 4: the ultimate, when the Bond bar is full.
+local function tryUltimate(f: Fighter, aim: Vector3?, now: number, waited: boolean?): boolean
 	local pet = f.pet and C.pets[f.pet]
-	if not pet or f.lostUntil > 0 then
+	if not pet or f.bond < 0.999 or now < f.moonbondUntil or not ready(f, now) or carrying(f) then -- (ten times 0.1 is a hair under 1)
 		return false
 	end
-	if now < f.moonbondUntil then
-		-- second press: the ultimate, once
-		if not f.ultimateReady or not ready(f, now) or f.pending or now < f.busyUntil or carrying(f) then
-			return false
-		end
-		local root = rootOf(f) :: BasePart
-		if Zones.IsSafe(root.Position) then
-			return false
-		end
-		local ult = C.ultimates[pet.ultimate]
-		local show = ult.windup + ult.show
-		f.ultimateReady = false
-		dropBlock(f, now)
-		f.comboStep = 0
-		f.busyUntil = now + ult.windup + (if ult.kind == "Flurry" then ult.show else 0)
-		f.moonbondUntil = now + show -- the spirit fades when the ultimate is over
-		f.petMoveReadyAt = math.max(f.petMoveReadyAt, now + show + C.moonbond.petRestSeconds)
-		f.dirty = true
-		PetMoves.Ultimate(Combat, f, ult, facing(f, aim))
-		return true
-	end
-	if f.bond < 0.999 then -- ten times 0.1 is a hair under 1
+	local root = rootOf(f) :: BasePart
+	if Zones.IsSafe(root.Position) then
 		return false
+	end
+	if f.pending or now < f.busyUntil then
+		-- in the middle of a punch: right after it
+		local wait = f.busyUntil - now
+		if not waited and wait <= C.finisherRecovery then
+			f.petWaitId += 1
+			local id = f.petWaitId
+			after(math.max(wait, 0) + 0.02, function()
+				if fighters[f.inst] == f and f.petWaitId == id then
+					tryUltimate(f, aim, os.clock(), true)
+				end
+			end)
+		end
+		return false
+	end
+	local ult = C.ultimates[pet.ultimate]
+	local show = ult.windup + ult.show
+	if f.petUse then
+		f.petUse.stopped = true -- the pet leaves what it was doing
 	end
 	f.bond = 0
-	f.moonbondUntil = now + C.moonbond.seconds
-	f.ultimateReady = true
+	dropBlock(f, now)
+	interrupt(f)
+	f.busyUntil = now + ult.windup + (if ult.kind == "Flurry" then ult.show else 0)
+	f.moonbondUntil = now + show
+	f.petBusyUntil = now + show
+	for slot = 1, 3 do
+		f.attackReadyAt[slot] = math.max(f.attackReadyAt[slot], now + show + C.moonbond.petRestSeconds)
+	end
 	f.dirty = true
-	local root = rootOf(f)
-	sendFx({ kind = "moonbond", attacker = f.inst, position = root and root.Position or nil, move = pet.id, duration = C.moonbond.seconds })
+	PetMoves.Ultimate(Combat, f, ult, facing(f, aim))
 	return true
+end
+
+-- For Guardians and bots, which decide for themselves: an attack that is ready and makes sense at this
+-- distance, or nil. Tricks for their own body only when somebody is about to hit them.
+local OWN: { [string]: boolean } = { guard = true, barrier = true, interrupt = true, fade = true, retreat = true }
+local NEVER: { [string]: boolean } = { leap = true, buff = true, mark = true } -- for a player's own punches
+function Combat.PetChoice(f: Fighter, distance: number): any
+	local now = os.clock()
+	if now < f.petBusyUntil then
+		return nil
+	end
+	local list = {}
+	for slot = 1, 3 do
+		local a = attackOf(f, slot)
+		if a and now >= f.attackReadyAt[slot] and not NEVER[a.kind] then
+			local fits = if OWN[a.kind] then distance <= 12 and Combat.Threatened(f) else distance <= a.reach - 1 and (a.kind ~= "slip" or distance > 6)
+			if fits then
+				table.insert(list, a)
+			end
+		end
+	end
+	return if #list > 0 then list[math.random(#list)] else nil
+end
+function Combat.PetAttack(f: Fighter, slot: number, dir: Vector3): boolean
+	return tryAttack(f, slot, dir, os.clock())
 end
 
 -- Runs what was waiting for the fighter to be free: a buffered Strike, a held Block.
@@ -1842,10 +1906,10 @@ function Combat.Act(player: Player, action: any, aim: any): boolean
 		applySpeed(f, now, 0)
 		syncAttributes(f, now)
 		f.dirty = true
-	elseif action == "petMove" then
-		did = tryPetMove(f, direction, now)
-	elseif action == "moonbond" then
-		did = tryMoonbond(f, direction, now)
+	elseif action == "attack1" or action == "attack2" or action == "attack3" then
+		did = tryAttack(f, if action == "attack1" then 1 elseif action == "attack2" then 2 else 3, direction, now)
+	elseif action == "ultimate" then
+		did = tryUltimate(f, direction, now)
 	elseif action == "breakout" then
 		did = tryBreakout(f, now)
 	end
@@ -1862,20 +1926,21 @@ local function setPet(f: Fighter, species: string?, petId: string?, level: numbe
 	f.petVariant = if pet and Config.GetVariant(variant) then variant :: string else "Normal"
 	f.petHuge = pet ~= nil and huge == true
 	f.petBoost = Config.PetBoost(f.petVariant, f.petHuge, "fight")
-	f.petAway = false
 	f.color = pet and pet.color or nil
 	f.class = if pet then pet.class else "Balanced"
 	f.comboStep = 0
 	f.bond = 0
 	f.moonbondUntil = 0
-	f.ultimateReady = false
 	f.guard = nil
 	f.flareUntil = 0
+	if f.petUse then
+		f.petUse.stopped = true
+	end
 	BattlePet.Set(f, pet, rootOf(f), nil, nil, f.petVariant, f.petHuge)
 end
 
--- Stage 14: the player's own Battle Pet, read from their saved pets (Pets.BattlePet). It only
--- changes outside a fight. A pick at the yard's stand counts while they stay in the yard.
+-- The pet that goes with the player (Pets.With: a borrowed one, else their own). It only changes outside a
+-- fight; a loan may begin and end at any time. A pick at the yard's stand counts while they stay in the yard.
 local function syncPet(f: Fighter, player: Player, now: number)
 	local root = rootOf(f)
 	if f.picked == "test" or not root or f.duel then
@@ -1889,25 +1954,18 @@ local function syncPet(f: Fighter, player: Player, now: number)
 		setPet(f, nil, nil, 1)
 		f.petId = "" -- not a real id: the player's own pet is set just below
 	end
-	local profile = Bridge.Get(player)
-	if not profile then
+	if not Bridge.Get(player) then
 		return
 	end
-	local id, pet = Pets.BattlePet(profile.pets, function(petId)
-		return RaidRest.Left(player, petId) > 0 -- Raid Recovery: it stays away, the next fighter comes
-	end)
+	local id, pet = Pets.With(player)
 	if id == f.petId and (not pet or pet.species == f.pet) then
 		if pet then
 			f.petLevel = pet.level
 		end
-		local away = id ~= nil and Guardians.IsFighting(player, id)
-		if away ~= f.petAway then
-			f.petAway = away
-			BattlePet.Set(f, if away then nil else f.pet and C.pets[f.pet], root, nil, nil, f.petVariant, f.petHuge)
-		end
 		return
 	end
-	if now - f.lastFightAt < C.hudSeconds or f.lostUntil > 0 or f.down or f.pending or now < f.moonbondUntil then
+	local loan = id == Pets.LENT or f.petId == Pets.LENT
+	if f.lostUntil > 0 or f.down or f.pending or now < f.moonbondUntil or (not loan and now - f.lastFightAt < C.hudSeconds) then
 		return -- not in the middle of a fight
 	end
 	setPet(f, pet and pet.species or nil, id, pet and pet.level or 1, pet and pet.variant, pet and pet.huge)
@@ -1963,11 +2021,11 @@ function Combat.Pick(player: Player, pick: string, pedestal: BasePart?)
 		end
 		setPet(f, id, nil, 1)
 		f.picked = "yard"
-		f.petMoveReadyAt = 0
+		f.attackReadyAt = { 0, 0, 0 }
 		if pet then
-			Net.Tell(player, string.format("%s (%s). Pet move: %s. Ultimate: %s.", pet.name, pet.class, C.petMoves[pet.move].name, C.ultimates[pet.ultimate].name), "success")
+			Net.Tell(player, string.format("%s fights with you now.", pet.name), "success")
 		else
-			Net.Tell(player, "You fight without a pet now: no pet move and no Moonbond.", "success")
+			Net.Tell(player, "You fight without a pet now.", "success")
 		end
 	else
 		return
@@ -1989,7 +2047,7 @@ Combat.RarityBonus = rarityBonus
 -- D-111: what the pet itself does (pet moves, ultimates) counts its rarity bonus and its
 -- variant boost (capped for fights). The player's own punches count the rarity only.
 Combat.PetPower = function(f: Fighter): number
-	return (1 + rarityBonus(f)) * (1 + (f.petBoost or 0))
+	return (1 + rarityBonus(f)) * (1 + (f.petBoost or 0)) * f.petShare
 end
 Combat.PetBoost = function(f: Fighter): number
 	return f.petBoost or 0
@@ -2018,13 +2076,6 @@ function Combat.SendHome(player: Player): boolean
 	f.immuneUntil = math.max(f.immuneUntil, os.clock() + 1)
 	refresh(f)
 	return true
-end
-
--- A Guardian uses its own pet move on a thief (Guardians decides when).
-function Combat.RunMove(f: Fighter, move: Config.CombatMove, dir: Vector3)
-	if ready(f, os.clock()) then
-		PetMoves.Run(Combat, f, move, dir)
-	end
 end
 
 -- Why a player may not teleport right now (Travel), or nil.
@@ -2090,8 +2141,10 @@ local function freshen(f: Fighter, now: number)
 	f.immuneUntil = 0
 	f.bond = 0
 	f.moonbondUntil = 0
-	f.ultimateReady = false
-	f.petMoveReadyAt, f.breakoutReadyAt = 0, 0
+	f.attackReadyAt, f.petBusyUntil, f.breakoutReadyAt = { 0, 0, 0 }, 0, 0
+	if f.petUse then
+		f.petUse.stopped = true
+	end
 	f.chaserUntil = 0
 	f.target = nil
 	table.clear(f.struck)
@@ -2260,7 +2313,6 @@ local function newFighter(inst: Instance, player: Player?, dummy: any?, maxHealt
 		petBoost = 0,
 		petVariant = "Normal",
 		petHuge = false,
-		petAway = false,
 		picked = nil,
 		color = nil,
 		guard = nil,
@@ -2312,11 +2364,16 @@ local function newFighter(inst: Instance, player: Player?, dummy: any?, maxHealt
 		ragdolled = false,
 		chainAt = -math.huge,
 		lostUntil = 0,
-		petMoveReadyAt = 0,
+		attackReadyAt = { 0, 0, 0 },
+		petBusyUntil = 0,
+		petUse = nil,
+		petWaitId = 0,
+		petShare = 1,
+		markMove = nil,
+		flareMove = nil,
 		breakoutReadyAt = 0,
 		bond = 0,
 		moonbondUntil = 0,
-		ultimateReady = false,
 		chaserUntil = 0,
 		struck = {},
 		target = nil,
@@ -2345,7 +2402,8 @@ function Combat.AddGuardian(model: Model, guard: any, def: Config.CombatPet, hea
 end
 
 -- D-127: an Arena bot, inside its fight (`duel`) from the start.
-function Combat.AddBot(model: Model, bot: any, duel: any, def: any): Fighter
+-- pet: Config.BotPets, the pet that fights beside it, or nil
+function Combat.AddBot(model: Model, bot: any, duel: any, def: any, pet: any?): Fighter
 	local f = newFighter(model, nil, nil, def.health)
 	f.bot = bot
 	f.duel = duel
@@ -2353,6 +2411,11 @@ function Combat.AddBot(model: Model, bot: any, duel: any, def: any): Fighter
 	f.baseSpeed = def.speed
 	f.color = def.color
 	fighters[model] = f
+	if pet then
+		f.pet = pet.pet
+		f.petShare = pet.share * def.power
+		BattlePet.Set(f, C.pets[pet.pet], bot.root)
+	end
 	refresh(f)
 	return f
 end
@@ -2371,6 +2434,9 @@ end
 function Combat.Remove(f: Fighter)
 	if fighters[f.inst] == f then
 		fighters[f.inst] = nil
+	end
+	if f.bot then
+		BattlePet.Set(f, nil, nil)
 	end
 	for _, other in pairs(fighters) do
 		other.struck[f] = nil
@@ -2399,7 +2465,6 @@ local function bindCharacter(f: Fighter, character: Model)
 	f.busyUntil = 0
 	f.guard = nil
 	f.flareUntil = 0
-	f.petAway = false
 	local pet = f.pet and C.pets[f.pet]
 	task.spawn(function()
 		local root = character:WaitForChild("HumanoidRootPart", 10)
@@ -2489,7 +2554,6 @@ local function slowStep(now: number, dt: number)
 		end
 		if f.moonbondUntil > 0 and now >= f.moonbondUntil then
 			f.moonbondUntil = 0
-			f.ultimateReady = false -- not used in time: lost
 			f.dirty = true
 		end
 		if f.bond > 0 and now - f.lastFightAt > C.moonbond.emptyAfterSeconds then
@@ -2505,6 +2569,12 @@ local function slowStep(now: number, dt: number)
 		local player = f.player
 		if f.bot then
 			applySpeed(f, now, 0)
+			local root = f.pet and rootOf(f)
+			if root then
+				local foe = fighters[f.duel.player]
+				local foeRoot = foe and rootOf(foe)
+				BattlePet.Step(f, root, foeRoot and foeRoot.Position or nil, now)
+			end
 		end
 		if player then
 			syncPet(f, player, now)
@@ -2513,7 +2583,7 @@ local function slowStep(now: number, dt: number)
 			if f.pet and root then
 				local target: Fighter? = f.target
 				local targetRoot = if target and now - f.targetAt < C.pace.holdSeconds then rootOf(target) else nil
-				BattlePet.Step(f, root, targetRoot and targetRoot.Position or nil, now < f.moonbondUntil, now)
+				BattlePet.Step(f, root, targetRoot and targetRoot.Position or nil, now)
 			end
 			if (f.dirty or f.health ~= f.pushedHealth) and now - f.pushedAt >= C.statePushSeconds then
 				pushState(f, now)
@@ -2595,7 +2665,7 @@ function Combat.Start()
 		Duels.OnTheft(stage, thief, owner)
 		local f = fighters[thief]
 		if stage == "taken" and f and WorkerEffects.Perks(thief).raider3 then
-			f.petMoveReadyAt = 0 -- Level 15 Raider choice 3
+			f.attackReadyAt = { 0, 0, 0 } -- Level 15 Raider choice 3
 			f.dirty = true
 		end
 	end
@@ -2711,7 +2781,19 @@ function Combat.SetForTests(player: Player, key: string, value: any): boolean
 		f.petId = ""
 		f.lastFightAt = -math.huge
 	elseif key == "cooldowns" then
-		f.petMoveReadyAt, f.breakoutReadyAt, f.busyUntil, f.strikeAt = 0, 0, 0, 0
+		f.attackReadyAt, f.petBusyUntil, f.breakoutReadyAt, f.busyUntil, f.strikeAt = { 0, 0, 0 }, 0, 0, 0, 0
+	elseif key == "dummies" then -- every dummy whole, awake and at its spot
+		for _, t in pairs(fighters) do
+			if t.dummy then
+				for k, v in pairs(newFighter(t.inst, nil, t.dummy, t.maxHealth) :: any) do
+					(t :: any)[k] = v
+				end
+				t.pending, t.guard = nil, nil
+				t.launchId += 1
+				Dummies.Home(t.dummy)
+				syncAttributes(t, os.clock())
+			end
+		end
 	elseif key == "bloomGap" and (value == nil or type(value) == "number") then
 		f.testGap = value -- the next fourth press counts as arriving this long after the third
 	elseif key == "comboStep" and type(value) == "number" then -- hits already done: LAST - 1 = the next is an ending

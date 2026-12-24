@@ -3,6 +3,7 @@
 -- but record approved values in docs/DECISIONS.md. Crop names follow the light, cool
 -- fantasy tone (GDD 1.1.1, D-064/D-065).
 local Config = {}
+local PetAttacks = require(script.Parent:WaitForChild("PetAttacks")) :: any -- three attacks for every fighting pet
 
 export type CropDef = {
 	id: string,
@@ -321,7 +322,7 @@ export type PetDef = {
 	harvest: HarvesterDef?, -- Harvesters only (Stage 16)
 	-- Guardians and Raiders only (Stage 14): how they fight (Config.Combat)
 	class: string?,
-	move: string?, -- Config.Combat.petMoves
+	move: string?, -- the id of its second attack, its trick (Config.Combat.petMoves; all three: Config.Combat.pets[id].attacks)
 	ultimate: string?, -- Config.Combat.ultimates
 }
 Config.Pets = {
@@ -364,8 +365,9 @@ for _, def in ipairs({
 end
 -- Stage 14: Guardians and Raiders (PET_CATALOGUE.md section 5), the only pets that fight.
 -- They have no farm power: effect "guardian" / "raider" only names their Level 15 choices.
-local function fighter(id: string, name: string, role: string, rarity: string, class: string, move: string, ultimate: string, color: Color3): PetDef
-	return { id = id, name = name, role = role, rarity = rarity, effect = string.lower(role), value = 0, crop = "", color = color, class = class, move = move, ultimate = ultimate }
+-- (`trick`: the kind of trick the catalogue gave it, PET_CATALOGUE section 5; what it became: PetAttacks)
+local function fighter(id: string, name: string, role: string, rarity: string, class: string, _trick: string, ultimate: string, color: Color3): PetDef
+	return { id = id, name = name, role = role, rarity = rarity, effect = string.lower(role), value = 0, crop = "", color = color, class = class, move = PetAttacks.of[id][2], ultimate = ultimate }
 end
 local function worker(id: string, name: string, rarity: string, effect: string, value: number, crop: string, color: Color3): PetDef
 	return { id = id, name = name, role = "Worker", rarity = rarity, effect = effect, value = value, crop = crop, color = color }
@@ -785,7 +787,7 @@ Config.TraitCards = {
 		LoyalGuard = { id = "LoyalGuard", name = "Loyal Guard", picture = "🐕", says = "Your Guardian rests less", ranks = { 1, 2, 3 }, unit = "-s" },
 		LightFingers = { id = "LightFingers", name = "Light Fingers", picture = "🤏", says = "Steal faster", ranks = { 0.2, 0.3, 0.5 }, unit = "-s" },
 		SecondWind = { id = "SecondWind", name = "Second Wind", picture = "💨", says = "Healing starts sooner", ranks = { 1, 2, 3 }, unit = "-s" },
-		PetBond = { id = "PetBond", name = "Pet Bond", picture = "💞", says = "Pet move ready sooner", ranks = { 1, 2, 3 }, unit = "-s" },
+		PetBond = { id = "PetBond", name = "Pet Bond", picture = "💞", says = "Pet attacks ready sooner", ranks = { 0.05, 0.10, 0.15 }, unit = "%" },
 	} :: { [string]: TraitDef },
 	minStealHold = 1.5, -- seconds: no mix of powers makes a steal shorter than this
 }
@@ -836,6 +838,7 @@ Config.RateLimits = {
 	pullStart = 0.15,
 	tutorial = 0.5,
 	setting = 0.3,
+	holdSeed = 0.08,
 	duel = 0.3,
 	arena = 0.2,
 	harvesterBuy = 1,
@@ -875,32 +878,52 @@ Config.Reveal = {
 	messageGapSeconds = 20, -- at most one server message every 20 s
 }
 
--- The first session: the core loop by doing it, 3 minutes at most (TUTORIAL.md section 4).
--- A save keeps the step as its number in this list, so the numbers stay. The first session goes
--- pull (1) > sell (4) > shop (6) > home (7) > gift (5). 2, 3 and 8 are old: a save that still has
--- one is moved on by FirstSession. order = the place in the row of dots. target: where Glim and
--- the arrow point.
+-- The tutorial (docs/TUTORIAL.md). Part 1: farming, about 2 minutes. Part 2: the rival, stealing and fighting.
+-- A save keeps the step as its number in this list, so the numbers stay: never renumber, add at the end.
+-- 3, 5, 7 and 8 belong to older versions: a save that still has one is moved on by FirstSession.
+-- order = the place in the row of dots. target: where Glim and the arrow point. go = the words of the
+-- green button for a long way.
 Config.TutorialSteps = {
-	{ id = "pull", order = 1, text = "Pull it out!", hint = "Hold, then let go in the glow!", target = "ripe" },
-	{ id = "plant", order = 4, text = "Plant it!", hint = "", target = "empty" },
-	{ id = "grow", order = 2, text = "Pull it out!", hint = "", target = "ripe" },
-	{ id = "sell", order = 2, text = "Sell it!", hint = "The trader at your gate buys it.", target = "trader" },
-	{ id = "gift", order = 5, text = "Your first pet!", hint = "", target = "none" },
-	{ id = "shop", order = 3, text = "Buy a seed!", hint = "Press the green button to go there.", target = "shop" },
-	{ id = "home", order = 4, text = "Plant it!", hint = "Anywhere on the brown soil.", target = "empty" },
-	{ id = "loop", order = 5, text = "Well done!", hint = "", target = "none" },
+	{ id = "pull", part = 1, order = 3, text = "Pull them out!", hint = "Hold, then let go in the glow.", target = "ripe", icon = "hand" },
+	{ id = "plant", part = 1, order = 2, text = "Plant 3 seeds!", hint = "Anywhere on the brown soil.", target = "empty", icon = "sprout" },
+	{ id = "grow", part = 1, order = 3, text = "Pull them out!", hint = "", target = "ripe", icon = "hand", old = true },
+	{ id = "sell", part = 1, order = 4, text = "Sell your crops!", hint = "Walk into the light.", target = "market", icon = "market", go = "Go to the market!" },
+	{ id = "gift", part = 1, order = 6, text = "Open an egg!", hint = "", target = "none", icon = "egg", old = true },
+	{ id = "shop", part = 1, order = 5, text = "Buy a seed!", hint = "Pick the lit one.", target = "shop", icon = "seeds", go = "Go to the seeds!" },
+	{ id = "home", part = 1, order = 5, text = "Plant it!", hint = "", target = "empty", icon = "sprout", old = true },
+	{ id = "loop", part = 1, order = 6, text = "Open an egg!", hint = "", target = "none", icon = "egg", old = true },
+	{ id = "pick", part = 1, order = 1, text = "Take a seed!", hint = "It must be in your hand.", target = "bar", icon = "seeds" },
+	{ id = "egg", part = 1, order = 6, text = "Open your first egg!", hint = "You have the Coins.", target = "eggs", icon = "egg", go = "Go to the eggs!" },
+	{ id = "steal", part = 2, order = 1, text = "Steal the golden crop!", hint = "Hold on until it is yours.", target = "rival", icon = "run", go = "Go to Rusty's farm!" },
+	{ id = "run", part = 2, order = 2, text = "Run home! Hit him!", hint = "Inside your fence it is yours.", target = "home", icon = "home" },
+	{ id = "defend", part = 2, order = 3, text = "Rusty wants it back!", hint = "Press Fight 1v1!", target = "rusty", icon = "alarm" },
+	{ id = "fight", part = 2, order = 4, text = "Beat Rusty!", hint = "", target = "none", icon = "fist" },
 }
 Config.Tutorial = {
-	firstPlantSeconds = 10, -- a player's first plantings ever grow this fast
+	firstPlantSeconds = 6, -- a player's first plantings ever grow this fast
 	firstPlantCount = 3,
-	giftPet = "DuskRabbit", -- fixed, not random
-	ripeTile = 1, -- its number in the save
-	ripeSpot = 4, -- where it stands: the usual place number 4, next to the path and the gate
-	steps = 5,
-	stuckHintSeconds = 6,
-	stuckHelpSeconds = 12,
-	helpButtonSeconds = 20, -- then a "Help me!" button: Glim takes you there and does it with you
-	helpWaitSeconds = 12, -- (server) not before the step is this old, and this long between two helps
+	parts = { 6, 4 }, -- dots
+	stuckHintSeconds = 5,
+	stuckHelpSeconds = 8,
+	helpButtonSeconds = 12, -- then a "Help me!" button: Glim does the step with you
+	helpWaitSeconds = 8, -- (server) not before the step is this old, and this long between two helps
+	goStuds = 60, -- farther away than this a green button takes you there
+}
+-- Part 2 (server Tutorial/RivalLesson). Places are farm places of the player's own lot (FarmLand): the rival's
+-- small farm stands across the road from the gate. PROVISIONAL numbers.
+Config.Rival = {
+	name = "Rusty",
+	z = -98, -- the middle of his farm
+	half = Vector2.new(24, 22),
+	-- the Arena stands across from these two farms: he lives in the corner clearing beside them
+	places = { [4] = CFrame.new(-140, 0, -9) * CFrame.Angles(0, math.pi, 0), [5] = CFrame.new(141, 0, 99) * CFrame.Angles(0, math.pi, 0) } :: { [number]: CFrame },
+	crop = { crop = "Duskgrain", size = "Normal", mutation = "Golden", count = 1 }, -- the prize, once per player
+	others = { "Duskgrain", "Thornberry", "Thornberry", "Duskgrain" },
+	guards = { "GravelHound", "BarkBadger" },
+	guard = { health = 45, damage = 2 },
+	lend = { species = "WildcrownLynx", level = 5 }, -- the borrowed pet
+	carryPace = 0.7, -- like a real stolen crop
+	easier = 0.6, -- after each lost try he hits only this share
 }
 
 Config.ExpansionOfferSeconds = 30
@@ -1010,7 +1033,7 @@ Config.PetChoices = {
 	mutation = { "Weather mutation chances are 1.25 times higher", "Glow Time chance 2% becomes 3%", "One crop a day is sure to mutate" },
 	-- Stage 14 (farm raids only; never in a duel or the Arena)
 	guardian = { "Thieves must hold 0.5 s longer to grab your crops", "Back on guard twice as fast after losing", "25% more health when it guards your farm" },
-	raider = { "You carry stolen crops 5% faster", "You grab crops 0.3 s faster", "Your pet move is ready when you grab a crop" },
+	raider = { "You carry stolen crops 5% faster", "You grab crops 0.3 s faster", "Your pet's attacks are ready when you grab a crop" },
 	sell = { "+5% sale of mutated crops", "+5% sale of Giant and larger", "+10% on the first sale each day" },
 }
 
@@ -1052,8 +1075,8 @@ Config.Steal = {
 		damagePerLevel = 0.02, -- each pet level above 1
 		healthPerLevel = 0.04,
 		biggerHealth = 1.25, -- Level 15 choice 3
-		moveEverySeconds = 12, -- its own pet move (Grip, Brace, Ram, ...)
-		firstMoveSeconds = 4,
+		attackEverySeconds = 3.2, -- between two of its own three attacks (each has its own cooldown too)
+		firstAttackSeconds = 2.5,
 		winChance = 0.06, -- alone against a thief who just leaves: pet Level 1 (user, 2026-12-23: 5 to 7%)
 		winPerLevel = 0.016, -- each pet level above 1: Level 5 12%, Level 10 20%, Level 15 28% (user: 25 to 30%)
 		-- seconds after the crop is taken; studs per second, faster from far away (there in about `arrive`
@@ -1109,22 +1132,21 @@ Config.Arena = {
 	roundsToWin = 2,
 	maxTies = 2, -- both down at the same moment: the round is played again, this many times at most
 	betweenSeconds = 3, -- who won the round, then the next one
-	againSeconds = 14, -- the result screen, with Rematch and Leave
-	answerSeconds = 15, -- "Opponent found!"
-	declineSeconds = 60, -- these two are not matched again this long after a No
-	challengeSeconds = 30, -- between two challenges to the same player
-	recoverySeconds = 180, -- Battle Recovery: the pet of a beaten player rests from the Arena (D-031)
-	statusSeconds = 1,
-	peopleShown = 6, -- names in the challenge list
+	againSeconds = 14, -- a bot's result screen, with Rematch and Leave
+	resultSeconds = 6, -- the result of a match between players; then everybody stands beside the circles again
+	circleSeconds = 3, -- every circle of a court is taken: this long until the match starts
+	circleStay = 0.8, -- studs you may lean out of your circle before it is free again
+	firstCountdown = 2, -- the 3, 2, 1 of round one is shorter: the circles already counted down
+	statusSeconds = 0.5, -- the words over the courts
 	prizes = {
 		win = { coins = 60 }, -- the XP: Config.FightXp
 		lose = { coins = 25 }, -- only for somebody who fought
 		perDay = 10, -- matches with a prize
-		pairSeconds = 600, -- the same two players: one prize, and one win that counts
+		pairSeconds = 600, -- the same players against each other: one prize, and one win that counts
 	},
-	-- two courts on the Arena's match floor (Workspace.NightgardenMap.ArenaDistrict.MatchFloor)
-	court = { size = 68, thick = 2, wallHeight = 3, startStuds = 25, height = 0.7, offsets = { -50, 50 } },
-	sign = { offset = Vector3.new(9, 0, -13), size = Vector3.new(1, 9, 14) }, -- from the middle of the Queue_Casual pad
+	-- the courts lie on the map (ArenaDistrict.Court_1 to 3, attribute Mode: players on a side)
+	court = { size = 68, thick = 2, wallHeight = 3, startStuds = 25, height = 0.62 },
+	bigCourt = { size = 88, thick = 2, wallHeight = 3, startStuds = 30, height = 0.62 },
 }
 
 -- D-127: five bots at the Arena board, for everybody and for fighting alone. One round.
@@ -1152,6 +1174,17 @@ Config.ArenaBots = {
 			color = rgb(225, 50, 60), skin = rgb(110, 60, 70), cloth = rgb(70, 30, 45), dark = rgb(45, 25, 38), glow = rgb(255, 205, 70) },
 	},
 }
+-- Number 0 is the rival of the tutorial: nobody can pick him, and he pays nothing (Tutorial/RivalLesson).
+Config.ArenaBots.list[0] = { id = 0, name = Config.Rival.name, level = "Cheeky", rankCost = 0, prize = "MeadowEgg", xp = 0, luck = 0, health = 65, power = 0.4, speed = 20, react = 0.6, rest = { 1.2, 2.2 }, combo = { 1, 2 }, block = 0.08, dodge = 0, slam = 0, dash = 0, scale = 1,
+	color = rgb(214, 84, 48), skin = rgb(244, 200, 160), cloth = rgb(196, 62, 48), dark = rgb(64, 92, 150), glow = rgb(244, 206, 110) }
+-- The pets of the Arena bots (Sprout has none: it is for learning). share: times the damage of the pet's attacks,
+-- because a bot hits more often than a new player. every: seconds between two attacks. PROVISIONAL.
+Config.BotPets = {
+	[2] = { pet = "BurrHedgehog", share = 0.5, every = { 5, 8 } },
+	[3] = { pet = "BarkBadger", share = 0.65, every = { 4, 7 } },
+	[4] = { pet = "RootbackTortoise", share = 0.8, every = { 3.5, 6 } },
+	[5] = { pet = "StormhornRam", share = 0.9, every = { 3, 5 } },
+} :: { [number]: { pet: string, share: number, every: { number } } }
 -- 1234567 -> "1,234,567"
 function Config.Commas(n: number): string
 	local out = string.reverse((string.gsub(string.reverse(tostring(math.floor(n))), "(%d%d%d)", "%1,")))
@@ -1169,7 +1202,6 @@ Config.BotRanks = {
 	{ name = "Gold", xp = 2, health = 1.5, power = 1.2, quick = 0.85, cost = 8, color = rgb(255, 194, 40), light = rgb(255, 238, 140) },
 	{ name = "Cosmic", xp = 2.5, health = 1.75, power = 1.28, quick = 0.8, cost = 20, color = rgb(150, 80, 255), light = rgb(255, 120, 230) },
 }
-Config.BotRow = { x = -57, first = -46, step = 24 } -- their places in front of the Arena, from the middle of ArenaDistrict.DistrictGround
 -- "31111": the rank of each bot, as the player attribute BotRanks has it.
 function Config.BotRankOf(ranks: any, id: number): number
 	return math.clamp(if type(ranks) == "string" then tonumber(string.sub(ranks, id, id)) or 1 else 1, 1, #Config.BotRanks)
@@ -1359,34 +1391,22 @@ export type CombatClass = {
 	swing: number, -- ... of which this is the swing, press to hit; the rest is the follow-through
 	reach: number,
 	petHealth: number, -- not used yet (no rule says what hurts a pet)
-	petMoveCooldown: number?, -- Balanced: 13 s
+	petCooldownRatio: number?, -- Balanced: its pet's attacks are ready a little sooner
 	dodgeCooldown: number?, -- Fast: 2.2 s (the movement system must read this)
 	blockBreakHits: number?, -- Heavy: the block breaks one hit later than for others
 	thirdHitPull: boolean?, -- Reach: the third hit pulls the target in a little
 	fourthName: string,
 }
-export type CombatPet = { id: string, name: string, role: string, rarity: string, class: string, move: string, ultimate: string, color: Color3 }
+export type CombatPet = { id: string, name: string, role: string, rarity: string, class: string, move: string, attacks: { string }, ultimate: string, color: Color3 }
 export type CombatMove = {
 	id: string,
 	name: string,
-	kind: string, -- effect block in PetMoves.luau
+	kind: string, -- what it does (server Combat/PetStrikes)
+	says: string, -- for the player, at most 8 words
+	slot: number, -- 1, 2 or 3: its key
+	cooldown: number,
 	windup: number,
-	range: number?,
-	coneDegrees: number?,
-	holdSeconds: number?,
-	distance: number?,
-	cloudSeconds: number?,
-	cloudRadius: number?,
-	-- Stage 14
-	seconds: number?, -- how long the effect lasts
-	hits: number?, -- hits a guard takes
-	throwBack: number?, -- Brace: share of the damage that goes back to the attacker
-	radius: number?,
-	damage: number?,
-	knockback: number?,
-	slowRatio: number?, -- walking speed of who is hit
-	speedRatio: number?,
-	says: string, -- what it does, for the player (at most 9 words)
+	[string]: any, -- the numbers of its kind: PetAttacks
 }
 export type CombatUltimate = {
 	id: string,
@@ -1508,15 +1528,17 @@ Config.Combat = {
 	-- studs and skids the rest in about skidSeconds.
 	knockback = { speedPerStud = 4, upSpeed = 25, airShare = 0.85, skidSeconds = 0.3 },
 
-	petMoveCooldown = 15,
-	moonbond = { seconds = 8, damageTakenRatio = 0.85, emptyAfterSeconds = 30, petRestSeconds = 10 },
+	-- The ultimate (key 4) comes at once when the Bond bar is full. While it runs its owner takes a little less;
+	-- the bar empties after a while without a fight, and the attacks rest this long after it.
+	moonbond = { damageTakenRatio = 0.85, emptyAfterSeconds = 30, petRestSeconds = 3 },
 	-- How the Bond bar fills (1 = full). Never faster for Robux, level or rarity.
-	bond = { fourthHit = 0.2, perfectGuard = 0.15, stopThief = 0.25, petMove = 0.1, perDamageTaken = 0.003 },
+	-- petAttack: a pet's attack that lands (or is well timed), once per use, for key 1, 2 and 3.
+	bond = { fourthHit = 0.2, perfectGuard = 0.15, stopThief = 0.25, petAttack = { 0.04, 0.06, 0.08 }, perDamageTaken = 0.003 },
 	rarityBonus = { Common = 0, Uncommon = 0.02, Rare = 0.04, Epic = 0.06, Legendary = 0.08, Mythic = 0.10 },
 
 	classOrder = { "Balanced", "Fast", "Heavy", "Reach" },
 	classes = {
-		Balanced = { id = "Balanced", hits = { 4, 4, 4, 5, 5 }, interval = 0.3, swing = 0.12, reach = 8, petHealth = 90, petMoveCooldown = 13, fourthName = "ball of air" },
+		Balanced = { id = "Balanced", hits = { 4, 4, 4, 5, 5 }, interval = 0.3, swing = 0.12, reach = 8, petHealth = 90, petCooldownRatio = 0.9, fourthName = "ball of air" },
 		Fast = { id = "Fast", hits = { 3, 3, 4, 4, 4 }, interval = 0.27, swing = 0.1, reach = 8, petHealth = 70, dodgeCooldown = 2.2, fourthName = "ball of air" },
 		Heavy = { id = "Heavy", hits = { 5, 5, 5, 5, 5 }, interval = 0.34, swing = 0.14, reach = 8, petHealth = 120, blockBreakHits = 9, fourthName = "ball of air" },
 		Reach = { id = "Reach", hits = { 4, 4, 4, 4, 4 }, interval = 0.32, swing = 0.13, reach = 10, petHealth = 80, thirdHitPull = true, fourthName = "ball of air" },
@@ -1528,26 +1550,7 @@ Config.Combat = {
 	pets = {} :: { [string]: CombatPet }, -- filled below from Config.Pets
 	levelBonus = 0.01, -- per pet level above 1, in raids, chases and the Wilds (COMBAT_DESIGN 5)
 	maxBonus = 0.20, -- rarity and level together
-	petMoves = {
-		Grip = { id = "Grip", name = "Grip", kind = "hold", windup = 0.3, range = 12, coneDegrees = 70, holdSeconds = 1, says = "Bites and holds the enemy for 1 s" },
-		AshStep = { id = "AshStep", name = "Ash Step", kind = "retreat", windup = 0, distance = 16, cloudSeconds = 2.5, cloudRadius = 7, says = "You jump back and leave a cloud" },
-		-- Stage 14
-		Brace = { id = "Brace", name = "Brace", kind = "guard", windup = 0, seconds = 1.5, hits = 1, throwBack = 0.5, knockback = 12, says = "The next hit is thrown back" },
-		Shelter = { id = "Shelter", name = "Shelter", kind = "guard", windup = 0, seconds = 3, hits = 2, says = "Blocks the next 2 hits" },
-		Wall = { id = "Wall", name = "Wall", kind = "barrier", windup = 0.15, distance = 5, seconds = 3, says = "A wall in front of you for 3 s" },
-		Stomp = { id = "Stomp", name = "Stomp", kind = "shockwave", windup = 0.4, radius = 13, damage = 4, seconds = 2, slowRatio = 0.5, says = "A shockwave slows enemies for 2 s. Jump over it" },
-		Ram = { id = "Ram", name = "Ram", kind = "ram", windup = 0.45, range = 13, coneDegrees = 55, damage = 5, knockback = 24, says = "A far push that cannot be blocked" },
-		Screech = { id = "Screech", name = "Screech", kind = "interrupt", windup = 0, radius = 16, seconds = 0.7, says = "Stops an attack that is starting" },
-		Lash = { id = "Lash", name = "Lash", kind = "pull", windup = 0.35, range = 20, coneDegrees = 35, damage = 3, says = "Pulls the enemy to you" },
-		Slip = { id = "Slip", name = "Slip", kind = "slip", windup = 0, range = 18, coneDegrees = 80, distance = 5, says = "You dash behind the enemy" },
-		TwinLeap = { id = "TwinLeap", name = "Twin Leap", kind = "leap", windup = 0, seconds = 2, speedRatio = 1.3, says = "Refills your dodge and speeds you up" },
-		Flare = { id = "Flare", name = "Flare", kind = "buff", windup = 0, seconds = 4, says = "Your next hit cannot be blocked" },
-		-- Stage 22: the moves of the last eight eggs (PET_CATALOGUE.md section 3). PROVISIONAL numbers.
-		Snare = { id = "Snare", name = "Snare", kind = "trap", windup = 0.2, distance = 6, radius = 4, seconds = 6, holdSeconds = 1, says = "Leaves a trap that holds for 1 s" },
-		Fade = { id = "Fade", name = "Fade", kind = "fade", windup = 0, seconds = 1.5, says = "Hard to see for 1.5 s. You can still be hit" },
-		Upheaval = { id = "Upheaval", name = "Upheaval", kind = "upheaval", windup = 0.2, range = 18, coneDegrees = 60, seconds = 0.6, radius = 4, damage = 4, says = "The ground trips the enemy after 0.6 s" },
-		Mark = { id = "Mark", name = "Mark", kind = "mark", windup = 0, seconds = 6, damage = 5, says = "Your next last hit does +5" },
-	} :: { [string]: CombatMove },
+	petMoves = PetAttacks.list :: { [string]: CombatMove }, -- every attack by its id
 	ultimates = {
 		-- Pack: three run in side by side. Avoid: jump, or stand between two.
 		PackOfStone = { id = "PackOfStone", name = "Pack of Stone", kind = "Pack", damage = 25, windup = 0.8, speed = 50, distance = 40, lanes = { -7, 0, 7 }, laneHalfWidth = 2, jumpAvoids = true, blockRatio = 0.3, knockdown = true, show = 0.8, avoid = "Jump over them" },
@@ -1611,7 +1614,8 @@ Config.Combat = {
 		-- inside sizes tried in this order (x, z); the first that fits somewhere clear is used
 		sizes = { { 90, 90 }, { 80, 80 }, { 90, 60 }, { 60, 90 }, { 90, 50 }, { 50, 90 }, { 60, 60 }, { 50, 50 } },
 		-- set to { x = , z = , sizeX = , sizeZ = , entrance = "W" | "E" | "N" | "S" } to skip the search
-		fixed = nil :: { x: number, z: number, sizeX: number, sizeZ: number, entrance: string }?,
+		-- (user, 2026-12-24: at the end of the plaza's east way; the cross road passes it on both sides)
+		fixed = { x = 299, z = 0, sizeX = 90, sizeZ = 90, entrance = "W" } :: { x: number, z: number, sizeX: number, sizeZ: number, entrance: string }?,
 		wallHeight = 12,
 		wallThickness = 2,
 		margin = 1,
@@ -1746,7 +1750,7 @@ for _, eggId in ipairs(Config.EggOrder) do
 	for _, o in ipairs(Config.Eggs[eggId].odds) do
 		local def = Config.Pets[o.pet]
 		if def.class and def.move and def.ultimate then
-			Config.Combat.pets[def.id] = { id = def.id, name = def.name, role = def.role, rarity = def.rarity, class = def.class, move = def.move, ultimate = def.ultimate, color = def.color }
+			Config.Combat.pets[def.id] = { id = def.id, name = def.name, role = def.role, rarity = def.rarity, class = def.class, move = def.move, attacks = PetAttacks.of[def.id], ultimate = def.ultimate, color = def.color }
 			table.insert(Config.Combat.allPets, def.id)
 		end
 	end

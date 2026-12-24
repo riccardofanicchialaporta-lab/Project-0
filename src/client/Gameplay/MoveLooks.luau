@@ -2,10 +2,10 @@
 -- How moving looks (D-104), for every character on this screen, Arena bots too. Looks only;
 -- MovementInput moves. The poses are in MovePoses, walking and running in Gait.
 --   * Running: the body leans the way it goes and banks into turns.
---   * Jump: a white ring on the ground, thin streaks under the feet, a knee driven up, the arms
---     floating out on the way down, a ring on landing.
---   * Double jump: arms swing up, knees wide and feet together, a ring of air around the body and
---     a bigger one under the feet.
+--   * Jump: the legs coil and push off with a little dust, a knee driven up, the arms floating out
+--     on the way down, dust again on landing (more after a high fall). No rings (user, 2026-12-24).
+--   * Double jump: arms swing up, knees wide and feet together; soft curved streaks of air and a few
+--     leaves are pushed away under the feet, against the way you go.
 --   * Side dash: the body leans over and slides to that side (D-127). Dash back: a backflip.
 -- Everything is worked out from how the body moves, so nothing extra goes over the network.
 --   * Dash ahead: low and long, the arms left behind; with a punch at the end FightMoves draws it.
@@ -19,10 +19,13 @@ local BodyPose = require(script.Parent:WaitForChild("BodyPose"))
 local Gait = require(script.Parent:WaitForChild("Gait"))
 local MINE = require(script.Parent:WaitForChild("MovePoses"))
 local Shapes = require(script.Parent:WaitForChild("Combat"):WaitForChild("FxShapes")) :: any
+local Debris = require(script.Parent:WaitForChild("Combat"):WaitForChild("FxDebris")) :: any
+local World = require(script.Parent:WaitForChild("Combat"):WaitForChild("FxWorld")) :: any
 
 local M = Config.Movement
 local L = M.looks
 local AIR = Color3.fromRGB(235, 245, 255)
+local LEAF = Color3.fromRGB(150, 205, 95)
 local TAKEOFF_SPEED = 15 -- upward speed that counts as a jump, not a bump
 
 -- axis: in the world. The body may turn round during a flip (it runs on the way you hold); a flip about
@@ -51,7 +54,6 @@ type Body = {
 	calmUntil: number, -- just dashed: the turn after it is not a bend to lean into
 	base: CFrame?,
 	wrote: CFrame?,
-	streaks: { Trail },
 }
 
 local MoveLooks = {}
@@ -65,52 +67,113 @@ local function flat(v: Vector3): Vector3
 end
 
 ----------------------------------------------------------------------------------------------
--- Rings and streaks
+-- Dust and air under the feet
 ----------------------------------------------------------------------------------------------
 local function near(position: Vector3): boolean
 	local camera = workspace.CurrentCamera
 	return camera ~= nil and (camera.CFrame.Position - position).Magnitude <= L.seeStuds
 end
 
-local function ring(position: Vector3, from: number, to: number, seconds: number, thick: number?)
-	if near(position) then
-		pcall(Shapes.Ring, position, Vector3.yAxis, AIR, from, to, seconds, thick)
-	end
-end
-
 local function feet(b: Body): Vector3
 	return b.root.Position - Vector3.new(0, b.standing - 0.15, 0)
 end
 
-local function makeStreaks(model: Model): { Trail }
-	local made = {}
-	for _, name in ipairs({ "LeftFoot", "RightFoot" }) do
-		local foot = model:FindFirstChild(name)
-		if foot and foot:IsA("BasePart") then
-			local a, b = Instance.new("Attachment"), Instance.new("Attachment")
-			a.Name, b.Name = "StreakA", "StreakB"
-			a.Position, b.Position = Vector3.new(-0.07, 0, 0), Vector3.new(0.07, 0, 0)
-			a.Parent, b.Parent = foot, foot
-			local trail = Instance.new("Trail")
-			trail.Name = "JumpStreak"
-			trail.Attachment0, trail.Attachment1 = a, b
-			trail.FaceCamera = true
-			trail.Lifetime = 0.3
-			trail.LightEmission = 0.7
-			trail.Color = ColorSequence.new(AIR)
-			trail.Transparency = NumberSequence.new(0.2, 1)
-			trail.Enabled = false
-			trail.Parent = foot
-			table.insert(made, trail)
-		end
+-- A low puff in the colour of the ground, pushed back a little when you run.
+local function dust(b: Body, count: number, speed: number, size: number)
+	local at = feet(b)
+	if near(at) then
+		pcall(function()
+			local ground = World.GroundUnder(b.model, at)
+			if ground.found and at.Y - ground.position.Y < 4 then
+				local back = flat(b.root.AssemblyLinearVelocity) * -0.03
+				Shapes.Dust(ground.position, (Vector3.yAxis + back).Unit, ground.color, count, speed, size, 78)
+			end
+		end)
 	end
+end
+
+-- The double jump: three soft curved streaks that shoot out under the feet and thin away. Four sets,
+-- used in turn; they move only while they show.
+type Gust = { part: Part, beams: { Beam }, at: CFrame, startedAt: number, on: boolean }
+local GUST_SECONDS = 0.34
+local gusts: { Gust } = {}
+local gustTurn = 0
+local function gustOf(): Gust
+	gustTurn = gustTurn % 4 + 1
+	local found = gusts[gustTurn]
+	if found and found.part.Parent then
+		return found
+	end
+	local folder = World.Get()
+	local part = World.Part("JumpGust", folder)
+	part.Size = Vector3.new(0.2, 0.2, 0.2)
+	local beams: { Beam } = {}
+	for i = 1, 3 do
+		local turn = CFrame.Angles(0, (i - 1) * 2 * math.pi / 3 + 0.5, 0)
+		local a, c = Instance.new("Attachment"), Instance.new("Attachment")
+		-- from under the feet, down and then outward like the lip of a bell
+		a.CFrame = turn * CFrame.fromMatrix(Vector3.new(0.35, 0, 0), -Vector3.yAxis, Vector3.xAxis)
+		c.CFrame = turn * CFrame.Angles(0, 0.75, 0) * CFrame.fromMatrix(Vector3.new(2, -1.7, 0), Vector3.xAxis, Vector3.yAxis)
+		a.Parent, c.Parent = part, part
+		local beam = Instance.new("Beam")
+		beam.Attachment0, beam.Attachment1 = a, c
+		beam.CurveSize0, beam.CurveSize1 = 1.3, 1.1
+		beam.Segments = 12
+		beam.FaceCamera = true
+		beam.LightEmission = 0.15 -- (more, and it is gone in front of light ground)
+		beam.LightInfluence = 0
+		beam.Brightness = 1.4
+		beam.Color = ColorSequence.new(Color3.fromRGB(176, 214, 255), Color3.new(1, 1, 1))
+		beam.Enabled = false
+		beam.Parent = part
+		table.insert(beams, beam)
+	end
+	local made: Gust = { part = part, beams = beams, at = CFrame.identity, startedAt = 0, on = false }
+	gusts[gustTurn] = made
 	return made
 end
 
-local function streaks(b: Body, on: boolean)
-	for _, trail in ipairs(b.streaks) do
-		if trail.Enabled ~= on then
-			trail.Enabled = on
+local function gust(b: Body)
+	local at = feet(b)
+	if not near(at) then
+		return
+	end
+	-- the air goes down and against the way of the jump
+	local way = flat(b.root.AssemblyLinearVelocity)
+	local up = (Vector3.yAxis + (if way.Magnitude > 2 then way.Unit * 0.55 else Vector3.zero)).Unit
+	local g = gustOf()
+	g.at = World.Along(at + Vector3.new(0, 0.4, 0), up) * CFrame.Angles(0, math.random() * 2, 0)
+	g.startedAt, g.on = os.clock(), true
+	pcall(Shapes.Dust, at, -up, AIR, 7, 15, 1.3, 38)
+	pcall(Debris.Petals, at, -up, LEAF, 5, 17, 55)
+end
+
+local function drawGusts(now: number)
+	for _, g in pairs(gusts) do
+		if g.on then
+			local t = (now - g.startedAt) / GUST_SECONDS
+			if t >= 1 or not g.part.Parent then
+				g.on = false
+				for _, beam in ipairs(g.beams) do
+					beam.Enabled = false
+				end
+			else
+				local out = 1 - (1 - t) * (1 - t)
+				g.part.CFrame = g.at * CFrame.new(0, -1.5 * out, 0) * CFrame.Angles(0, out * 0.9, 0)
+				-- the near end lets go first, so each streak runs outward
+				local tail = math.clamp(t * 1.5, 0, 0.9)
+				local shown = 0.05 + 0.95 * t * t
+				for _, beam in ipairs(g.beams) do
+					beam.Width0, beam.Width1 = 0.12, 0.85 * (1 - 0.6 * t)
+					beam.Transparency = NumberSequence.new({
+						NumberSequenceKeypoint.new(0, 1),
+						NumberSequenceKeypoint.new(math.clamp(tail, 0.02, 0.9), math.min(1, shown + 0.25)),
+						NumberSequenceKeypoint.new(0.95, shown),
+						NumberSequenceKeypoint.new(1, 1),
+					})
+					beam.Enabled = true
+				end
+			end
 		end
 	end
 end
@@ -182,8 +245,7 @@ local function jumpLooks(b: Body, now: number, v: Vector3)
 			b.fallSpeed = 0
 			b.jumped = v.Y > TAKEOFF_SPEED and b.player:GetAttribute("Stunned") ~= true and b.player:GetAttribute("Downed") ~= true
 			if b.jumped then
-				ring(feet(b), 1, 5, 0.35, 26)
-				streaks(b, true)
+				dust(b, 6, 9, 1.5)
 				if not b.spin and not posesOff(b) then
 					BodyPose.Play(b.model, "JumpRise")
 				end
@@ -192,15 +254,12 @@ local function jumpLooks(b: Body, now: number, v: Vector3)
 		return
 	end
 	b.fallSpeed = math.max(b.fallSpeed, -v.Y)
-	if v.Y < 6 then
-		streaks(b, false)
-	end
 	if v.Y < 4 and now - b.airSince > 0.08 and grounded(b) then
 		b.air = false
 		b.dipUntil = now + 0.6
-		streaks(b, false)
 		if (b.jumped or now - b.airSince > 0.3) and b.fallSpeed > 12 then
-			ring(feet(b), 1.5, 6, 0.4, 28)
+			local hard = math.clamp((b.fallSpeed - 30) / 60, 0, 1)
+			dust(b, 7 + math.floor(6 * hard), 11 + 9 * hard, 1.7 + 1.3 * hard)
 			if not b.spin and not posesOff(b) then
 				BodyPose.Play(b.model, "JumpLand")
 				return
@@ -315,9 +374,9 @@ end
 
 local function update(_dt: number)
 	local now = os.clock()
+	drawGusts(now)
 	for _, b in pairs(bodies) do
 		if not b.root.Parent or b.hum.Health <= 0 then
-			streaks(b, false)
 			if b.spin then
 				b.spin = nil
 				torsoSolid(b, true)
@@ -364,7 +423,6 @@ local function addBody(model: Model, owner: Instance)
 		model = model, root = root, hum = hum, player = owner, joint = joint, params = params,
 		standing = root.Size.Y / 2 + hum.HipHeight,
 		air = false, airSince = 0, fallSpeed = 0, jumped = false, yaw = 0, gait = Gait.New(), busyArms = false, lookAt = 0, dip = 0, dipUntil = 0, jolted = nil, spin = nil, calmUntil = 0, base = nil, wrote = nil,
-		streaks = makeStreaks(model),
 	}
 	model.Destroying:Once(function()
 		bodies[model] = nil
@@ -405,11 +463,7 @@ function MoveLooks.Show(model: Model, kind: string, dir: Vector3, flips: boolean
 			BodyPose.Play(model, "DoubleJump")
 		end
 		b.fallSpeed = 0
-		streaks(b, true)
-		-- a circle of air around the body and a bigger one pushed away under the feet
-		ring(b.root.Position, 1.5, 6.5, 0.4, 22)
-		ring(feet(b), 2, 9, 0.5, 34)
-		pcall(Shapes.Dust, feet(b), -Vector3.yAxis, AIR, 8, 10, 0.9, 60)
+		gust(b)
 		return
 	end
 	local facing = flat(look or b.root.CFrame.LookVector)

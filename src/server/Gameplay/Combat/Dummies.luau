@@ -446,6 +446,16 @@ function Dummies.Reset(d: Dummy)
 	d.pushTo = nil
 end
 
+-- Studio tests: standing at its spot at once.
+function Dummies.Home(d: Dummy)
+	cancelTween(d)
+	d.hop += 1
+	d.flight, d.pushTo, d.movingUntil = nil, nil, 0
+	setPose(d, "stand")
+	d.root.CFrame = d.home
+	d.nextSwingAt = os.clock() + 3
+end
+
 -- Shows the fighter's state on the model: label, shield, standing or lying.
 function Dummies.Show(d: Dummy, f: any, now: number)
 	local hint = d.hint

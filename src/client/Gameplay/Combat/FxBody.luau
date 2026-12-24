@@ -339,7 +339,7 @@ function FxBody.Glow(model: Model, key: string, color: Color3, seconds: number, 
 			light.Brightness = 0
 			light.Enabled = true
 		end
-		TweenService:Create(light, TweenInfo.new(0.06), { Brightness = 1 + strength }):Play()
+		TweenService:Create(light, TweenInfo.new(0.06), { Brightness = 0.4 + 0.35 * strength }):Play()
 		local stamp = os.clock()
 		a:SetAttribute("Stamp", stamp)
 		task.delay(seconds + 0.02, function()

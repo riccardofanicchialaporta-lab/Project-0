@@ -130,17 +130,18 @@ function M.Render(E: any)
 	-- the row
 	local node, bottom = if small then 26 else 40, 16
 	local gap = if small then 4 else 8
-	local top = head + (if small then 4 else 12)
-	local rh = math.min(if small then 104 else 250, math.floor((H - top - node - bottom - gap * 2) / 2))
+	local top = head + (if small then 2 else 6)
+	local air = if small then 2 else 7 -- room for a gift that hops
+	local rh = math.min(if small then 104 else 250, math.floor((H - top - air - node - bottom - gap * 2) / 2))
 	local cw = if small then 112 else 194
-	local list = E.scroller(page, { Name = "Row", Position = UDim2.fromOffset(-12, top), Size = UDim2.new(1, 28, 0, rh * 2 + node + gap * 2 + bottom), ScrollingDirection = Enum.ScrollingDirection.X, CanvasSize = UDim2.fromOffset(R.levels * (cw + gap) + 24, 0), ScrollBarThickness = 10 })
+	local list = E.scroller(page, { Name = "Row", Position = UDim2.fromOffset(-12, top), Size = UDim2.new(1, 28, 0, air + rh * 2 + node + gap * 2 + bottom), ScrollingDirection = Enum.ScrollingDirection.X, CanvasSize = UDim2.fromOffset(R.levels * (cw + gap) + 24, 0), ScrollBarThickness = 10 })
 	local step = cw + gap
-	local mid = rh + gap
+	local mid = air + rh + gap
 	local line = new("Frame", { Position = UDim2.fromOffset(12, mid + node / 2 - 5), Size = UDim2.fromOffset(R.levels * step - gap, 10), BackgroundColor3 = INK, BorderSizePixel = 0 }, list)
 	new("Frame", { Size = UDim2.new(0, (s.level - 0.5) * step, 1, 0), BackgroundColor3 = READY, BorderSizePixel = 0 }, line)
 	for level = 1, R.levels do
 		local x = 12 + (level - 1) * step
-		gift(E, list, list, s, "free", level, x, 0, cw, rh)
+		gift(E, list, list, s, "free", level, x, air, cw, rh)
 		gift(E, list, list, s, "pass", level, x, mid + node + gap, cw, rh)
 		local dot = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(x + cw / 2, mid), Size = UDim2.fromOffset(node + 8, node), BackgroundColor3 = if level <= s.level then READY else rgb(92, 88, 120), ZIndex = 2 }, list)
 		UiKit.Round(dot, 9)

@@ -294,7 +294,11 @@ local function around(range: number): { Fx.Target }
 		return out
 	end
 	local origin = myRoot.Position
+	local myTeam = player:GetAttribute("DuelTeam")
 	local function consider(who: Instance, model: Model?)
+		if myTeam ~= nil and who:GetAttribute("DuelTeam") == myTeam then
+			return -- my partner in a 2v2: never a target
+		end
 		local root: any = model and (model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart"))
 		if model and root and root:IsA("BasePart") and (root.Position - origin).Magnitude <= range then
 			table.insert(out, { who = who, model = model, root = root })
@@ -332,6 +336,11 @@ end
 local function mayHit(t: Fx.Target): boolean
 	if os.clock() - (met[t.model] or -math.huge) < MET_SECONDS then
 		return true
+	end
+	local myTeam = player:GetAttribute("DuelTeam")
+	if type(myTeam) == "number" then -- a 2v2: the two of the other team
+		local team = t.who:GetAttribute("DuelTeam")
+		return type(team) == "number" and team ~= myTeam and team // 10 == myTeam // 10
 	end
 	local myZone = player:GetAttribute("CombatZone")
 	if CollectionService:HasTag(t.model, "CombatGuardian") then
@@ -462,16 +471,14 @@ local function nameOf(who: any): string
 end
 
 -- Signs in the world that would cover the fight: the names over your own pets, and the board over
--- the dummy whose bar is already at the top or that is right in front of the camera. Your farm pets
--- stay out of fights (D-085), so they are not shown either. Switched off on this device only, and back after.
+-- the dummy whose bar is already at the top or that is right in front of the camera. Switched off on this
+-- device only, and back after.
 local SIGN_NEAR = 13 -- studs
 local quiet: { [BillboardGui]: boolean } = {}
-local hidden: { [BasePart]: boolean } = {}
 local function quietSigns()
 	local want: { [BillboardGui]: boolean } = {}
 	if player:GetAttribute("InFight") == true then
-		local character = player.Character
-		for _, holder in ipairs({ character and character:FindFirstChild("NightgardenPets"), workspace:FindFirstChild("CombatPets") } :: { any }) do
+		for _, holder in ipairs({ workspace:FindFirstChild("CombatPets") } :: { any }) do
 			if typeof(holder) == "Instance" then
 				for _, x in ipairs(holder:GetDescendants()) do
 					if x:IsA("BillboardGui") then
@@ -481,15 +488,6 @@ local function quietSigns()
 							want[x] = true
 						end
 					end
-				end
-			end
-		end
-		local farmPets = character and character:FindFirstChild("NightgardenPets")
-		if farmPets then
-			for _, x in ipairs(farmPets:GetDescendants()) do
-				if x:IsA("BasePart") then
-					hidden[x] = true
-					x.LocalTransparencyModifier = 1
 				end
 			end
 		end
@@ -510,12 +508,6 @@ local function quietSigns()
 				end
 			end
 		end
-	end
-	if player:GetAttribute("InFight") ~= true and next(hidden) then
-		for part in pairs(hidden) do
-			part.LocalTransparencyModifier = 0
-		end
-		table.clear(hidden)
 	end
 	for sign in pairs(quiet) do
 		if not want[sign] then

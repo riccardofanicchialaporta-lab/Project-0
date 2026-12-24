@@ -1,9 +1,9 @@
 --!nonstrict
--- D-123: the real look of every pet in the world, on this screen only. The server keeps its simple
--- bodies (a ball beside the player, a few blocks for a fighting pet or a Guardian) and tags them
--- "PetBody" with Species, Variant and Size. This module hides them, puts the block model of PetLooks
--- in their place and moves it: farm pets walk behind their player, fighting pets go where the
--- server says. Pets far away are not built at all.
+-- D-123: the real look of every pet in the world, on this screen only. The server keeps simple bodies (an
+-- unseen part per Worker or Harvester on the farm, a few blocks for a fighting pet or a Guardian) and tags
+-- them "PetBody" with Species, Variant and Size. This module hides them, puts the block model of PetLooks
+-- in their place and moves it: farm pets ("Roam") stroll about their place beside the path, the same on every
+-- screen; fighting pets go where the server says. Pets far away are not built at all.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -85,7 +85,7 @@ local BACK = CFrame.Angles(0, math.pi, 0)
 local function entryOf(owner: Instance): any
 	for body, e in pairs(entries) do
 		local value = body:FindFirstChild("Owner")
-		if value and value:IsA("ObjectValue") and value.Value == owner then
+		if value and value:IsA("ObjectValue") and value.Value == owner and not body:GetAttribute("Roam") then
 			return e
 		end
 	end
@@ -196,19 +196,17 @@ local function step(dt: number)
 			continue
 		end
 		local far = (body.Position - eye).Magnitude
-		local mine = player.Character ~= nil and body:IsDescendantOf(player.Character)
-		local gone = mine and player:GetAttribute("InFight") == true -- farm pets stay out of fights (D-085)
 		if PetLooks.Looks[body:GetAttribute("Species") or ""] then
 			plain(body, true) -- every frame: Roblox's camera shows the ball beside its player again whenever it moves in or out
 		end
 		if not e.model then
-			if far < SEE and building == 0 and not gone then
+			if far < SEE and building == 0 then
 				build(e) -- at most one a frame
 			end
 			if not e.model then
 				continue
 			end
-		elseif far > FORGET or gone or (e :: any).wears ~= wear(e) then
+		elseif far > FORGET or (e :: any).wears ~= wear(e) then
 			drop(e)
 			continue
 		end
@@ -223,32 +221,30 @@ local function step(dt: number)
 		e.clock = 0
 		local model = e.model :: Model
 		local scale = e.size
-		if body:GetAttribute("Follow") then
-			-- walks to its place behind the player
-			local goal = body.Position
-			local gap = goal - e.at
-			if gap.Magnitude > 45 then
-				e.at = goal
+		if body:GetAttribute("Roam") then
+			-- strolls: every few seconds another spot near its place, a slow walk there, then it stands
+			local r = e :: any
+			local id = tonumber(string.match(body.Name, "%d+$")) or 1
+			local turnNo = math.floor(workspace:GetServerTimeNow() / 8 + id * 0.37)
+			if r.turnNo ~= turnNo then
+				r.turnNo = turnNo
+				local dice = Random.new(turnNo * 131 + id)
+				r.goal = (body.CFrame * CFrame.new(dice:NextNumber(-2, 2), 0, dice:NextNumber(-7, 7))).Position
+			end
+			local gap = Vector3.new(r.goal.X - e.at.X, 0, r.goal.Z - e.at.Z)
+			if gap.Magnitude > 30 then
+				e.at = r.goal
 				gap = Vector3.zero
 			end
-			local flat = Vector3.new(gap.X, 0, gap.Z)
-			local pull = 1 - math.exp(-5.5 * passed)
-			local before = e.at
-			local to = e.at + flat * (if flat.Magnitude > 0.7 then pull else 0)
-			local y = floorUnder(Vector3.new(to.X, goal.Y, to.Z), 3, 14) or goal.Y - 3
-			local ny = e.at.Y + (y - e.at.Y) * (1 - math.exp(-14 * passed))
-			e.at = Vector3.new(to.X, ny, to.Z)
-			local moved = Vector3.new(e.at.X - before.X, 0, e.at.Z - before.Z)
-			e.speed = e.speed + (moved.Magnitude / math.max(passed, 0.001) - e.speed) * math.min(1, passed * 10)
-			local want = e.turn
-			if e.speed > 1.5 and moved.Magnitude > 0.001 then
-				want = math.atan2(moved.X, moved.Z)
-			else
-				local _, turn = body.CFrame:ToOrientation()
-				want = turn + math.pi -- still: looks where its player looks
+			local go = math.min(gap.Magnitude, 4.5 * passed)
+			local to = if go > 0.001 then e.at + gap.Unit * go else e.at
+			local y = floorUnder(Vector3.new(to.X, body.Position.Y, to.Z), 3, 14) or body.Position.Y - 1
+			e.at = Vector3.new(to.X, e.at.Y + (y - e.at.Y) * (1 - math.exp(-14 * passed)), to.Z)
+			e.speed = e.speed + (go / math.max(passed, 0.001) - e.speed) * math.min(1, passed * 8)
+			if go > 0.001 then
+				local diff = (math.atan2(gap.X, gap.Z) - e.turn + math.pi) % (2 * math.pi) - math.pi
+				e.turn += diff * (1 - math.exp(-6 * passed))
 			end
-			local diff = (want - e.turn + math.pi) % (2 * math.pi) - math.pi
-			e.turn += diff * (1 - math.exp(-9 * passed))
 		else
 			-- a fighting pet or a Guardian: exactly where the server's body is
 			local cf = body.CFrame
@@ -267,7 +263,7 @@ local function step(dt: number)
 		local run = math.clamp(e.speed / 14, 0, 1)
 		local hop = math.abs(math.sin(e.stride)) * 0.75 * run * scale
 		local cf = CFrame.new(e.at + Vector3.new(0, hop, 0)) * CFrame.Angles(0, e.turn, 0) * CFrame.Angles(0.16 * run + math.sin(e.stride * 2) * 0.07 * run, 0, math.sin(e.stride) * 0.06 * run)
-		if not body:GetAttribute("Follow") then
+		if not body:GetAttribute("Roam") then
 			pcall(spirit, e, model, passed) -- a look may fail; the pets must not
 			local act = (e :: any).act
 			if act then

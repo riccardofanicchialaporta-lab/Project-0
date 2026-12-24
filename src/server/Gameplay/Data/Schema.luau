@@ -11,9 +11,11 @@
 --
 -- The contents of each section (farming, economy, progression, pets) are cleaned by the
 -- normalizers in PlayerDataBridge, which rebuild them from known fields only.
+local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Config)
+
 local Schema = {}
 
-Schema.Version = 14
+Schema.Version = 15
 
 function Schema.NewData(now: number): { [string]: any }
 	return { meta = { createdAt = now } }
@@ -155,6 +157,44 @@ Schema.Migrations = {
 		if type(data.season) ~= "table" then
 			data.season = { version = 1, id = 0, points = 0, pass = false, free = {}, paid = {}, day = 0, today = {} }
 		end
+		return data
+	end,
+	-- v14 -> v15 (fix plan section 2): two places instead of shared slots. `equipped` is now the farm list and
+	-- `battle` the one pet that goes with the player (never in both). The old Battle Pet (the marked one if it
+	-- was out, else the first fighter that was out) goes with the player; the others stay on the farm in their
+	-- order, except Raiders: those wait in the collection. No pet is touched itself.
+	[14] = function(data: { [string]: any }): { [string]: any }
+		local pets = data.pets
+		if type(pets) ~= "table" or type(pets.equipped) ~= "table" or type(pets.owned) ~= "table" then
+			return data
+		end
+		local function kind(id: any): any
+			local pet = if type(id) == "string" then pets.owned[id] else nil
+			return if type(pet) == "table" then Config.GetPet(pet.species) else nil
+		end
+		local function fights(id: any): boolean
+			local def = kind(id)
+			return def ~= nil and def.class ~= nil
+		end
+		local with = ""
+		if fights(pets.battle) and table.find(pets.equipped, pets.battle) then
+			with = pets.battle
+		else
+			for _, id in ipairs(pets.equipped) do
+				if fights(id) then
+					with = id
+					break
+				end
+			end
+		end
+		local farm = {}
+		for _, id in ipairs(pets.equipped) do
+			local def = kind(id)
+			if id ~= with and def and def.role ~= "Raider" then
+				table.insert(farm, id)
+			end
+		end
+		pets.equipped, pets.battle = farm, with
 		return data
 	end,
 } :: { [number]: ({ [string]: any }) -> { [string]: any } }

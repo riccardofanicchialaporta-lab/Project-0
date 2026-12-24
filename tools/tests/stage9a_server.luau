@@ -1,7 +1,8 @@
 -- datamodel: Server (during a playtest, one player). Stage 9A checks: Perfect Pull judging,
--- rejoin safety, foreign/bad pull requests, trader once, skip once, Lightpillar.
+-- rejoin safety, foreign/bad pull requests, skip once, Lightpillar.
 -- Uses the Studio-only test hook and the in-memory store (ResetProfile). Never real data.
 local Land = require(game:GetService("ReplicatedStorage").Shared.Gameplay.FarmLand) local function soil(l, i) local cf = Land.World(l, Land.Spot(i)) return { CFrame = cf, Position = cf.Position } end -- D-130: the usual place of plant i
+local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Config)
 local H = game:GetService("HttpService")
 local hook = game:GetService("ServerStorage").GameplayTestHook
 local p = game:GetService("Players"):GetPlayers()[1]
@@ -38,26 +39,25 @@ hook:Invoke("PullStart", p, plot % 16 + 1, 1)
 check("pull on another farm ignored", hook:Invoke("PullRelease", p, plot % 16 + 1, 1) == nil)
 hook:Invoke("ResetProfile", p)
 local d = data()
-check("new player starts the tutorial", d and not d.tutorial.done and d.tutorial.step == 1)
+check("new player starts the tutorial", d and not d.tutorial.done and Config.TutorialSteps[math.max(1, d.tutorial.step)].id == "pick", d and d.tutorial.step)
 task.wait(3) -- the reset puts the player back on their farm; wait before moving them
-local trader = lot:FindFirstChild("TutorialTrader")
-p.Character:PivotTo(CFrame.new(trader.PrimaryPart.Position + Vector3.new(0, 2, -4)))
-task.wait(1)
-hook:Invoke("HelpHarvest", p, 1)
-task.wait(0.3)
-local r = hook:Invoke("TraderSell", p)
-check("the trader buys the first crop", r and r.ok and petCount() == 0, r and r.message)
-task.wait(0.6)
-r = hook:Invoke("TraderSell", p)
-check("trader only once", r and not r.ok)
-task.wait(0.6)
+check("no trader at the farm gate (D-137)", lot:FindFirstChild("TutorialTrader") == nil)
 hook:Invoke("TutorialSkip", p)
-check("skip gives the first pet", petCount() == 1)
+check("skip gives no pet: the first one is hatched", petCount() == 0)
 hook:Invoke("Rejoin", p, 5)
 d = data()
-check("rejoin: still done, still one pet", d and d.tutorial.done and petCount() == 1)
+check("rejoin: still done, still no pet", d and d.tutorial.done and petCount() == 0)
 hook:Invoke("ResetProfile", p)
 data()
+task.wait(3)
+hook:Invoke("TutorialSkip", p)
+hook:Invoke("GiveSeeds", p, "Emberroot", 2)
+if not lot.PlantingTiles:FindFirstChild("Tile_1") then -- D-137: a new farm is empty
+	p.Character:PivotTo(soil(lot, 1).CFrame * CFrame.new(0, 4, 0))
+	task.wait(0.5)
+	hook:Invoke("TryPlant", p, plot, 1, "Emberroot")
+	task.wait(0.3)
+end
 
 hook:Invoke("SetTileMutation", p, 1, "Rainbow", "Colossal")
 hook:Invoke("SetTileReadyNow", p, 1)

@@ -34,7 +34,8 @@ export type FarmingData = {
 	expansionTier: number,
 	lastSeenAt: number,
 	tiles: { [string]: Tile },
-	plantSeed: string, -- seed the plant prompt uses (chosen in the seed bar)
+	plantSeed: string, -- the seed held last
+	recentSeeds: { string }, -- D-137: the seed bar, at most 5 crops in their places
 	shopWindow: number, -- Seed Shop stock window the counts below belong to
 	shopBought: { [string]: number }, -- seeds bought in that window, per crop
 	roles: { [string]: string }, -- Stage 11: userId -> "Visitor" | "Helper" | "Manager"
@@ -63,11 +64,11 @@ export type PetsData = {
 	version: number,
 	nextId: number, -- pet ids are "1", "2", ... and are never reused
 	owned: { [string]: Pet },
-	equipped: { string }, -- pet ids, at most Bridge.PetSlots(profile), no repeats
-	-- extra pet slots the player owns beyond Config.PetSlots (0 or 1: the Robux slot, D-073).
+	equipped: { string }, -- the pets on the farm: ids, at most Bridge.PetSlots(profile), no repeats, no Raiders
+	-- extra farm places the player owns beyond Config.PetSlots (0 or 1: the Robux slot, D-073).
 	-- Only the server grants it (Stage 24 purchase); never set from a client request.
 	extraSlots: number,
-	battle: string, -- pet id marked as the Battle Pet, "" = the first fighter that is out (Stage 14)
+	battle: string, -- the one pet that goes with the player (a Guardian or Raider), "" = none; never in `equipped`
 	freeFighter: boolean, -- the free Level 5 fighter was given (once, ever)
 	luck: number, -- D-123: the Fight Luck bar, 0 to Config.FightLuck.full
 	-- pets of a species this server version doesn't know (added by a newer update): kept
@@ -85,6 +86,10 @@ export type TutorialData = {
 	giftGiven: boolean,
 	fastPlants: number,
 	harvests: number,
+	farmDone: boolean, -- part 1 is over (done or skipped)
+	eggGift: boolean, -- the Coins for the first egg were given
+	rivalCrop: boolean, -- the rival's crop was carried home: it is theirs, also after a skip
+	rivalPaid: boolean, -- ... and it is in the bag
 }
 -- lessons: Glim's later lessons this player has seen (Config.Lessons ids), so each shows once.
 export type SettingsData = {
@@ -187,6 +192,7 @@ local function normalizeFarming(raw: any): FarmingData
 		lastSeenAt = 0,
 		tiles = {},
 		plantSeed = Config.FirstCrop,
+		recentSeeds = {},
 		shopWindow = 0,
 		shopBought = {},
 		roles = {},
@@ -203,6 +209,11 @@ local function normalizeFarming(raw: any): FarmingData
 		end
 	end
 	d.plantSeed = Config.GetCrop(raw.plantSeed) and raw.plantSeed or Config.FirstCrop
+	for _, id in ipairs(if type(raw.recentSeeds) == "table" then raw.recentSeeds else {}) do
+		if #d.recentSeeds < 5 and Config.GetCrop(id) and not table.find(d.recentSeeds, id) then
+			table.insert(d.recentSeeds, id)
+		end
+	end
 	d.shopWindow = int(raw.shopWindow, 0, 2 ^ 40, 0)
 	if type(raw.roles) == "table" then
 		-- Stage 23 (B7): at most 4 Helpers and Managers and 10 Visitors; extra ones are dropped
@@ -412,34 +423,30 @@ local function normalizePets(raw: any): PetsData
 		end
 	end
 	d.extraSlots = int(raw.extraSlots, 0, Config.PetSlotsMax - Config.PetSlots, 0)
+	local function kind(id: any): any
+		return if type(id) == "string" and d.owned[id] then Config.GetPet(d.owned[id].species) else nil
+	end
+	local with = kind(raw.battle)
+	d.battle = if with and with.class then raw.battle else ""
 	local slots = Config.PetSlots + d.extraSlots
 	if type(raw.equipped) == "table" then
-		local seen = {}
+		local seen = { [d.battle] = true } -- a pet is in one place only
 		local harvesterOut = false -- Stage 16: only one Harvester works at a time
 		for _, id in ipairs(raw.equipped) do
-			if type(id) == "string" and d.owned[id] and not seen[id] and #d.equipped < slots then
-				local def = Config.GetPet(d.owned[id].species)
-				local isHarvester = def ~= nil and def.role == "Harvester"
-				if not (isHarvester and harvesterOut) then
-					harvesterOut = harvesterOut or isHarvester
-					seen[id] = true
-					table.insert(d.equipped, id)
-				end
+			local def = kind(id)
+			if def and not seen[id] and #d.equipped < slots and def.role ~= "Raider" and not (def.role == "Harvester" and harvesterOut) then
+				harvesterOut = harvesterOut or def.role == "Harvester"
+				seen[id] = true
+				table.insert(d.equipped, id)
 			end
 		end
 	end
 	d.freeFighter = raw.freeFighter == true
-	if type(raw.battle) == "string" and d.owned[raw.battle] then
-		local def = Config.GetPet(d.owned[raw.battle].species)
-		if def and def.class then
-			d.battle = raw.battle
-		end
-	end
 	return d
 end
 
 local function normalizeTutorial(raw: any): TutorialData
-	local d: TutorialData = { version = 1, step = 0, done = false, ripeGiven = false, traderPaid = false, giftGiven = false, fastPlants = 0, harvests = 0 }
+	local d: TutorialData = { version = 1, step = 0, done = false, ripeGiven = false, traderPaid = false, giftGiven = false, fastPlants = 0, harvests = 0, farmDone = false, eggGift = false, rivalCrop = false, rivalPaid = false }
 	if type(raw) ~= "table" then
 		return d
 	end
@@ -450,6 +457,8 @@ local function normalizeTutorial(raw: any): TutorialData
 	d.giftGiven = raw.giftGiven == true
 	d.fastPlants = int(raw.fastPlants, 0, Config.Tutorial.firstPlantCount, 0)
 	d.harvests = int(raw.harvests, 0, 1000, 0)
+	d.farmDone, d.eggGift = raw.farmDone == true, raw.eggGift == true
+	d.rivalCrop, d.rivalPaid = raw.rivalCrop == true, raw.rivalPaid == true
 	return d
 end
 

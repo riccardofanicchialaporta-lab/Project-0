@@ -1,14 +1,16 @@
 --!strict
--- Stage 17 (COMBAT_DESIGN 6, SUCCESS_PLAN B5, D-103): the Arena, Casual 1v1. Best of three on two
--- courts on the Arena's own floor, so everybody can watch. Nothing is at stake and no rating exists.
+-- The Arena (COMBAT_DESIGN 6, D-103; joining by circles and the 2v2: user, 2026-12-24). Three courts lie open
+-- on the Arena's floor: two for 1 against 1, one for 2 against 2. Best of three, everybody can watch.
 --
---   in   the board at the Arena: wait in line (you may go on farming), or challenge somebody who is
---        at the Arena. Both always have to say yes before anything happens.
---   out  back to the exact place you came from, with the lower of your health before and after.
+--   in    every court has a circle for each player. Stand in a free one: it turns green and shows your
+--         name. Step out (or die, leave, carry a crop, get into another fight): it is free again. When all
+--         circles of a court are taken, a short countdown starts the match, right there.
+--   out   beside your circle again, with the lower of your health before and after. Again? Step in again.
 --
--- The fight itself is the raid duel's: Combat treats a Match like a Duel (fields `live` and `phase`)
--- and the court is a smaller DuelGround. Here are only the rules around it.
--- Your own farm is safe while you fight (attribute "InDuel", Steal.Blocker).
+-- The fight itself is the raid duel's: Combat treats a Match like a Duel (fields `live` and `phase`; `teams`
+-- says who fights beside whom). While a match runs, a smaller DuelGround stands on the court.
+-- Nothing is at stake and no rating exists. Your own farm is safe while you fight ("InDuel", Steal.Blocker).
+-- The server alone looks who stands where, ten times a second; players send nothing to join.
 local Players = game:GetService("Players")
 local Gameplay = script:FindFirstAncestor("Gameplay") :: Instance
 local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Config)
@@ -23,6 +25,7 @@ local FightLuck = require(Gameplay.Pets.FightLuck)
 local Duels = require(script.Parent.Duels)
 local Zones = require(script.Parent.Zones)
 local Bots = require(script.Parent.Bots)
+local SignLook = require(game:GetService("ReplicatedStorage").Shared.Gameplay.SignLook)
 
 local Arena = {}
 
@@ -36,65 +39,88 @@ local function result(ok: boolean, code: string, message: string): Result
 end
 local DONE = result(true, "ok", "")
 
+-- Somebody in a circle. `player` is nil only for a stand-in of a Studio test.
+type Guest = { player: Player?, name: string, model: Model? }
+type Circle = {
+	at: Vector3, -- on the ground
+	team: number, -- 1: the blue side (+z), 2: the red side
+	radius: number,
+	ring: BasePart,
+	inner: BasePart?,
+	calm: Color3, -- of the inner disc while it is free
+	label: TextLabel,
+	who: Guest?,
+}
+type Court = {
+	id: number,
+	mode: number, -- players on a side
+	label: string,
+	part: BasePart,
+	centre: Vector3, -- where the fight's floor lies
+	shape: any, -- Config.Arena.court or bigCourt
+	circles: { Circle },
+	startAt: number?, -- all circles are taken: the match starts then
+	info: TextLabel,
+	board: BillboardGui,
+}
 type Side = {
-	player: Player,
-	side: number,
+	inst: any, -- the Player, or a stand-in's Model
+	player: Player?,
+	name: string,
+	team: number,
+	circle: Circle,
 	character: Model?,
 	before: number, -- health when they came in
 	after: number, -- health at the end of the match
-	wins: number,
-	fought: boolean, -- hit the other one at least once in this match
-	petId: string?,
-	from: CFrame?, -- where they go back to
-	again: boolean,
-	gone: boolean,
+	fought: boolean, -- hit somebody of the other side at least once in this match
+	from: CFrame, -- where they go back to
+	gone: boolean, -- left the game, or let go in the middle of a 2v2
 }
 export type Match = {
-	court: number,
+	court: Court,
 	sides: { Side },
+	teams: { [any]: number }, -- by Player (or stand-in): Combat asks it who fights beside whom
+	wins: { number }, -- rounds won by team 1 and team 2
 	ground: DuelGrounds.Ground,
 	phase: string, -- "intro" | "fight" | "between" | "over" | "leaving" | "home"
 	live: boolean, -- hits count (Combat.canHit)
 	round: number,
 	ties: number,
-	rebuild: boolean, -- the walls came in: a fresh court for the next round
+	rebuild: boolean, -- the walls came in: a fresh ground for the next round
 	moveAt: number,
 	liveAt: number,
 	overtimeAt: number,
 	closedAt: number,
 	nextAt: number, -- the end of "between", "over", "leaving" and "home"
-	standAt: number, -- after the match the beaten player gets up
-	winner: Side?,
+	standAt: number, -- after the match the beaten ones get up
+	winner: number?, -- the team
 }
-type Found = { id: number, players: { Player }, yes: { [Player]: boolean }, challenge: boolean, untilTime: number }
 
-local courts: { { centre: Vector3 } } = {}
+local courts: { Court } = {}
 local floorRect: { x1: number, x2: number, z1: number, z2: number }? = nil -- the whole Arena district
-local lobby: CFrame? = nil
-local SignLook = require(game:GetService("ReplicatedStorage").Shared.Gameplay.SignLook)
-local signs: { { title: TextLabel, info: TextLabel } } = {}
+local boardInfo: TextLabel? = nil
+local lobby = Vector3.new(228, 4, -228) -- inside the gate; courts push people toward it (set in Init)
 
-local queue: { Player } = {}
-local found: { [Player]: Found } = {}
-local matches: { [number]: Match } = {}
+local matches: { [Court]: Match } = {}
 local inMatch: { [Player]: Match } = {}
-local watching: { [Player]: boolean } = {} -- has the board open
-local lastStatus: { [Player]: string } = {}
-local apart: { [string]: number } = {} -- pair: not matched again before this time
-local challenged: { [string]: number } = {} -- "from>to"
+local inCircle: { [Player]: Circle } = {}
+local toldAt: { [Player]: number } = {}
 local paidPair: { [string]: number } = {}
-local rests: { [string]: number } = {} -- "user:pet": Battle Recovery, until
-local nextId = 0
+
+local FREE, TAKEN, TAKEN_IN = Color3.fromRGB(255, 255, 255), Color3.fromRGB(64, 222, 92), Color3.fromRGB(150, 244, 150)
 
 local function shared(t: number): number
 	return workspace:GetServerTimeNow() + (t - os.clock())
 end
-local function pairKey(a: Player, b: Player): string
+local function flat(v: Vector3): Vector3
+	return Vector3.new(v.X, 0, v.Z)
+end
+local function pairKey(a: any, b: any): string
 	return math.min(a.UserId, b.UserId) .. ":" .. math.max(a.UserId, b.UserId)
 end
-local function rootOf(player: Player): BasePart?
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
+local function rootOf(who: any): BasePart?
+	local body: any = if typeof(who) == "Instance" and who:IsA("Player") then who.Character else who
+	local root = body and body:FindFirstChild("HumanoidRootPart")
 	return if root and root:IsA("BasePart") then root else nil
 end
 local function alive(player: Player): boolean
@@ -110,54 +136,26 @@ local function atArena(player: Player): boolean
 	local root, r = rootOf(player), floorRect
 	return root ~= nil and r ~= nil and root.Position.X >= r.x1 - 12 and root.Position.X <= r.x2 + 12 and root.Position.Z >= r.z1 - 12 and root.Position.Z <= r.z2 + 12
 end
-
-local function freeCourts(): number
-	local n = #courts
-	for _ in pairs(matches) do
-		n -= 1
+local function put(label: TextLabel, text: string) -- set only when it changes
+	if label.Text ~= text then
+		label.Text = text
 	end
-	local seen = {}
-	for _, f in pairs(found) do
-		if not seen[f] then
-			seen[f] = true
-			n -= 1
-		end
-	end
-	return n
-end
-
-local function restLeft(player: Player, petId: string?): number
-	return if petId then math.max(0, (rests[player.UserId .. ":" .. petId] or 0) - os.clock()) else 0
-end
-
-local function leaveQueue(player: Player): boolean
-	local at = table.find(queue, player)
-	if at then
-		table.remove(queue, at)
-	end
-	return at ~= nil
 end
 
 ------------------------------------------------------------------------------------------
--- Who may fight
+-- Who may fight. nil: yes.
 ------------------------------------------------------------------------------------------
--- Never changes by waiting a few seconds. nil: fine.
-local function notAllowed(core: any, player: Player): string?
+local function notAllowed(player: Player): string?
 	if not Bridge.GetWritable(player) then
 		return "Your data isn't loaded, so you can't fight right now. Try rejoining."
-	end
-	if levelOf(player) < A.minLevel then
-		return string.format("The Arena opens at Level %d. You get a free fighter then too!", A.minLevel)
-	end
-	local rest = restLeft(player, core.PetOf(player))
-	if rest > 0 then
-		return string.format("Your fighter rests for %d:%02d. Pick another one, or come back soon.", rest // 60, math.floor(rest) % 60)
+	elseif levelOf(player) < A.minLevel then
+		return string.format("Fights against players open at Level %d. The bots at the gate fight you now!", A.minLevel)
 	end
 	return nil
 end
 
--- What has to end first. nil: ready this moment.
-local function notReady(core: any, player: Player, other: Player): string?
+-- What has to end first.
+local function notReady(core: any, player: Player): string?
 	if inMatch[player] or player:GetAttribute("InDuel") or Bots.Has(player) then -- (a bot's court closes a second after InDuel ends)
 		return "You are in a fight already."
 	elseif not alive(player) then
@@ -167,132 +165,231 @@ local function notReady(core: any, player: Player, other: Player): string?
 	elseif Steal.IsRobbed(player) or Duels.HasOffer(player) then
 		return "A thief is at your farm! Go and stop them first."
 	end
-	return core.DuelBlock(player, other)
+	return core.DuelBlock(player, nil)
 end
 
 ------------------------------------------------------------------------------------------
--- Two players found each other: both must say yes
+-- The circles
 ------------------------------------------------------------------------------------------
-local function ask(core: any, a: Player, b: Player, challenge: boolean)
-	local now = os.clock()
-	nextId += 1
-	local f: Found = { id = nextId, players = { a, b }, yes = {}, challenge = challenge, untilTime = now + A.answerSeconds }
-	found[a], found[b] = f, f
-	for i, player in ipairs(f.players) do
-		local other = f.players[3 - i]
-		if challenge and i == 1 then
-			f.yes[player] = true -- they asked
-			Net.Arena:FireClient(player, { kind = "asked", id = f.id, name = other.DisplayName, untilTime = shared(f.untilTime), seconds = A.answerSeconds })
-		else
-			local fighter = core.Fighters()[other]
-			local pet = fighter and fighter.pet and C.pets[fighter.pet]
-			Net.Arena:FireClient(player, {
-				kind = "found",
-				id = f.id,
-				name = other.DisplayName,
-				level = levelOf(other),
-				pet = pet and pet.name or nil,
-				class = fighter and fighter.class or "Balanced",
-				challenge = challenge,
-				untilTime = shared(f.untilTime),
-				seconds = A.answerSeconds,
-			})
+local function paint(circle: Circle)
+	local who = circle.who
+	circle.ring.Color = if who then TAKEN else FREE
+	if circle.inner then
+		circle.inner.Color = if who then TAKEN_IN else circle.calm
+	end
+	put(circle.label, if who then who.name else "")
+end
+
+local function leaveCircle(circle: Circle)
+	local who = circle.who
+	circle.who = nil
+	if who and who.player then
+		inCircle[who.player] = nil
+		who.player:SetAttribute("ArenaCircle", nil)
+	end
+	paint(circle)
+end
+
+local function enterCircle(court: Court, k: number, who: Guest)
+	local circle = court.circles[k]
+	circle.who = who
+	if who.player then
+		inCircle[who.player] = circle
+		who.player:SetAttribute("ArenaCircle", court.id .. ":" .. k)
+	end
+	paint(circle)
+end
+
+local function missing(court: Court): number
+	local n = 0
+	for _, circle in ipairs(court.circles) do
+		if not circle.who then
+			n += 1
 		end
 	end
+	return n
 end
 
--- `blame`: who said no, did not answer or could not come. They leave the line; the other one stays.
-local function callOff(f: Found, blame: { [Player]: string })
-	local a, b = f.players[1], f.players[2]
-	apart[pairKey(a, b)] = os.clock() + A.declineSeconds
-	for i, player in ipairs(f.players) do
-		if found[player] == f then
-			found[player] = nil
-		end
-		local why = blame[player]
-		if why then
-			leaveQueue(player)
-		end
-		if player.Parent then
-			Net.Arena:FireClient(player, { kind = "foundGone" })
-			local other = f.players[3 - i]
-			if why and why ~= "" then
-				Net.Tell(player, why)
-			elseif not why then
-				Net.Tell(player, other.DisplayName .. " can't fight now." .. (if table.find(queue, player) then " You are still in line." else ""))
+local function inside(circle: Circle, p: Vector3, more: number): boolean
+	return math.abs(p.Y - circle.at.Y) < 9 and flat(p - circle.at).Magnitude <= circle.radius + more
+end
+
+local start: (core: any, court: Court) -> ()
+
+local function stepCourt(core: any, court: Court, now: number)
+	for _, circle in ipairs(court.circles) do
+		local who = circle.who
+		local player = who and who.player
+		if player then
+			local root = rootOf(player)
+			if not root or not inside(circle, root.Position, A.circleStay) or notAllowed(player) or notReady(core, player) then
+				leaveCircle(circle)
 			end
 		end
+	end
+	for k, circle in ipairs(court.circles) do
+		if not circle.who then
+			local best: Player?, bestAway = nil, math.huge
+			for _, player in ipairs(Players:GetPlayers()) do
+				local root = rootOf(player)
+				if root and not inCircle[player] and inside(circle, root.Position, 0) then
+					local away = flat(root.Position - circle.at).Magnitude
+					if away < bestAway then
+						best, bestAway = player, away
+					end
+				end
+			end
+			if best then
+				local why = notAllowed(best) or notReady(core, best)
+				if not why then
+					enterCircle(court, k, { player = best, name = best.DisplayName })
+				elseif (toldAt[best] or 0) <= now then
+					toldAt[best] = now + 6
+					Net.Tell(best, why)
+				end
+			end
+		end
+	end
+	local need = missing(court)
+	if need > 0 then
+		court.startAt = nil
+	elseif not court.startAt then
+		court.startAt = now + A.circleSeconds
+	end
+	local at = court.startAt
+	court.part:SetAttribute("Missing", need)
+	court.part:SetAttribute("StartsAt", if at then math.floor(shared(at) * 10 + 0.5) / 10 else nil)
+	if at and now >= at then
+		court.startAt = nil
+		court.part:SetAttribute("StartsAt", nil)
+		start(core, court)
 	end
 end
 
 ------------------------------------------------------------------------------------------
 -- The match
 ------------------------------------------------------------------------------------------
-local function tell(match: Match, make: (me: Side, foe: Side) -> { [string]: any })
-	for i, me in ipairs(match.sides) do
-		if not me.gone and me.player.Parent then
-			Net.Duel:FireClient(me.player, make(me, match.sides[3 - i]))
+local function players(match: Match): { Side } -- everybody who is still in it
+	local out = {}
+	for _, side in ipairs(match.sides) do
+		if side.player and not side.gone and side.player.Parent then
+			table.insert(out, side)
 		end
+	end
+	return out
+end
+
+local function namesOf(match: Match, team: number): string
+	local list = {}
+	for _, side in ipairs(match.sides) do
+		if side.team == team then
+			table.insert(list, side.name)
+		end
+	end
+	return table.concat(list, " & ")
+end
+
+local function tell(match: Match, make: (me: Side) -> { [string]: any })
+	for _, side in ipairs(players(match)) do
+		Net.Duel:FireClient(side.player :: Player, make(side))
 	end
 end
 
 local function anchor(side: Side, on: boolean)
-	local root = rootOf(side.player)
-	if root and side.player.Character == side.character then
+	local player = side.player
+	local root = if player then rootOf(player) else nil
+	if player and root and player.Character == side.character then
 		root.Anchored = on
 	end
 end
 
-local function buildCourt(court: number, players: { Player }): DuelGrounds.Ground
-	local s = A.court
-	return DuelGrounds.Build(0, 0, players, {
-		name = "ArenaCourt_" .. court,
-		centre = courts[court].centre,
+local function groundFor(match: Match): DuelGrounds.Ground
+	local court, list = match.court, {}
+	for _, side in ipairs(players(match)) do
+		table.insert(list, side.player :: Player)
+	end
+	local s = court.shape
+	return DuelGrounds.Build(0, 0, list, {
+		name = "ArenaCourt_" .. court.id,
+		centre = court.centre,
 		size = s.size,
 		thick = s.thick,
 		wallHeight = s.wallHeight,
 		startStuds = s.startStuds,
+		floor = court.part.Color,
+		big = court.mode > 1,
 	})
 end
 
-local function inCourt(court: number, p: Vector3): boolean
-	local c = courts[court].centre
-	local half = A.court.size / 2 + A.court.thick
+local function placeOf(match: Match, side: Side): CFrame
+	return DuelGrounds.Start(match.ground, if side.team == 1 then 1 else -1, side.circle.at.X - match.court.centre.X)
+end
+
+local function inCourt(court: Court, p: Vector3): boolean
+	local c = court.centre
+	local half = court.shape.size / 2 + court.shape.thick
 	return math.abs(p.X - c.X) < half and math.abs(p.Z - c.Z) < half and p.Y > c.Y - 10 and p.Y < c.Y + D.guardHeight
 end
 
-local function card(core: any, player: Player): { [string]: any }
-	local f = core.Fighters()[player]
-	local pet = f and f.pet and C.pets[f.pet]
-	return { userId = player.UserId, name = player.DisplayName, class = f and f.class or "Balanced", pet = pet and pet.name or nil, rarity = pet and pet.rarity or nil }
+-- Beside a court, on the side of the gate.
+local function besideCourt(court: Court): Vector3
+	local c = court.centre
+	local to = flat(lobby - c)
+	local far = court.shape.size / 2 + court.shape.thick + 4.5
+	return c + to * (far / math.max(1, math.abs(to.X), math.abs(to.Z))) + Vector3.new(0, 3, 0)
 end
 
--- The next round: dark for a moment, both on their marks, three seconds, go.
+local function besideCircle(court: Court, circle: Circle): CFrame
+	local out = if circle.team == 1 then 1 else -1
+	local at = circle.at + Vector3.new(0, 3.2, out * (circle.radius + 4))
+	return CFrame.lookAt(at, Vector3.new(at.X, at.Y, court.centre.Z))
+end
+
+-- One side of the "versus" card: the player with class and pet, or in a 2v2 both with their pets.
+local function teamCard(core: any, match: Match, team: number): { [string]: any }
+	local lines, first = {}, nil :: any
+	for _, side in ipairs(match.sides) do
+		if side.team == team then
+			local f = core.Fighters()[side.inst]
+			local pet = f and f.pet and C.pets[f.pet]
+			first = first or { userId = if side.player then side.player.UserId else 0, name = side.name, class = f and f.class or "Balanced", pet = pet and pet.name or nil, rarity = pet and pet.rarity or nil }
+			table.insert(lines, if pet then side.name .. " · " .. pet.name else side.name)
+		end
+	end
+	if match.court.mode > 1 then
+		return { name = namesOf(match, team), lines = table.concat(lines, "\n") }
+	end
+	return first
+end
+
+-- The next round: dark for a moment, everybody on their marks, 3, 2, 1, go.
 local function startRound(core: any, match: Match)
 	local now = os.clock()
 	match.round += 1
 	match.phase = "intro"
 	match.live = false
 	match.moveAt = now + D.fadeSeconds
-	match.liveAt = match.moveAt + D.settleSeconds + D.countdownSeconds
+	match.liveAt = match.moveAt + D.settleSeconds + (if match.round == 1 then A.firstCountdown else D.countdownSeconds)
 	match.overtimeAt = match.liveAt + D.fightSeconds
 	match.closedAt = match.overtimeAt + D.closeSeconds
 	for _, side in ipairs(match.sides) do
-		if match.round > 1 then
-			core.DuelRound(side.player)
+		if match.round > 1 and not side.gone then
+			core.DuelRound(side.inst)
 		end
 		anchor(side, true)
 	end
-	tell(match, function(me, foe)
+	local cards = { teamCard(core, match, 1), teamCard(core, match, 2) }
+	tell(match, function(me)
 		return {
 			kind = "start",
 			arena = true,
+			team = match.court.mode > 1,
 			round = match.round,
-			mine = me.wins,
-			theirs = foe.wins,
-			me = card(core, me.player),
-			foe = card(core, foe.player),
-			at = DuelGrounds.Start(match.ground, me.side),
+			mine = match.wins[me.team],
+			theirs = match.wins[3 - me.team],
+			me = cards[me.team],
+			foe = cards[3 - me.team],
+			at = placeOf(match, me),
 			ground = match.ground.name,
 			moveAt = shared(match.moveAt),
 			liveAt = shared(match.liveAt),
@@ -302,167 +399,199 @@ local function startRound(core: any, match: Match)
 	end)
 end
 
-local function start(core: any, a: Player, b: Player)
-	local court: number? = nil
-	for i = 1, #courts do
-		if not matches[i] then
-			court = i
-			break
-		end
-	end
-	if not court then
-		return
-	end
-	leaveQueue(a)
-	leaveQueue(b)
+function start(core: any, court: Court)
 	local match: Match = {
-		court = court, sides = {}, ground = buildCourt(court, { a, b }), phase = "intro", live = false,
+		court = court, sides = {}, teams = {}, wins = { 0, 0 }, ground = nil :: any, phase = "intro", live = false,
 		round = 0, ties = 0, rebuild = false, moveAt = 0, liveAt = 0, overtimeAt = 0, closedAt = 0, nextAt = math.huge, standAt = math.huge, winner = nil,
 	}
-	for i, player in ipairs({ a, b }) do
-		local root = rootOf(player)
-		local from = root and root.CFrame or nil
-		if from then
-			for c = 1, #courts do
-				if inCourt(c, from.Position) then
-					from = lobby
-					break
-				end
-			end
-		end
+	for _, circle in ipairs(court.circles) do
+		local who = circle.who :: Guest
+		leaveCircle(circle)
 		local side: Side = {
-			player = player, side = if i == 1 then 1 else -1, character = player.Character, before = 0, after = C.maxHealth,
-			wins = 0, fought = false, petId = nil, from = from, again = false, gone = false,
+			inst = who.player or who.model, player = who.player, name = who.name, team = circle.team, circle = circle,
+			character = if who.player then who.player.Character else who.model, before = C.maxHealth, after = C.maxHealth,
+			fought = false, from = besideCircle(court, circle), gone = false,
 		}
-		match.sides[i] = side
-		inMatch[player] = match
-		player:SetAttribute("InDuel", true)
-		player:SetAttribute("DuelFoe", (if i == 1 then b else a).UserId)
-		Steal.BreakHold(player)
-		side.before = core.EnterDuel(player, match)
-		side.petId = core.PetOf(player)
-		local at = DuelGrounds.Start(match.ground, side.side).Position
-		task.spawn(function()
-			pcall(function()
-				player:RequestStreamAroundAsync(at, 2)
-			end)
-		end)
+		table.insert(match.sides, side)
+		if side.inst then
+			match.teams[side.inst] = side.team
+		else
+			side.gone = true -- a name only (tests of the circles)
+		end
 	end
+	match.ground = groundFor(match)
 	matches[court] = match
+	court.board.Enabled = false
+	for i, side in ipairs(match.sides) do
+		local player = side.player
+		if player then
+			inMatch[player] = match
+			player:SetAttribute("InDuel", true)
+			if court.mode > 1 then
+				player:SetAttribute("DuelTeam", court.id * 10 + side.team) -- the team bars, and no aiming at your partner
+			else
+				local foe = match.sides[3 - i].player
+				player:SetAttribute("DuelFoe", if foe then foe.UserId else nil)
+			end
+			Steal.BreakHold(player)
+			side.before = core.EnterDuel(player, match)
+			local at = placeOf(match, side).Position
+			task.spawn(function()
+				pcall(function()
+					player:RequestStreamAroundAsync(at, 2)
+				end)
+			end)
+		elseif side.inst then
+			Bots.StandIn(core, match, side.inst, placeOf(match, side));
+			(side.inst :: Instance):SetAttribute("DuelTeam", court.id * 10 + side.team)
+		end
+	end
 	startRound(core, match)
-	Log.Info("Arena", "%d against %d on court %d", a.UserId, b.UserId, court)
-	Analytics.Event(a, "ArenaStarted", 1)
+	Log.Info("Arena", "%s against %s on court %d", namesOf(match, 1), namesOf(match, 2), court.id)
+	local first = players(match)[1]
+	if first then
+		Analytics.Event(first.player :: Player, "ArenaStarted", 1, "Mode - " .. court.mode .. "v" .. court.mode)
+	end
 end
 
--- Small prizes, for a real match only: never for the same two players again and again, never for
--- somebody who did not fight, and a limited number a day.
+-- Small prizes, for a real match only: never for the same people against each other again and again,
+-- never for somebody who did not fight, and a limited number a day.
 local function prizes(match: Match): { [Side]: { coins: number, xp: number } }
-	local out = {}
+	local out: { [Side]: { coins: number, xp: number } } = {}
 	local now = os.clock()
-	local a, b = match.sides[1], match.sides[2]
-	local key = pairKey(a.player, b.player)
-	local counts = (paidPair[key] or 0) <= now and (a.fought or b.fought)
-	local xp: { [Player]: number } = {}
-	if counts then
-		paidPair[key] = now + A.prizes.pairSeconds
-		if match.winner and a.fought and b.fought then -- D-123
-			local other = if match.winner == a then b else a
-			xp = FightLuck.Result(match.winner.player, other.player, other.gone, match.winner.wins, other.wins)
+	local teams: { { Side } } = { {}, {} }
+	local anyFought = { false, false }
+	for _, side in ipairs(match.sides) do
+		out[side] = { coins = 0, xp = 0 }
+		table.insert(teams[side.team], side)
+		anyFought[side.team] = anyFought[side.team] or side.fought
+	end
+	-- pay = false: this one gets nothing (left, did not fight, a stand-in), but still counts as the opponent
+	local function id(side: Side, pay: boolean): any
+		return if side.player and pay then side.player else { UserId = if side.player then side.player.UserId else -side.team * 10 }
+	end
+	local counts = anyFought[1] or anyFought[2]
+	for _, a in ipairs(teams[1]) do
+		for _, b in ipairs(teams[2]) do
+			if (paidPair[pairKey(id(a, true), id(b, true))] or 0) > now then
+				counts = false
+			end
+		end
+	end
+	if not counts then
+		return out
+	end
+	for _, a in ipairs(teams[1]) do
+		for _, b in ipairs(teams[2]) do
+			paidPair[pairKey(id(a, true), id(b, true))] = now + A.prizes.pairSeconds
+		end
+	end
+	local winner = match.winner
+	if winner and anyFought[1] and anyFought[2] then -- D-123: Egg Luck and XP, one of each side at a time
+		for i, w in ipairs(teams[winner]) do
+			local l = teams[3 - winner][i]
+			local got = FightLuck.Result(id(w, w.fought and not w.gone), id(l, l.fought and not l.gone), l.gone, match.wins[winner], match.wins[3 - winner])
+			for _, side in ipairs({ w, l }) do
+				out[side].xp = if side.player then got[side.player] or 0 else 0
+			end
 		end
 	end
 	for _, side in ipairs(match.sides) do
-		out[side] = { coins = 0, xp = xp[side.player] or 0 }
-		local profile = if side.gone then nil else Bridge.GetWritable(side.player)
-		if counts and side.fought and profile then
+		local player = side.player
+		local profile = if side.gone or not player then nil else Bridge.GetWritable(player)
+		if player and side.fought and profile then
 			local mine = profile.social.arena
 			local today = Social.Today()
 			if mine.day ~= today then
 				mine.day, mine.paid = today, 0
 			end
-			if match.winner == side then
+			if winner == side.team then
 				mine.wins += 1
 			end
 			if mine.paid < A.prizes.perDay then
 				mine.paid += 1
-				local prize = if match.winner == side then A.prizes.win else A.prizes.lose
+				local prize = if winner == side.team then A.prizes.win else A.prizes.lose
 				local before = profile.economy.coins
 				profile.economy.coins = math.min(before + prize.coins, Config.MaxCoins)
 				out[side].coins = profile.economy.coins - before
 			end
-			Bridge.MarkDirty(side.player)
-			Net.MarkStateDirty(side.player)
+			Bridge.MarkDirty(player)
+			Net.MarkStateDirty(player)
 		end
 	end
 	return out
 end
 
--- Out of the fight for good: gone, or in another body (reset). That ends the match.
+-- Out of the fight for good: gone, or in another body (reset).
 local function absent(side: Side): boolean
-	return side.gone or side.player.Character ~= side.character or not alive(side.player)
+	local player = side.player
+	if side.gone then
+		return true
+	end
+	return player ~= nil and (player.Character ~= side.character or not alive(player))
 end
-
--- Can these two go again at once? Not while others wait for a court.
-local function rematchOpen(match: Match): boolean
-	return not absent(match.sides[1]) and not absent(match.sides[2]) and (#queue < 2 or freeCourts() > 0)
+local function allAbsent(match: Match, team: number): boolean
+	for _, side in ipairs(match.sides) do
+		if side.team == team and not absent(side) then
+			return false
+		end
+	end
+	return true
 end
 
 -- The match is decided (nil: a draw). No yields.
-local function finish(core: any, match: Match, winner: Side?, why: string)
+local function finish(core: any, match: Match, winner: number?, why: string)
 	local now = os.clock()
 	match.phase = "over"
 	match.live = false
 	match.winner = winner
-	match.nextAt = now + A.againSeconds
+	match.nextAt = now + A.resultSeconds
 	match.standAt = now + 2.5
 	local fighters = core.Fighters()
 	for _, side in ipairs(match.sides) do
 		anchor(side, false) -- (it can end during the countdown)
-		side.again = false
-		local f = fighters[side.player]
-		side.after = if f and f.lostUntil <= 0 then f.health else 0
-		if winner and side ~= winner and side.petId then
-			rests[side.player.UserId .. ":" .. side.petId] = now + A.recoverySeconds
+		if not side.gone then
+			local f = fighters[side.inst]
+			side.after = if f and f.lostUntil <= 0 then f.health else 0
 		end
 	end
 	local got = prizes(match)
-	local again = rematchOpen(match)
-	tell(match, function(me, foe)
-		local profile = Bridge.Get(me.player)
+	tell(match, function(me)
+		local profile = Bridge.Get(me.player :: Player)
 		return {
 			kind = "result",
 			arena = true,
-			won = if winner then winner == me else nil,
+			team = match.court.mode > 1,
+			won = if winner then winner == me.team else nil,
 			why = why, -- "rounds" | "left" | "draw"
-			mine = me.wins,
-			theirs = foe.wins,
-			foe = foe.player.DisplayName,
+			mine = match.wins[me.team],
+			theirs = match.wins[3 - me.team],
+			foe = namesOf(match, 3 - me.team),
 			coins = got[me].coins,
 			xp = got[me].xp,
 			wins = profile and profile.social.arena.wins or 0,
-			rematch = again,
+			rematch = false, -- (the circles are the rematch)
 			backAt = shared(match.nextAt),
 		}
 	end)
-	local a, b = match.sides[1], match.sides[2]
-	Log.Info("Arena", "%d against %d: %d to %d (%s)", a.player.UserId, b.player.UserId, a.wins, b.wins, why)
-	local who = winner or a
-	if who.player.Parent and not who.gone then
-		Analytics.Event(who.player, "ArenaEnded", 1, "Why - " .. why, "Rounds - " .. match.round)
+	Log.Info("Arena", "%s against %s: %d to %d (%s)", namesOf(match, 1), namesOf(match, 2), match.wins[1], match.wins[2], why)
+	local who = players(match)[1]
+	if who then
+		Analytics.Event(who.player :: Player, "ArenaEnded", 1, "Why - " .. why, "Rounds - " .. match.round)
 	end
 end
 
-local function endRound(core: any, match: Match, winner: Side?)
+local function endRound(core: any, match: Match, winner: number?)
 	if winner then
-		winner.wins += 1
+		match.wins[winner] += 1
 	else
 		match.ties += 1
 	end
-	if winner and winner.wins >= A.roundsToWin then
+	if winner and match.wins[winner] >= A.roundsToWin then
 		finish(core, match, winner, "rounds")
 		return
 	elseif match.ties >= A.maxTies then
-		local a, b = match.sides[1], match.sides[2]
-		local ahead = if a.wins > b.wins then a elseif b.wins > a.wins then b else nil
+		local ahead = if match.wins[1] > match.wins[2] then 1 elseif match.wins[2] > match.wins[1] then 2 else nil
 		finish(core, match, ahead, if ahead then "rounds" else "draw")
 		return
 	end
@@ -470,35 +599,57 @@ local function endRound(core: any, match: Match, winner: Side?)
 	match.live = false
 	match.rebuild = match.rebuild or match.ground.half < match.ground.size / 2
 	match.nextAt = os.clock() + A.betweenSeconds
-	tell(match, function(me, foe)
-		return { kind = "round", won = if winner then winner == me else nil, mine = me.wins, theirs = foe.wins, foe = foe.player.DisplayName }
+	tell(match, function(me)
+		return { kind = "round", team = match.court.mode > 1, won = if winner then winner == me.team else nil, mine = match.wins[me.team], theirs = match.wins[3 - me.team], foe = namesOf(match, 3 - me.team) }
 	end)
+end
+
+local function clearMarks(player: Player)
+	player:SetAttribute("InDuel", nil)
+	player:SetAttribute("DuelFoe", nil)
+	player:SetAttribute("DuelTeam", nil)
+end
+
+-- Somebody of a 2v2 is out for good (a new body): the partner goes on alone.
+local function letGo(core: any, match: Match, side: Side)
+	local player = side.player :: Player
+	side.gone = true
+	match.teams[player] = nil
+	inMatch[player] = nil
+	clearMarks(player)
+	core.LeaveDuel(player, math.min(side.before, C.loseHealth), false)
+	Net.Duel:FireClient(player, { kind = "end" })
 end
 
 local function goHome(core: any, match: Match)
 	match.phase = "home"
 	match.nextAt = os.clock() + D.homeSeconds
-	for _, side in ipairs(match.sides) do
-		local player = side.player
-		if not side.gone and player.Parent then
-			side.character = player.Character -- (a reset gave them a new body)
-			anchor(side, true)
-			player:SetAttribute("InDuel", nil)
-			player:SetAttribute("DuelFoe", nil)
-			core.LeaveDuel(player, math.min(side.before, math.max(side.after, C.loseHealth)), true, side.from or lobby)
-			Net.Duel:FireClient(player, { kind = "end" })
-			local root = rootOf(player)
-			side.from = root and root.CFrame or nil
-		end
+	for _, side in ipairs(players(match)) do
+		local player = side.player :: Player
+		side.character = player.Character -- (a reset gave them a new body)
+		anchor(side, true)
+		clearMarks(player)
+		core.LeaveDuel(player, math.min(side.before, math.max(side.after, C.loseHealth)), true, side.from)
+		Net.Duel:FireClient(player, { kind = "end" })
+		local root = rootOf(player)
+		side.from = if root then root.CFrame else side.from
 	end
 end
 
-local function close(match: Match)
+local function close(core: any, match: Match)
 	matches[match.court] = nil
+	match.court.board.Enabled = true
 	for _, side in ipairs(match.sides) do
-		if not side.gone then
-			inMatch[side.player] = nil
+		local player = side.player
+		if player and not side.gone then
+			inMatch[player] = nil
 			anchor(side, false)
+		elseif not player and side.inst then
+			local f = core.Fighters()[side.inst]
+			if f then
+				core.Remove(f)
+			end
+			side.inst:Destroy()
 		end
 	end
 	match.ground.model:Destroy()
@@ -513,26 +664,13 @@ local function leaving(match: Match)
 	end)
 end
 
--- Both said Rematch: the same court, a new match.
-local function rematch(core: any, match: Match)
-	match.round, match.ties, match.winner = 0, 0, nil
-	match.rebuild = match.rebuild or match.ground.half < match.ground.size / 2
-	for _, side in ipairs(match.sides) do
-		side.before = math.min(side.before, math.max(side.after, C.loseHealth)) -- never a free heal
-		side.wins, side.fought, side.again = 0, false, false
-		core.DuelRound(side.player)
-	end
-	startRound(core, match)
-end
-
--- Nobody else stands on a court while two fight there.
+-- Nobody else stands on a court while others fight there.
 local function clearCourt(match: Match)
 	for _, player in ipairs(Players:GetPlayers()) do
 		if inMatch[player] ~= match then
 			local root, character = rootOf(player), player.Character
 			if root and character and inCourt(match.court, root.Position) then
-				local c = courts[match.court].centre
-				character:PivotTo(CFrame.new(c.X - A.court.size / 2 - A.court.thick - 4, math.max(root.Position.Y, c.Y + 3), root.Position.Z) * root.CFrame.Rotation)
+				character:PivotTo(CFrame.new(besideCourt(match.court) + Vector3.new(math.random(-3, 3), 0, math.random(-3, 3))) * root.CFrame.Rotation)
 				root.AssemblyLinearVelocity = Vector3.zero
 			end
 		end
@@ -542,14 +680,15 @@ end
 local function stepMatch(core: any, match: Match, now: number, dt: number)
 	clearCourt(match)
 	if match.phase == "home" then
-		for _, side in ipairs(match.sides) do
-			local root = rootOf(side.player)
-			if not side.gone and side.from and root and side.player.Character == side.character and (root.Position - side.from.Position).Magnitude > 3 then
+		for _, side in ipairs(players(match)) do
+			local player = side.player :: Player
+			local root = rootOf(player)
+			if root and player.Character == side.character and (root.Position - side.from.Position).Magnitude > 3 then
 				(root.Parent :: Model):PivotTo(side.from)
 			end
 		end
 		if now >= match.nextAt then
-			close(match)
+			close(core, match)
 		end
 		return
 	elseif match.phase == "leaving" then
@@ -562,27 +701,24 @@ local function stepMatch(core: any, match: Match, now: number, dt: number)
 			match.standAt = math.huge
 			for _, side in ipairs(match.sides) do
 				if not absent(side) then
-					core.DuelRound(side.player) -- on your feet while you choose; match.live is off
+					core.DuelRound(side.inst) -- on your feet while you read; match.live is off
 				end
 			end
 		end
-		local a, b = match.sides[1], match.sides[2]
-		local alone = absent(a) or absent(b)
-		if alone then
-			match.nextAt = math.min(match.nextAt, now + D.resultSeconds) -- time to read the result, no rematch
-		end
-		if now >= match.nextAt or (a.gone and b.gone) then
+		if now >= match.nextAt or #players(match) == 0 then
 			leaving(match)
-		elseif a.again and b.again and not alone then
-			rematch(core, match)
 		end
 		return
 	end
-	local a, b = match.sides[1], match.sides[2]
-	local aOut, bOut = absent(a), absent(b)
-	if aOut or bOut then
-		finish(core, match, if aOut and bOut then nil elseif aOut then b else a, "left")
+	local out1, out2 = allAbsent(match, 1), allAbsent(match, 2)
+	if out1 or out2 then
+		finish(core, match, if out1 and out2 then nil elseif out1 then 2 else 1, "left")
 		return
+	end
+	for _, side in ipairs(players(match)) do
+		if absent(side) then
+			letGo(core, match, side)
+		end
 	end
 	if match.phase == "between" then
 		if now >= match.nextAt then
@@ -591,14 +727,14 @@ local function stepMatch(core: any, match: Match, now: number, dt: number)
 	elseif match.phase == "intro" then
 		if now >= match.moveAt then
 			if match.rebuild then
-				-- (both are held still, so nobody falls)
+				-- (everybody is held still, so nobody falls)
 				match.rebuild = false
 				match.ground.model:Destroy()
-				match.ground = buildCourt(match.court, { a.player, b.player })
+				match.ground = groundFor(match)
 			end
 			for _, side in ipairs(match.sides) do
-				local root = rootOf(side.player)
-				local place = DuelGrounds.Start(match.ground, side.side)
+				local root = if side.gone then nil else rootOf(side.inst)
+				local place = placeOf(match, side)
 				if root and side.character and (root.Position - place.Position).Magnitude > 3 then
 					side.character:PivotTo(place)
 				end
@@ -609,113 +745,94 @@ local function stepMatch(core: any, match: Match, now: number, dt: number)
 			match.live = true
 			for _, side in ipairs(match.sides) do
 				anchor(side, false)
-				core.Refresh(side.player)
+				if side.player and not side.gone then
+					core.Refresh(side.player)
+				end
 			end
 		end
-	else
-		local fighters = core.Fighters()
-		local fa, fb = fighters[a.player], fighters[b.player]
-		if now < match.closedAt then
-			a.fought = a.fought or (fb ~= nil and fb.health < fb.maxHealth)
-			b.fought = b.fought or (fa ~= nil and fa.health < fa.maxHealth)
+		return
+	end
+	if now >= match.overtimeAt and match.ground.half > D.smallSize / 2 then
+		DuelGrounds.Close(match.ground, (now - match.overtimeAt) / D.closeSeconds)
+	end
+	local fighters = core.Fighters()
+	local standing = { false, false }
+	for _, side in ipairs(match.sides) do
+		if side.gone then
+			continue
 		end
-		if now >= match.overtimeAt then
-			if match.ground.half > D.smallSize / 2 then
-				DuelGrounds.Close(match.ground, (now - match.overtimeAt) / D.closeSeconds)
-			end
-			if now >= match.closedAt then
-				core.Drain(a.player, D.drainPerSecond * dt)
-				core.Drain(b.player, D.drainPerSecond * dt)
-			end
-		end
-		local aDown, bDown = not fa or fa.lostUntil > 0, not fb or fb.lostUntil > 0
-		if aDown or bDown then
-			endRound(core, match, if aDown and bDown then nil elseif aDown then b else a)
-			return
-		end
-		for _, side in ipairs(match.sides) do
-			local root = rootOf(side.player)
-			local back = root and DuelGrounds.Outside(match.ground, root.Position)
-			if root and back and side.character then
-				side.character:PivotTo(CFrame.new(back) * root.CFrame.Rotation)
-				root.AssemblyLinearVelocity = Vector3.zero
+		local f = fighters[side.inst]
+		for _, other in ipairs(match.sides) do
+			local foe = if other.team ~= side.team and not other.gone then fighters[other.inst] else nil
+			if f and foe and f.struck[foe] then
+				side.fought = true
 			end
 		end
+		if now >= match.closedAt then
+			core.Drain(side.inst, D.drainPerSecond * dt)
+		end
+		if f and f.lostUntil <= 0 then
+			standing[side.team] = true
+		end
+		local root = rootOf(side.inst)
+		local back = root and DuelGrounds.Outside(match.ground, root.Position)
+		if root and back and side.character then
+			side.character:PivotTo(CFrame.new(back) * root.CFrame.Rotation)
+			root.AssemblyLinearVelocity = Vector3.zero
+		end
+	end
+	if not standing[1] or not standing[2] then
+		endRound(core, match, if standing[1] then 1 elseif standing[2] then 2 else nil)
 	end
 end
 
 ------------------------------------------------------------------------------------------
--- The buttons
+-- The buttons (bots, their ranks, the card of the Arena)
 ------------------------------------------------------------------------------------------
-local function join(core: any, player: Player): Result
-	if #courts == 0 then
-		return result(false, "closed", "The Arena is closed right now.")
-	end
-	if inMatch[player] or found[player] or table.find(queue, player) then
-		return result(false, "in_line", "")
-	end
-	if not atArena(player) then
-		return result(false, "far", "Go to the Arena board first.")
-	end
-	local why = notAllowed(core, player)
-	if why then
-		return result(false, "not_allowed", why)
-	end
-	table.insert(queue, player)
-	return result(true, "queued", if #queue == 1 then "You are in line! Go on farming, we call you." else "You are in line!")
-end
-
-local function challenge(core: any, player: Player, id: any): Result
-	if not Net.IsInt(id, -2 ^ 40, 2 ^ 53) then
+-- "Take me there": beside a free circle of this court, or beside the court while others fight on it.
+local function bring(core: any, player: Player, id: any): Result
+	local court = if Net.IsInt(id, 1, #courts) then courts[id] else nil
+	if not court then
 		return result(false, "bad_request", "")
+	elseif not atArena(player) then
+		return result(false, "far", "Go to the Arena first.")
 	end
-	local other = Players:GetPlayerByUserId(id)
-	if not other or other == player then
-		return result(false, "gone", "That player is not here any more.")
+	local why = notReady(core, player) or core.TravelBlock(player)
+	local character = player.Character
+	if why or not character then
+		return result(false, "busy", why or "")
 	end
-	if not atArena(player) then
-		return result(false, "far", "Go to the Arena board first.")
-	elseif not atArena(other) then
-		return result(false, "gone", other.DisplayName .. " left the Arena.")
-	elseif found[player] or inMatch[player] then
-		return result(false, "busy", "Answer the other fight first.")
+	if matches[court] then -- another court of the same kind may be free
+		for _, other in ipairs(courts) do
+			if other.mode == court.mode and not matches[other] then
+				court = other
+				break
+			end
+		end
 	end
-	local why = notAllowed(core, player) or notReady(core, player, other)
-	if why then
-		return result(false, "not_allowed", why)
+	local to = CFrame.new(besideCourt(court))
+	if not matches[court] then
+		for _, circle in ipairs(court.circles) do
+			if not circle.who then
+				to = besideCircle(court, circle)
+				break
+			end
+		end
 	end
-	local theirs = Bridge.GetWritable(other)
-	if not theirs or theirs.settings.duelOffers == false or found[other] or notAllowed(core, other) or notReady(core, other, player) then
-		return result(false, "busy", other.DisplayName .. " can't fight right now.")
-	end
-	local now = os.clock()
-	local key = player.UserId .. ">" .. other.UserId
-	if (challenged[key] or 0) > now then
-		return result(false, "cooldown", string.format("Ask %s again in %d s.", other.DisplayName, math.ceil(challenged[key] - now)))
-	end
-	if freeCourts() <= 0 then
-		return result(false, "full", "Both courts are busy. Watch a fight, or try again soon!")
-	end
-	challenged[key] = now + A.challengeSeconds
-	ask(core, player, other, true)
-	return result(true, "asked", "")
+	character:PivotTo(to)
+	return DONE
 end
 
-local ACTIONS = { bot = true, upgrade = true, open = true, close = true, join = true, leave = true, accept = true, decline = true, challenge = true, rematch = true, exit = true }
--- Only a button name and one number (the question's id, or a player's id) come from the client.
+local ACTIONS = { bot = true, upgrade = true, open = true, go = true, rematch = true, exit = true }
+-- Only a button name and one number (a bot or a court) come from the client.
 function Arena.Act(core: any, player: Player, what: string, id: any): Result
 	if not ACTIONS[what] then
 		return result(false, "bad_request", "")
-	end
-	if what == "close" then
-		watching[player] = nil
-		return DONE
 	end
 	if not Net.Allow(player, "arena") then
 		return result(false, "rate_limited", "")
 	end
 	if what == "open" then
-		watching[player], lastStatus[player] = true, nil
 		Bots.Tell(player) -- (a new day: the eggs can be won again)
 		return DONE
 	elseif what == "upgrade" then -- D-128
@@ -723,227 +840,90 @@ function Arena.Act(core: any, player: Player, what: string, id: any): Result
 			return result(false, "far", "Go to the Arena first.")
 		end
 		return Bots.Upgrade(player, id)
-	elseif what == "bot" then -- D-127: at any Level, also while waiting in line
+	elseif what == "bot" then -- D-127: at any Level
 		if #courts > 0 and not atArena(player) then
-			return result(false, "far", "Go to the Arena board first.")
-		elseif found[player] then
-			return result(false, "busy", "Answer the other fight first.")
-		end
-		if Bots.Has(player) then
+			return result(false, "far", "Go to the Arena first.")
+		elseif Bots.Has(player) then
 			return result(false, "busy", "")
 		end
-		return Bots.Fight(core, player, id, notReady(core, player, nil :: any))
-	elseif what == "join" then
-		return join(core, player)
-	elseif what == "leave" then
-		return if leaveQueue(player) then result(true, "left", "You left the line.") else result(false, "not_in_line", "")
-	elseif what == "challenge" then
-		return challenge(core, player, id)
-	elseif what == "accept" or what == "decline" then
-		local f = found[player]
-		if not f or not Net.IsInt(id, 1, 2 ^ 31) or f.id ~= id then
-			return result(false, "gone", "")
-		end
-		if what == "decline" then
-			callOff(f, { [player] = "" })
-			return result(true, "declined", "")
-		end
-		local other = if f.players[1] == player then f.players[2] else f.players[1]
-		local why = notAllowed(core, player) or notReady(core, player, other)
-		if why then
-			return result(false, "busy", why) -- they can press again
-		end
-		f.yes[player] = true
-		Net.Arena:FireClient(player, { kind = "accepted" })
-		return result(true, "accepted", "")
+		return Bots.Fight(core, player, id, notReady(core, player))
+	elseif what == "go" then
+		return bring(core, player, id)
 	end
-	-- rematch, exit: on the result screen
-	if Bots.Has(player) then
-		return Bots.Act(core, player, what)
-	end
-	local match = inMatch[player]
-	if not match or match.phase ~= "over" then
-		return result(false, "gone", "")
-	end
-	local me = if match.sides[1].player == player then match.sides[1] else match.sides[2]
-	local foe = if me == match.sides[1] then match.sides[2] else match.sides[1]
-	if what == "exit" then
-		leaving(match)
-		return result(true, "exit", "")
-	end
-	if absent(foe) then
-		return result(false, "alone", "The other player is gone.")
-	elseif not rematchOpen(match) then
-		return result(false, "others_wait", "Others are waiting for this court. Get in line again!")
-	end
-	if not me.again then
-		me.again = true
-		if not foe.again then
-			Net.Duel:FireClient(foe.player, { kind = "rematch", name = player.DisplayName })
-		end
-	end
-	return result(true, "rematch", "")
+	return Bots.Act(core, player, what) -- rematch, exit: the result card of a bot
 end
 
 ------------------------------------------------------------------------------------------
--- The loop
+-- The words over the courts, for everybody there
 ------------------------------------------------------------------------------------------
-local function stepFound(core: any, now: number)
-	local seen: { [Found]: boolean } = {}
-	for _, f in pairs(found) do
-		seen[f] = true
-	end
-	for f in pairs(seen) do
-		local a, b = f.players[1], f.players[2]
-		if f.yes[a] and f.yes[b] then
-			local blame: { [Player]: string } = {}
-			for i, player in ipairs(f.players) do
-				local why = notAllowed(core, player) or notReady(core, player, f.players[3 - i])
-				if why then
-					blame[player] = why
-				end
-			end
-			if next(blame) then
-				callOff(f, blame)
-			else
-				found[a], found[b] = nil, nil
-				start(core, a, b)
-			end
-		elseif now > f.untilTime then
-			local blame: { [Player]: string } = {}
-			for _, player in ipairs(f.players) do
-				if not f.yes[player] then
-					blame[player] = if f.challenge then "" else "You did not answer, so you left the line."
-				end
-			end
-			callOff(f, blame)
-		end
-	end
-end
-
--- The two who wait longest and can fight now.
-local function stepQueue(core: any, now: number)
-	if #queue < 2 or freeCourts() <= 0 then
-		return
-	end
-	for i = 1, #queue - 1 do
-		local a = queue[i]
-		if not found[a] and not notAllowed(core, a) then
-			for j = i + 1, #queue do
-				local b = queue[j]
-				if not found[b] and (apart[pairKey(a, b)] or 0) <= now and not notAllowed(core, b) and not notReady(core, a, b) and not notReady(core, b, a) then
-					ask(core, a, b, false)
-					return
-				end
-			end
-		end
-	end
-end
-
-local function statusOf(core: any, player: Player): { [string]: any }
-	local people = {}
-	local profile = Bridge.Get(player)
-	if watching[player] then
-		for _, other in ipairs(Players:GetPlayers()) do
-			if other ~= player and #people < A.peopleShown and atArena(other) and not inMatch[other] and levelOf(other) >= A.minLevel then
-				local theirs = Bridge.Get(other)
-				if theirs and theirs.settings.duelOffers ~= false then
-					table.insert(people, { id = other.UserId, name = other.DisplayName, level = levelOf(other) })
-				end
-			end
-		end
-	end
-	local rest = restLeft(player, core.PetOf(player))
-	return {
-		kind = "status",
-		queued = table.find(queue, player) ~= nil,
-		place = table.find(queue, player) or 0,
-		waiting = #queue,
-		courts = #courts,
-		free = math.max(0, freeCourts()),
-		wins = profile and profile.social.arena.wins or 0,
-		level = levelOf(player),
-		restUntil = if rest > 0 then math.floor(shared(os.clock() + rest)) else 0,
-		people = people,
-	}
-end
-
--- A short text of everything that matters, so that only changes are sent.
-local function stamp(s: { [string]: any }): string
-	local t = { tostring(s.queued), s.place, s.waiting, s.free, s.wins, s.level, s.restUntil }
-	for _, p in ipairs(s.people) do
-		table.insert(t, p.id .. "/" .. p.level)
-	end
-	return table.concat(t, "|")
-end
-
 local function mmss(seconds: number): string
 	local s = math.max(0, math.ceil(seconds))
 	return string.format("%d:%02d", s // 60, s % 60)
 end
 
--- What the board and the sign above a court say. Text is set only when it changes.
-local function put(label: TextLabel, text: string)
-	if label.Text ~= text then
-		label.Text = text
+local function words(size: UDim2, at: Vector3, parent: Instance, name: string, share: number, second: Color3): (BillboardGui, TextLabel, TextLabel)
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
+	part.Transparency, part.Size, part.Position = 1, Vector3.one, at
+	local gui = Instance.new("BillboardGui")
+	gui.Size, gui.MaxDistance, gui.LightInfluence = size, 260, 0
+	gui.Parent = part
+	local made = {}
+	for n, spec in ipairs({ { "Title", share, Color3.new(1, 1, 1) }, { "Info", 1 - share, second } }) do
+		local l = Instance.new("TextLabel")
+		l.Name = spec[1] :: string
+		l.Size = UDim2.fromScale(1, spec[2] :: number)
+		l.Position = UDim2.fromScale(0, if n == 1 then 0 else share)
+		SignLook.Dress(l, spec[3] :: Color3, 3)
+		l.TextScaled = true
+		l.Text = ""
+		l.Parent = gui
+		table.insert(made, l)
 	end
+	part.Parent = parent
+	return gui, made[1], made[2]
 end
+
 local function updateSigns(now: number)
 	local lines = {}
-	for i = 1, #courts do
-		local match = matches[i]
+	for _, court in ipairs(courts) do
+		local match = matches[court]
 		if match then
-			local a, b = match.sides[1], match.sides[2]
-			local score = string.format("%s  %d : %d  %s", a.player.DisplayName, a.wins, b.wins, b.player.DisplayName)
-			table.insert(lines, score)
+			local a, b = namesOf(match, 1), namesOf(match, 2)
+			local score = string.format("%s  %d : %d  %s", a, match.wins[1], match.wins[2], b)
+			local ended = match.phase == "over" or match.phase == "leaving" or match.phase == "home"
+			local clock = if match.phase == "fight" then (if now < match.overtimeAt then mmss(match.overtimeAt - now) else "OVERTIME!") else "Round " .. match.round
 			-- for the strip of everybody who watches (client WatchStrip)
 			local model = match.ground.model
-			model:SetAttribute("NameA", a.player.DisplayName)
-			model:SetAttribute("NameB", b.player.DisplayName)
-			model:SetAttribute("WinsA", a.wins)
-			model:SetAttribute("WinsB", b.wins)
-			model:SetAttribute("Clock", if match.phase == "fight" then (if now < match.overtimeAt then mmss(match.overtimeAt - now) else "OVERTIME!") elseif match.phase == "over" then "The fight is over" else "Round " .. match.round)
+			model:SetAttribute("NameA", a)
+			model:SetAttribute("NameB", b)
+			model:SetAttribute("WinsA", match.wins[1])
+			model:SetAttribute("WinsB", match.wins[2])
+			model:SetAttribute("Clock", if ended then "The fight is over" else clock)
 			if not model:HasTag("ArenaFight") then
 				model:AddTag("ArenaFight")
 			end
-			local holder = match.ground.model:FindFirstChild("Score")
-			if not holder then
-				local part = Instance.new("Part")
-				part.Name = "Score"
-				part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
-				part.Transparency, part.Size = 1, Vector3.one
-				part.Position = match.ground.centre + Vector3.new(0, 24, 0)
-				local gui = Instance.new("BillboardGui")
-				gui.Size = UDim2.fromScale(44, 9)
-				gui.MaxDistance = 300
-				gui.LightInfluence = 0
-				gui.Parent = part
-				for n, spec in ipairs({ { "Title", 0.6, Color3.new(1, 1, 1) }, { "Info", 0.4, Color3.fromRGB(255, 215, 110) } }) do
-					local l = Instance.new("TextLabel")
-					l.Name = spec[1] :: string
-					l.BackgroundTransparency = 1
-					l.Size = UDim2.fromScale(1, spec[2] :: number)
-					l.Position = UDim2.fromScale(0, if n == 1 then 0 else 0.6)
-					SignLook.Dress(l, spec[3] :: Color3, 3)
-					l.TextScaled = true
-					l.Text = ""
-					l.Parent = gui
-				end
-				part.Parent = match.ground.model
-				holder = part
+			if not model:FindFirstChild("Score") then
+				words(UDim2.fromScale(44, 9), match.ground.centre + Vector3.new(0, 24, 0), model, "Score", 0.6, SignLook.GOLD)
 			end
-			local gui = (holder :: Instance):FindFirstChildOfClass("BillboardGui") :: BillboardGui
+			local gui = (model:FindFirstChild("Score") :: Instance):FindFirstChildOfClass("BillboardGui") :: BillboardGui
 			put(gui:FindFirstChild("Title") :: TextLabel, score)
-			put(gui:FindFirstChild("Info") :: TextLabel, if match.phase == "fight" then (if now < match.overtimeAt then mmss(match.overtimeAt - now) else "OVERTIME!") elseif match.phase == "over" and match.winner then match.winner.player.DisplayName .. " wins!" elseif match.phase == "over" then "Draw!" else "Round " .. match.round)
+			put(gui:FindFirstChild("Info") :: TextLabel, if not ended then clock elseif match.winner then namesOf(match, match.winner) .. (if court.mode > 1 then " win!" else " wins!") else "Draw!")
+			table.insert(lines, court.label .. ":  fight!")
+		else
+			local need, at = missing(court), court.startAt
+			put(court.info, if at then "Starts in " .. math.max(1, math.ceil(at - now)) elseif need == #court.circles then "Step into a circle!" elseif need == 1 then "1 more player" else need .. " more players")
+			court.info.TextColor3 = if need < #court.circles then SignLook.GREEN else SignLook.GOLD
+			table.insert(lines, court.label .. (if need < #court.circles then ":  " .. need .. " more" else ":  free"))
 		end
 	end
-	local info = if #lines > 0 then table.concat(lines, "\n") elseif #queue > 0 then string.format("%d waiting for a fight!", #queue) else "Both courts are free"
-	for _, sign in ipairs(signs) do
-		put(sign.info, info)
+	if boardInfo then
+		put(boardInfo, table.concat(lines, "\n"))
 	end
 end
 
-local lastSecond, lastSweep = 0, 0
+local lastWords, lastSweep = 0, 0
 -- Ten times a second, from Combat's loop.
 function Arena.Step(core: any, now: number, dt: number)
 	if #courts == 0 then
@@ -952,90 +932,74 @@ function Arena.Step(core: any, now: number, dt: number)
 	for _, match in pairs(matches) do
 		stepMatch(core, match, now, dt)
 	end
-	stepFound(core, now)
-	if now - lastSecond >= A.statusSeconds then
-		lastSecond = now
-		stepQueue(core, now)
+	for _, court in ipairs(courts) do
+		if not matches[court] then
+			stepCourt(core, court, now)
+		end
+	end
+	if now - lastWords >= A.statusSeconds then
+		lastWords = now
 		updateSigns(now)
-		local to: { [Player]: boolean } = table.clone(watching)
-		for _, player in ipairs(queue) do
-			to[player] = true
-		end
-		for player in pairs(lastStatus) do
-			to[player] = true -- (one last time after leaving the line)
-		end
-		for player in pairs(to) do
-			local s = statusOf(core, player)
-			local text = stamp(s)
-			if lastStatus[player] ~= text then
-				lastStatus[player] = text
-				Net.Arena:FireClient(player, s)
-			end
-			if not watching[player] and not s.queued then
-				lastStatus[player] = nil
-			end
-		end
 	end
 	if now - lastSweep >= 120 then
 		lastSweep = now
-		for _, list in ipairs({ apart, challenged, paidPair, rests }) do
-			for key, untilTime in pairs(list) do
-				if untilTime <= now then
-					list[key] = nil
-				end
+		for key, untilTime in pairs(paidPair) do
+			if untilTime <= now then
+				paidPair[key] = nil
 			end
 		end
 	end
 end
 
--- A player leaves the game: the other one wins. Call it while the data of both is still open.
+-- A player leaves the game. Call it while the data of everybody is still open.
 function Arena.Forget(core: any, player: Player)
 	Bots.Forget(core, player)
-	leaveQueue(player)
-	watching[player] = nil
-	lastStatus[player] = nil
-	local f = found[player]
-	if f then
-		callOff(f, { [player] = "" })
+	toldAt[player] = nil
+	local circle = inCircle[player]
+	if circle then
+		leaveCircle(circle)
 	end
 	local match = inMatch[player]
 	if not match then
 		return
 	end
-	local side = if match.sides[1].player == player then match.sides[1] else match.sides[2]
-	local foe = if side == match.sides[1] then match.sides[2] else match.sides[1]
-	side.gone = true
-	inMatch[player] = nil
-	if match.phase == "intro" or match.phase == "fight" or match.phase == "between" then
-		finish(core, match, if foe.gone then nil else foe, "left")
+	for _, side in ipairs(match.sides) do
+		if side.player == player then
+			anchor(side, false)
+			side.gone = true
+			match.teams[player] = nil
+			inMatch[player] = nil
+			if match.phase == "intro" or match.phase == "fight" or match.phase == "between" then
+				local out1, out2 = allAbsent(match, 1), allAbsent(match, 2)
+				if out1 or out2 then
+					finish(core, match, if out1 and out2 then nil elseif out1 then 2 else 1, "left")
+				end
+			end
+			clearMarks(player)
+			core.LeaveDuel(player, math.min(side.before, math.max(side.after, C.loseHealth)), false)
+			return
+		end
 	end
-	anchor(side, false)
-	player:SetAttribute("InDuel", nil)
-	player:SetAttribute("DuelFoe", nil)
-	core.LeaveDuel(player, math.min(side.before, math.max(side.after, C.loseHealth)), false)
 end
 
 ------------------------------------------------------------------------------------------
 -- Building (once, when the server starts)
 ------------------------------------------------------------------------------------------
 local function buildSign(district: Instance, pad: BasePart)
-	local s = A.sign
-	local at = CFrame.new(pad.Position + s.offset + Vector3.new(0, s.size.Y / 2, 0))
 	local board = Instance.new("Part")
 	board.Name = "ArenaBoard"
-	board.Size = s.size
-	board.CFrame = at
+	board.Size = Vector3.new(14, 9, 1)
+	board.CFrame = pad.CFrame * CFrame.new(0, 5.6, 0)
 	board.Anchored = true
-	SignLook.Frame(board, "X")
+	SignLook.Frame(board, "Z")
 	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Left -- toward the plaza
+	gui.Face = Enum.NormalId.Front -- toward the plaza
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = 40
 	gui.LightInfluence = 0
 	gui.Parent = board
 	local function line(text: string, y: number, height: number, color: Color3): TextLabel
 		local l = Instance.new("TextLabel")
-		l.BackgroundTransparency = 1
 		l.Position = UDim2.fromScale(0.04, y)
 		l.Size = UDim2.fromScale(0.92, height)
 		l.TextScaled = true
@@ -1044,76 +1008,110 @@ local function buildSign(district: Instance, pad: BasePart)
 		l.Parent = gui
 		return l
 	end
-	local title = line("ARENA 1v1", 0.05, 0.3, SignLook.GOLD)
-	line("Win: Coins and lots of XP!", 0.37, 0.18, Color3.new(1, 1, 1))
-	local info = line("Both courts are free", 0.6, 0.32, SignLook.GREEN)
-	table.insert(signs, { title = title, info = info })
+	line("FIGHT PLAYERS", 0.05, 0.22, SignLook.GOLD)
+	line("Go in and stand in a circle", 0.29, 0.15, Color3.new(1, 1, 1))
+	boardInfo = line("", 0.48, 0.47, SignLook.GREEN)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "ArenaPrompt"
-	prompt.ActionText = "Fight 1v1"
+	prompt.ActionText = "How it works"
 	prompt.ObjectText = "Arena"
-	prompt.HoldDuration = 0.2
-	prompt.MaxActivationDistance = 12
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 11
 	prompt.RequiresLineOfSight = false
 	prompt:SetAttribute("GameplayService", "OpenArena")
 	-- the prompt hangs low in front of the board, so it is near the player
-	local pole = Instance.new("Part")
-	pole.Name = "ArenaPromptSpot"
-	pole.Size = Vector3.one
-	pole.Transparency = 1
-	pole.Anchored, pole.CanCollide, pole.CanQuery, pole.CanTouch = true, false, false, false
-	pole.Position = pad.Position + s.offset + Vector3.new(-2, 3, 0)
-	prompt.Parent = pole
+	local spot = Instance.new("Part")
+	spot.Name = "ArenaPromptSpot"
+	spot.Size = Vector3.one
+	spot.Transparency = 1
+	spot.Anchored, spot.CanCollide, spot.CanQuery, spot.CanTouch = true, false, false, false
+	spot.CFrame = pad.CFrame * CFrame.new(0, 3, -4)
+	prompt.Parent = spot
 	board.Parent = district
-	pole.Parent = district
+	spot.Parent = district
+end
+
+local function readCourt(part: BasePart, id: number): Court
+	local two = part:GetAttribute("Mode") == 2
+	local shape = if two then A.bigCourt else A.court
+	local top = part.Position.Y + part.Size.Y / 2
+	local label = tostring(part:GetAttribute("Label") or ("COURT " .. id))
+	local board, title, info = words(UDim2.fromScale(26, 7), Vector3.new(part.Position.X, top + 15, part.Position.Z), part, "Words", 0.5, SignLook.GOLD)
+	put(title, label)
+	local court: Court = {
+		id = id, mode = if two then 2 else 1, label = label, part = part,
+		centre = Vector3.new(part.Position.X, top + shape.height, part.Position.Z), shape = shape, circles = {}, startAt = nil, info = info, board = board,
+	}
+	for k = 1, court.mode * 2 do
+		local ring = part:FindFirstChild("Circle_" .. k) :: BasePart
+		local inner = ring:FindFirstChild("Inner") :: BasePart?
+		local at = Vector3.new(ring.Position.X, top, ring.Position.Z)
+		local _, name = words(UDim2.fromScale(12, 2.6), at + Vector3.new(0, 9.4, 0), ring, "Name", 1, SignLook.GREEN)
+		name.TextColor3 = SignLook.GREEN
+		table.insert(court.circles, {
+			at = at, team = if ring:GetAttribute("Team") == 2 then 2 else 1, radius = ring.Size.Y / 2, ring = ring,
+			inner = inner, calm = if inner then inner.Color else FREE, label = name, who = nil,
+		})
+	end
+	return court
 end
 
 function Arena.Init(map: Instance?)
 	local district = map and map:FindFirstChild("ArenaDistrict")
-	local floor = district and district:FindFirstChild("MatchFloor")
 	local pad = district and district:FindFirstChild("Queue_Casual")
 	local ground = district and district:FindFirstChild("DistrictGround")
-	if not district or not floor or not floor:IsA("BasePart") or not pad or not pad:IsA("BasePart") then
-		Log.Warn("Arena", "the Arena's floor was not found on the map: no Arena matches")
+	if not district or not pad or not pad:IsA("BasePart") or not ground or not ground:IsA("BasePart") then
+		Log.Warn("Arena", "the Arena was not found on the map: no Arena matches")
 		return
 	end
-	floorRect = Zones.RectOf(if ground and ground:IsA("BasePart") then ground else floor)
-	for _, offset in ipairs(A.court.offsets) do
-		table.insert(courts, { centre = Vector3.new(floor.Position.X, floor.Position.Y + A.court.height, floor.Position.Z + offset) })
+	floorRect = Zones.RectOf(ground)
+	lobby = Vector3.new(ground.Position.X, 4, ground.Position.Z)
+	for id = 1, 8 do
+		local part = district:FindFirstChild("Court_" .. id)
+		if part and part:IsA("BasePart") then
+			table.insert(courts, readCourt(part, #courts + 1))
+		end
 	end
-	lobby = CFrame.lookAt(pad.Position + Vector3.new(-4, 4, 0), pad.Position + Vector3.new(6, 4, 0))
 	buildSign(district, pad)
+	updateSigns(os.clock())
 end
 
 Arena.TellBots = Bots.Tell
 
--- Studio tests only.
+------------------------------------------------------------------------------------------
+-- Studio tests only
+------------------------------------------------------------------------------------------
 function Arena.Debug(player: Player): { [string]: any }
-	local match, f = inMatch[player], found[player]
-	local me = if match then (if match.sides[1].player == player then match.sides[1] else match.sides[2]) else nil
-	local foe = if match and me then (if me == match.sides[1] then match.sides[2] else match.sides[1]) else nil
+	local match = inMatch[player]
+	local me: Side? = nil
+	for _, side in ipairs(if match then match.sides else {}) do
+		if side.player == player then
+			me = side
+		end
+	end
+	local list, free = {}, 0
+	for i, court in ipairs(courts) do
+		local names, spots = {}, {}
+		for k, c in ipairs(court.circles) do
+			names[k] = if c.who then c.who.name else ""
+			spots[k] = c.at
+		end
+		free += if matches[court] then 0 else 1
+		list[i] = { centre = court.centre, mode = court.mode, names = names, circles = spots, starts = court.startAt ~= nil, busy = matches[court] ~= nil, info = court.info.Text, half = court.shape.size / 2 }
+	end
 	return {
-		courts = #courts,
-		free = freeCourts(),
-		queued = table.find(queue, player) ~= nil,
-		waiting = #queue,
-		found = f and f.id or nil,
+		courts = list,
+		free = free,
+		circle = player:GetAttribute("ArenaCircle"),
 		phase = match and match.phase or nil,
 		live = match and match.live or false,
 		round = match and match.round or nil,
-		mine = me and me.wins or nil,
-		theirs = foe and foe.wins or nil,
+		court = match and match.court.id or nil,
+		team = me and me.team or nil,
+		mine = match and me and match.wins[me.team] or nil,
+		theirs = match and me and match.wins[3 - me.team] or nil,
 		half = match and match.ground.half or nil,
 		centre = match and match.ground.centre or nil,
-		rest = math.max(0, (function()
-			local most = 0
-			for key, untilTime in pairs(rests) do
-				if string.find(key, player.UserId .. ":", 1, true) == 1 then
-					most = math.max(most, untilTime - os.clock())
-				end
-			end
-			return most
-		end)()),
 	}
 end
 function Arena.SkipForTests(player: Player, seconds: number)
@@ -1123,10 +1121,29 @@ function Arena.SkipForTests(player: Player, seconds: number)
 		match.closedAt -= seconds
 	end
 end
-function Arena.ResetForTests()
-	for _, list in ipairs({ apart, challenged, paidPair, rests }) do
-		table.clear(list)
+-- A pretend player in a circle. body: with a real body that can be hit. name nil: out again.
+function Arena.StandInForTests(courtId: number, k: number, name: string?, body: boolean?): boolean
+	local court = courts[courtId]
+	local circle = court and court.circles[k]
+	if not circle or matches[court] then
+		return false
 	end
+	if not name then
+		local who = circle.who
+		if who and who.model then
+			who.model:Destroy()
+		end
+		leaveCircle(circle)
+		return true
+	elseif circle.who then
+		return false
+	end
+	enterCircle(court, k, { player = nil, name = name, model = if body then Bots.BodyForTests() else nil })
+	return true
+end
+function Arena.ResetForTests()
+	table.clear(paidPair)
+	table.clear(toldAt)
 end
 
 return Arena

@@ -1,414 +1,158 @@
---!strict
--- Stage 17: the Arena's own cards (Casual 1v1).
---   board   opened at the Arena board: five bots (D-127), find a fight, your fighter, players you can challenge
---   pill    "Looking for a fight" while you wait in line; you may go on farming
---   found   an opponent is there (or challenges you): Fight! / Not now
--- The match itself (countdown, clock, rounds, result) is shown by DuelScreen.
--- Display only: the server (Combat/Arena) decides everything; a button sends its name and one number.
--- Placeholder native UI (no ForgeGUI).
+--!nonstrict
+-- The Arena on the screen (user, 2026-12-24: you join by standing in a circle; there is no waiting line).
+--   card   opened at the sign before the gate: how the circles work, and two buttons that bring you there
+--   pill   while you stand in a circle: how many are missing, then 3, 2, 1
+-- The circles, names and words over the courts are the server's (Combat/Arena). The match itself is shown by
+-- DuelScreen, the four fighters of a 2v2 by TeamBar. Display only: a button sends its name and one number.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
-local SoundService = game:GetService("SoundService")
-local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 
 local player = Players.LocalPlayer
+local Here = script.Parent.Parent
 local Gameplay = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gameplay")
 local Config = require(Gameplay:WaitForChild("Config")) :: any
-local UiKit = require(script.Parent.Parent:WaitForChild("UiKit")) :: any
-local Sounds = require(script.Parent.Parent:WaitForChild("Sounds"))
-local A = Config.Arena
+local UiKit = require(Here:WaitForChild("UiKit")) :: any
+local Sounds = require(Here:WaitForChild("Sounds")) :: any
 
 local ArenaScreen = {}
-
-local WHITE = Color3.new(1, 1, 1)
-local SOFT = Color3.fromRGB(215, 220, 240)
-local NIGHT = Color3.fromRGB(24, 22, 48)
-local ROW = Color3.fromRGB(44, 42, 76)
-local GOLD = Color3.fromRGB(255, 215, 110)
-local GREEN = Color3.fromRGB(50, 140, 80)
-local RED = Color3.fromRGB(205, 60, 50)
-local GREY = Color3.fromRGB(78, 82, 100)
-local BLUE = Color3.fromRGB(60, 105, 190)
-local YES = { key = Enum.KeyCode.Y, pad = Enum.KeyCode.DPadLeft, padName = "D-pad left" }
-local NO = { key = Enum.KeyCode.U, pad = Enum.KeyCode.DPadRight, padName = "D-pad right" }
-local CLOSE_STUDS = 26 -- walking away closes the board
+local new, Text = UiKit.New, UiKit.Text
+local CENTER = { TextXAlignment = Enum.TextXAlignment.Center }
+local CLOSE_STUDS = 26 -- walking away closes the card
 
 local started = false
 local ctx: any
 local remote: RemoteEvent
-local petAction: RemoteEvent
-
-local gui: ScreenGui
-local scale: UIScale
-local board: Frame
-local mainButton: TextButton
-local statusText: TextLabel
-local winsText: TextLabel
-local petText: TextLabel
-local petButton: TextButton
-local peopleList: Frame
-local botRows: { TextLabel } = {}
-local botNames: { TextLabel } = {}
+local card: any = nil
+local firstButton: TextButton? = nil
 local pill: Frame
 local pillText: TextLabel
-local foundCard: Frame
-local foundTitle: TextLabel
-local foundInfo: TextLabel
-local foundRing: Frame
-local yesButton: TextButton
-local noButton: TextButton
+local pillScale: UIScale
+local shown = ""
 
-local status: any = { queued = false, waiting = 0, free = 2, courts = 2, wins = 0, level = 1, restUntil = 0, people = {} }
-local pets: { any } = {}
-local found: any = nil
-local queuedAt = 0
-local boardSpot: BasePart? = nil
-local lastPeople = "?"
-
-local function now(): number
-	return workspace:GetServerTimeNow()
+local function sign(): BasePart?
+	local map = workspace:FindFirstChild("NightgardenMap")
+	local district = map and map:FindFirstChild("ArenaDistrict")
+	local spot = district and district:FindFirstChild("ArenaPromptSpot")
+	return if spot and spot:IsA("BasePart") then spot else nil
+end
+local function away(part: BasePart?): number
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	return if part and root then (root.Position - part.Position).Magnitude else math.huge
 end
 
-local function make(className: string, props: { [string]: any }, parent: Instance?): any
-	local i = Instance.new(className)
-	for k, v in pairs(props) do
-		(i :: any)[k] = v
-	end
-	if parent then
-		i.Parent = parent
-	end
-	return i
-end
-local function round(parent: Instance, r: number)
-	make("UICorner", { CornerRadius = UDim.new(0, r) }, parent)
-end
-local function words(parent: Instance, props: { [string]: any }): TextLabel
-	local label = make("TextLabel", { BackgroundTransparency = 1, TextColor3 = WHITE, Font = Enum.Font.GothamBold, TextSize = 18, TextWrapped = true, Text = "" }, nil)
-	for k, v in pairs(props) do
-		label[k] = v
-	end
-	label.Parent = parent
-	return label
-end
-local function button(parent: Instance, name: string, position: UDim2, size: UDim2, color: Color3, text: string, onPress: () -> ()): TextButton
-	local b = make("TextButton", { Name = name, Position = position, Size = size, BackgroundColor3 = color, TextColor3 = WHITE, Font = Enum.Font.GothamBlack, TextSize = 20, TextWrapped = true, Text = text }, parent)
-	round(b, 10)
-	b.Activated:Connect(onPress)
-	return b
-end
-local function pop(card: GuiObject)
-	local s = card:FindFirstChildOfClass("UIScale") :: UIScale?
-	if s then
-		s.Scale = 0.7
-		TweenService:Create(s, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-	end
-end
-local function mmss(seconds: number): string
-	local s = math.max(0, math.ceil(seconds))
-	return string.format("%d:%02d", s // 60, s % 60)
-end
-local function keyHint(def: any): string
-	local kind = ctx.preferredInput()
-	return if kind == "KeyboardAndMouse" then "  [" .. def.key.Name .. "]" elseif kind == "Gamepad" then "\n" .. def.padName else ""
-end
-
--- The pets that can stand beside you: out with you, and fighters.
-local function fighters(): ({ any }, number)
-	local list, at = {}, 0
-	for _, pet in ipairs(pets) do
-		local def = Config.Pets[pet.species]
-		if pet.equipped and def and def.class then
-			table.insert(list, pet)
-		end
-	end
-	table.sort(list, function(a, b)
-		return tostring(a.id) < tostring(b.id)
-	end)
-	for i, pet in ipairs(list) do
-		if pet.battle then
-			at = i
-		end
-	end
-	return list, at
-end
-
-local function layout()
-	local camera = workspace.CurrentCamera
-	local size = if camera then camera.ViewportSize else Vector2.new(1280, 720)
-	scale.Scale = math.clamp(math.min(size.X / 860, size.Y / 470), 0.5, if size.Y > 1300 then 1.25 else 1)
-	yesButton.Text = "FIGHT!" .. keyHint(YES)
-	noButton.Text = "Not now" .. keyHint(NO)
-end
-
-local function renderPeople()
-	local parts = {}
-	for _, p in ipairs(status.people) do
-		table.insert(parts, p.id .. "/" .. p.name .. "/" .. p.level)
-	end
-	local text = table.concat(parts, "|")
-	if text == lastPeople then
-		return -- rebuilding would swallow a click
-	end
-	lastPeople = text
-	for _, child in ipairs(peopleList:GetChildren()) do
-		if not child:IsA("UIGridLayout") then
-			child:Destroy()
-		end
-	end
-	for _, p in ipairs(status.people) do
-		local id = p.id
-		local b = button(peopleList, "Player", UDim2.new(), UDim2.new(), BLUE, string.format("⚔️ %s\nLevel %d", p.name, p.level), function()
-			remote:FireServer("challenge", id)
-		end)
-		b.TextSize = 15
-	end
-	if #status.people == 0 then
-		words(peopleList, { TextSize = 15, TextColor3 = SOFT, Font = Enum.Font.GothamMedium, Text = "Nobody else is here yet." })
-	end
-end
-
-local function render()
-	local s = status
-	local open = (tonumber(s.level) or 1) >= A.minLevel
-	local rest = (tonumber(s.restUntil) or 0) - now()
-	mainButton.Text = if not open then string.format("Opens at Level %d", A.minLevel) elseif s.queued then "Leave the line" else "FIND A FIGHT"
-	mainButton.BackgroundColor3 = if not open then GREY elseif s.queued then RED else GREEN
-	winsText.Text = string.format("🏆 %d win%s", s.wins, if s.wins == 1 then "" else "s")
-	statusText.Text = if s.queued
-		then "You are in line. Go on farming, we call you!"
-		elseif s.waiting > 0 then string.format("%d waiting now. Jump in!", s.waiting)
-		elseif s.free <= 0 then "Both courts are busy. Watch, or get in line!"
-		else "Best of 3 rounds. Small prizes for both."
-	local list, at = fighters()
-	local pet = list[at]
-	if pet then
-		local def = Config.Pets[pet.species]
-		petText.Text = string.format("Your fighter: %s\n%s", pet.name, if rest > 0 then "resting " .. mmss(rest) else def.class .. " · " .. pet.rarity)
-		petText.TextColor3 = if rest > 0 then Color3.fromRGB(255, 200, 110) else WHITE
-	else
-		petText.Text = "No fighting pet with you.\nYou can fight alone."
-		petText.TextColor3 = SOFT
-	end
-	petButton.Visible = #list > 1
-	for id, row in ipairs(botRows) do
-		local rank = Config.BotRankOf(player:GetAttribute("BotRanks"), id)
-		row.Text = string.format("+%d XP", Config.BotXp(id, tonumber(s.level) or 1, rank))
-		botNames[id].Text = (if rank > 1 then Config.BotRanks[rank].name .. " " else "") .. Config.ArenaBots.list[id].name
-		botNames[id].TextColor3 = if rank > 1 then Config.BotRanks[rank].light else WHITE
-	end
-	pill.Visible = s.queued == true and player:GetAttribute("InDuel") ~= true and found == nil
-	renderPeople()
-end
-
-local function closeBoard()
-	if board.Visible then
-		board.Visible = false
-		boardSpot = nil
-		remote:FireServer("close")
+local function closeCard()
+	if card and card.root.Visible then
+		card.root.Visible = false
 		local selected = GuiService.SelectedObject
-		if selected and selected:IsDescendantOf(board) then
+		if selected and selected:IsDescendantOf(card.root) then
 			GuiService.SelectedObject = nil
 		end
 	end
 end
 
-local function openBoard()
-	if board.Visible or player:GetAttribute("InDuel") == true then
-		return
-	end
-	local map = workspace:FindFirstChild("NightgardenMap")
-	local district = map and map:FindFirstChild("ArenaDistrict")
-	local spot = district and district:FindFirstChild("ArenaPromptSpot")
-	boardSpot = if spot and spot:IsA("BasePart") then spot else nil
-	layout()
-	render()
-	board.Visible = true
-	pop(board)
-	remote:FireServer("open")
-	if ctx.preferredInput() == "Gamepad" then
-		GuiService.SelectedObject = board:FindFirstChild("Bot1", true) :: GuiObject?
-	end
-end
-
-local function setFound(f: any)
-	found = f
-	foundCard.Visible = f ~= nil
-	if f then
-		closeBoard()
-		layout()
-		yesButton.Visible, noButton.Visible = not f.asked, not f.asked
-		if f.asked then
-			foundTitle.Text = "Waiting for " .. tostring(f.name) .. "..."
-			foundInfo.Text = "You asked for a friendly 1v1."
-		else
-			foundTitle.Text = if f.challenge then tostring(f.name) .. " wants to fight!" else "Opponent found: " .. tostring(f.name)
-			foundInfo.Text = string.format("Level %d · %s\nFriendly 1v1, best of 3. You lose nothing.", tonumber(f.level) or 1, if type(f.pet) == "string" then f.pet .. " (" .. tostring(f.class) .. ")" else "no fighting pet")
-			Sounds.Play("round", 1.15) -- an opponent!
+-- A little court seen from above: the ground, the middle line and its circles.
+local function picture(parent: Instance, color: Color3, two: boolean)
+	local field = new("Frame", { Position = UDim2.fromOffset(14, 48), Size = UDim2.new(1, -28, 0, 116), BackgroundColor3 = color }, parent)
+	UiKit.Round(field, 8)
+	new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, 3, 1, -12), BackgroundColor3 = UiKit.WHITE, BackgroundTransparency = 0.45, BorderSizePixel = 0 }, field)
+	for i, x in ipairs({ 0.22, 0.78 }) do
+		for k, y in ipairs(if two then { 0.28, 0.72 } else { 0.5 }) do
+			local taken = i == 1 or (two and k == 1)
+			local size = if two then 42 else 58
+			local ring = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, y), Size = UDim2.fromOffset(size, size), BackgroundColor3 = if taken then UiKit.GREEN else color, BackgroundTransparency = if taken then 0 else 0.4 }, field)
+			UiKit.Round(ring, 40)
+			new("UIStroke", { Color = UiKit.WHITE, Thickness = 3 }, ring)
 		end
-		pop(foundCard)
-	end
-	render()
-end
-
-local function answer(what: string)
-	local f = found
-	if f and not f.asked and not f.said then
-		remote:FireServer(what, f.id)
 	end
 end
 
 local function build()
-	gui = make("ScreenGui", { Name = "ArenaScreen", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 28, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, nil)
-	local holder = make("Frame", { Name = "Cards", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, gui)
-	scale = make("UIScale", { Scale = 1 }, holder)
-	local function card(name: string, size: UDim2, position: UDim2, stroke: Color3): Frame
-		local f = make("Frame", { Name = name, AnchorPoint = Vector2.new(0.5, 0.5), Position = position, Size = size, BackgroundColor3 = NIGHT, Visible = false, Active = true }, holder)
-		UiKit.Window(f, stroke)
-		make("UIScale", { Scale = 1 }, f)
-		return f
-	end
-
-	board = card("Board", UDim2.fromOffset(812, 432), UDim2.fromScale(0.5, 0.5), Color3.fromRGB(236, 74, 92))
-	words(board, { Position = UDim2.fromOffset(18, 10), Size = UDim2.fromOffset(300, 40), TextSize = 30, Font = Enum.Font.GothamBlack, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Text = "⚔️ ARENA" })
-	words(board, { Position = UDim2.fromOffset(200, 16), Size = UDim2.fromOffset(330, 28), TextSize = 17, TextXAlignment = Enum.TextXAlignment.Left, Text = "Win XP and Egg Luck. Lose nothing!" })
-	winsText = words(board, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -72, 0, 16), Size = UDim2.fromOffset(170, 28), TextSize = 17, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Right })
-	button(board, "Close", UDim2.new(1, -58, 0, 10), UDim2.fromOffset(46, 44), GREY, "X", closeBoard)
-
-	-- left: the bots, from easy to hard
-	local left = make("Frame", { Name = "Bots", Position = UDim2.fromOffset(14, 62), Size = UDim2.fromOffset(384, 356), BackgroundTransparency = 1 }, board)
-	words(left, { Position = UDim2.fromOffset(4, 0), Size = UDim2.new(1, -8, 0, 26), TextSize = 18, Font = Enum.Font.GothamBlack, TextXAlignment = Enum.TextXAlignment.Left, Text = "FIGHT A BOT" })
-	for id, def in ipairs(Config.ArenaBots.list) do
-		local row = button(left, "Bot" .. id, UDim2.fromOffset(0, 30 + (id - 1) * 65), UDim2.new(1, 0, 0, 59), def.color, "", function()
-			remote:FireServer("bot", id)
+	card = UiKit.Popup("ArenaCard", 600, 408, UiKit.PURPLE, 1.1)
+	local w = card.window
+	Text(w, "Arena", 34, { Position = UDim2.fromOffset(24, 16), Size = UDim2.new(1, -110, 0, 42) }, true)
+	local x = UiKit.Button(w, "X", UiKit.RED, { Name = "Close", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 14), Size = UDim2.fromOffset(48, 46) }, closeCard)
+	x.ZIndex += 1
+	local how = Text(w, "Stand in a circle. All green? The fight starts!", 21, { Position = UDim2.fromOffset(20, 86), Size = UDim2.new(1, -40, 0, 30) })
+	how.TextXAlignment = Enum.TextXAlignment.Center
+	for i, def in ipairs({ { "1 v 1", Color3.fromRGB(58, 176, 168), 1 }, { "2 v 2", Color3.fromRGB(150, 116, 226), 3 } }) do
+		local side = new("Frame", { Name = "Court" .. i, Position = UDim2.fromOffset(22 + (i - 1) * 283, 124), Size = UDim2.fromOffset(273, 236), BackgroundColor3 = UiKit.CARD }, w)
+		UiKit.Round(side, 12)
+		Text(side, def[1], 26, { Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 34), TextXAlignment = CENTER.TextXAlignment }, true)
+		picture(side, def[2], i == 2)
+		local b = UiKit.Button(side, "Take me there", UiKit.GREEN, { Name = "Go", Position = UDim2.fromOffset(14, 176), Size = UDim2.fromOffset(245, 50) }, function()
+			remote:FireServer("go", def[3])
+			closeCard()
 		end)
-		botNames[id] = words(row, { Position = UDim2.fromOffset(16, 5), Size = UDim2.new(1, -140, 0, 28), TextSize = 22, Font = Enum.Font.GothamBlack, TextXAlignment = Enum.TextXAlignment.Left, Text = def.name })
-		words(row, { Position = UDim2.fromOffset(16, 32), Size = UDim2.new(1, -140, 0, 20), TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left, Text = string.rep("★", id) .. string.rep("☆", 5 - id) .. "  " .. def.level })
-		botRows[id] = words(row, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(120, 34), TextSize = 23, Font = Enum.Font.GothamBlack, TextXAlignment = Enum.TextXAlignment.Right, Text = "" })
+		firstButton = firstButton or b
 	end
+	Text(w, "Win Coins, XP and Egg Luck. You lose nothing.", 17, { Position = UDim2.fromOffset(20, 368), Size = UDim2.new(1, -40, 0, 26), TextColor3 = UiKit.SOFT, TextXAlignment = CENTER.TextXAlignment })
 
-	-- right: real players
-	local right = make("Frame", { Name = "Players", Position = UDim2.fromOffset(412, 62), Size = UDim2.fromOffset(386, 356), BackgroundTransparency = 1 }, board)
-	words(right, { Position = UDim2.fromOffset(4, 0), Size = UDim2.new(1, -8, 0, 26), TextSize = 18, Font = Enum.Font.GothamBlack, TextXAlignment = Enum.TextXAlignment.Left, Text = "FIGHT A PLAYER  (most XP!)" })
-	mainButton = button(right, "Main", UDim2.fromOffset(0, 30), UDim2.new(1, 0, 0, 62), GREEN, "FIND A FIGHT", function()
-		remote:FireServer(if status.queued then "leave" else "join")
-	end)
-	mainButton.TextSize = 26
-	statusText = words(right, { Position = UDim2.fromOffset(4, 94), Size = UDim2.new(1, -8, 0, 36), TextSize = 14, Font = Enum.Font.GothamMedium, TextColor3 = SOFT })
-	local petRow = make("Frame", { Position = UDim2.fromOffset(0, 134), Size = UDim2.new(1, 0, 0, 58), BackgroundColor3 = ROW }, right)
-	round(petRow, 10)
-	petText = words(petRow, { Position = UDim2.fromOffset(12, 4), Size = UDim2.new(1, -130, 1, -8), TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left })
-	petButton = button(petRow, "Change", UDim2.new(1, -112, 0.5, -22), UDim2.fromOffset(104, 44), BLUE, "Change", function()
-		local list, at = fighters()
-		local nextPet = list[at % math.max(1, #list) + 1]
-		if nextPet then
-			petAction:FireServer("battle", nextPet.id)
-		end
-	end)
-	petButton.TextSize = 16
-	words(right, { Position = UDim2.fromOffset(4, 198), Size = UDim2.new(1, -8, 0, 24), TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left, Text = "Or challenge somebody here:" })
-	peopleList = make("Frame", { Name = "People", Position = UDim2.fromOffset(0, 226), Size = UDim2.new(1, 0, 0, 126), BackgroundTransparency = 1 }, right)
-	make("UIGridLayout", { CellSize = UDim2.new(1 / 3, -6, 0, 58), CellPadding = UDim2.fromOffset(8, 8) }, peopleList)
-
-	-- small, at the top, so the farm stays playable
-	pill = make("Frame", { Name = "Waiting", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 92), Size = UDim2.fromOffset(330, 48), BackgroundColor3 = NIGHT, BackgroundTransparency = 0.1, Visible = false, Active = true }, gui)
-	round(pill, 24)
-	make("UIStroke", { Color = GOLD, Thickness = 2 }, pill)
-	pillText = words(pill, { Position = UDim2.fromOffset(16, 0), Size = UDim2.new(1, -110, 1, 0), TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left })
-	local leave = button(pill, "Leave", UDim2.new(1, -90, 0, 2), UDim2.fromOffset(86, 44), GREY, "Leave", function()
-		remote:FireServer("leave")
-	end)
-	leave.TextSize = 15
-	round(leave, 22)
-
-	foundCard = card("Found", UDim2.fromOffset(460, 212), UDim2.fromScale(0.5, 0.3), Color3.fromRGB(148, 88, 244))
-	foundTitle = words(foundCard, { Position = UDim2.fromOffset(12, 10), Size = UDim2.new(1, -24, 0, 34), TextSize = 23, TextTruncate = Enum.TextTruncate.AtEnd, TextWrapped = false })
-	foundInfo = words(foundCard, { Position = UDim2.fromOffset(12, 48), Size = UDim2.new(1, -24, 0, 48), TextSize = 16, Font = Enum.Font.GothamMedium, TextColor3 = SOFT })
-	yesButton = button(foundCard, "Yes", UDim2.fromOffset(14, 106), UDim2.new(0.58, -20, 0, 68), GREEN, "", function()
-		answer("accept")
-	end)
-	noButton = button(foundCard, "No", UDim2.new(0.58, 2, 0, 106), UDim2.new(0.42, -16, 0, 68), GREY, "", function()
-		answer("decline")
-	end)
-	noButton.TextSize = 16
-	foundRing = make("Frame", { Name = "TimeLeft", Position = UDim2.fromOffset(14, 186), Size = UDim2.new(1, -28, 0, 8), BackgroundColor3 = GOLD, BorderSizePixel = 0 }, foundCard)
-	round(foundRing, 4)
-	UiKit.Skin(gui) -- D-124
-	gui.Parent = player:WaitForChild("PlayerGui")
-	layout()
+	local gui = new("ScreenGui", { Name = "ArenaScreen", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 6, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, player:WaitForChild("PlayerGui"))
+	pill = new("Frame", { Name = "InCircle", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.2, 0), Size = UDim2.fromOffset(280, 46), BackgroundColor3 = UiKit.DARK, BackgroundTransparency = 0.1, Visible = false }, gui)
+	UiKit.Round(pill, 23)
+	new("UIStroke", { Color = UiKit.GREEN, Thickness = 2 }, pill)
+	pillScale = new("UIScale", {}, pill)
+	pillText = Text(pill, "", 22, { Size = UDim2.fromScale(1, 1), TextXAlignment = CENTER.TextXAlignment }, true)
 end
 
-local function onMessage(m: any)
-	if type(m) ~= "table" then
+local function openCard()
+	if card.root.Visible or player:GetAttribute("InDuel") == true then
 		return
 	end
-	if m.kind == "status" then
-		if m.queued and not status.queued then
-			queuedAt = os.clock()
-			if board.Visible then
-				Sounds.Play("pop")
+	card.root.Visible = true
+	remote:FireServer("open")
+	if ctx.preferredInput() == "Gamepad" then
+		GuiService.SelectedObject = firstButton
+	end
+	task.spawn(function()
+		local spot = sign()
+		while card.root.Visible and spot and spot.Parent do
+			if away(spot) > CLOSE_STUDS then
+				closeCard()
 			end
+			task.wait(0.25)
 		end
-		status = m
-		render()
-	elseif m.kind == "found" then
-		setFound(m)
-	elseif m.kind == "asked" then
-		m.asked = true
-		setFound(m)
-	elseif m.kind == "accepted" then
-		if found then
-			found.said = true
-			yesButton.Visible, noButton.Visible = false, false
-			foundInfo.Text = "Ready! Waiting for " .. tostring(found.name) .. "..."
-		end
-	elseif m.kind == "foundGone" then
-		setFound(nil)
-	end
+	end)
 end
 
-local lastSlow = 0
-local function step()
-	local f = found
-	if f then
-		local left = (tonumber(f.untilTime) or 0) - now()
-		foundRing.Size = UDim2.new(math.clamp(left / math.max(1, tonumber(f.seconds) or 15), 0, 1), -28, 0, 8)
-		-- a thief at your farm asks first (DuelScreen uses the same place and keys)
-		foundCard.Visible = player:GetAttribute("DuelOffer") ~= true
-		if left <= -2 then
-			setFound(nil)
+-- What the pill says about the court I stand on. The server writes Missing and StartsAt on the court.
+local function look()
+	local where = player:GetAttribute("ArenaCircle")
+	local id = if type(where) == "string" then string.match(where, "^(%d+):") else nil
+	local map = id and workspace:FindFirstChild("NightgardenMap")
+	local district = map and map:FindFirstChild("ArenaDistrict")
+	local court = district and district:FindFirstChild("Court_" .. id)
+	local text = ""
+	if court then
+		local at, need = court:GetAttribute("StartsAt"), court:GetAttribute("Missing")
+		if type(at) == "number" then
+			text = "Starts in " .. math.max(1, math.ceil(at - workspace:GetServerTimeNow()))
+		elseif type(need) == "number" and need > 0 then
+			text = if need == 1 then "You are in!  1 more player" else "You are in!  " .. need .. " more players"
+		else
+			text = shown
 		end
 	end
-	if os.clock() - lastSlow < 0.25 then
-		return
-	end
-	lastSlow = os.clock()
-	if pill.Visible then
-		pillText.Text = "Looking for a fight... " .. mmss(os.clock() - queuedAt)
-	end
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if board.Visible then
-		if (tonumber(status.restUntil) or 0) > now() - 1 then
-			render()
+	if text ~= shown then
+		if shown == "" then
+			Sounds.Play("pop", 1.2)
+		elseif string.sub(text, 1, 6) == "Starts" then
+			Sounds.Play("count")
+			pillScale.Scale = 1.18
+			UiKit.Tween(pillScale, 0.25, { Scale = 1 })
 		end
-		if boardSpot and root and root:IsA("BasePart") and (root.Position - boardSpot.Position).Magnitude > CLOSE_STUDS then
-			closeBoard()
-		end
+		shown = text
+		pillText.Text = text
+		pill.Visible = text ~= ""
 	end
 end
 
 -- The first time somebody stands before the Arena: "Fight for fun. Lose nothing!"
 local function watchLesson()
 	while task.wait(2) do
-		local map = workspace:FindFirstChild("NightgardenMap")
-		local district = map and map:FindFirstChild("ArenaDistrict")
-		local spot = district and district:FindFirstChild("ArenaPromptSpot")
-		local character = player.Character
-		local root = character and character:FindFirstChild("HumanoidRootPart")
-		if spot and spot:IsA("BasePart") and root and root:IsA("BasePart") and (spot.Position - root.Position).Magnitude < 45 and not ctx.tutorialActive() then
+		if away(sign()) < 60 and not ctx.tutorialActive() then
 			ctx.lesson("arena") -- shown once, ever
 			return
 		end
@@ -423,70 +167,44 @@ function ArenaScreen.Start(context: any)
 	started = true
 	ctx = context
 	local remotes = Gameplay:WaitForChild("Remotes")
-	local r, pet, state, open = remotes:WaitForChild("Arena", 15), remotes:WaitForChild("PetAction", 15), remotes:WaitForChild("State", 15), remotes:WaitForChild("OpenPanel", 15)
-	if not (r and r:IsA("RemoteEvent") and pet and pet:IsA("RemoteEvent")) then
+	local r, open = remotes:WaitForChild("Arena", 15), remotes:WaitForChild("OpenPanel", 15)
+	if not r or not open then
 		warn("[ArenaScreen] this server has no Arena remote: no matches")
 		return
 	end
-	remote, petAction = r, pet
+	remote = r
 	build()
-	remote.OnClientEvent:Connect(function(m: any)
-		local ok, err = pcall(onMessage, m)
-		if not ok then
-			warn("[ArenaScreen] " .. tostring(err))
-		end
-	end);
-	(state :: RemoteEvent).OnClientEvent:Connect(function(s: any)
-		if type(s) == "table" and type(s.pets) == "table" then
-			pets = s.pets
-			if board.Visible then
-				render()
-			end
-		end
-	end);
-	(open :: RemoteEvent).OnClientEvent:Connect(function(which: any)
+	open.OnClientEvent:Connect(function(which: any)
 		if which == "Arena" then
-			openBoard()
+			openCard()
 		else
-			closeBoard()
+			closeCard()
 		end
 	end)
-	player:GetAttributeChangedSignal("InDuel"):Connect(function()
-		if player:GetAttribute("InDuel") == true then
-			closeBoard()
-			setFound(nil)
-		end
-		render()
-	end)
-	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
-		if processed or not found or UserInputService:GetFocusedTextBox() or player:GetAttribute("DuelOffer") == true then
-			return
-		end
-		if input.KeyCode == YES.key or input.KeyCode == YES.pad then
-			answer("accept")
-		elseif input.KeyCode == NO.key or input.KeyCode == NO.pad then
-			answer("decline")
-		end
-	end)
-	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(layout)
-	RunService.Heartbeat:Connect(function()
-		if found or board.Visible or pill.Visible then
-			step()
-		end
-	end)
+	player:GetAttributeChangedSignal("InDuel"):Connect(closeCard)
 	task.spawn(watchLesson)
-end
-
--- For tests (read only).
--- Stage 24A: one panel at a time; a menu panel opening closes the board.
-function ArenaScreen.Close()
-	if board then
-		closeBoard()
+	task.spawn(function()
+		local ok, err = pcall(function()
+			(require(script.Parent:WaitForChild("TeamBar")) :: any).Start()
+		end)
+		if not ok then
+			warn("[ArenaScreen] no team bars: " .. tostring(err))
+		end
+	end)
+	while true do
+		look()
+		task.wait(if shown ~= "" then 0.05 else 0.15)
 	end
 end
 
+-- Stage 24A: one panel at a time; a menu panel opening closes the card.
+function ArenaScreen.Close()
+	closeCard()
+end
+
+-- For tests (read only).
 function ArenaScreen.Debug(): any
-	return { board = board and board.Visible, pill = pill and pill.Visible, found = found ~= nil, main = mainButton and mainButton.Text, status = statusText and statusText.Text }
+	return { card = card ~= nil and card.root.Visible, pill = shown }
 end
 
 return ArenaScreen

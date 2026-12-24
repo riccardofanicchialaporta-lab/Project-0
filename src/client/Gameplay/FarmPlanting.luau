@@ -1,5 +1,6 @@
 --!nonstrict
--- D-130, free planting: on your own soil a green ring and a young plant show where the next seed goes.
+-- D-130, free planting: on your own soil a green ring and the crop you hold show where the next seed goes.
+-- Without a seed in the hand there is nothing to plant (D-137).
 -- With a mouse it follows the pointer, else it is just before your feet; it always finds the nearest free
 -- soil, so pressing (or holding) the button fills a field in a few steps. On a phone a tap on the soil
 -- plants right there. The server checks every seed (Crops.PlantAt).
@@ -24,6 +25,7 @@ local remote: RemoteEvent
 local mayPlant: (Instance) -> boolean
 
 local ghost: Model? = nil
+local ghostKind = ""
 local ring: Part? = nil
 local spot: Part? = nil
 local prompt: ProximityPrompt? = nil
@@ -93,19 +95,38 @@ local function pointed(lot: Instance, screen: Vector2): (number?, number?)
 	return FarmLand.Local(lot, at)
 end
 
-local function build()
-	local art = ReplicatedStorage:FindFirstChild("FarmArt")
-	if ghost or not art then
+-- The see-through plant: the crop in your hand, a young plant when you help on a friend's farm.
+local function dressGhost(kind: string)
+	if ghostKind == kind then
 		return
 	end
-	local model = FarmView.Make("Sprout")
+	local model = FarmView.Make(kind)
 	if not model then
 		return
 	end
+	if kind ~= "Sprout" then
+		model:ScaleTo((model:GetAttribute("Base") or 1) * 0.42)
+	end
 	for _, p in ipairs(model:GetDescendants()) do
 		if p:IsA("BasePart") then
-			p.Transparency, p.CastShadow = 0.35, false
+			p.Transparency, p.CastShadow = 0.4, false
 		end
+	end
+	model:PivotTo(CFrame.new(0, -500, 0))
+	model.Parent = Workspace.CurrentCamera
+	if ghost then
+		ghost:Destroy()
+	end
+	ghost, ghostKind = model, kind
+end
+
+local function build()
+	if ring or not ReplicatedStorage:FindFirstChild("FarmArt") then
+		return
+	end
+	dressGhost("Sprout")
+	if not ghost then
+		return
 	end
 	local function disc(size: number, color: Color3, t: number): Part
 		local p = Instance.new("Part")
@@ -132,8 +153,7 @@ local function build()
 	pr.Triggered:Connect(function()
 		M.PlantHere()
 	end)
-	model.Parent = Workspace.CurrentCamera
-	ghost, spot, prompt = model, s, pr
+	spot, prompt = s, pr
 end
 
 local function hide()
@@ -161,7 +181,7 @@ local function find(): { lot: Instance, x: number, z: number }?
 		return nil
 	end
 	local lesson = FirstFiveMinutes.Target()
-	if lesson == "ripe" or lesson == "trader" or lesson == "shop" then
+	if lesson == "ripe" or lesson == "shop" then
 		return nil -- the first lessons: one thing at a time
 	end
 	local mx, mz = FarmLand.Local(lot, r.Position)
@@ -230,6 +250,8 @@ function M.Start(may: (Instance) -> boolean)
 			return
 		end
 		local now = os.clock()
+		local own = place.lot:GetAttribute("OwnerUserId") == player.UserId
+		dressGhost(if own then (FarmWorld.Seed()) or "Sprout" else "Sprout")
 		shownAt = if shownAt and (shownAt.Position - at.Position).Magnitude < 30 then shownAt:Lerp(at, 1 - math.exp(-22 * dt)) else at
 		local beat = math.sin(now * 5)
 		ghost:PivotTo(shownAt * CFrame.new(0, 0.35 + beat * 0.18, 0) * CFrame.Angles(0, now * 1.5, 0))
@@ -238,7 +260,6 @@ function M.Start(may: (Instance) -> boolean)
 		ring.Transparency = 0.5
 		spot.CFrame = shownAt * CFrame.new(0, 2.4, 0)
 		local seedText, count = FarmWorld.PlantText(), select(2, FarmWorld.Seed())
-		local own = place.lot:GetAttribute("OwnerUserId") == player.UserId
 		prompt.ActionText = if own then seedText else "Plant (helping)"
 		prompt.ObjectText = if own then string.format("%d left", count) else ""
 		prompt.Enabled = true

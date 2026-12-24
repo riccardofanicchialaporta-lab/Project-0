@@ -53,6 +53,7 @@ export type Bot = {
 	blockUntil: number,
 	dodgeAt: number,
 	dashAt: number,
+	petAt: number, -- when its pet attacks next
 	slamAt: number,
 	seen: any?, -- the attack it has already thought about
 	side: number, -- circling: 1 or -1
@@ -81,8 +82,11 @@ type Match = {
 	standAt: number,
 	won: boolean?,
 	changing: boolean, -- the next bot is being made
+	lesson: any?, -- the rival of the tutorial: { ease, crop, done(won) }; no prizes (Tutorial/RivalLesson)
+	place: CFrame?, -- he stands here, not on a court
 }
 local matches: { [Player]: Match } = {}
+local loose: { [Player]: any } = {} -- the rival out in the world: only his body and his thinking are ours
 local making: { [Player]: boolean } = {}
 local slots: { [number]: boolean } = {}
 
@@ -198,6 +202,17 @@ local function dress(model: Model, id: number)
 			piece(model, chest, "Shoulder", Vector3.new(1.05, 0.7, 1.35), CFrame.new(s * (c.X / 2 + 0.56), c.Y / 2 - 0.12, 0) * CFrame.Angles(0, 0, -s * 0.18), def.color)
 			piece(model, chest, "Splinter", Vector3.new(0.26, 0.9, 0.26), CFrame.new(s * (c.X / 2 + 0.75), c.Y / 2 + 0.5, 0) * CFrame.Angles(0, 0, -s * 0.4), def.dark)
 		end
+	elseif id == 0 then -- the rival: a straw hat, blue overalls and a big moustache
+		piece(model, head, "Brim", Vector3.new(h.X * 1.9, 0.18, h.Z * 1.9), CFrame.new(0, top - 0.06, 0) * CFrame.Angles(0.06, 0, 0.05), def.glow)
+		piece(model, head, "Hat", Vector3.new(h.X * 1.08, 0.62, h.Z * 1.08), CFrame.new(0, top + 0.3, 0), def.glow)
+		piece(model, head, "HatBand", Vector3.new(h.X * 1.12, 0.2, h.Z * 1.12), CFrame.new(0, top + 0.1, 0), def.color)
+		piece(model, head, "Moustache", Vector3.new(h.X * 0.7, 0.2, 0.14), CFrame.new(0, -h.Y * 0.16, -h.Z / 2 - 0.05), Color3.fromRGB(150, 76, 40))
+		for _, s in ipairs({ -1, 1 }) do
+			piece(model, head, "Curl", Vector3.new(0.18, 0.3, 0.14), CFrame.new(s * h.X * 0.36, -h.Y * 0.1, -h.Z / 2 - 0.05), Color3.fromRGB(150, 76, 40))
+			piece(model, chest, "Strap", Vector3.new(0.3, c.Y * 0.62, c.Z + 0.12), CFrame.new(s * c.X * 0.3, c.Y * 0.2, 0), def.dark)
+			piece(model, chest, "Button", Vector3.new(0.2, 0.2, 0.08), CFrame.new(s * c.X * 0.3, c.Y * 0.02, -c.Z / 2 - 0.1), def.glow)
+		end
+		piece(model, chest, "Bib", Vector3.new(c.X * 0.8, c.Y * 0.5, c.Z + 0.16), CFrame.new(0, -c.Y * 0.24, 0), def.dark)
 	else -- the Harvest King: a crown, a cape and gold
 		piece(model, head, "CrownBand", Vector3.new(h.X + 0.16, 0.34, h.Z + 0.16), CFrame.new(0, top - 0.02, 0), def.glow)
 		for i = 0, 5 do
@@ -226,7 +241,7 @@ local function strong(id: number, rank: number): any
 end
 local function rankOf(player: Player, id: number): number
 	local profile = Bridge.Get(player)
-	return if profile then profile.social.arena.botRanks[id] else 1
+	return if profile then profile.social.arena.botRanks[id] or 1 else 1 -- (the rival has no rank)
 end
 
 -- For the client: the rank of each bot, and which eggs are already won today.
@@ -374,7 +389,8 @@ end
 -- Every frame, for the few bodies there are.
 local function moveBodies()
 	local now = os.clock()
-	for _, match in pairs(matches) do
+	for _, list in ipairs({ matches, loose }) do
+	for _, match in pairs(list) do
 		local bot = match.bot
 		local root = bot.root
 		if not root.Parent or root.Anchored then
@@ -408,6 +424,7 @@ local function moveBodies()
 				run:AdjustSpeed(along / 16)
 			end
 		end
+	end
 	end
 end
 
@@ -468,6 +485,17 @@ local function think(core: any, match: Match, now: number)
 	bot.turn.CFrame = CFrame.lookAt(Vector3.zero, dir)
 	local reach = C.classes[f.class].reach
 	local free = not f.pending and now >= math.max(f.busyUntil, f.strikeAt)
+
+	-- its pet, by the same rules as a player's
+	local mine = f.pet and Config.BotPets[match.id]
+	if mine and bot.petAt == 0 then
+		bot.petAt = now + between(mine.every)
+	elseif mine and now >= bot.petAt then
+		local attack = core.PetChoice(f, dist)
+		if attack and core.PetAttack(f, attack.slot, dir) then
+			bot.petAt = now + between(mine.every)
+		end
+	end
 
 	-- somebody swings at it: block, or step aside, after its reaction time
 	local swing = foe.pending
@@ -566,14 +594,17 @@ local function putBot(core: any, match: Match, model: Model)
 	match.rank = model:GetAttribute("Rank") :: number or 1
 	match.def = strong(match.id, match.rank)
 	local def = match.def
+	if match.lesson then
+		def.power *= match.lesson.ease
+	end
 	local hum = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
 	root.Anchored = true -- until the fight starts
 	model.ModelStreamingMode = Enum.ModelStreamingMode.PersistentPerPlayer
-	model:PivotTo(DuelGrounds.Start(match.ground, -1))
+	model:PivotTo(match.place or DuelGrounds.Start(match.ground, -1))
 	local bot: Bot = {
 		model = model, root = root, hum = hum, turn = root:FindFirstChildOfClass("AlignOrientation") :: AlignOrientation, run = nil, fly = nil,
-		comboLeft = 0, nextAttackAt = 0, blockFrom = 0, blockUntil = 0, dodgeAt = 0, dashAt = 0, slamAt = 0, seen = nil,
+		comboLeft = 0, nextAttackAt = 0, blockFrom = 0, blockUntil = 0, dodgeAt = 0, dashAt = 0, petAt = 0, slamAt = 0, seen = nil,
 		side = if math.random() < 0.5 then 1 else -1, sideUntil = 0, stuckAt = 0, stuckFrom = root.Position,
 	}
 	bot.turn.CFrame = root.CFrame.Rotation
@@ -595,7 +626,7 @@ local function putBot(core: any, match: Match, model: Model)
 		end)
 	end
 	match.bot = bot
-	match.fighter = core.AddBot(model, bot, match, def)
+	match.fighter = core.AddBot(model, bot, match, def, if match.lesson then nil else Config.BotPets[match.id])
 end
 
 local function takeBot(core: any, match: Match)
@@ -619,6 +650,7 @@ local function intro(core: any, match: Match)
 		kind = "start",
 		arena = true,
 		bot = match.id,
+		lesson = match.lesson ~= nil or nil, crop = match.lesson and match.lesson.crop,
 		round = 1, mine = 0, theirs = 0,
 		me = { userId = match.player.UserId, name = match.player.DisplayName, class = mine and mine.class or "Balanced", pet = pet and pet.name or nil, rarity = pet and pet.rarity or nil },
 		foe = { name = def.name, class = def.level, rank = match.rank },
@@ -628,7 +660,7 @@ local function intro(core: any, match: Match)
 	})
 end
 
-local function start(core: any, player: Player, id: number, model: Model)
+local function start(core: any, player: Player, id: number, model: Model, lesson: any?)
 	local slot = 1
 	while slots[slot] do
 		slot += 1
@@ -642,7 +674,7 @@ local function start(core: any, player: Player, id: number, model: Model)
 	local root = rootOf(player)
 	local match: Match = {
 		player = player, id = id, rank = 1, def = B.list[id], slot = slot, ground = ground, character = player.Character, before = 0, from = root and root.CFrame or nil,
-		bot = nil :: any, fighter = nil, phase = "intro", live = false, moveAt = 0, liveAt = 0, endAt = 0, nextAt = math.huge, standAt = math.huge, won = nil, changing = false,
+		bot = nil :: any, fighter = nil, phase = "intro", live = false, moveAt = 0, liveAt = 0, endAt = 0, nextAt = math.huge, standAt = math.huge, won = nil, changing = false, lesson = lesson, place = nil,
 	}
 	putBot(core, match, model)
 	matches[player] = match
@@ -675,13 +707,13 @@ local function finish(match: Match, won: boolean?, why: string)
 	anchor(match, false)
 	match.bot.hum:Move(Vector3.zero)
 	local xp, luck = 0, 0
-	if player.Parent and why ~= "left" and (won == true or fought) then
+	if player.Parent and why ~= "left" and (won == true or fought) and not match.lesson then
 		xp, luck = FightLuck.Bot(player, match.id, won == true)
 	end
 	-- D-128: the last rank gives an egg, once a day. The day is written first, then the egg is given.
 	local prize: string? = nil
 	local profile = Bridge.GetWritable(player)
-	if won == true and match.rank >= #Config.BotRanks and player.Parent and profile then
+	if won == true and match.rank >= #Config.BotRanks and player.Parent and profile and not match.lesson then
 		Badges.Give(player, "Bot" .. match.id)
 		local mine, today = profile.social.arena, Clock.Now() // 86400
 		if mine.botEggs[match.id] ~= today then
@@ -698,7 +730,7 @@ local function finish(match: Match, won: boolean?, why: string)
 			Bots.Tell(player)
 		end
 	end
-	local after = if won and match.id < #B.list then match.id + 1 else match.id
+	local after = if won and match.id < #B.list and not match.lesson then match.id + 1 else match.id
 	Net.Duel:FireClient(player, {
 		kind = "result",
 		arena = true,
@@ -714,7 +746,8 @@ local function finish(match: Match, won: boolean?, why: string)
 		again = B.list[after].name,
 		rank = match.rank,
 		prize = prize,
-		rematch = why ~= "left",
+		rematch = why ~= "left" and not (match.lesson and won == true),
+		lesson = match.lesson ~= nil or nil, crop = match.lesson and match.lesson.crop,
 		backAt = shared(match.nextAt),
 	})
 	Log.Info("Bots", "u%d against %s: %s (%s), %d XP", player.UserId, B.list[match.id].name, if won then "won" elseif won == false then "lost" else "even", why, xp)
@@ -749,6 +782,10 @@ local function close(core: any, match: Match)
 	anchor(match, false)
 	takeBot(core, match)
 	match.ground.model:Destroy()
+	local lesson = match.lesson
+	if lesson and lesson.done and match.phase == "home" and match.player.Parent then
+		task.spawn(lesson.done, match.won == true)
+	end
 end
 
 -- The next one: the same bot after a loss, a harder one after a win.
@@ -757,7 +794,10 @@ local function again(core: any, match: Match)
 		return
 	end
 	match.changing = true
-	local id = if match.won and match.id < #B.list then match.id + 1 else match.id
+	local id = if match.won and match.id < #B.list and not match.lesson then match.id + 1 else match.id
+	if match.lesson then
+		match.lesson.ease *= Config.Rival.easier -- easier each time
+	end
 	task.spawn(function()
 		local ok, model = pcall(build, id, rankOf(match.player, id))
 		match.changing = false
@@ -888,6 +928,62 @@ function Bots.Fight(core: any, player: Player, id: any, why: string?): Result
 	return result(true, "bot", "")
 end
 
+-- The rival of the tutorial (Tutorial/RivalLesson). Body: yields the first time; nil if it cannot be made now.
+function Bots.Body(id: number): Model?
+	local ok, model = pcall(build, id, 1)
+	return if ok then model else nil
+end
+-- Out in the world: `scene` has what a Match has (player, id, character, phase, live, place, lesson).
+function Bots.Loose(core: any, scene: any, model: Model)
+	putBot(core, scene, model)
+	loose[scene.player] = scene
+	scene.bot.root.Anchored = false
+	pcall(function()
+		scene.bot.root:SetNetworkOwner(nil)
+	end)
+end
+function Bots.Think(core: any, scene: any, now: number)
+	think(core, scene, now)
+end
+function Bots.WalkTo(scene: any, goal: Vector3, now: number): number
+	local way = flat(goal - scene.bot.root.Position)
+	if way.Magnitude > 0.5 then
+		scene.bot.turn.CFrame = CFrame.lookAt(Vector3.zero, way.Unit)
+	end
+	walk(scene, if way.Magnitude > 1.5 then way else Vector3.zero, now)
+	return way.Magnitude
+end
+function Bots.Drop(core: any, scene: any)
+	if loose[scene.player] == scene then
+		loose[scene.player] = nil
+	end
+	if scene.bot then
+		takeBot(core, scene)
+		scene.bot, scene.fighter = nil, nil
+	end
+end
+-- The 1v1 against him, on a court. False: not now.
+function Bots.Lesson(core: any, player: Player, lesson: any): boolean
+	local model = Bots.Body(0)
+	if not model then
+		return false
+	elseif player.Parent == nil or matches[player] or making[player] or player:GetAttribute("InDuel") or core.DuelBlock(player, nil) or not rootOf(player) or Steal.IsCarrying(player) then
+		model:Destroy()
+		return false
+	end
+	start(core, player, 0, model, lesson)
+	return true
+end
+function Bots.QuitLesson(player: Player)
+	local match = matches[player]
+	if match and match.lesson then
+		match.lesson.done = nil
+		if match.phase ~= "home" and match.phase ~= "leaving" then
+			leaving(match)
+		end
+	end
+end
+
 -- The two buttons on the result card.
 function Bots.Act(core: any, player: Player, what: string): Result
 	local match = matches[player]
@@ -940,6 +1036,24 @@ function Bots.Init()
 		end
 		folder.Parent = game:GetService("ReplicatedStorage")
 	end)
+end
+
+-- Studio tests only: a still body that takes hits, for the Arena's teams with one real player.
+function Bots.BodyForTests(): Model?
+	return build(1, 1)
+end
+function Bots.StandIn(core: any, duel: any, model: Model, place: CFrame)
+	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
+	root.Anchored = true
+	model:PivotTo(place)
+	local bot: Bot = {
+		model = model, root = root, hum = model:FindFirstChildOfClass("Humanoid") :: Humanoid, turn = root:FindFirstChildOfClass("AlignOrientation") :: AlignOrientation, run = nil, fly = nil,
+		comboLeft = 0, nextAttackAt = 0, blockFrom = 0, blockUntil = 0, dodgeAt = 0, dashAt = 0, slamAt = 0, seen = nil,
+		side = 1, sideUntil = 0, stuckAt = 0, stuckFrom = root.Position,
+	}
+	CollectionService:AddTag(model, "CombatDummy")
+	model.Parent = workspace
+	core.AddBot(model, bot, duel, B.list[1])
 end
 
 -- Studio tests only.

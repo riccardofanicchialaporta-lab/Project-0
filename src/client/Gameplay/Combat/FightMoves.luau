@@ -14,7 +14,7 @@ local BodyPose = require(script.Parent.Parent:WaitForChild("BodyPose"))
 local FightMoves = {}
 
 local LAND = 0.5 -- the share of a move that has passed when it lands
-local AFTER = 0.26 -- seconds from the hit to the end of the slow drift, if no next move comes
+local AFTER = 0.3 -- seconds from the hit to the end of the slow drift, if no next move comes
 local BACK = 0.38 -- seconds back to normal standing or walking
 local COUNT = 5
 local names: { [string]: boolean } = {}
@@ -59,16 +59,67 @@ local function mirrored(keys: Keys): Keys
 	return made
 end
 
-local function define(name: string, keys: Keys, plant: number?)
+-- From a to b and on past it (k above 1), or only part of the way.
+local function beyond(a: CFrame, b: CFrame, k: number): CFrame
+	local way = a:ToObjectSpace(b)
+	local axis, angle = way:ToAxisAngle()
+	return a * (CFrame.new(way.Position * k) * (if angle > 1e-3 then CFrame.fromAxisAngle(axis, angle * k) else CFrame.identity))
+end
+
+-- More weight for a punch (user, 2026-12-24), worked out from its keys, so the hit still lands at LAND:
+-- the hips, the waist and the fist wind up further back, everything swings past the hit for a moment, and the
+-- arm stays out there instead of coming straight back. arms: who strikes.
+local WIND, OVER = 1.4, 1.2
+local function weighty(keys: Keys, arms: { string }): Keys
+	local made: Keys = {}
+	local land, wound = 1, 1
+	for i, key in ipairs(keys) do
+		if key.t == LAND then
+			land = i
+		elseif key.t < LAND then
+			wound = i
+		end
+	end
+	local hit, back = keys[land].pose, keys[wound].pose
+	local whole = { "Body", "Waist" }
+	for _, side in ipairs(arms) do
+		table.insert(whole, side .. "Shoulder")
+	end
+	for i, key in ipairs(keys) do
+		local pose, t = table.clone(key.pose), key.t
+		if i == wound then
+			for _, name in ipairs(whole) do
+				pose[name] = beyond(hit[name], pose[name], WIND)
+			end
+		elseif i == land + 1 then
+			local past = table.clone(hit)
+			for n, name in ipairs(whole) do
+				past[name] = beyond(back[name], hit[name], if n <= 2 then OVER else 1.05)
+			end
+			table.insert(made, { t = LAND + 0.09, pose = past })
+			t = 0.78
+			for name, value in pairs(pose) do
+				if hit[name] then
+					pose[name] = beyond(hit[name], value, 0.45)
+				end
+			end
+		end
+		table.insert(made, { t = t, pose = pose })
+	end
+	return made
+end
+
+local function define(name: string, keys: Keys, plant: number?, arms: { string }?)
 	names[name] = true
 	BodyPose.Define(name, {
 		seconds = 0.2,
 		land = LAND,
 		after = AFTER,
-		fadeIn = 0.72, -- of the time to the hit
+		whip = 1.4, -- slowly back, then all at once
+		fadeIn = 0.6, -- of the time to the hit
 		fadeOut = BACK,
-		lag = { Body = -0.05, Waist = -0.025, Head = 0.02 },
-		keys = keys,
+		lag = { Body = -0.06, Waist = -0.035, Head = 0.02 },
+		keys = if arms then weighty(keys, arms) else keys,
 		plant = plant,
 	})
 end
@@ -340,15 +391,15 @@ local AXE: Keys = {
 }
 -- END KEYS
 
-define("Hit1", JAB)
-define("Hit2", CROSS)
-define("Hit3", HOOK)
-define("Hit4", BODY)
-define("Hit5", PALM)
-define("PalmPush", PALMS)
-define("DashPunch", LUNGE, 0.66) -- it stands in its long step until the fist has landed
+define("Hit1", JAB, nil, { "Left" })
+define("Hit2", CROSS, nil, { "Right" })
+define("Hit3", HOOK, nil, { "Left" })
+define("Hit4", BODY, nil, { "Right" })
+define("Hit5", PALM, nil, { "Left" })
+define("PalmPush", PALMS, nil, { "Left", "Right" })
+define("DashPunch", LUNGE, 0.66, { "Right" }) -- it stands in its long step until the fist has landed
 
-define("uppercut", RISING, 0.66)
+define("uppercut", RISING, 0.66, { "Right" })
 define("slam", SMASH)
 define("downslam", SPIKE)
 define("meteor", AXE)

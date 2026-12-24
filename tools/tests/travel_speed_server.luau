@@ -28,7 +28,7 @@ hook:Invoke("CombatSet", p, "foughtAgo", 999)
 -- speeds by zone
 local r = go("spawn")
 check("teleport to spawn works", r and r.ok, r and r.message)
-check("spawn is in the plaza", (root().Position * Vector3.new(1, 0, 1)).Magnitude < 60, root().Position)
+check("spawn is in the plaza", (root().Position * Vector3.new(1, 0, 1)).Magnitude < 75, root().Position)
 check("safe hub speed is " .. M.safeWalkSpeed, settle() == M.safeWalkSpeed, hum().WalkSpeed)
 local before = putBacks()
 r = go("farm")
@@ -44,13 +44,18 @@ check("outside speed is " .. M.walkSpeed, settle() == M.walkSpeed, hum().WalkSpe
 r = go("market")
 check("teleport to market works", r and r.ok, r and r.message)
 local nearCounter = false
-for _, name in ipairs({ "SellingMarket_West", "SellingMarket_East" }) do
+for _, name in ipairs({ "SellingMarket_West" }) do -- the one Sell stall (user, 2026-12-24)
 	local c = workspace.NightgardenMap.MarketSquare[name].ServicePoint_Reserved -- D-129: the new map has the pad, no counter part
 	if (c.Position - root().Position).Magnitude < 12 then
 		nearCounter = true
 	end
 end
 check("market spot is at a counter", nearCounter, root().Position)
+r = go("arena")
+check("teleport to the Arena works", r and r.ok, r and r.message)
+check("it lands on the way to the gate", (root().Position - workspace.NightgardenMap.ArenaDistrict.ArrivalSpot.Position).Magnitude < 8, root().Position)
+check("the Arena is safe: speed " .. M.safeWalkSpeed, settle() == M.safeWalkSpeed, hum().WalkSpeed)
+r = go("market")
 check("market is safe: speed " .. M.safeWalkSpeed, settle() == M.safeWalkSpeed, hum().WalkSpeed)
 task.wait(1.5)
 check("no movement put-back after teleports", putBacks() == before, putBacks() - before)

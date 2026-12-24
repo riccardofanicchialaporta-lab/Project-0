@@ -1,5 +1,5 @@
 --!nonstrict
--- D-129: the best crop pulled on this server, big on the stand in the middle of the plaza, with the name
+-- D-129: the best crop pulled on this server, big on its stand at the edge of the plaza, with the name
 -- of its farmer. The server sets the facts on the stand (Crops.Record). Before the first one, the map's own
 -- crop stands there.
 local RunService = game:GetService("RunService")
@@ -9,13 +9,16 @@ local FarmView = require(script.Parent:WaitForChild("FarmView")) :: any
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Gameplay"):WaitForChild("Config")) :: any
 
 local M = {}
-local TOP = 8.2 -- studs: the top of the stand
 
 function M.Start()
 	local map = Workspace:WaitForChild("NightgardenMap", 60)
 	local art = map and map:WaitForChild("Art", 60)
 	local stand = art and art:WaitForChild("Centre", 60)
 	if not stand then
+		return
+	end
+	local top = stand:GetAttribute("Place") -- the map's: the middle of the stand's top
+	if typeof(top) ~= "Vector3" then
 		return
 	end
 	local model: Model? = nil
@@ -55,7 +58,7 @@ function M.Start()
 		end
 		if not first then
 			popAt = os.clock()
-			FarmView.Burst(Vector3.new(0, 16, 0), Color3.fromRGB(255, 226, 110), "light", 60)
+			FarmView.Burst(top + Vector3.new(0, 8, 0), Color3.fromRGB(255, 226, 110), "light", 60)
 		end
 	end
 	stand:GetAttributeChangedSignal("Record"):Connect(function()
@@ -73,12 +76,12 @@ function M.Start()
 	refresh(true)
 	RunService.Heartbeat:Connect(function()
 		local cam = Workspace.CurrentCamera
-		if model and cam and cam.CFrame.Position.Magnitude < 260 then
+		if model and cam and (cam.CFrame.Position - top).Magnitude < 260 then
 			local t = math.clamp((os.clock() - popAt) / 0.6, 0, 1)
 			if t < 1 then
 				model:ScaleTo(scale * math.max(0.05, 1 + 2.7 * (t - 1) ^ 3 + 1.7 * (t - 1) ^ 2))
 			end
-			model:PivotTo(CFrame.new(0, TOP, 0) * CFrame.Angles(0, os.clock() * 0.5, 0))
+			model:PivotTo(CFrame.new(top) * CFrame.Angles(0, os.clock() * 0.5, 0))
 		end
 	end)
 end

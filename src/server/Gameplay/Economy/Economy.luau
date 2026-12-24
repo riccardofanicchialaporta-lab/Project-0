@@ -229,8 +229,102 @@ function Economy.BuySeeds(player: Player, cropId: any, amount: any): Result
 	}
 end
 
--- The seed the plant prompt uses: the chosen one if the player has it, otherwise the first
--- seed they own in shop order. nil when they have no seeds.
+-- D-137: a seed is planted only while it is in the player's hand. It is picked in the bag or on the
+-- seed bar (keys 5 to 9). The player attribute HeldSeed shows it to every screen ("" = empty hand).
+local held: { [Player]: string } = {}
+local usedAt: { [Player]: { [string]: number } } = {}
+Economy.BAR = 5 -- places on the seed bar
+
+local function show(player: Player, cropId: string?)
+	held[player] = cropId
+	if player:GetAttribute("HeldSeed") ~= (cropId or "") then
+		player:SetAttribute("HeldSeed", cropId or "")
+	end
+end
+
+-- The seed in the hand, or nil. The last one planted: the hand is empty again.
+function Economy.HeldSeed(player: Player): string?
+	local id = held[player]
+	local profile = Bridge.Get(player)
+	if id and (not profile or (profile.farming.seeds[id] or 0) < 1) then
+		show(player, nil)
+		return nil
+	end
+	return id
+end
+
+-- What is on the bar, in fixed places: the seeds used last, then others the player owns.
+function Economy.SeedBar(player: Player): { string }
+	local profile = Bridge.Get(player)
+	local out: { string } = {}
+	if not profile then
+		return out
+	end
+	local seeds = profile.farming.seeds
+	for _, id in ipairs(profile.farming.recentSeeds) do
+		if (seeds[id] or 0) > 0 then
+			table.insert(out, id)
+		end
+	end
+	for _, id in ipairs(Config.CropOrder) do
+		if #out >= Economy.BAR then
+			break
+		elseif (seeds[id] or 0) > 0 and not table.find(out, id) then
+			table.insert(out, id)
+		end
+	end
+	return out
+end
+
+-- Takes a seed in the hand; nil (or the same one again) puts it away.
+function Economy.Hold(player: Player, cropId: any): Result
+	local profile = Bridge.GetWritable(player)
+	if not profile then
+		return fail("not_ready", "Your data isn't loaded.")
+	end
+	if cropId == nil or cropId == "" then
+		show(player, nil)
+		Net.MarkStateDirty(player)
+		return { ok = true, code = "away", message = "" }
+	end
+	local crop = Config.GetCrop(cropId)
+	if not crop then
+		return fail("bad_crop", "Unknown seed.")
+	elseif (profile.farming.seeds[crop.id] or 0) < 1 then
+		return fail("no_seeds", string.format("You have no %s seeds.", crop.displayName))
+	end
+	local bar = Economy.SeedBar(player) -- the places as they are on screen now
+	local used = usedAt[player] or {}
+	usedAt[player] = used
+	if not table.find(bar, crop.id) then
+		if #bar < Economy.BAR then
+			table.insert(bar, crop.id)
+		else -- the one used longest ago makes room, the others keep their keys
+			local oldest = 1
+			for i, id in ipairs(bar) do
+				if (used[id] or 0) < (used[bar[oldest]] or 0) then
+					oldest = i
+				end
+			end
+			bar[oldest] = crop.id
+		end
+	end
+	used[crop.id] = os.clock()
+	profile.farming.recentSeeds = bar
+	profile.farming.plantSeed = crop.id
+	show(player, crop.id)
+	Bridge.MarkDirty(player)
+	Net.MarkStateDirty(player)
+	return { ok = true, code = "held", message = "" }
+end
+
+function Economy.ForgetHand(player: Player)
+	held[player], usedAt[player] = nil, nil
+	player:SetAttribute("HeldSeed", "")
+end
+
+-- A seed this player owns: the chosen one, otherwise the first in shop order. A Helper plants with the
+-- owner's seeds and gets this one; nil when there are none.
 function Economy.SeedToPlant(player: Player): string?
 	local profile = Bridge.Get(player)
 	if not profile then

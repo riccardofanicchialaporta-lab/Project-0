@@ -24,7 +24,7 @@ local TOGGLES = {
 	{ name = "reduceFlashing", picture = "eye", label = "Fewer flashes" },
 	{ name = "lowEffects", picture = "sprout", label = "Low effects (slow phones)" },
 	{ name = "largeText", picture = "text", label = "Bigger text and buttons" },
-	{ name = "keyGuide", picture = "keys", label = "Key guide on screen" },
+	{ name = "keyGuide", picture = "keys", label = "Key guide (first levels)" },
 	{ name = "duelOffers", picture = "arena", label = "Ask me to fight 1v1" },
 	{ name = "farmInvites", picture = "farmcrew", label = "Farm invites from players" },
 }
@@ -33,6 +33,7 @@ local VOLUMES = {
 	{ name = "musicVolume", picture = "music", label = "Music" },
 }
 
+local UiKit = require(script.Parent:WaitForChild("UiKit")) :: any
 local ctx: any = nil
 local refreshers: { () -> () } = {}
 
@@ -58,7 +59,7 @@ local function toggleRow(list: Instance, order: number, def: any)
 	local function refresh()
 		local on = ClientSettings.Get(def.name) == true
 		b.Text = string.format("%s: %s", def.label, on and "ON" or "OFF")
-		b.BackgroundColor3 = on and ON or OFF
+		b.BackgroundColor3 = on and UiKit.GREEN or UiKit.GREY
 	end
 	b.Activated:Connect(function()
 		ClientSettings.Set(def.name, not (ClientSettings.Get(def.name) == true))
@@ -115,6 +116,13 @@ local helpList: ScrollingFrame
 
 local function renderHelp()
 	ctx.clearList(helpList)
+	-- part 2 of the tutorial, whenever they like (server Tutorial.Replay)
+	local rival = make("TextButton", { Name = "Rival", LayoutOrder = -1, Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = Color3.fromRGB(74, 176, 84), TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 17, Text = "Play the rival lesson" }, helpList)
+	ctx.corner(rival, 8)
+	rival.Activated:Connect(function()
+		ctx.togglePanel(nil)
+		game:GetService("ReplicatedStorage").Shared.Gameplay.Remotes.TutorialAction:FireServer("rival")
+	end)
 	ctx.note(helpList, 0, "Tap Show to see a hint again.", SOFT)
 	local ids = {}
 	for id in pairs(Config.Lessons) do

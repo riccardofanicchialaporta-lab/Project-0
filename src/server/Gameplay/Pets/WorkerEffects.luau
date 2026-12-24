@@ -75,11 +75,18 @@ local function equippedSpecies(player: Player): { any }
 	return species
 end
 
--- Level 15 powers of equipped pets, as a set like { growth1 = true, sell3 = true }. Guardians
--- and Raiders count too ({ guardian1, raider2 ... }): those work in farm raids only (Stage 14).
+-- Level 15 powers of the pets on the farm, as a set like { growth1 = true, sell3 = true }. Guardians
+-- there and the Raider that goes with the player count too ({ guardian1, raider2 ... }): those work in farm raids only (Stage 14).
 function WorkerEffects.Perks(player: Player): { [string]: boolean }
 	local out = {}
-	for _, e in ipairs(equippedSpecies(player)) do
+	local list = equippedSpecies(player)
+	local profile = Bridge.Get(player)
+	local with = profile and profile.pets.owned[profile.pets.battle]
+	local withDef = with and Config.GetPet(with.species)
+	if profile and with and withDef and withDef.role == "Raider" then -- (a Guardian's power is for the farm it stands on)
+		table.insert(list, { id = profile.pets.battle, species = with.species, level = with.level, choice = with.choice })
+	end
+	for _, e in ipairs(list) do
 		local def = Config.GetPet(e.species)
 		if def and def.role ~= "Harvester" and e.level >= Config.PetMerge.maxLevel and e.choice > 0 and RaidRest.Left(player, e.id) <= 0 then
 			out[def.effect .. e.choice] = true

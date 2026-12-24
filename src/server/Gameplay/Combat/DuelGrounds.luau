@@ -25,7 +25,7 @@ export type Ground = {
 }
 
 -- stands: this court floats alone, so the clients put seats and a crowd around it (CourtCrowd)
-export type Court = { name: string, centre: Vector3, size: number, thick: number, wallHeight: number, startStuds: number, stands: boolean? }
+export type Court = { name: string, centre: Vector3, size: number, thick: number, wallHeight: number, startStuds: number, stands: boolean?, floor: Color3?, big: boolean? }
 type Prop = { kind: string, x: number, z: number }
 -- The fighters start at (0, -startStuds) and (0, +startStuds). Every layout is the same seen from
 -- both sides: each prop lies on the middle line z = 0 or has a twin at -z.
@@ -75,8 +75,14 @@ local COURT: Layout = {
 	props = {
 		{ kind = "low", x = 17, z = 13 }, { kind = "low", x = 17, z = -13 },
 		{ kind = "low", x = -17, z = 13 }, { kind = "low", x = -17, z = -13 },
-		{ kind = "tree", x = 27, z = 0 }, { kind = "tree", x = -27, z = 0 },
+		{ kind = "lowSide", x = 27, z = 0 }, { kind = "lowSide", x = -27, z = 0 },
 	},
+}
+-- the 2v2 court: more room, more cover, nothing high (everybody around can watch)
+local BIG_COURT: { Prop } = {
+	{ kind = "low", x = 22, z = 16 }, { kind = "low", x = 22, z = -16 },
+	{ kind = "low", x = -22, z = 16 }, { kind = "low", x = -22, z = -16 },
+	{ kind = "lowSide", x = 35, z = 0 }, { kind = "lowSide", x = -35, z = 0 }, { kind = "lowSide", x = 0, z = 0 },
 }
 
 local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3): Part
@@ -102,6 +108,7 @@ function DuelGrounds.Build(slot: number, layoutIndex: number, viewers: { Player 
 	local thick = if court then court.thick else D.wallThickness
 	local seenHeight = if court then court.wallHeight else D.wallHeight
 	local startStuds = if court then court.startStuds else D.startStuds
+	local floorColor = if court and court.floor then court.floor else layout.floor
 	local at = CFrame.new(centre)
 	local half = groundSize / 2
 	local model = Instance.new("Model")
@@ -115,15 +122,15 @@ function DuelGrounds.Build(slot: number, layoutIndex: number, viewers: { Player 
 		model:SetAttribute("Stands", true)
 	end
 
-	local floor = part(model, "Floor", Vector3.new(groundSize + 2 * thick, FLOOR, groundSize + 2 * thick), at * CFrame.new(0, -FLOOR / 2, 0), layout.floor)
+	local floor = part(model, "Floor", Vector3.new(groundSize + 2 * thick, FLOOR, groundSize + 2 * thick), at * CFrame.new(0, -FLOOR / 2, 0), floorColor)
 	-- mown stripes, then flat marks: the middle, and the two starting places
 	for i = -2, 2 do
-		local stripe = part(model, "Stripe" .. i, Vector3.new(groundSize / 10, 0.02, groundSize), at * CFrame.new(i * groundSize / 5, 0.01, 0), layout.floor:Lerp(Color3.new(1, 1, 1), 0.14))
+		local stripe = part(model, "Stripe" .. i, Vector3.new(groundSize / 10, 0.02, groundSize), at * CFrame.new(i * groundSize / 5, 0.01, 0), floorColor:Lerp(Color3.new(1, 1, 1), 0.14))
 		stripe.CanCollide, stripe.CanQuery, stripe.CanTouch = false, false, false
 		stripe.CastShadow = false
 	end
 	for i, spec in ipairs({ { 0, 0, 22 }, { 0, startStuds, 8 }, { 0, -startStuds, 8 } }) do
-		local ring = part(model, "Mark" .. i, Vector3.new(0.1, spec[3], spec[3]), at * CFrame.new(spec[1], 0.03, spec[2]) * CFrame.Angles(0, 0, math.pi / 2), layout.floor:Lerp(Color3.new(1, 1, 1), 0.35))
+		local ring = part(model, "Mark" .. i, Vector3.new(0.1, spec[3], spec[3]), at * CFrame.new(spec[1], 0.03, spec[2]) * CFrame.Angles(0, 0, math.pi / 2), floorColor:Lerp(Color3.new(1, 1, 1), 0.35))
 		ring.Shape = Enum.PartType.Cylinder
 		ring.CanCollide, ring.CanQuery, ring.CanTouch = false, false, false
 	end
@@ -163,7 +170,7 @@ function DuelGrounds.Build(slot: number, layoutIndex: number, viewers: { Player 
 			b.CanCollide, b.CanQuery, b.CanTouch = false, false, false
 		end
 	end
-	for _, def in ipairs(layout.props) do
+	for _, def in ipairs(if court and court.big then BIG_COURT else layout.props) do
 		local x, z = def.x, def.z
 		if def.kind == "low" then
 			hay(Vector3.new(12, 3.5, 2), x, z)
@@ -224,10 +231,10 @@ function DuelGrounds.Close(g: Ground, share: number)
 	end
 end
 
--- Where fighter `side` (1 or -1) starts, facing the other one.
-function DuelGrounds.Start(g: Ground, side: number): CFrame
-	local at = g.centre + Vector3.new(0, 3.2, g.startStuds * side)
-	return CFrame.lookAt(at, Vector3.new(g.centre.X, at.Y, g.centre.Z))
+-- Where fighter `side` (1 or -1) starts, facing the other one. across: studs beside the middle (2v2).
+function DuelGrounds.Start(g: Ground, side: number, across: number?): CFrame
+	local at = g.centre + Vector3.new(across or 0, 3.2, g.startStuds * side)
+	return CFrame.lookAt(at, Vector3.new(at.X, at.Y, g.centre.Z))
 end
 
 -- nil while `p` is inside; otherwise the nearest good place (through a wall, under the floor).

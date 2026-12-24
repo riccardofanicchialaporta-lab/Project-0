@@ -1,12 +1,7 @@
 -- MAP: 1_ground
--- datamodel: Edit. World v3 (D-129), step 1: clears the grey boxes, keeps every part the scripts need, and lays the new ground.
--- Run 1 to 7 in order. Works on a v2.1 map (tools/stage1_greybox) or on its own result.
+-- datamodel: Edit. World v4 (user, 2026-12-24), step 1: keeps every part the scripts need, lays the ground, the roads and the safe zones.
+-- Run 0 to 8 in order. The farms (step 5) are only laid again when they are missing: nothing on them changes.
 local map = workspace.NightgardenMap
-if not game.ServerStorage:FindFirstChild("NG_OldMap") then
-	local copy = map:Clone()
-	copy.Name = "NG_OldMap"
-	copy.Parent = game.ServerStorage -- only until the new map is checked
-end
 local rgb, V, CF, A = Color3.fromRGB, Vector3.new, CFrame.new, CFrame.Angles
 local M = Enum.Material
 local function keep(model, names)
@@ -21,36 +16,33 @@ end
 -- plaza, stalls, arena, zones: only what scripts use
 keep(map.CentralHub, { "HubGround" })
 keep(map.CentralPlaza, { "Spawns", "PlazaGround", "Board_WELCOME_TUTORIAL_BOARD" })
-keep(map.ServiceRow, { "SeedShop", "EggPetShop", "FarmUpgrade", "PetCollection" })
+keep(map.ServiceRow, { "SeedShop", "EggPetShop", "FarmUpgrade", "PetCollection", "HarvesterShop" })
 for _, s in map.ServiceRow:GetChildren() do keep(s, { "ServicePoint_Reserved" }) end
-keep(map.MarketSquare, { "SellingMarket_West", "SellingMarket_East" })
+keep(map.MarketSquare, { "SellingMarket_West" }) -- the only place in the game that buys crops
 for _, s in map.MarketSquare:GetChildren() do keep(s, { "ServicePoint_Reserved" }) end
-local shop = map.ServiceRow:FindFirstChild("HarvesterShop")
-if not shop then
-	shop = Instance.new("Model") shop.Name = "HarvesterShop"
-	map.ServiceRow.SeedShop.ServicePoint_Reserved:Clone().Parent = shop
-	shop.Parent = map.ServiceRow
-end
 keep(map.ArenaDistrict, { "MatchFloor", "Queue_Casual", "DistrictGround" })
 keep(map.SafeZones_PROVISIONAL, { "Safe_*" })
 keep(map.FarmToMarketRoute, { "PvPField_*", "Clearing_*", "ContestedTravel_*" })
 keep(map.WildsCombatBelt, { "Ground_*", "CombatZone_*", "BoundaryWall_*" })
-keep(map.Roads, { "RingRoad_*", "OuterRoad_*", "CrossRoad_*", "Avenue_*" })
+keep(map.Roads, { "RingRoad_N", "RingRoad_S", "RingRoad_E", "RingRoad_W", "OuterRoad_*", "CrossRoad_N", "CrossRoad_S", "CrossRoad_E", "CrossRoad_W" })
 local art = map:FindFirstChild("Art") if art then art:Destroy() end
 art = Instance.new("Folder") art.Name = "Art" art.Parent = map
 
 local GRASS, FIELD, WILD, ROAD = rgb(86, 152, 62), rgb(104, 164, 66), rgb(66, 128, 60), rgb(196, 160, 112)
-local function slab(p, x, z, sx, sz, top, color, mat)
+local function lay(p, cf, sx, sz, top, color, mat)
 	p.Anchored, p.CanCollide, p.Transparency, p.CastShadow = true, true, 0, false
 	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
-	p.Size, p.CFrame, p.Color, p.Material = V(sx, 2, sz), CF(x, top - 1, z), color, mat
+	p.Size, p.CFrame, p.Color, p.Material = V(sx, 2, sz), cf + V(0, top - 1, 0), color, mat
 end
+local function slab(p, x, z, ...) lay(p, CF(x, 0, z), ...) end
+local function fresh(name, parent) local p = Instance.new("Part") p.Name = name p.Parent = parent return p end
 slab(map.CentralHub.HubGround, 0, 0, 440, 440, 0.3, GRASS, M.Grass)
 slab(map.CentralPlaza.PlazaGround, 0, 0, 20, 20, 0.28, GRASS, M.Grass)
-slab(map.ArenaDistrict.DistrictGround, 148, 72, 144, 296, 0.35, rgb(214, 186, 140), M.Sand)
-slab(map.ArenaDistrict.MatchFloor, 178, 50, 72, 200, 0.6, rgb(232, 196, 134), M.Sand)
-slab(map.ArenaDistrict.Queue_Casual, 88, -45, 20, 30, 0.42, rgb(236, 226, 206), M.SmoothPlastic)
--- roads: ring 220-244, outer 354-378 (the farms begin behind it), four cross roads
+-- the hub's grass goes on under the corner where the ring road cuts to the Arena
+slab(fresh("HubCorner_E", map.CentralHub), 232, -99.5, 24, 97, 0.3, GRASS, M.Grass)
+slab(fresh("HubCorner_N", map.CentralHub), 99.5, -232, 97, 24, 0.3, GRASS, M.Grass)
+-- roads, all 24 wide: ring 220-244, outer 354-378 (the farms begin behind it), four cross roads.
+-- In the north east the ring runs straight across, in front of the Arena.
 local R = map.Roads
 for _, d in { { "N", 0, -1 }, { "S", 0, 1 }, { "E", 1, 0 }, { "W", -1, 0 } } do
 	local n, x, z = d[1], d[2], d[3]
@@ -62,7 +54,12 @@ for _, d in { { "N", 0, -1 }, { "S", 0, 1 }, { "E", 1, 0 }, { "W", -1, 0 } } do
 	local c = map.FarmToMarketRoute["ContestedTravel_PvP_" .. n]
 	c.Size, c.CFrame, c.Transparency, c.CanCollide, c.CanQuery = V(if along then 708 else 110, 1, if along then 110 else 488), CF(x * 299, 1, z * 299), 1, false, false
 end
-for _, n in { "N", "S", "E", "W" } do R["Avenue_" .. n]:Destroy() end
+slab(R.RingRoad_N, -96.5, -232, 295, 24, 0.32, ROAD, M.Ground)
+slab(R.RingRoad_E, 232, 84.5, 24, 271, 0.32, ROAD, M.Ground)
+-- in the east the training yard stands at the end of the way: the cross road passes it on both sides
+slab(R.CrossRoad_E, 299, -54, 110, 12, 0.34, ROAD, M.Ground)
+slab(fresh("CrossRoad_E2", R), 299, 54, 110, 12, 0.34, ROAD, M.Ground)
+lay(fresh("RingRoad_NE", R), A(0, -math.pi / 4, 0) * CF(0, 0, -200), 276, 24, 0.33, ROAD, M.Ground)
 for _, c in { { "NE", 1, -1 }, { "NW", -1, -1 }, { "SE", 1, 1 }, { "SW", -1, 1 } } do
 	slab(map.FarmToMarketRoute["Clearing_" .. c[1]], c[2] * 469, c[3] * 469, 182, 182, 0.3, FIELD, M.Grass)
 end
@@ -75,16 +72,24 @@ for _, p in map.WildsCombatBelt:GetChildren() do
 		if p.Name:sub(1, 9) == "BoundaryW" then p.Size = V(p.Size.X, 80, p.Size.Z) p.Position = V(p.Position.X, 40, p.Position.Z) end
 	end
 end
-for _, p in map.SafeZones_PROVISIONAL:GetChildren() do p.Transparency, p.CanCollide, p.CanQuery, p.CanTouch = 1, false, false, false end
+-- where nobody can be hit: the hub, and the inside of the Arena's walls (they had slipped 100 studs away, turned)
+local safe = map.SafeZones_PROVISIONAL
+safe.Safe_Hub_Main.Size, safe.Safe_Hub_Main.CFrame = V(440, 0.05, 440), CF(0, 0.5, 0)
+local second = safe:FindFirstChild("Safe_Hub_MarketEast") or safe:FindFirstChild("Safe_Arena")
+second.Name, second.Size, second.CFrame = "Safe_Arena", V(202, 0.05, 202), CF(249, 0.5, -249)
+for _, p in safe:GetChildren() do p.Transparency, p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.Locked = 1, true, false, false, false, true end
 local b = workspace.Baseplate
 b.Color, b.Material = rgb(74, 138, 62), M.Grass
 for _, d in b:GetChildren() do if d:IsA("Texture") or d:IsA("Decal") then d:Destroy() end end
-map:SetAttribute("GeneratorVersion", "3.0") map:SetAttribute("Stage", "3-art")
+map:SetAttribute("GeneratorVersion", "4.0") map:SetAttribute("Stage", "4-art")
 
 -- the 16 farms: 160 x 180, the same order and the same reference part (Starter_60x60) as before.
 -- In a farm's own space the gate is at z = -40 (toward the hub) and the back at z = 140.
+local laid = 0
 for id = 1, 16 do
 	local lot = map.CropFarmDistrict[string.format("CropPlot_%02d", id)]
+	if lot:FindFirstChild("Yard") and lot:FindFirstChild("Art") and lot:FindFirstChild("Beds") then continue end
+	laid += 1
 	keep(lot, { "Starter_60x60" })
 	local s = lot.Starter_60x60
 	local side = (id - 1) // 4 -- 0 north, 1 east, 2 south, 3 west (clockwise)
@@ -94,14 +99,11 @@ for id = 1, 16 do
 	local cf = CFrame.lookAt(pos, V(if side % 2 == 0 then pos.X else 0, 0, if side % 2 == 0 then 0 else pos.Z))
 	s.Size, s.CFrame = V(60, 0.35, 60), cf + V(0, 0.13, 0) -- hidden: the art lies over it
 	s.Transparency, s.CanCollide, s.CanQuery, s.CastShadow = 1, false, false, false
-	local g = Instance.new("Part") g.Name = "Yard" g.Parent = lot
-	slab(g, 0, 0, 160, 182, 0.3, rgb(96, 160, 64), M.Grass)
-	g.Size, g.CFrame = V(160, 2, 182), cf * CF(0, 0.3 - 1, 51)
+	local g = fresh("Yard", lot)
+	lay(g, cf * CF(0, 0, 51), 160, 182, 0.3, rgb(96, 160, 64), M.Grass)
 	lot.PrimaryPart = s
 	lot.WorldPivot = cf
-	for _, a in { "ExpansionTiers", "StarterSize", "FullFootprint" } do lot:SetAttribute(a, nil) end
+	for _, a in { "ExpansionTiers", "StarterSize" } do lot:SetAttribute(a, nil) end
 	lot:SetAttribute("FullFootprint", "160x180")
 end
-local where = {}
-for id = 1, 16 do table.insert(where, tostring(id) .. ":" .. tostring(map.CropFarmDistrict[string.format("CropPlot_%02d", id)].Starter_60x60.Position)) end
-return "ok " .. #map:GetDescendants() .. "\n" .. table.concat(where, " | ")
+return "ok " .. #map:GetDescendants() .. " farms laid " .. laid

@@ -1,8 +1,7 @@
 --!nonstrict
--- The Seed Shop window and the seed bar, with the real crops from the field as pictures.
---   Shop  one card per crop: how long it grows, what it sells for, how many are left, buy 1 or more.
---   Bar   your seeds at the bottom of the screen while you are at a farm; tap one to plant it next.
--- Display only: the server checks every purchase (Economy.BuySeeds) and every seed that is planted.
+-- The Seed Shop window, with the real crops from the field as pictures. One card per crop: how long it
+-- grows, what it sells for, how many are left, buy 1 or more. (The seeds you hold: SeedBar.)
+-- Display only: the server checks every purchase (Economy.BuySeeds).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GuiService = game:GetService("GuiService")
@@ -10,13 +9,12 @@ local GuiService = game:GetService("GuiService")
 local Here = script.Parent
 local Shared = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gameplay")
 local Config = require(Shared:WaitForChild("Config")) :: any
-local FarmLand = require(Shared:WaitForChild("FarmLand")) :: any
 local Remotes = Shared:WaitForChild("Remotes")
 local BuyRemote = Remotes:WaitForChild("BuySeeds") :: RemoteEvent
-local SettingRemote = Remotes:WaitForChild("SetSetting") :: RemoteEvent
 local UiKit = require(Here:WaitForChild("UiKit")) :: any
 local Icons = require(Here:WaitForChild("Icons")) :: any
 local Sounds = require(Here:WaitForChild("Sounds")) :: any
+local SeedBar = require(Here:WaitForChild("SeedBar")) :: any
 local FightScreen = require(Here:WaitForChild("Combat"):WaitForChild("FightScreen")) :: any
 
 local M = {}
@@ -35,13 +33,7 @@ function M.GrowText(seconds: number): string
 	end
 	return (string.gsub(string.format("%.1f h", seconds / 3600), "%.0 h", " h"))
 end
--- each crop's own colour, strong enough for a card
-function M.Color(cropId: string): Color3
-	if cropId == "Moonpepper" then
-		return rgb(132, 150, 236)
-	end
-	return UiKit.Vivid(Config.Crops[cropId].matureColor)
-end
+M.Color = SeedBar.Color
 
 local function lovedBy(cropId: string): boolean
 	for _, pet in ipairs(state.pets or {}) do
@@ -112,12 +104,13 @@ end
 
 local function priceButton(card: any, name: string, x: number, w: number, y: number): any
 	local b = new("TextButton", { Name = name, Text = "", AutoButtonColor = false, Position = UDim2.new(0, x, 1, y), Size = UDim2.fromOffset(w, 58), BackgroundColor3 = INK, ZIndex = 6 }, card.inside)
-	UiKit.Round(b, 16)
-	local face = new("Frame", { Name = "Face", Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 1, -11), BackgroundColor3 = UiKit.GREEN, ZIndex = 6 }, b)
-	UiKit.Round(face, 12)
-	new("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, WHITE), ColorSequenceKeypoint.new(0.48, rgb(238, 238, 244)), ColorSequenceKeypoint.new(0.5, rgb(212, 212, 222)), ColorSequenceKeypoint.new(1, rgb(196, 196, 208)) }) }, face)
-	local count = Text(face, "", 15, { Position = UDim2.fromOffset(0, 1), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 7 })
-	local line = new("Frame", { Position = UDim2.fromOffset(0, 17), Size = UDim2.new(1, 0, 0, 26), BackgroundTransparency = 1, ZIndex = 7 }, face)
+	UiKit.Round(b, 10)
+	local face = new("Frame", { Name = "Face", Position = UDim2.fromOffset(2, 2), Size = UDim2.new(1, -4, 1, -5), BackgroundColor3 = UiKit.GREEN, ZIndex = 6 }, b)
+	UiKit.Round(face, 8)
+	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, rgb(214, 214, 222)) }, face)
+	new("UIStroke", { Color = WHITE, Transparency = 0.78, Thickness = 1 }, face)
+	local count = Text(face, "", 15, { Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 7 })
+	local line = new("Frame", { Position = UDim2.fromOffset(0, 20), Size = UDim2.new(1, 0, 0, 28), BackgroundTransparency = 1, ZIndex = 7 }, face)
 	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }, line)
 	local coin = UiKit.Coin(line, 18)
 	coin.ZIndex = 7
@@ -337,83 +330,13 @@ function M.Open()
 end
 
 ------------------------------------------------------------------------------------------
--- The seed bar
-------------------------------------------------------------------------------------------
-local bar: Frame
-local slots: { [string]: any } = {}
-local SLOT = 58
-
-local function slot(cropId: string, order: number): any
-	local b = new("TextButton", { Name = "Seed_" .. cropId, LayoutOrder = order, Text = "", AutoButtonColor = false, Size = UDim2.fromOffset(SLOT, SLOT), BackgroundColor3 = INK }, bar)
-	UiKit.Round(b, 16)
-	local face = new("Frame", { Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 1, -10), BackgroundColor3 = M.Color(cropId):Lerp(INK, 0.25) }, b)
-	UiKit.Round(face, 12)
-	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, rgb(170, 170, 190)) }, face)
-	local pic = UiKit.CropPicture(face, { Position = UDim2.fromOffset(3, 1), Size = UDim2.new(1, -6, 1, -4) })
-	pic.Show(cropId)
-	local ring = new("UIStroke", { Color = WHITE, Thickness = 0, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
-	local count = Text(b, "", 18, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -3, 1, -2), Size = UDim2.fromOffset(50, 20), TextXAlignment = Enum.TextXAlignment.Right }, true)
-	UiKit.Lively(b, 1.08)
-	b.Activated:Connect(function()
-		Sounds.Play("pop", 1.2, 0.3)
-		state.seedToPlant = cropId -- shown at once; the next state confirms it
-		SettingRemote:FireServer("plantSeed", cropId)
-		M.Bar()
-	end)
-	return { button = b, ring = ring, count = count, pic = pic }
-end
-
-function M.Bar()
-	if not bar then
-		return
-	end
-	local kinds = 0
-	for i, cropId in ipairs(Config.CropOrder) do
-		local n = (state.seeds or {})[cropId] or 0
-		local s = slots[cropId]
-		if n > 0 then
-			kinds += 1
-			s = s or slot(cropId, i)
-			slots[cropId] = s
-			s.count.Text = if n > 999 then "999+" else tostring(n)
-			local on = state.seedToPlant == cropId
-			s.ring.Thickness = if on then 4 else 0
-			s.pic.Show(cropId)
-		end
-		if s then
-			s.button.Visible = n > 0
-		end
-	end
-	bar.Visible = kinds >= 1 and M.AtFarm == true and not ctx.tutorialActive() and player:GetAttribute("PanelOpen") ~= true
-end
-
--- Am I on (or right at) a farm where I may plant? Only my own farm counts when I stand far from all.
-local function look()
-	local c = player.Character
-	local root = c and c:FindFirstChild("HumanoidRootPart")
-	local lot = ctx.myLot()
-	local at = false
-	if root and lot then
-		at = FarmLand.Outside(lot, root.Position) < 6
-	end
-	if at ~= M.AtFarm then
-		M.AtFarm = at
-		M.Bar()
-	end
-end
-
-------------------------------------------------------------------------------------------
 -- c = { gui, commas, tutorialActive, preferredInput, myLot, shopPad() }
 function M.Init(c: any)
 	ctx = c
 	buildShop()
-	bar = new("Frame", { Name = "SeedBar", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.new(0, 0, 0, SLOT), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, Visible = false }, ctx.gui)
-	bar:SetAttribute("Skip", true)
-	player:GetAttributeChangedSignal("PanelOpen"):Connect(M.Bar)
-	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, bar)
+	SeedBar.Init({ gui = ctx.gui, preferredInput = ctx.preferredInput, myLot = ctx.myLot })
 	task.spawn(function()
-		while bar.Parent do
-			look()
+		while pop.root.Parent do
 			if M.IsOpen() then
 				refresh()
 				local pad = ctx.shopPad()
@@ -429,8 +352,8 @@ end
 
 function M.OnState(s: any)
 	state = s
+	SeedBar.OnState(s)
 	refresh()
-	M.Bar()
 end
 
 return M

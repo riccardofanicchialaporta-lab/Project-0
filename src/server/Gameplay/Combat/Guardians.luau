@@ -44,7 +44,6 @@ type Guard = {
 	owner: Player,
 	petId: string,
 	name: string,
-	move: Config.CombatMove,
 	damage: number,
 	winChance: number,
 	pouncing: boolean,
@@ -52,7 +51,7 @@ type Guard = {
 	seen: { thief: Player, at: number, position: Vector3 }?, -- where its thief was at the last step
 	fighter: any?,
 	nextBiteAt: number,
-	nextMoveAt: number,
+	nextAttackAt: number,
 	pushTo: Vector3?,
 	pushUntil: number,
 	liftAt: number, -- a launch: when it started,
@@ -79,9 +78,10 @@ type Raid = {
 local raids: { [Player]: Raid } = {} -- key: the owner
 local rests: { [Player]: { [string]: number } } = {} -- owner -> pet id -> back on guard at
 local buttons: { [Player]: { roar: number, haste: number } } = {} -- ready again at; outlives a raid
--- The Guardian standing on the farm while nothing happens (looks only).
-type Idle = { petId: string, plotId: number }
-local idles: { [Player]: Idle } = {}
+-- The Guardians standing on the farm while they do not fight (looks only), one post each.
+type Idle = { petId: string, plotId: number, post: number }
+local idles: { [Player]: { [string]: Idle } } = {}
+local POSTS = { 22, -22, 38, -38, 54 } -- studs to the side of the path, in front of the beds
 local nextIdleAt = 0
 local testChance: number? = nil -- Studio tests only: instead of a Guardian's own winChance
 
@@ -102,6 +102,10 @@ local function field(plotId: number): BasePart?
 end
 
 local function onFarm(raid: Raid, position: Vector3): boolean
+	local stage = (raid :: any).stage
+	if stage then
+		return stage.inside(position)
+	end
 	return FarmLand.Outside(FarmPlots.GetLot(raid.plotId), position) <= G.leash
 end
 
@@ -111,14 +115,13 @@ local function restLeft(owner: Player, petId: string): number
 end
 
 -- The next Guardian of this owner that can fight: (pet id, pet, definition).
-local function onDuty(owner: Player, homeOnly: boolean?): (string?, Bridge.Pet?, Config.CombatPet?)
+local function onDuty(owner: Player): (string?, Bridge.Pet?, Config.CombatPet?)
 	local profile = Bridge.Get(owner)
 	if not profile then
 		return nil, nil, nil
 	end
-	local battle = Pets.BattlePet(profile.pets)
 	for _, id in ipairs(Pets.Guardians(profile.pets)) do
-		if restLeft(owner, id) <= 0 and not (homeOnly and id == battle) then
+		if restLeft(owner, id) <= 0 then
 			local pet = profile.pets.owned[id]
 			return id, pet, C.pets[pet.species]
 		end
@@ -126,23 +129,29 @@ local function onDuty(owner: Player, homeOnly: boolean?): (string?, Bridge.Pet?,
 	return nil, nil, nil
 end
 
--- Where a Guardian waits: at the front corner of the field, looking out.
-local function postOf(plotId: number): CFrame?
+-- Where a Guardian waits: in front of the field, looking out.
+local function postOf(plotId: number, post: number?): CFrame?
 	local starter = field(plotId)
 	if not starter then
 		return nil
 	end
-	local at = (starter.CFrame * CFrame.new(22, 0, -24)).Position
-	local out = (starter.CFrame * CFrame.new(22, 0, -60)).Position
+	local x = POSTS[post or 1] or POSTS[1]
+	local at = (starter.CFrame * CFrame.new(x, 0, -24)).Position
+	local out = (starter.CFrame * CFrame.new(x, 0, -60)).Position
 	local y = starter.Position.Y + starter.Size.Y / 2 + 0.9 * G.sizeScale
 	return CFrame.lookAt(Vector3.new(at.X, y, at.Z), Vector3.new(out.X, y, out.Z))
 end
 
-local function clearIdle(owner: Player)
-	local idle = idles[owner]
-	if idle then
+local function clearIdle(owner: Player, petId: string?)
+	local mine = idles[owner]
+	for id, idle in pairs(mine or {}) do
+		if not petId or id == petId then
+			(mine :: any)[id] = nil
+			BattlePet.Set(idle, nil, nil)
+		end
+	end
+	if mine and next(mine) == nil then
 		idles[owner] = nil
-		BattlePet.Set(idle, nil, nil)
 	end
 end
 
@@ -171,13 +180,6 @@ function Guardians.CanFight(a: any, b: any): boolean
 	local raid: Raid = guard.raid
 	local root = rootOf(player)
 	return raid.thieves[player] ~= nil and root ~= nil and onFarm(raid, root.Position)
-end
-
--- Is this pet fighting at home now? (Its body beside the owner is put away meanwhile.)
-function Guardians.IsFighting(owner: Player, petId: string): boolean
-	local raid = raids[owner]
-	local guard = raid and raid.guard
-	return guard ~= nil and guard.petId == petId
 end
 
 -- The thief hit the Guardian or was hit: they are not "doing nothing".
@@ -220,14 +222,13 @@ local function callGuard(core: any, raid: Raid, now: number)
 		owner = raid.owner,
 		petId = petId,
 		name = Config.PetTitle(def.name, pet.variant, pet.huge),
-		move = C.petMoves[def.move],
 		damage = G.bite.damage * (1 + G.damagePerLevel * (pet.level - 1)) * (1 + boost),
 		winChance = G.winChance + G.winPerLevel * (pet.level - 1),
 		pouncing = false,
 		pounceSpeed = G.pounce.speed,
 		fighter = nil,
 		nextBiteAt = now + 0.6,
-		nextMoveAt = now + G.firstMoveSeconds,
+		nextAttackAt = now + G.firstAttackSeconds,
 		pushTo = nil,
 		pushUntil = 0,
 		liftAt = 0,
@@ -235,7 +236,7 @@ local function callGuard(core: any, raid: Raid, now: number)
 		liftAir = 0,
 		shown = "",
 	}
-	clearIdle(raid.owner)
+	clearIdle(raid.owner, petId)
 	BattlePet.Set(guard, def, nil, post, G.sizeScale, pet.variant, pet.huge)
 	local model = BattlePet.Body(guard)
 	if not model then
@@ -264,6 +265,12 @@ function Guardians.Beaten(core: any, f: any, by: Player?)
 	local guard: Guard = f.guardian
 	local raid: Raid = guard.raid
 	if raid.guard ~= guard then
+		return
+	end
+	if (raid :: any).stage then -- the rival's lesson: just gone
+		local _, b = BattlePet.Body(guard)
+		core.Fx({ kind = "knockdown", attacker = by, target = f.inst, position = b and b.Position or nil, finisher = true, move = "defeat" })
+		removeGuard(core, raid)
 		return
 	end
 	local now = os.clock()
@@ -390,7 +397,8 @@ local function think(core: any, raid: Raid, guard: Guard, now: number)
 	end
 	local thief, target = pickThief(raid, pos)
 	if not thief or not target then
-		local post = postOf(raid.plotId)
+		local stage = (raid :: any).stage
+		local post = if stage then stage.post else postOf(raid.plotId)
 		if post then
 			BattlePet.Walk(guard, post.Position, post.LookVector, 14)
 		end
@@ -433,10 +441,11 @@ local function think(core: any, raid: Raid, guard: Guard, now: number)
 	if f.pending then
 		return
 	end
-	if now >= guard.nextMoveAt and distance <= 10 and not pouncing then
-		guard.nextMoveAt = now + G.moveEverySeconds
-		guard.nextBiteAt = math.max(guard.nextBiteAt, now + guard.move.windup + 0.4)
-		core.RunMove(f, guard.move, dir)
+	-- its own three attacks: they hurt and hold the thief up, but only the pounce wins the crop back (Guardians.Wins)
+	local attack = if now >= guard.nextAttackAt and not pouncing then core.PetChoice(f, distance) else nil
+	if attack and core.PetAttack(f, attack.slot, dir) then
+		guard.nextAttackAt = now + math.max(G.attackEverySeconds, attack.busy + 1)
+		guard.nextBiteAt = math.max(guard.nextBiteAt, now + attack.windup + 0.4)
 	elseif now >= guard.nextBiteAt and distance <= G.bite.reach - 1.5 then -- (it runs about 6 studs behind a walking thief)
 		guard.nextBiteAt = now + (if pouncing then G.pounce.everySeconds else G.bite.everySeconds * (if hasted then G.haste.biteRatio else 1))
 		core.DummyAttack(f, "strike", dir, G.bite.windup * (if hasted then 0.7 else 1), guard.damage, G.bite.reach)
@@ -591,31 +600,39 @@ function Guardians.Step(core: any, now: number)
 	if now < nextIdleAt then
 		return
 	end
-	-- once a second: the Guardian that stands on each quiet farm
+	-- once a second: the Guardians that stand on each farm (not the one that fights or rests)
 	nextIdleAt = now + 1
 	for _, owner in ipairs(Players:GetPlayers()) do
 		local plotId = FarmPlots.PlotOf(owner)
-		local petId: string? = nil
-		local def: Config.CombatPet? = nil
-		local idlePet: Bridge.Pet? = nil
-		if plotId and not raids[owner] then
-			local id, saved, d = onDuty(owner, true) -- the Battle Pet walks beside its player instead
-			petId, def, idlePet = id, d, saved
+		local profile = Bridge.Get(owner)
+		local want: { [string]: number } = {}
+		if plotId and profile then
+			local raid = raids[owner]
+			local fighting = raid and raid.guard and raid.guard.petId
+			for i, id in ipairs(Pets.Guardians(profile.pets)) do
+				if id ~= fighting and restLeft(owner, id) <= 0 then
+					want[id] = i
+				end
+			end
 		end
-		local idle: Idle? = idles[owner]
-		if idle and (idle.petId ~= petId or idle.plotId ~= plotId) then
-			clearIdle(owner)
-			idle = nil
+		for id, idle in pairs(idles[owner] or {}) do
+			if want[id] ~= idle.post or idle.plotId ~= plotId then
+				clearIdle(owner, id)
+			end
 		end
-		if plotId and petId and def and not idle then
-			local post = postOf(plotId)
-			if post then
-				local made: Idle = { petId = petId, plotId = plotId }
-				idles[owner] = made
-				BattlePet.Set(made, def, nil, post, G.sizeScale, idlePet and idlePet.variant, idlePet and idlePet.huge)
+		for id, i in pairs(want) do
+			local post = postOf(plotId :: number, i)
+			local pet = (profile :: Bridge.Profile).pets.owned[id]
+			local def = C.pets[pet.species]
+			local mine = idles[owner] or {}
+			if post and def and not mine[id] then
+				local made: Idle = { petId = id, plotId = plotId :: number, post = i }
+				mine[id] = made
+				idles[owner] = mine
+				BattlePet.Set(made, def, nil, post, G.sizeScale, pet.variant, pet.huge)
 				local _, _, label = BattlePet.Body(made)
 				if label then
-					label.Text = Config.PetTitle(def.name, idlePet and idlePet.variant, idlePet and idlePet.huge) .. " (on guard)"
+					label.Text = Config.PetTitle(def.name, pet.variant, pet.huge) .. " (on guard)"
 				end
 			end
 		end
@@ -669,7 +686,7 @@ function Guardians.Act(core: any, owner: Player, what: string): Result
 	if not guard or not f then
 		local profile = Bridge.Get(owner)
 		if not profile or #Pets.Guardians(profile.pets) == 0 then
-			return result(false, "no_guardian", "Put a Guardian out first.")
+			return result(false, "no_guardian", "Put a Guardian on your farm first.")
 		end
 		return result(false, "resting", "Your Guardian is resting. Press Defend!")
 	end
@@ -719,6 +736,53 @@ function Guardians.Forget(core: any, player: Player)
 		raid.thieves[player] = nil
 		raid.pounce[player] = nil
 	end
+end
+
+-- The rival's lesson (Tutorial/RivalLesson): a guard of a farm that is nobody's. The same body and thinking as
+-- every Guardian; it never wins the crop back and does not rest. One call makes one guard.
+-- o = { player, species, post: CFrame, floorY, inside: (Vector3) -> boolean, health, damage, duel }
+function Guardians.Stage(core: any, o: any): any
+	local def = C.pets[o.species]
+	local now = os.clock()
+	local raid: any = {
+		plotId = 0, owner = o.player, centre = o.post.Position, floorY = o.floorY, thieves = {}, pounce = { [o.player] = 0 }, quietSince = 0,
+		guard = nil, nextGuardAt = 0, hasteUntil = 0, defended = false, sent = "", sentAt = 0, stage = o,
+	}
+	local guard: any = {
+		raid = raid, owner = o.player, petId = "", name = def.name, damage = o.damage, winChance = 0, pouncing = false, pounceSpeed = G.pounce.speed,
+		fighter = nil, nextBiteAt = now, nextAttackAt = now, pushTo = nil, pushUntil = 0, liftAt = 0, liftSpeed = 0, liftAir = 0, shown = "",
+	}
+	BattlePet.Set(guard, def, nil, o.post, G.sizeScale, "Normal", false)
+	local model = BattlePet.Body(guard)
+	if model then
+		model:SetAttribute("GuardOf", 0)
+		model:SetAttribute("LessonFor", o.player.UserId)
+		CollectionService:AddTag(model, "LessonOnly")
+		CollectionService:AddTag(model, "CombatGuardian")
+		guard.fighter = core.AddGuardian(model, guard, def, o.health)
+		guard.fighter.duel = o.duel
+		raid.guard = guard
+	end
+	return raid
+end
+function Guardians.StageWake(core: any, raid: any, on: boolean)
+	local was = raid.thieves[raid.owner] ~= nil
+	raid.thieves[raid.owner] = if on then os.clock() else nil
+	local guard = raid.guard
+	if on and not was and guard then
+		local now = os.clock()
+		guard.nextBiteAt, guard.nextAttackAt = now + 0.6, now + G.firstAttackSeconds
+		local model, body = BattlePet.Body(guard)
+		core.Fx({ kind = "petMove", attacker = model, position = body and body.Position or nil, move = "Guardian!" })
+	end
+end
+function Guardians.StageStep(core: any, raid: any, now: number)
+	if raid.guard then
+		think(core, raid, raid.guard, now)
+	end
+end
+function Guardians.StageEnd(core: any, raid: any)
+	removeGuard(core, raid)
 end
 
 -- Studio tests only (GameplayTestHook): what the server knows about this owner's raid.

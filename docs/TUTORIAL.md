@@ -1,35 +1,46 @@
 # Nightgarden: Tutorial
 
-**Status:** built (user's decision of 2026-12-23, replaces the long version of D-088).
-**The idea:** like every normal game. **At most 3 minutes, better 2.** Only the core loop, learned by doing it. Then the player is free. Everything else comes later as one tiny hint, or not at all.
+**Status:** two parts (user, 2026-12-24, `FIX_PLAN.md` section 7). Replaces the short version of 2026-12-23.
+**The idea:** learn by doing. Part 1 is the farm, about 2 minutes. Part 2 follows at once: a rival teaches stealing and fighting. Then the player is free.
 
 ## 1. Rules
 
-1. **Never teach walking, looking, jumping, sprinting or dashing.** The key guide on the screen already shows the keys.
-2. **One short line and one arrow** per step. The key to press is shown as a picture (keyboard, controller or thumb).
-3. **No waiting.** The first crop is already ripe. The first three seeds grow in 10 seconds.
-4. **No long walks.** A big green button takes the player to the shop and back home.
-5. **"Skip" is always visible** (bottom right, one press). The first pet is still given.
-6. **Nobody gets stuck,** in whatever order things are done.
-7. **No selling.** Robux is never mentioned.
+1. **Never teach walking, looking, jumping, sprinting or dashing.**
+2. **One thin line at the top:** a moving picture of the key, at most about 6 words, dots. In the world: Glim the firefly, an arrow, a path of light.
+3. **No waiting, no long walks.** The first 3 seeds grow in 6 seconds. A green button takes the player to a far place.
+4. **"Skip" stands beside the line** and asks once ("Sure?"). It skips the part the player is in; they get what they need to go on.
+5. **Nobody gets stuck.** A hint after 5 s, "Help me!" after 12 s: it does the step with the player. Any order of doing things works.
+6. **No free pet.** The first pet comes from an egg the player opens. Robux is never mentioned.
+7. The server decides every step and saves it. Every gift is given once. Leaving, dying or rejoining goes on at the same step (part 2: from his farm, or from the moment he comes back).
 
-## 2. The first session
+## 2. Part 1: the farm
 
 | Step | Words | What the player does |
 |---|---|---|
-| 1 | "Pull it out!" | Stands before a big ripe crop. Hold, let go in the glow |
-| 2 | "Sell it!" | The trader waits at the farm gate. Coins come in |
-| 3 | "Buy a seed!" | "Go to the shop!" button. A hand points at the buy button. The shop closes by itself |
-| 4 | "Plant it!" | "Go home!" button. Press anywhere on the brown soil |
-| 5 | "Your first pet!" | The egg opens: a Dusk Rabbit. Free to play |
+| 1 | "Take a seed!" | Key 5 or a tap on the seed bar |
+| 2 | "Plant 3 seeds! 0/3" | Anywhere on the brown soil |
+| 3 | "Pull them out! 0/3" | Hold, let go in the glow |
+| 4 | "Sell your crops!" | "Go to the market!" button, then the one Sell stall |
+| 5 | "Buy a seed!" | "Go to the seeds!" button; the lit card |
+| 6 | "Open your first egg!" | "Go to the eggs!" button. The missing Coins are given once. The full hatch |
 
-- Glim the firefly and an arrow show the place. After 6 s one hint line comes, after 20 s a "Help me!" button that does the step with you.
-- The menu shows only what the player has met: the Bag after the first crop, Pets after the first pet, all the rest at the end.
-- The server decides each step and saves it. Leaving continues at the same step. Each gift is given once.
-- No Coins and no seeds: free seeds come. Farm full, or crops sold at the Market: the step counts as done.
-- A save keeps the step as a number. Old numbers of the longer version (2, 3, 8) are moved on automatically. Never renumber.
+## 3. Part 2: the rival
 
-## 3. Later hints
+**Rusty**, a cheeky farmer in a straw hat, has a small farm across the road from the player's gate (beside the farm for plots 4 and 5, where the Arena stands). Only this player sees it, and nobody else can take part. The player gets a **borrowed Wildcrown Lynx** (Level 5) until the end, so it also works below Level 5 and without a fighter.
+
+| Step | Words | What happens |
+|---|---|---|
+| 1 | "Steal the golden crop!" | The same hold as a real steal. His two Guardians wake up |
+| 2 | "Run home! Hit him!" | Guardians bite lightly, Rusty comes out and chases. Slower with the crop. Inside the own fence it is safe. Beaten: back to his farm, and everybody hits less |
+| 3 | "Rusty wants it back!" | He walks in and takes it. "Fight 1v1!" appears like in a real raid. "No" only makes him ask again |
+| 4 | "Beat Rusty!" | A real 1v1 on a court: "Punch him!", "Use your pet!", "Hold to block!". Lost: "Again" (easier each time) or "Go on". **The crop stays the player's either way** |
+
+- **Prize:** the golden Duskgrain, once ever. These fights give no XP, Luck or Coins.
+- At the end one card: grow and sell, open land, hatch, Arena.
+- "Play the rival lesson" in the Help book starts part 2 again, without a prize. Players who finished an older tutorial find it only there.
+- Code: server `Tutorial/FirstSession` (steps, gifts), `Tutorial/RivalLesson` (the scene), client `FirstFiveMinutes`. Data: `Config.TutorialSteps`, `Config.Tutorial`, `Config.Rival`. A save keeps the step as a number: **never renumber**. Test: `tools/tests/tutorial_server.luau`.
+
+## 4. Later hints
 
 A small line with a picture at the top. It does not block clicks, goes away after 5 s, comes **once ever**, and at least **75 seconds** lie between two (urgent ones do not wait). Never in a fight, over an open menu or in the first session. Data: `Config.Lessons`.
 
@@ -53,13 +64,13 @@ A small line with a picture at the top. It does not block clicks, goes away afte
 - The Help book (More, then "?") keeps every hint; "Show" plays one again.
 - Everything else was dropped on purpose. **Before adding a hint, ask: would a player really not find this out alone?**
 
-## 4. Is it good enough? The test
+## 5. Is it good enough? The test
 
 At least 10 people, at least 4 who have never played Roblox, nobody helps them. **Not done yet.**
 
 | Test | Goal |
 |---|---|
 | Finish the first session without help | 9 of 10 |
-| Time for it | under 3 minutes |
+| Time for part 1 | about 2 minutes |
 | Say in one sentence what the game is | 9 of 10 |
 | Say "I felt lost" | at most 1 |

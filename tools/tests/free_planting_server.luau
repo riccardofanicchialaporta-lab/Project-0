@@ -7,14 +7,14 @@ local Config = require(game.ReplicatedStorage.Shared.Gameplay.Config)
 local pass, fails = 0, {}
 local function check(name, ok, info) if ok then pass += 1 else table.insert(fails, name .. " [" .. tostring(info) .. "]") end end
 local function data() for _ = 1, 20 do local s = h:Invoke("Data", p) if s then return HS:JSONDecode(s) end task.wait(0.2) end end
-h:Invoke("ResetProfile", p) task.wait(3) h:Invoke("TutorialSkip", p) task.wait(1)
+h:Invoke("ResetProfile", p) task.wait(3) h:Invoke("TutorialSkip", p) h:Invoke("GiveSeeds", p, "Emberroot", 6) task.wait(1)
 local plot = p:GetAttribute("CropPlotId")
 local lot = workspace.NightgardenMap.CropFarmDistrict[string.format("CropPlot_%02d", plot)]
 local function stand(x, z) p.Character:PivotTo(Land.World(lot, x, z, 4)) task.wait(0.35) end
 local function plant(x, z) task.wait(0.28) return h:Invoke("PlantAt", p, plot, x, z, "Emberroot") end
 local function parts() local n = 0 for _, t in lot.PlantingTiles:GetChildren() do if t:GetAttribute("TileIndex") then n += 1 end end return n end
 check("a new farm has 2 fields", lot:GetAttribute("Beds") == 2, lot:GetAttribute("Beds"))
-check("the first ripe crop stands there", parts() == 1, parts())
+check("a new farm is empty (D-137)", parts() == 0, parts())
 stand(-43, -5)
 local before = data()
 local r = plant(-40.33, -4.18)

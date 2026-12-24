@@ -123,6 +123,24 @@ local BUILD: { [string]: (Frame, string) -> (number) -> () } = {
 		end
 	end,
 }
+-- one button pressed again and again (hold: kept down): keyboard, controller; on a phone a thumb
+local function button(keyText: string, padText: string, held: boolean?)
+	return function(box: Frame, kind: string)
+		if kind == "touch" then
+			return BUILD.tap(box, kind)
+		end
+		local cap = key(box, if kind == "pad" then padText else keyText, 42, 10, 46, 46, kind == "pad")
+		return function(t)
+			cap.press(if held then t % 2 < 1.5 else t % 1 < 0.35)
+		end
+	end
+end
+BUILD.take = button("5", ">")
+BUILD.pet = button("1", "Y")
+BUILD.block = button("F", "L1", true)
+BUILD.strike = function(box, kind)
+	return if kind == "pad" then button("", "R2")(box, kind) else BUILD.tap(box, kind)
+end
 M.Kinds = BUILD
 
 function M.Make(parent: Instance, props: { [string]: any }?): any

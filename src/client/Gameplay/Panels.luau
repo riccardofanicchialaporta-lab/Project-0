@@ -180,17 +180,25 @@ local function describeReward(r: any): string
 	return table.concat(parts, ", ")
 end
 
--- A chunky coloured box in a list (UiKit.Skin leaves it alone). Returns the box and its inside.
+-- A box in a list (UiKit.Skin leaves it alone). Returns the box and its inside.
+local GREENER, DULL = Color3.fromRGB(82, 190, 72), Color3.fromRGB(80, 82, 96)
+local PLAIN = Color3.fromRGB(64, 124, 236) -- the usual box
 local function box(parent: Instance, order: number, height: number, color: Color3, props: any?): (Frame, Frame)
 	local b = make("Frame", { LayoutOrder = order, Size = UDim2.new(1, 0, 0, height), BackgroundColor3 = UiKit.INK }, nil)
 	for k, v in pairs(props or {}) do
 		b[k] = v
 	end
 	b:SetAttribute("Skip", true)
-	UiKit.Round(b, 16)
-	local face = make("Frame", { Name = "Face", Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 1, -9), BackgroundColor3 = color }, b)
-	UiKit.Round(face, 13)
-	make("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, Color3.fromRGB(188, 186, 206)) }, face)
+	UiKit.Round(b, 12)
+	-- quiet, with a thin edge in its colour; only what is yours to take now is filled (D-136)
+	local strong = color == UiKit.GOLD or color == GREENER
+	local plainEdge = color == DULL or color == PLAIN
+	local face = make("Frame", { Name = "Face", Position = UDim2.fromOffset(2, 2), Size = UDim2.new(1, -4, 1, -5), BackgroundColor3 = if strong then color elseif plainEdge then UiKit.CARD else UiKit.CARD:Lerp(color, 0.2) }, b)
+	UiKit.Round(face, 10)
+	make("UIStroke", { Color = if strong then WHITE elseif plainEdge then UiKit.LINE else color, Transparency = if strong then 0.6 else 0, Thickness = 1.2 }, face)
+	if strong then
+		make("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, Color3.fromRGB(206, 206, 216)) }, face)
+	end
 	b.Parent = parent
 	return b, face
 end
@@ -240,7 +248,6 @@ local function rewardPicture(parent: Instance, r: any, size: number, at: UDim2)
 		words(cell, it.text, 17, -6, 0, UDim.new(1, 12), 20, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, -6, 1, 2), TextXAlignment = Enum.TextXAlignment.Center }, true)
 	end
 end
-local GREENER, DULL = Color3.fromRGB(58, 190, 62), Color3.fromRGB(86, 84, 118)
 
 -- A centred dialog with a text and two buttons. The ScreenGui uses global ZIndex, so every
 -- part of a dialog gets its own ZIndex to stay above the side panels.
@@ -663,7 +670,7 @@ local function renderTops()
 			n += 1
 			local name = tostring(entry.name)
 			local me = name == player.Name
-			local _, face = box(topsList, order + rank, 40, if me then GREENER else Color3.fromRGB(74, 80, 150))
+			local _, face = box(topsList, order + rank, 40, if me then GREENER else PLAIN)
 			local medal = make("Frame", { Position = UDim2.fromOffset(6, 1), Size = UDim2.fromOffset(28, 28), BackgroundColor3 = MEDAL[rank] or DULL }, face)
 			UiKit.Round(medal, 9)
 			words(medal, tostring(rank), 17, 0, 4, UDim.new(1, 0), 20, { TextXAlignment = Enum.TextXAlignment.Center }, true)

@@ -1,9 +1,8 @@
 --!strict
 -- Stage 13: the fighting pet's placeholder body (a few grey parts, no art yet).
--- It follows its player while a test pet is picked, stands beside the target during a fight,
--- jumps onto the target for a hold (Grip), and gets a large glowing shape around it during
--- Moonbond ("grows into a huge spirit"). The server owns it; two constraints pull it to the
--- place the server sets 10 times a second, so it moves smoothly without per-frame code.
+-- It follows its player and stands beside the target during a fight. The server owns it; two constraints pull
+-- it to the place the server sets 10 times a second, so it moves smoothly without per-frame code. What it does
+-- in an attack is drawn on each screen (client PetBodies.Act).
 -- Looks only: every hit the pet makes is decided in Combat.luau.
 local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Config)
 local SignLook = require(game:GetService("ReplicatedStorage").Shared.Gameplay.SignLook)
@@ -58,12 +57,11 @@ function BattlePet.Dress(parts: { BasePart }, variant: string?)
 end
 
 -- D-123: tells every screen which pet this body is; PetBodies (client) shows the real model there.
--- follow: it walks behind its player by itself. size: 1, or bigger for a Huge pet.
-function BattlePet.Mark(body: BasePart, species: string, variant: string?, size: number, follow: boolean)
+-- size: 1, or bigger for a Huge pet.
+function BattlePet.Mark(body: BasePart, species: string, variant: string?, size: number)
 	body:SetAttribute("Species", species)
 	body:SetAttribute("Variant", variant or "Normal")
 	body:SetAttribute("Size", size)
-	body:SetAttribute("Follow", follow or nil)
 	CollectionService:AddTag(body, "PetBody")
 end
 
@@ -72,9 +70,6 @@ type Pet = {
 	body: BasePart,
 	move: AlignPosition,
 	turn: AlignOrientation,
-	spirit: BasePart?,
-	lungeTo: Vector3?,
-	lungeUntil: number,
 	label: TextLabel,
 }
 
@@ -176,20 +171,18 @@ function BattlePet.Set(key: any, def: Config.CombatPet?, ownerRoot: BasePart?, a
 		end
 	end
 	BattlePet.Dress(parts, variant)
-	BattlePet.Mark(body, def.id, variant, k, false)
-	if type(key) == "table" and typeof(key.inst) == "Instance" then
-		-- whose pet this is, for the screens (its attacks are drawn there)
-		local owner = Instance.new("ObjectValue")
-		owner.Name = "Owner"
-		owner.Value = key.inst
-		owner.Parent = body
-	end
+	BattlePet.Mark(body, def.id, variant, k)
+	-- whose pet this is, for the screens (its attacks are drawn there); a Guardian at home fights for itself
+	local owner = Instance.new("ObjectValue")
+	owner.Name = "Owner"
+	owner.Value = if type(key) == "table" and typeof(key.inst) == "Instance" then key.inst else model
+	owner.Parent = body
 
 	model.Parent = home()
 	pcall(function()
 		body:SetNetworkOwner(nil) -- the server moves it
 	end)
-	pets[key] = { model = model, body = body, move = move, turn = turn, spirit = nil, lungeTo = nil, lungeUntil = 0, label = t }
+	pets[key] = { model = model, body = body, move = move, turn = turn, label = t }
 end
 
 -- Stage 14, for a pet the server walks itself (Combat/Guardians).
@@ -214,17 +207,8 @@ function BattlePet.Walk(key: any, goal: Vector3, look: Vector3?, speed: number)
 	end
 end
 
--- The pet jumps to `position` and stays there for `seconds` (Grip holds the enemy).
-function BattlePet.Lunge(key: any, position: Vector3, seconds: number)
-	local pet = pets[key]
-	if pet then
-		pet.lungeTo = position
-		pet.lungeUntil = os.clock() + seconds
-	end
-end
-
 -- Where the pet should be now. `targetPosition` is the fighter being fought, if any.
-function BattlePet.Step(key: any, ownerRoot: BasePart, targetPosition: Vector3?, spirit: boolean, now: number)
+function BattlePet.Step(key: any, ownerRoot: BasePart, targetPosition: Vector3?, _now: number)
 	local pet = pets[key]
 	if not pet or not pet.body.Parent then
 		return
@@ -232,10 +216,7 @@ function BattlePet.Step(key: any, ownerRoot: BasePart, targetPosition: Vector3?,
 	local owner = ownerRoot.Position
 	local goal: Vector3
 	local look = ownerRoot.CFrame.LookVector
-	local lunge = pet.lungeTo
-	if lunge and now < pet.lungeUntil then
-		goal = lunge
-	elseif targetPosition then
+	if targetPosition then
 		-- beside the target, on the side that keeps it out of the line between the fighters
 		local across = Vector3.new(targetPosition.X - owner.X, 0, targetPosition.Z - owner.Z)
 		local side = if across.Magnitude > 0.5 then across.Unit:Cross(Vector3.yAxis) else ownerRoot.CFrame.RightVector
@@ -254,17 +235,6 @@ function BattlePet.Step(key: any, ownerRoot: BasePart, targetPosition: Vector3?,
 	local flatLook = Vector3.new(look.X, 0, look.Z)
 	if flatLook.Magnitude > 0.1 then
 		pet.turn.CFrame = CFrame.lookAt(Vector3.zero, flatLook)
-	end
-	local glow = pet.spirit
-	if spirit and not glow then
-		local made = piece(pet.model, pet.body, "Spirit", Vector3.new(8, 8, 8), CFrame.new(0, 1.8, 0), Color3.fromRGB(190, 215, 255))
-		pet.spirit = made
-		made.Material = Enum.Material.Neon
-		made.Transparency = 0.55
-		made.Shape = Enum.PartType.Ball
-	elseif not spirit and glow then
-		glow:Destroy()
-		pet.spirit = nil
 	end
 end
 

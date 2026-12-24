@@ -282,6 +282,42 @@ function M.claw(c) -- three cuts side by side, upright, 5 high
 	end
 	return list
 end
+function M.note(c) -- a ring of sound, standing: eight short bars
+	local list = {}
+	for i = 0, 7 do
+		local a = i / 8 * 2 * math.pi
+		table.insert(list, { V(0.95, 0.3, 0.3), CF(math.sin(a) * 1.1, math.cos(a) * 1.1, 0) * A(0, 0, -a), if i % 2 == 0 then c.g else c.l, N, 0.9 })
+	end
+	table.insert(list, { V(0.5, 0.5, 0.5), CF() * A(0, 0, 0.785), c.g, N })
+	return list
+end
+function M.drop(c) -- a ball of water, its tail behind it
+	return {
+		{ V(1.7, 1.7, 1.7), CF(), c.m, S, 0.9, BALL },
+		{ V(1.1, 1.1, 1.1), CF(-0.2, 0.3, -0.35), c.l, S, 1, BALL },
+		{ V(0.9, 0.9, 0.9), CF(0, 0, 1) * A(0, 0, 0.785), c.g, S, 0.8 },
+		{ V(0.5, 0.5, 0.5), CF(0, 0, 1.7) * A(0, 0, 0.785), c.l, S, 0.7 },
+	}
+end
+function M.pebble(c) -- a round shell with three ribs
+	local list = { { V(1.5, 0.7, 1.5), CF(), c.l }, { V(0.7, 0.85, 0.7), CF(0, 0, 0.6), c.d } }
+	for i = -1, 1 do
+		table.insert(list, { V(0.22, 0.85, 1.5), CF(i * 0.42, 0, -0.1) * A(0, i * -0.25, 0), c.g })
+	end
+	return list
+end
+function M.web(c) -- a flat web, 6 studs across, on the ground
+	local list = {}
+	for i = 0, 2 do
+		table.insert(list, { V(6, 0.08, 0.14), CF(0, 0.02 * i, 0) * A(0, i / 3 * math.pi, 0), c.l, S, 0.9 })
+	end
+	for q = 1, 2 do
+		for i = 0, 5 do
+			table.insert(list, { V(q * 1.32, 0.08, 0.12), A(0, (i + 0.5) / 6 * 2 * math.pi, 0) * CF(0, 0.07, -q * 1.14), if q == 2 then c.g else c.l, if q == 2 then N else S, 0.9 })
+		end
+	end
+	return list
+end
 function M.slab(c) -- a piece of floor that is thrown up
 	return {
 		{ V(3.6, 0.9, 3.2), CF(0, 0, 0), c.m, ROCK },

@@ -1,81 +1,130 @@
 -- MAP: 4_arena
--- datamodel: Edit. World v3, step 4: the Arena as a small stadium around the two courts. Safe to run again.
-local map = workspace.NightgardenMap
-local art = map.Art
+-- datamodel: Edit. World v4 (user, 2026-12-24), step 4: the Arena, a place of its own in the north east, 175 studs from the plaza.
+-- A square stadium with its corner cut off toward the plaza. Inside: two 1v1 courts and one 2v2 court, low stands, no pillar on a court.
+-- The scripts read the parts in ArenaDistrict: Court_1..3 (attributes Mode, Label) with Circle_1..n (attribute Team), BotSpot_1..5,
+-- ArrivalSpot, Queue_Casual (the sign), DistrictGround (the whole place). Safe to run again.
+local K = _G.MK
+local map, art = K.map, K.map.Art
 local rgb, V, CF, A = Color3.fromRGB, Vector3.new, CFrame.new, CFrame.Angles
-local M, CS = Enum.Material, game:GetService("CollectionService")
-local rnd = Random.new(5)
-local old = art:FindFirstChild("Arena") if old then old:Destroy() end
-local root = Instance.new("Model") root.Name = "Arena" root.Parent = art
-local cur = root
-local function P(size, cf, col, mat, opt)
-	local p = Instance.new("Part")
-	p.Anchored, p.Size, p.CFrame, p.Color, p.Material = true, size, cf, col, mat or M.SmoothPlastic
-	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
-	if opt then for k, v in opt do p[k] = v end end
-	p.Parent = cur return p
-end
-local NS = { CastShadow = false, CanCollide = false, CanQuery = false, CanTouch = false }
-local CREAM, RED, GOLD, STONE, DARK, WOOD = rgb(255, 242, 216), rgb(228, 72, 66), rgb(255, 196, 64), rgb(176, 168, 156), rgb(98, 62, 40), rgb(150, 100, 62)
+local M = Enum.Material
+local P, NS, NCYL, UP, AF, words = K.P, K.NS, K.NCYL, K.UP, K.AF, K.words
+local root = K.grp("Arena")
+local CREAM, RED, GOLD, STONE, DARK = K.CREAM, rgb(228, 72, 66), rgb(255, 196, 64), rgb(176, 168, 156), rgb(98, 62, 40)
 local FLAGS = { rgb(228, 72, 66), rgb(255, 196, 64), rgb(64, 150, 240), rgb(96, 200, 90), rgb(168, 98, 240) }
--- inside floor and the lines of both courts
-P(V(42, 0.6, 226), CF(121, 0.25, 50), rgb(206, 192, 170), M.Slate, { CastShadow = false })
-for _, z in { 0, 100 } do
-	for _, s in { -1, 1 } do P(V(68, 0.12, 0.7), CF(178, 0.63, z + s * 34), CREAM, nil, NS) P(V(0.7, 0.12, 68), CF(178 + s * 34, 0.63, z), CREAM, nil, NS) end
-	for i = 0, 23 do local a = i / 24 * 2 * math.pi P(V(2.4, 0.12, 0.6), CF(178, 0.63, z) * A(0, a, 0) * CF(0, 0, 9), CREAM, nil, NS) end
-	P(V(68, 0.12, 0.5), CF(178, 0.63, z), CREAM, nil, NS)
+local D = map.ArenaDistrict
+for _, c in D:GetChildren() do if c.Name ~= "MatchFloor" and c.Name ~= "Queue_Casual" and c.Name ~= "DistrictGround" then c:Destroy() end end
+local function lay(p, cf, sx, sz, top, color, mat)
+	p.Anchored, p.CanCollide, p.Transparency, p.CastShadow, p.TopSurface = true, true, 0, false, Enum.SurfaceType.Smooth
+	p.Size, p.CFrame, p.Color, p.Material = V(sx, 2, sz), cf + V(0, top - 1, 0), color, mat
 end
--- seats: three steps you can stand on
-local function seats(cf, long)
-	for i = 0, 2 do
-		P(V(long, 2.2 + i * 2.2, 4.4), cf * CF(0, 1.1 + i * 1.1 + 0.3, i * 4.4), if i % 2 == 0 then CREAM else RED:Lerp(CREAM, 0.12), nil)
-		P(V(long, 0.3, 4.6), cf * CF(0, 2.35 + i * 2.2 + 0.3, i * 4.4), if i % 2 == 0 then RED else CREAM, nil, { CastShadow = false })
-	end
-end
-seats(CF(178, 0, -53.5) * A(0, math.pi, 0), 72) seats(CF(178, 0, 153.5), 72)
-for _, q in { { -30, 38 }, { 50, 60 }, { 126, 46 } } do seats(CF(138.8, 0, q[1]) * A(0, -math.pi / 2, 0), q[2]) end
--- walls with pillars and battlements
-local function wall(a, b, h)
+-- the whole place, only to know who is at the Arena
+lay(D.DistrictGround, CF(228, 0, -228), 256, 256, 0.3, CREAM, M.SmoothPlastic)
+D.DistrictGround.Transparency, D.DistrictGround.CanCollide, D.DistrictGround.CanQuery = 1, false, false
+-- the floor inside the walls: two rectangles and the triangle behind the front
+local SAND = rgb(236, 214, 174)
+lay(D.MatchFloor, CF(249, 0, -289), 202, 122, 0.6, SAND, M.Sand)
+P(V(122, 2, 80), CF(289, -0.4, -188), SAND, M.Sand, { CastShadow = false })
+local tri = Instance.new("WedgePart")
+tri.Anchored, tri.Size, tri.Color, tri.Material, tri.CastShadow = true, V(2, 80, 80), SAND, M.Sand, false
+tri.CFrame = CFrame.fromMatrix(V(188, -0.4, -188), V(0, -1, 0), V(0, 0, 1), V(-1, 0, 0)) * A(0, 0, 0)
+tri.Parent = root
+-- the paved place in front of the gate
+lay(P(V(1, 1, 1), CF(), CREAM), AF(238, 0), 172, 52, 0.4, rgb(232, 212, 176), M.Slate)
+P(V(172, 0.5, 1.4), AF(212.6, 0, 0.35), rgb(150, 142, 128), M.Slate, { CastShadow = false })
+-- walls, 11 high
+local H = 11
+local function wall(a, b)
 	local mid, len = (a + b) / 2, (a - b).Magnitude
-	local cf = CFrame.lookAt(V(mid.X, 0, mid.Z), V(b.X, 0, b.Z)) * A(0, math.pi / 2, 0)
-	P(V(len, h, 2.4), cf * CF(0, h / 2, 0), CREAM) P(V(len, 2.4, 2.8), cf * CF(0, 1.2, 0), STONE, M.Slate) P(V(len, 1.6, 2.8), cf * CF(0, h * 0.62, 0), RED) P(V(len, 1, 3.2), cf * CF(0, h, 0), GOLD)
-	local n = math.max(1, math.floor(len / 22))
-	for i = 0, n do local x = -len / 2 + len * i / n P(V(3.4, h + 1.6, 3.8), cf * CF(x, (h + 1.6) / 2, 0), RED:Lerp(CREAM, 0.08)) P(V(4.4, 1.2, 4.8), cf * CF(x, h + 1.8, 0), GOLD) end
-	for i = 0, math.floor(len / 5.5) - 1 do P(V(2.6, 2, 2), cf * CF(-len / 2 + 2.75 + i * 5.5, h + 1.4, 0), CREAM) end
+	local cf = CFrame.lookAt(mid, b) * A(0, math.pi / 2, 0)
+	P(V(len, H, 2.4), cf * CF(0, H / 2, 0), CREAM) P(V(len, 2.2, 2.8), cf * CF(0, 1.1, 0), STONE, M.Slate) P(V(len, 1.5, 2.8), cf * CF(0, H * 0.62, 0), RED) P(V(len, 0.9, 3.2), cf * CF(0, H, 0), GOLD)
+	local n = math.max(1, math.floor(len / 25))
+	for i = 0, n do local x = -len / 2 + len * i / n P(V(3.4, H + 1.6, 3.8), cf * CF(x, (H + 1.6) / 2, 0), RED:Lerp(CREAM, 0.08)) P(V(4.4, 1.2, 4.8), cf * CF(x, H + 1.8, 0), GOLD) end
+	local m = math.floor(len / 8.4)
+	for i = 0, m - 1 do P(V(3.6, 2, 2), cf * CF((i + 0.5) * len / m - len / 2, H + 1.4, 0), CREAM) end
 end
-wall(V(100, 0, -66), V(100, 0, -17), 15) wall(V(100, 0, 17), V(100, 0, 168), 15) wall(V(100, 0, -66), V(219, 0, -66), 15) wall(V(100, 0, 168), V(219, 0, 168), 15) wall(V(219, 0, -66), V(219, 0, 168), 15)
--- the gate, open to the plaza
+local a, b, c, d, e = V(228, 0, -148), V(350, 0, -148), V(350, 0, -350), V(148, 0, -350), V(148, 0, -228)
+wall(a, b) wall(b, c) wall(c, d) wall(d, e)
+local G = 266 -- the front: how far from the middle of the map
+wall(e, AF(G, -19).Position) wall(AF(G, 19).Position, a)
+-- the gate
 for _, s in { -1, 1 } do
-	local t = CF(100, 0, s * 15.5)
+	local t = AF(G, s * 18.5)
 	P(V(8, 27, 8), t * CF(0, 13.5, 0), CREAM) P(V(9.4, 3, 9.4), t * CF(0, 1.5, 0), STONE, M.Slate) P(V(9, 2, 9), t * CF(0, 19, 0), RED) P(V(10, 1.4, 10), t * CF(0, 27.4, 0), GOLD)
 	for i = 0, 3 do P(V(9 - i * 2.4, 2.4, 9 - i * 2.4), t * CF(0, 29.2 + i * 2.3, 0), RED:Lerp(rgb(255, 140, 110), i * 0.2)) end
-	P(V(1.6, 4, 1.6), t * CF(0, 40, 0), GOLD) P(V(0.4, 9, 4.4), t * CF(-4.3, 11.5, 0), FLAGS[if s < 0 then 3 else 5], M.Fabric, NS) P(V(0.5, 1.2, 4.4), t * CF(-4.3, 7.2, 0), GOLD, nil, NS)
+	P(V(1.6, 4, 1.6), t * CF(0, 40, 0), GOLD) P(V(4.4, 9, 0.4), t * CF(0, 11.5, 4.3), FLAGS[if s < 0 then 3 else 5], M.Fabric, NS) P(V(4.4, 1.2, 0.5), t * CF(0, 7.2, 4.3), GOLD, nil, NS)
 end
-P(V(5, 6.4, 25), CF(100, 21.6, 0), RED) P(V(5.8, 1.1, 25), CF(100, 25.2, 0), GOLD) P(V(5.8, 1.1, 25), CF(100, 18, 0), GOLD)
+local g = AF(G, 0)
+P(V(30, 6.4, 5), g * CF(0, 21.6, 0), RED) P(V(30, 1.1, 5.8), g * CF(0, 25.2, 0), GOLD) P(V(30, 1.1, 5.8), g * CF(0, 18, 0), GOLD)
 for _, s in { -1, 1 } do
-	local b = P(V(0.4, 5.4, 22), CF(100 + s * 2.8, 21.6, 0), rgb(58, 34, 44))
-	local g = Instance.new("SurfaceGui") g.Face = if s < 0 then Enum.NormalId.Left else Enum.NormalId.Right g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud g.PixelsPerStud = 30 g.LightInfluence = 0 g.MaxDistance = 500 g.Parent = b
-	local l = Instance.new("TextLabel") l.Size = UDim2.fromScale(1, 1) l.BackgroundTransparency = 1 l.Text = "ARENA" l.TextSize = 128 l.TextColor3 = rgb(255, 220, 110) l.FontFace = Font.new("rbxasset://fonts/families/BuilderExtended.json", Enum.FontWeight.ExtraBold) l.Parent = g
-	local st = Instance.new("UIStroke") st.Thickness = 7 st.Color = rgb(28, 14, 22) st.LineJoinMode = Enum.LineJoinMode.Round st.Parent = l
-	-- crossed swords above the sign
-	for _, k in { -1, 1 } do local q = CF(100 + s * 1.6, 31.5, 0) * A(k * 0.75, 0, 0) P(V(0.7, 12, 1.5), q * CF(0, 1.5, 0), rgb(214, 226, 240), nil, NS) P(V(0.9, 1, 4.4), q * CF(0, -4.6, 0), GOLD, nil, NS) P(V(0.8, 3, 1), q * CF(0, -6.4, 0), DARK, nil, NS) end
+	local p = P(V(27, 5.6, 0.4), g * CF(0, 21.6, s * 2.8), rgb(58, 34, 44)) words(p, "ARENA", 150, rgb(255, 220, 110), if s > 0 then Enum.NormalId.Back else Enum.NormalId.Front, 7)
+	for _, k in { -1, 1 } do local q = g * CF(0, 31.5, s * 1.6) * A(0, 0, k * 0.75) P(V(1.5, 12, 0.7), q * CF(0, 1.5, 0), rgb(214, 226, 240), nil, NS) P(V(4.4, 1, 0.9), q * CF(0, -4.6, 0), GOLD, nil, NS) P(V(1, 3, 0.8), q * CF(0, -6.4, 0), DARK, nil, NS) end
 end
--- carpet from the plaza's way to the courts
-P(V(46, 0.14, 12), CF(119, 0.62, 0), RED, M.Fabric, NS) for _, s in { -1, 1 } do P(V(46, 0.16, 0.8), CF(119, 0.63, s * 6), GOLD, nil, NS) end
--- waving flags on the walls
-local i = 0
-local function flag(x, z, ry)
-	i += 1
-	local q = CF(x, 16, z) * A(0, ry, 0)
-	P(V(0.7, 15, 0.7), q * CF(0, 7.5, 0), DARK, M.Wood, NS) P(V(1.2, 1.2, 1.2), q * CF(0, 15.4, 0), GOLD, nil, NS)
-	local m = Instance.new("Model") m.Name = "Flag" .. i m.Parent = root cur = m
-	for k = 0, 3 do P(V(2.3, 5 - k * 0.5, 0.25), q * CF(1.5 + k * 2.2, 12, 0), FLAGS[i % 5 + 1], M.Fabric, NS).Name = "Cloth" .. k end
-	m.WorldPivot = q m:SetAttribute("Wave", i) CS:AddTag(m, "NG_Motion") cur = root
+P(V(16, 0.14, 62), AF(269, 0, 0.7), RED, M.Fabric, NS) for _, s in { -1, 1 } do P(V(0.8, 0.16, 62), AF(269, s * 8, 0.71), GOLD, nil, NS) end
+-- the courts. The fight stands a little above them (server DuelGrounds), so they stay when a match builds its walls.
+local BLUE, TRED, WHITE = rgb(52, 132, 255), rgb(255, 74, 70), rgb(255, 255, 255)
+local function court(id, x, z, size, mode, label, color)
+	local at = CF(x, 0.6, z)
+	K.cur = root
+	P(V(size + 5, 0.5, size + 5), at * CF(0, 0.02, 0), CREAM, nil, { CastShadow = false })
+	local f = P(V(size, 0.6, size), at * CF(0, 0.05, 0), color, nil, { CastShadow = false })
+	f.Name = "Court_" .. id f:SetAttribute("Mode", mode) f:SetAttribute("Label", label) f.Parent = D
+	local lines = color:Lerp(WHITE, 0.72)
+	local top = at * CF(0, 0.36, 0)
+	for i = -2, 2 do P(V(size / 10, 0.02, size), top * CF(i * size / 5, 0, 0), color:Lerp(WHITE, 0.1), nil, NS) end
+	P(V(size, 0.05, 0.7), top, lines, nil, NS)
+	P(V(0.06, 22, 22), top * UP, lines, nil, NCYL) P(V(0.08, 20.6, 20.6), top * UP, color, nil, NCYL)
+	for _, s in { -1, 1 } do
+		P(V(size - 1.5, 0.08, 1.6), top * CF(0, 0, s * (size / 2 - 1.6)), if s > 0 then BLUE else TRED, nil, NS) -- the colour of each side
+		local t = P(V(34, 0.1, 9), top * CF(0, -0.01, s * (size / 2 - 7.6)) * A(0, if s > 0 then 0 else math.pi, 0), color, nil, { Transparency = 1, CastShadow = false, CanCollide = false, CanQuery = false, CanTouch = false })
+		words(t, label, 170, lines, Enum.NormalId.Top, 0)
+	end
+	local n = 0
+	for _, s in { 1, -1 } do for _, cx in if mode == 2 then { -11, 11 } else { 0 } do
+		n += 1
+		local q = top * CF(cx, 0, s * (if mode == 2 then 21 else 15))
+		P(V(0.08, 13.6, 13.6), q * UP, if s > 0 then BLUE else TRED, nil, NCYL)
+		local ring = P(V(0.16, 12.2, 12.2), q * CF(0, 0.02, 0) * UP, WHITE, nil, NCYL)
+		ring.Name = "Circle_" .. n ring:SetAttribute("Team", if s > 0 then 1 else 2) ring.Parent = f
+		local inner = P(V(0.2, 10, 10), q * CF(0, 0.03, 0) * UP, color:Lerp(WHITE, 0.25), nil, NCYL)
+		inner.Name = "Inner" inner.Parent = ring
+	end end
 end
-for z = 34, 150, 29 do flag(100, z, math.pi / 2) flag(219, z, -math.pi / 2) end for x = 124, 200, 38 do flag(x, -66, 0) flag(x, 168, math.pi) end flag(100, -42, math.pi / 2) flag(219, -30, -math.pi / 2)
--- lamps and barrels inside
-for _, z in { -58, -20, 20, 80, 160 } do P(V(3.4, 4.4, 3.4), CF(106, 2.6, z), WOOD, M.WoodPlanks, { Shape = Enum.PartType.Block }) P(V(3.8, 0.5, 3.8), CF(106, 3.8, z), DARK) P(V(3.8, 0.5, 3.8), CF(106, 1.4, z), DARK) end
-for _, q in { { 112, -60 }, { 112, 162 }, { 134, -60 }, { 134, 162 } } do P(V(1, 12, 1), CF(q[1], 6, q[2]), DARK, M.Wood) P(V(2.4, 2.4, 2.4), CF(q[1], 13, q[2]), rgb(255, 232, 160), M.Neon, NS) P(V(3.2, 0.7, 3.2), CF(q[1], 14.5, q[2]), RED) end
--- south of the stadium: grass again
-P(V(144, 0.3, 50), CF(148, 0.3, 195.5), rgb(86, 152, 62), M.Grass, { CastShadow = false })
+court(1, 190, -300, 68, 1, "COURT 1", rgb(58, 176, 168))
+court(2, 300, -190, 68, 1, "COURT 2", rgb(240, 164, 82))
+court(3, 290, -290, 88, 2, "2 v 2", rgb(150, 116, 226))
+K.cur = root
+-- low stands: along the two far walls, and between the courts
+local function seats(cf, long, rows, both)
+	for i = 0, rows - 1 do
+		local h, z = 1.7 + i * 1.7, i * 3.6
+		for _, s in if both and i < rows - 1 then { -1, 1 } else { 1 } do
+			local q = cf * CF(0, h / 2, if both then s * (rows - 1 - i) * 3.6 else z)
+			P(V(long, h, 3.6), q, if i % 2 == 0 then CREAM else rgb(240, 222, 190)) P(V(long, 0.3, 3.8), q * CF(0, h / 2, 0), if i % 2 == 0 then RED else rgb(255, 214, 120), nil, { CastShadow = false })
+		end
+	end
+end
+seats(CF(339.8, 0.6, -246) * A(0, math.pi / 2, 0), 166, 3) seats(CF(246, 0.6, -339.8) * A(0, math.pi, 0), 166, 3)
+seats(CF(300, 0.6, -235) * A(0, math.pi, 0), 60, 2, true) seats(CF(235, 0.6, -300) * A(0, math.pi / 2, 0), 60, 2, true)
+-- flags on the walls, lamps in the corners
+for i, q in { { 262, -148, 0 }, { 306, -148, 0 }, { 350, -199, 1 }, { 350, -249, 1 }, { 350, -300, 1 }, { 300, -350, 0 }, { 249, -350, 0 }, { 199, -350, 0 }, { 148, -306, 1 }, { 148, -262, 1 } } do
+	K.flag(CF(q[1], H + 1, q[2]) * A(0, q[3] * math.pi / 2, 0), 14, FLAGS[i % 5 + 1], i, root) K.cur = root
+end
+for _, q in { { 343, -156 }, { 343, -343 }, { 156, -343 }, { 236, -156 }, { 156, -236 } } do
+	P(V(1, 12, 1), CF(q[1], 6.6, q[2]), DARK, M.Wood) P(V(2.6, 2.6, 2.6), CF(q[1], 13.4, q[2]), rgb(255, 232, 160), M.Neon, NS) P(V(3.4, 0.7, 3.4), CF(q[1], 15, q[2]), RED)
+end
+-- where the five bots stand, from easy (left) to hard, all in the open, turned a little to the one who arrives; then the sign
+local function spot(name, u)
+	local p = Instance.new("Part")
+	p.Name, p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.Transparency, p.Size = name, true, false, false, false, 1, V(2, 0.2, 2)
+	p.CFrame = AF(251 - (math.abs(u) / 78) ^ 2 * 14, u, 0.4) * A(0, math.pi, 0) * A(0, math.rad(u * 0.32), 0)
+	p.Parent = D
+	return p
+end
+for i, u in { -80, -56, -32, 32, 56 } do spot("BotSpot_" .. i, u) end
+local board = spot("x", 80)
+D.Queue_Casual.Size, D.Queue_Casual.CFrame = V(16, 0.4, 6), board.CFrame
+D.Queue_Casual.Transparency, D.Queue_Casual.CanCollide, D.Queue_Casual.CanQuery, D.Queue_Casual.Anchored = 1, false, false, true
+board:Destroy()
+-- the teleport button lands here, with everything in view
+local land = spot("ArrivalSpot", 0) land.CFrame = AF(196, 0, 0.4)
 return "ok " .. #root:GetDescendants()

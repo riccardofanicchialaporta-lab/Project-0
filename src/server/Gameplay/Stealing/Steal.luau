@@ -185,13 +185,7 @@ end
 ------------------------------------------------------------------------------------------
 -- The pet that fights beside this player (not one that rests).
 local function battlePet(player: Player): (string?, any)
-	local profile = Bridge.Get(player)
-	if not profile then
-		return nil, nil
-	end
-	local id, _, def = Pets.BattlePet(profile.pets, function(petId)
-		return RaidRest.Left(player, petId) > 0
-	end)
+	local id, _, def = Pets.With(player)
 	return id, def
 end
 
