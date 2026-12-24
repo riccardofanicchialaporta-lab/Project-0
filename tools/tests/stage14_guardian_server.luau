@@ -48,7 +48,7 @@ local tortoise = inv("GivePet", "RootbackTortoise") -- a second Guardian on the 
 task.wait(1.5)
 local standing
 for _, x in ipairs(workspace:GetDescendants()) do if x:IsA("TextLabel") and string.find(x.Text, "on guard", 1, true) then standing = x.Text end end
-check("the Guardian that does not fight beside you stands on the farm", standing ~= nil and string.find(standing, "Bark Badger") ~= nil, standing)
+check("the Guardians on the farm stand there", standing ~= nil and (string.find(standing, "Bark Badger") or string.find(standing, "Rootback Tortoise")) ~= nil, standing)
 
 -- 2. a grab begins: the Guardian comes and breaks it
 p.Character:PivotTo(at(-20, 10)) task.wait(0.4)

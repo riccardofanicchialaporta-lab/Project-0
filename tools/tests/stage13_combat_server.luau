@@ -565,7 +565,7 @@ do
 		act("strike")
 		task.wait(0.05)
 		check("in the hub a pet attack is refused", act("attack2") == false)
-		set("pet", "GravelHound") set("bond", 1)
+		set("pet", "GravelHound") set("foughtAgo", 1) set("bond", 1) -- (a charge fades 30 s after a fight)
 		task.wait(0.2)
 		check("in the hub an ultimate is refused", act("ultimate") == false and state().ultimateReady == true)
 		check("in the hub no combat zone is shown", p:GetAttribute("CombatZone") == nil, p:GetAttribute("CombatZone"))
