@@ -134,7 +134,7 @@ local function main()
 	check("... and stays there", root(b).Position.Z >= inner - 1.1 and root(b).Position.Z < inner + 6, string.format("%.1f", root(b).Position.Z))
 
 	-- 4. it runs out by itself
-	check("it ends after 15 quiet seconds", untilTrue(function() return left(a) == 0 and left(b) == 0 end, 16) and a:GetAttribute("CombatUntil") == nil and a:GetAttribute("CombatHold") == nil)
+	check("it ends after 15 quiet seconds", untilTrue(function() return left(a) == 0 and left(b) == 0 and a:GetAttribute("CombatUntil") == nil and a:GetAttribute("CombatHold") == nil end, 16))
 	at(b, X, inner - 9)
 	task.wait(0.6)
 	check("free again: the border is open", root(b).Position.Z < inner - 5, string.format("%.1f", root(b).Position.Z))
@@ -146,7 +146,12 @@ local function main()
 	calm()
 	hit(a, b)
 	call("CombatSet", b, "health", 1)
-	hit(a, b)
+	for _ = 1, 6 do -- (hit() looks at the timer, and that is over at once)
+		at(a, X, inner + 14) at(b, X, inner + 18, inner + 14)
+		task.wait(0.35)
+		strike(a, Vector3.zAxis)
+		if untilTrue(function() return b:GetAttribute("Downed") == true end, 0.6) then break end
+	end
 	check("knocked out: no timer", untilTrue(function() return b:GetAttribute("Downed") == true end, 2) and left(b) == 0 and b:GetAttribute("CombatUntil") == nil)
 	check("... and home again after it", untilTrue(function() return b:GetAttribute("Downed") ~= true end, 8) ~= nil)
 
