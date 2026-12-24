@@ -350,7 +350,7 @@ function M.Place(touch: boolean, scale: number, spots: { Vector2 }?)
 			local round = if touch then UDim.new(1, 0) else UDim.new(0, 12)
 			s.corners[1].CornerRadius = round
 			s.corners[2].CornerRadius = if touch then round else UDim.new(0, 10)
-			s.coverCorner.CornerRadius = if touch then UDim.new(0, 0) else UDim.new(0, 10)
+			s.coverCorner.CornerRadius = if touch then round else UDim.new(0, 10)
 			if s.ring then
 				for _, corner in s.ring.corners do
 					corner.CornerRadius = round
@@ -438,7 +438,7 @@ function M.Render(v: any)
 			end
 			s.last = wait
 			s.cover.Visible, s.secs.Visible = true, true
-			s.cover.Size = UDim2.fromScale(1, math.clamp(wait / math.max(s.total, 0.05), 0, 1))
+			s.cover.Size = UDim2.fromScale(1, if wasTouch then 1 else math.clamp(wait / math.max(s.total, 0.05), 0, 1)) -- (a round button: dark as a whole)
 			local words = if wait >= 9.95 then string.format("%d", math.ceil(wait)) else string.format("%.1f", wait)
 			if s.secs.Text ~= words then
 				s.secs.Text = words

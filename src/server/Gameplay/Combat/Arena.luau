@@ -870,7 +870,7 @@ local function words(size: UDim2, at: Vector3, parent: Instance, name: string, s
 	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
 	part.Transparency, part.Size, part.Position = 1, Vector3.one, at
 	local gui = Instance.new("BillboardGui")
-	gui.Size, gui.MaxDistance, gui.LightInfluence = size, 260, 0
+	gui.Size, gui.MaxDistance, gui.LightInfluence = size, 150, 0 -- (from the bots' row they would hang behind the bots' names)
 	gui.Parent = part
 	local made = {}
 	for n, spec in ipairs({ { "Title", share, Color3.new(1, 1, 1) }, { "Info", 1 - share, second } }) do

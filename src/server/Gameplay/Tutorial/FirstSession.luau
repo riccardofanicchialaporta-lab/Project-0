@@ -39,7 +39,7 @@ local FUNNEL: { [string]: { any } } = {
 	shop = { 15, "Sold them" },
 	egg = { 16, "Bought a seed" },
 	steal = { 17, "Hatched the first egg" },
-	run = { 18, "Took the rival's crop" },
+	run = { 18, "Took the rival crop" },
 	defend = { 19, "Carried it home" },
 	fight = { 20, "Accepted the 1v1" },
 }

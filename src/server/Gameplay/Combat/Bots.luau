@@ -1,7 +1,7 @@
 --!strict
 -- D-127: the Arena's bots. Anybody, at any Level and with nobody else on the server, may fight one of
 -- five; the harder it is, the more XP and Egg Luck. One round, on a court of its own far from the map,
--- so the two real courts stay free and a player can stay in line for a real opponent meanwhile.
+-- so the three courts for players stay free.
 --
 -- A bot is a fighter like a player (Combat holds its health, hits and stuns) with a body the server
 -- moves by physics: it walks, jumps, strikes, blocks and dashes with the players' own moves and rules.

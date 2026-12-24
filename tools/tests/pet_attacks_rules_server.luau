@@ -46,9 +46,10 @@ local s, now = state(), workspace:GetServerTimeNow()
 check("the client is told all three", #s.attackReadyAt == 3 and s.attackReadyAt[1] > now and s.attackReadyAt[2] > s.attackReadyAt[1] and s.attackReadyAt[3] <= now)
 task.wait(1.7)
 fresh()
-act("attack1") -- busy now
+act("attack1") -- busy for about 0.65 s; only the last bufferSeconds (0.35 s) count
+task.wait(0.42)
 local early = act("attack2")
-task.wait(0.9)
+task.wait(0.5)
 check("one at a time; a press a moment early waits for the pet", not early and state().attackReadyAt[2] > workspace:GetServerTimeNow())
 task.wait(1)
 set("cooldowns", true) act("attack1") task.wait(4.2)

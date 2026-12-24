@@ -1280,6 +1280,7 @@ if RunService:IsStudio() then
 			Steal.Forget(player) -- carried crops go home before the data is released
 			Combat.Forget(player)
 			Travel.Forget(player)
+			Tutorial.Forget(player)
 			Harvesters.Forget(player)
 			FarmPlots.Release(player)
 			Expansion.Forget(player)

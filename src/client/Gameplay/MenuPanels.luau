@@ -116,6 +116,10 @@ local helpList: ScrollingFrame
 
 local function renderHelp()
 	ctx.clearList(helpList)
+	local old = helpList:FindFirstChild("Rival") -- (clearList leaves buttons)
+	if old then
+		old:Destroy()
+	end
 	-- part 2 of the tutorial, whenever they like (server Tutorial.Replay)
 	local rival = make("TextButton", { Name = "Rival", LayoutOrder = -1, Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = Color3.fromRGB(74, 176, 84), TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 17, Text = "Play the rival lesson" }, helpList)
 	ctx.corner(rival, 8)

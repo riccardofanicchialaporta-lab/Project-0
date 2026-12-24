@@ -181,7 +181,7 @@ local function find(): { lot: Instance, x: number, z: number }?
 		return nil
 	end
 	local lesson = FirstFiveMinutes.Target()
-	if lesson == "ripe" or lesson == "shop" then
+	if lesson and lesson ~= "empty" and lesson ~= "bar" then
 		return nil -- the first lessons: one thing at a time
 	end
 	local mx, mz = FarmLand.Local(lot, r.Position)

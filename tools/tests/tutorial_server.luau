@@ -15,7 +15,7 @@ local function data() for _ = 1, 40 do local ok, d = pcall(function() return HS:
 local function step() local t = data().tutorial return if t.done then "done" else (Config.TutorialSteps[t.step] or { id = "none" }).id end
 local function wait(s, f) local c = os.clock() while os.clock() - c < s do local r = f() if r then return r end task.wait(0.1) end return nil end
 local function reach(id, s) return wait(s or 6, function() return step() == id end) == true end
-local function fresh() h:Invoke("ResetProfile", p) task.wait(1.4) end
+local function fresh() h:Invoke("Hold", p, nil) h:Invoke("ResetProfile", p) task.wait(1.4) end -- (a reset leaves the seed in the hand)
 local function lot() return workspace.NightgardenMap.CropFarmDistrict[string.format("CropPlot_%02d", p:GetAttribute("CropPlotId"))] end
 local function root() return p.Character and p.Character:FindFirstChild("HumanoidRootPart") end
 local function put(at) p.Character:PivotTo(CFrame.new(at)) task.wait(0.35) end

@@ -638,13 +638,12 @@ local function layoutTouch()
 	local size, apart = AttackBar.TOUCH, 10
 	local x2 = strikeX - GAP - size / 2
 	local x1 = x2 - apart - size
-	local y1 = strikeY - 6 + size / 2
+	local y1 = jy + jh - SMALL - 12 - size - apart - size / 2 -- close above Dash, under the enemy's bar
 	local y2 = y1 + size + apart
 	AttackBar.Place(true, 1, { Vector2.new(x1, y1), Vector2.new(x2, y1), Vector2.new(x1, y2), Vector2.new(x2, y2) })
-	-- the combo number stands left of the buttons
-	local comboX = x1 - size / 2
-	comboBox.Position = UDim2.fromOffset(comboX - 62, y1 + size / 2)
-	bloomWord.Position = UDim2.fromOffset(comboX - 90, y1 + size / 2 + 66)
+	-- the combo number stands on the left, above the thumbstick: the middle belongs to the fighters
+	comboBox.Position = UDim2.fromScale(0.14, 0.3)
+	bloomWord.Position = UDim2.new(0.14, 40, 0.3, 66)
 	-- bars: bottom centre, but never under the Dodge button (its left edge is one button and a
 	-- gap left of the jump button) nor the shake switch beside them
 	local dodgeLeft = jx - GAP - SMALL
@@ -764,6 +763,9 @@ function Hud.Lesson(id: string, urgent: boolean?)
 	if not gui or not lesson or lessonSeen[id] or player:GetAttribute("LessonSeen_" .. id) == true then
 		return
 	end
+	if player:GetAttribute("InTutorial") then
+		return -- the tutorial's own line says what to press: one instruction at a time
+	end
 	lessonSeen[id] = true
 	player:SetAttribute("LessonSeen_" .. id, true) -- FirstFiveMinutes has it saved: never again
 	if os.clock() < hintBusyUntil and not urgent then
@@ -775,7 +777,7 @@ end
 
 -- A short line such as "Hands full! Run home!". Never covers a lesson.
 function Hud.Note(text: string)
-	if not gui or os.clock() < hintBusyUntil then
+	if not gui or os.clock() < hintBusyUntil or player:GetAttribute("InTutorial") then
 		return
 	end
 	showHint(text, nil, 1.6)
@@ -935,7 +937,8 @@ function Hud.KO(won: boolean, name: string)
 				koBox.Visible = false -- on your feet again
 				return
 			end
-			setText(koSmall, by .. string.format("up in %d", math.ceil(seconds - gone)))
+			-- in an Arena match you stay down until the next round: no countdown then
+			setText(koSmall, if player:GetAttribute("DuelTeam") ~= nil then "" else by .. string.format("up in %d", math.ceil(seconds - gone)))
 			task.wait(0.1)
 		end
 	end)

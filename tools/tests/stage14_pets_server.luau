@@ -178,6 +178,8 @@ check("the pet's level counts", s.petLevel == 15, s.petLevel)
 ------------------------------------------------------------------------------------------
 -- 5. Level 15 powers, and no farm power from fighters
 ------------------------------------------------------------------------------------------
+slow("Place", boar, "farm") -- a Guardian's power counts on your farm, a Raider's when it is with you
+slow("Place", crowId, "with")
 local hold = hook:Invoke("HoldSeconds", p, "Normal")
 check("Guardian choice 1: a grab takes 0.5 s longer", math.abs(hold.owner - (Config.Steal.holdSeconds + 0.5)) < 0.001, hold.owner)
 hook:Invoke("SetPetLevel", p, crowId, 15, 2)

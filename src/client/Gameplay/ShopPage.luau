@@ -413,7 +413,7 @@ function M.Render(env: any)
 		pageOne(open)
 		return
 	end
-	local each = math.min(300, (E.foot.Size.X.Offset - 36) / 4)
+	local each = (E.foot.Size.X.Offset - 36) / 4
 	for i, s in ipairs(SECTIONS) do
 		Button(E.foot, if s.id == "Mine" then "My looks" else s.id, if s.id == section then UiKit.BLUE else UiKit.GREY, { Name = "Section_" .. s.id, Position = UDim2.fromOffset((i - 1) * (each + 12), 2), Size = UDim2.fromOffset(each, 66) }, function()
 			section = s.id

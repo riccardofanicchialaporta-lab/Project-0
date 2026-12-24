@@ -457,6 +457,10 @@ local function nameOf(who: any): string
 			end
 		end
 	end
+	local bot = Config.ArenaBots.list[who:GetAttribute("Bot")]
+	if bot then
+		return bot.name
+	end
 	local pet = who:GetAttribute("BattlePet")
 	local def = if type(pet) == "string" and C.pets then C.pets[pet] else nil
 	return if def then def.name else who.Name
@@ -621,7 +625,8 @@ local function refresh()
 	end
 	view.blocking = state.blocking or player:GetAttribute("Blocking") == true or Input.IsBlocking()
 	view.downed = downed
-	view.breakoutReady = now >= state.breakoutReadyAt
+	-- (beaten in an Arena match: no rolling up, you wait for the next round)
+	view.breakoutReady = now >= state.breakoutReadyAt and not (state.health <= 0 and player:GetAttribute("DuelTeam") ~= nil)
 	updateEnemy(nowClock)
 	updateInFight(hudOn, nowClock)
 	quietSigns()

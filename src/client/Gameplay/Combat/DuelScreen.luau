@@ -316,7 +316,8 @@ local function finishArena(r: any)
 		table.insert(lines, if r.won == true then (if r.team then "The other team gave up." else "The other player gave up.") else "The match was stopped.")
 	end
 	if (tonumber(r.coins) or 0) > 0 or (tonumber(r.xp) or 0) > 0 then
-		table.insert(lines, string.format("+%d Coins   +%d XP", tonumber(r.coins) or 0, tonumber(r.xp) or 0))
+		local coins, xp = tonumber(r.coins) or 0, tonumber(r.xp) or 0
+		table.insert(lines, (if coins > 0 then string.format("+%d Coins", coins) else "") .. (if coins > 0 and xp > 0 then "   " else "") .. (if xp > 0 then string.format("+%d XP", xp) else ""))
 	else
 		table.insert(lines, "No prize this time, just for fun.")
 	end

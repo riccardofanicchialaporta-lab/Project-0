@@ -4,6 +4,7 @@
 -- When you are beaten and your partner fights on, the camera watches your partner. Display only.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
 
 local UiKit = require(script.Parent.Parent:WaitForChild("UiKit")) :: any
 
@@ -13,13 +14,32 @@ local new, Text = UiKit.New, UiKit.Text
 local gui: ScreenGui? = nil
 local rows: { [number]: { any } } = {}
 local watching = false
+local laid: boolean? = nil
+
+-- PC: your team at the left edge, the others at the right. Phone: both beside each other on the left, because the
+-- fight buttons are on the right.
+local function place(touch: boolean)
+	if laid == touch then
+		return
+	end
+	laid = touch
+	for side = 1, 2 do
+		for i = 1, 2 do
+			local f = rows[side][i].frame
+			local right = side == 2 and not touch
+			f.AnchorPoint = Vector2.new(if right then 1 else 0, 0)
+			f.Size = UDim2.fromOffset(if touch then 128 else 168, 35)
+			f.Position = UDim2.new(if right then 1 else 0, if right then -14 elseif side == 2 then 148 else 14, 0.24, (i - 1) * 40)
+		end
+	end
+end
 
 local function build()
 	gui = new("ScreenGui", { Name = "NG_TeamBar", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 7, Enabled = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, player:WaitForChild("PlayerGui"))
 	for side = 1, 2 do
 		rows[side] = {}
 		for i = 1, 2 do
-			local f = new("Frame", { AnchorPoint = Vector2.new(if side == 1 then 0 else 1, 0), Position = UDim2.new(if side == 1 then 0 else 1, if side == 1 then 14 else -14, 0.24, (i - 1) * 40), Size = UDim2.fromOffset(168, 35), BackgroundColor3 = UiKit.DARK, BackgroundTransparency = 0.2 }, gui)
+			local f = new("Frame", { BackgroundColor3 = UiKit.DARK, BackgroundTransparency = 0.2 }, gui)
 			UiKit.Round(f, 9)
 			local name = Text(f, "", 14, { Position = UDim2.fromOffset(10, 2), Size = UDim2.new(1, -20, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
 			local well = new("Frame", { Position = UDim2.new(0, 9, 1, -13), Size = UDim2.new(1, -18, 0, 8), BackgroundColor3 = UiKit.INK }, f)
@@ -63,6 +83,7 @@ local function refresh()
 	if not gui then
 		build()
 	end
+	place(UserInputService.PreferredInput == Enum.PreferredInput.Touch)
 	local list: { { any } } = { { player }, {} }
 	local function add(who: Instance)
 		local team = who:GetAttribute("DuelTeam")
@@ -89,7 +110,10 @@ local function refresh()
 			end
 		end
 	end
-	(gui :: ScreenGui).Enabled = true
+	-- (not under the two cards before the first round)
+	local duel = player.PlayerGui:FindFirstChild("DuelScreen")
+	local versus = duel and duel:FindFirstChild("Versus", true);
+	(gui :: ScreenGui).Enabled = not (versus and versus.Visible)
 	local partner = list[1][2]
 	local up = partner ~= nil and (health(partner)) > 0
 	watch(if up and (health(player)) <= 0 then (if partner:IsA("Player") then partner.Character else partner) else nil)

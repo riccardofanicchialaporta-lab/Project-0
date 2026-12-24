@@ -42,9 +42,8 @@ local O = CF(0, 4000, 0)
 local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new()
 local RAYS, GLOW = "rbxassetid://114860366098923", "rbxassetid://90327563459576"
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
-local BIG = Font.new("rbxasset://fonts/families/BuilderExtended.json", Enum.FontWeight.ExtraBold)
-local BODY = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
-
+local UiKit = require(Here:WaitForChild("UiKit"))
+local BIG, BODY = UiKit.BIG, UiKit.BODY
 -- sky at the top, sky at the ground, grass, earth
 local THEME = {
 	MeadowEgg = { rgb(70, 170, 255), rgb(200, 240, 255), rgb(118, 206, 72), rgb(146, 98, 60) },
@@ -757,7 +756,7 @@ function M.Play(info: any, options: any): any
 		local plate = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 486), Size = UDim2.fromOffset(250, 40), BackgroundColor3 = rare, ZIndex = 6 }, ui)
 		new("UICorner", { CornerRadius = UDim.new(0, 8) }, plate)
 		new("UIStroke", { Thickness = 2, Color = rgb(13, 13, 17) }, plate)
-		new("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, FontFace = BIG, TextSize = 24, TextColor3 = rgb(24, 12, 40), Text = string.upper(tostring(info.rarity)), ZIndex = 7 }, plate)
+		new("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, FontFace = BIG, TextSize = 25, TextColor3 = UiKit.INK, Text = tostring(info.rarity), ZIndex = 7 }, plate)
 		local name = label({ Position = UDim2.new(0.5, 0, 0, 564), TextSize = 62, Text = title, Size = UDim2.fromOffset(1140, 74), TextScaled = true })
 		new("UITextSizeConstraint", { MaxTextSize = 62 }, name)
 		if info.variant == "Rainbow" or info.variant == "Disco" then
@@ -784,37 +783,29 @@ function M.Play(info: any, options: any): any
 				new_.Rotation = 10 + math.sin(t * 6) * 5
 			end
 		end
-		local function button(text: string, x: number, w: number, c: Color3): TextButton
-			local b = new("TextButton", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, x, 0, 672), Size = UDim2.fromOffset(w, 62), BackgroundColor3 = c, FontFace = BIG, TextSize = 26, TextColor3 = WHITE, Text = text, AutoButtonColor = false, ZIndex = 8 }, ui)
-			new("UICorner", { CornerRadius = UDim.new(0, 10) }, b)
-			new("UIStroke", { Thickness = 2, Color = rgb(13, 13, 17), ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
-			new("UIStroke", { Thickness = 2, Color = rgb(13, 13, 17), ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual }, b)
-			local s = new("UIScale", {}, b)
-			b.MouseEnter:Connect(function()
-				Sounds.Play("hover", 1.4)
-				tween(s, 0.15, { Scale = 1.08 }, Enum.EasingStyle.Back)
-			end)
-			b.MouseLeave:Connect(function()
-				tween(s, 0.15, { Scale = 1 })
-			end)
-			pop(b, 0.2)
+		local function button(text: string, x: number, w: number, c: Color3, icon: string?, press: () -> ()): TextButton
+			local b = UiKit.Button(ui, text, c, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, x, 0, 672), Size = UDim2.fromOffset(w, 62), ZIndex = 8 }, press, icon)
+			local s = UiKit.ScaleOf(b)
+			s.Scale = 0.2
+			tween(s, 0.32, { Scale = 1 }, Enum.EasingStyle.Back)
 			return b
 		end
 		local coins = options.coins()
 		local again = egg ~= nil and not plain and options.again ~= nil and (coins == nil or coins >= egg.price)
-		local done = button(if plain then "Nice!" else "Keep", if again then 150 else 0, 220, rgb(60, 140, 240))
-		done.Activated:Connect(function()
-			Sounds.Play("click")
+		local done = button(if plain then "Nice!" else "Keep", if again then 135 else 0, 230, UiKit.GREEN, nil, function()
 			self.Close()
 		end)
 		if again then
-			local b = button("Again  " .. commas(egg.price), -110, 270, rgb(62, 190, 70))
-			b.Activated:Connect(function()
+			local b: TextButton
+			b = button("Again  " .. commas(egg.price), -125, 260, UiKit.GREY, "coin", function()
 				if self.waiting then
 					return
 				end
 				self.waiting = true
-				b.Text = "..."
+				local words = b:FindFirstChild("Label", true)
+				if words then
+					words.Text = "..."
+				end
 				Sounds.Play("cash")
 				options.again(egg.id)
 				task.delay(2.5, function()

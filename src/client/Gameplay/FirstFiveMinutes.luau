@@ -206,7 +206,7 @@ local function buildGuide()
 	guide = make("Frame", { Name = "Guide", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(0, 150), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, Visible = false, ZIndex = 14 }, ctx.gui)
 	guide:SetAttribute("Skip", true)
 	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, guide)
-	local main = make("Frame", { Name = "Main", Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, LayoutOrder = 1 }, guide)
+	local main = make("Frame", { Name = "Main", Size = UDim2.new(0, 200, 1, 0), BackgroundTransparency = 1, LayoutOrder = 1 }, guide)
 	local card = make("Frame", { Name = "Card", Size = UDim2.fromOffset(0, 50), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = UiKit.INK, BackgroundTransparency = 0.12, Active = true, ZIndex = 14 }, main) -- Active: a click on it is not a punch
 	UiKit.Round(card, 12)
 	make("UIStroke", { Color = UiKit.LINE, Thickness = 1 }, card)
@@ -228,10 +228,10 @@ local function buildGuide()
 	end
 	hintText = UiKit.Text(main, "", 17, { Name = "Hint", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 54), Size = UDim2.fromOffset(340, 22), TextXAlignment = Enum.TextXAlignment.Center, Visible = false, ZIndex = 14 })
 	-- long ways are a button, never a walk; the same place offers help to somebody who is stuck
-	goButton = UiKit.Button(main, " ", UiKit.GREEN, { Name = "Go", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 58), Size = UDim2.fromOffset(250, 48), Visible = false, ZIndex = 14 }, function()
+	goButton = UiKit.Button(main, " ", UiKit.GREEN, { Name = "Go", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 58), Size = UDim2.fromOffset(250, 48), Visible = false }, function()
 		TutorialAction:FireServer("go")
 	end)
-	helpButton = UiKit.Button(main, "Help me!", UiKit.GREEN, { Name = "Help", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 80), Size = UDim2.fromOffset(150, 44), Visible = false, ZIndex = 14 }, function()
+	helpButton = UiKit.Button(main, "Help me!", UiKit.GREEN, { Name = "Help", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 80), Size = UDim2.fromOffset(150, 44), Visible = false }, function()
 		helpButton.Visible = false
 		stuckSince = os.clock()
 		TutorialAction:FireServer("help")
@@ -259,8 +259,14 @@ local function buildGuide()
 	local function fit()
 		guide:FindFirstChildOfClass("UIScale").Scale = math.clamp((ctx.gui.AbsoluteSize.X - 150) / 420, 0.7, 1)
 	end
-	make("UIScale", {}, guide)
+	local whole = make("UIScale", {}, guide)
 	fit()
+	-- Skip stands beside the card, whatever is shown under it
+	local function wide()
+		main.Size = UDim2.new(0, card.AbsoluteSize.X * 50 / math.max(1, card.AbsoluteSize.Y), 1, 0) -- (the card is 50 high: every UIScale is in it)
+	end
+	card:GetPropertyChangedSignal("AbsoluteSize"):Connect(wide)
+	wide()
 	ctx.gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 end
 
@@ -330,7 +336,14 @@ function placeOf(kind: string?): Vector3?
 	elseif kind == "rival" then
 		local farm = lessonModel("RivalFarm")
 		local star = farm and farm:FindFirstChild("Star")
-		return if star and star:IsA("BasePart") then star.Position else nil
+		if star and star:IsA("BasePart") then
+			known.rival = star.Position
+		elseif not known.rival then -- too far to be on this device: his place across the road
+			local lot = ctx.myLot()
+			local at = lot and FarmLand.World(lot, 0, Config.Rival.z)
+			return at and at.Position
+		end
+		return known.rival
 	elseif kind == "rusty" then
 		local him = lessonModel(Config.Rival.name)
 		return him and him.PrimaryPart and him.PrimaryPart.Position
@@ -466,6 +479,32 @@ local function moment(far: number, open: boolean): string
 	return if kind == "rival" then "hold" elseif open then "tap" else "press"
 end
 
+-- The egg shop is open: an arrow over the button of the first egg.
+local eggArrow: any = nil
+local function pointAtHatch(show: boolean)
+	local menu = show and player.PlayerGui:FindFirstChild("PetMenuGui")
+	local egg = menu and menu:FindFirstChild(Config.FirstEgg, true)
+	local button = egg and egg:FindFirstChild("Hatch", true)
+	if not button then
+		if eggArrow then
+			eggArrow:Destroy()
+			eggArrow = nil
+		end
+		return
+	end
+	if not eggArrow or eggArrow.Parent ~= button.Parent then
+		if eggArrow then
+			eggArrow:Destroy()
+		end
+		eggArrow = Icons.Make(button.Parent, "down", { Name = "FirstEggArrow", AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(64, 64), ZIndex = 40 })
+	end
+	local x = button.Position.X.Scale + (0.5 - button.AnchorPoint.X) * button.Size.X.Scale
+	local xo = button.Position.X.Offset + (0.5 - button.AnchorPoint.X) * button.Size.X.Offset
+	local y = button.Position.Y.Scale - button.AnchorPoint.Y * button.Size.Y.Scale
+	local yo = button.Position.Y.Offset - button.AnchorPoint.Y * button.Size.Y.Offset
+	eggArrow.Position = UDim2.new(x, xo, y, yo - 2 - math.abs(math.sin(os.clock() * 4)) * 10)
+end
+
 local function drawGuide()
 	local far = distance(placeOf(tutorial.target))
 	local shop = SeedShop.IsOpen()
@@ -494,6 +533,7 @@ local function drawGuide()
 	end
 	howTo.Show(how)
 	howBox.Visible = how ~= "none"
+	howBox.Size = UDim2.fromOffset(if how == "hold" then 76 else 40, 40)
 	guideIcon.Visible = how == "none"
 	Icons.Set(guideIcon, tutorial.icon or "sprout")
 	local stuck = os.clock() - stuckSince
@@ -514,10 +554,25 @@ local function drawGuide()
 	hintText.Text = tutorial.hint or ""
 	hintText.Visible = hintText.Text ~= "" and stuck > T.stuckHintSeconds and not go and not duel
 	-- a hatch has the whole screen; the shops have their own light
-	guide.Visible = not revealing and player:GetAttribute("HatchScene") == nil and not shop
-	-- in a fight the health bars are at the top: a little lower
-	local y = if duel then 156 elseif FightScreen.Fighting() then 118 else 8
-	guide.Position = UDim2.new(0.5, 0, 0, y)
+	local eggs = tutorial.id == "egg" and open
+	guide.Visible = not revealing and player:GetAttribute("HatchScene") == nil and player:GetAttribute("PopupOpen") ~= true and not shop and not eggs
+	pointAtHatch(eggs and player:GetAttribute("HatchScene") == nil)
+	-- in a fight his health bar (and the time of a 1v1) are at the top: just below them
+	local y = if duel then 98 elseif tutorial.id == "run" and FightScreen.Fighting() then 52 else 8
+	-- phone: the Bag and Pets tiles stand beside the Coins at the top left, so the line moves over
+	local push = 0
+	local side = ctx.gui.AbsoluteSize.Y < 500 and ctx.gui:FindFirstChild("SideRow")
+	if side and guide.Visible then
+		local left = ctx.gui.AbsolutePosition.X + (ctx.gui.AbsoluteSize.X - guide.AbsoluteSize.X) / 2
+		for _, tile in ipairs(side:GetDescendants()) do
+			if tile:IsA("GuiButton") and tile.Visible then
+				push = math.max(push, tile.AbsolutePosition.X + tile.AbsoluteSize.X + 8 - left)
+			end
+		end
+		local whole = ctx.gui:FindFirstChildOfClass("UIScale")
+		push /= if whole then math.max(0.1, whole.Scale) else 1
+	end
+	guide.Position = UDim2.new(0.5, push, 0, y)
 	-- the first seed on the bar
 	local bar = ctx.gui:FindFirstChild("SeedBar")
 	local first = bar and bar:FindFirstChild("Place1")
@@ -589,6 +644,22 @@ local function showTutorial(state: any)
 		task.delay(0.6, SeedShop.Close) -- bought: the window has done its job
 	end
 	player:SetAttribute("InTutorial", if state.done then nil else true)
+	pointAtHatch(false)
+	if before.id == "egg" and state.id == "steal" and ctx.closePanels then
+		task.spawn(function() -- hatched: the egg shop has done its job too, once the hatch is over
+			local quiet = 0
+			for _ = 1, 400 do
+				quiet = if player:GetAttribute("HatchScene") == nil and not revealing then quiet + 1 else 0
+				if quiet >= 5 then
+					break
+				end
+				task.wait(0.15)
+			end
+			if tutorial.id == "steal" then
+				ctx.closePanels()
+			end
+		end)
+	end
 	if state.done then
 		guide.Visible, barArrow.Visible = false, false
 		clearMarkers()

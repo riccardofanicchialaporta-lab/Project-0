@@ -72,7 +72,7 @@ do
 	waitFor(3, function() return blocker:GetAttribute("Blocking") end)
 	local rec = watch(blocker) local ok = act("attack2") local far = 0
 	waitFor(1.1, function() far = math.max(far, (blocker.Root.Position - homes[blocker].Position).Magnitude) return false end) rec.stop()
-	check("Ram: goes through a block and pushes (the yard wall is close here)", ok and math.abs(rec.sum - dmg("CopperGoat")) <= 1.01 and far >= 3.5, rec.list() .. " damage, " .. f2(far) .. " studs")
+	check("Copper Butt: goes through a block and pushes (the yard wall is close here)", ok and math.abs(rec.sum - dmg("CopperGoat")) <= 1.01 and far >= 3.5, rec.list() .. " damage, " .. f2(far) .. " studs")
 end
 use("NightHeron") quiet(stand)
 do
@@ -84,10 +84,10 @@ use("ShadeFerret") quiet(stand) place(stand, 12)
 do
 	local ok = act("attack2") task.wait(0.15)
 	local rel = (root().Position - homes[stand].Position) * Vector3.new(1, 0, 1)
-	check("Slip: you stand behind the dummy", ok and rel:Dot(look) < -3 and rel.Magnitude < 7, f2(rel:Dot(look)))
+	check("Behind You: you stand behind the dummy", ok and rel:Dot(look) < -3 and rel.Magnitude < 7, f2(rel:Dot(look)))
 	task.wait(1)
 	local rel2 = (root().Position - homes[stand].Position) * Vector3.new(1, 0, 1)
-	check("Slip: the movement check leaves you there", rel2:Dot(look) < -2, f2(rel2:Dot(look)))
+	check("Behind You: the movement check leaves you there", rel2:Dot(look) < -2, f2(rel2:Dot(look)))
 end
 use("ShellguardCrab") quiet(stand) place(stand, 7)
 do
@@ -112,8 +112,8 @@ do
 	waitFor(3, function() return blocker:GetAttribute("Blocking") end)
 	local ok = act("attack2") local lit = state().flare
 	local rec = watch(blocker) act("strike") task.wait(0.8) rec.stop()
-	check("Flare: the next hit goes through a block and breaks it", ok and lit and math.abs((rec.drops[1] and rec.drops[1].d or 0) - 5) <= 1.01 and rec.stunned, rec.list())
-	check("Flare: only one hit", state().flare == false)
+	check("Wild Flare: the next hit goes through a block and breaks it", ok and lit and math.abs((rec.drops[1] and rec.drops[1].d or 0) - 5) <= 1.01 and rec.stunned, rec.list())
+	check("Wild Flare: only one hit", state().flare == false)
 end
 -- against the Swinging Dummy: start a guard 0.3 s into its strike
 local label = swing.Root.Label:FindFirstChildOfClass("TextLabel")
@@ -136,6 +136,6 @@ local function guardTest(pet, name, judge)
 end
 guardTest("BurrHedgehog", "Curl Up", function(ok, rec, lost) check("Curl Up: no damage, half is thrown back, the attacker staggers", ok and lost <= 0.01 and math.abs(rec.sum - 3) <= 1.01 and rec.stunned, "lost " .. f2(lost) .. ", back " .. rec.list()) end)
 guardTest("RootbackTortoise", "Mossy Shelter", function(ok, rec, lost) check("Mossy Shelter: no damage, and one more hit is left", ok and lost <= 0.01 and state().guard == true, "lost " .. f2(lost)) end)
-guardTest("NightwatchOwl", "Screech", function(ok, rec, lost) check("Screech: stops the attack that was starting", ok and lost <= 0.01 and rec.stunned and rec.sum == 0, "lost " .. f2(lost)) end)
+guardTest("NightwatchOwl", "Watch Call", function(ok, rec, lost) check("Watch Call: stops the attack that was starting", ok and lost <= 0.01 and rec.stunned and rec.sum == 0, "lost " .. f2(lost)) end)
 table.insert(out, 1, string.format("stage14 moves: %d passed, %d failed", pass, fail))
 return table.concat(out, "\n")

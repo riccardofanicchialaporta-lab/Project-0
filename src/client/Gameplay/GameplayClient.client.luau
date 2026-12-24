@@ -705,6 +705,7 @@ OpenPanelRemote.OnClientEvent:Connect(function(which)
 	if which == "Shop" then
 		FarmWorld.OpenShop()
 		togglePanel(nil)
+		TopMenu.ToggleMore(false)
 	elseif which == "Pets" then
 		PetMenu.Toggle("Pets", true)
 	elseif which == "Eggs" then
@@ -766,6 +767,9 @@ FirstFiveMinutes.Init({
 		if tile then
 			TopMenu.GlowOne(tile, 6)
 		end
+	end,
+	closePanels = function()
+		togglePanel(nil)
 	end,
 	-- Stage 24A: a lesson card waits while a menu panel or the More list is open
 	menuOpen = function(): boolean

@@ -29,6 +29,7 @@ local pill: Frame
 local pillText: TextLabel
 local pillScale: UIScale
 local shown = ""
+local hiddenBoard: BillboardGui? = nil
 
 local function sign(): BasePart?
 	local map = workspace:FindFirstChild("NightgardenMap")
@@ -147,19 +148,21 @@ local function look()
 		pillText.Text = text
 		pill.Visible = text ~= ""
 	end
-end
-
--- The first time somebody stands before the Arena: "Fight for fun. Lose nothing!"
-local function watchLesson()
-	while task.wait(2) do
-		if away(sign()) < 60 and not ctx.tutorialActive() then
-			ctx.lesson("arena") -- shown once, ever
-			return
+	-- the board over my own court says the same: away with it while I read the pill
+	local words = court and text ~= "" and court:FindFirstChild("Words")
+	local board = words and words:FindFirstChildOfClass("BillboardGui")
+	if (board or nil) ~= hiddenBoard then
+		if hiddenBoard then
+			hiddenBoard.MaxDistance = 150 -- (Enabled belongs to the server: off during a match)
+		end
+		hiddenBoard = board or nil
+		if hiddenBoard then
+			hiddenBoard.MaxDistance = 1
 		end
 	end
 end
 
--- context: { preferredInput, tutorialActive, lesson }
+-- context: { preferredInput, tutorialActive }
 function ArenaScreen.Start(context: any)
 	if started then
 		return
@@ -182,7 +185,6 @@ function ArenaScreen.Start(context: any)
 		end
 	end)
 	player:GetAttributeChangedSignal("InDuel"):Connect(closeCard)
-	task.spawn(watchLesson)
 	task.spawn(function()
 		local ok, err = pcall(function()
 			(require(script.Parent:WaitForChild("TeamBar")) :: any).Start()

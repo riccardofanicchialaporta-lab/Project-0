@@ -1398,7 +1398,7 @@ local function petShop(list: ScrollingFrame, w: number)
 	fin.BackgroundColor3 = rgb(140, 84, 20)
 	Text(fin, "Fifth pet", 27, { Position = UDim2.fromOffset(12, 8), ZIndex = 3 }, true)
 	Text(fin, "+1", 100, { Position = UDim2.new(0, 0, 0, 60), Size = UDim2.new(1, 0, 0, 110), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = rgb(255, 226, 90), ZIndex = 3 }, true)
-	Text(fin, "One more pet follows you. Forever.", 21, { Position = UDim2.new(0, 10, 0, 176), Size = UDim2.new(1, -20, 0, 54), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3 })
+	Text(fin, "One more pet on your farm. Forever.", 21, { Position = UDim2.new(0, 10, 0, 176), Size = UDim2.new(1, -20, 0, 54), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3 })
 	local has, sells = store().slot, available("FifthPetSlot")
 	Button(fin, if has then "Owned" elseif sells then tostring(slot.robux) else slot.robux .. "  Soon", if has or not sells then UiKit.GREY else UiKit.GREEN, { Name = "Buy", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.fromOffset(cw - 40, 60), ZIndex = 5 }, function()
 		if sells and not has then

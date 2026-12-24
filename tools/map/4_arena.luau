@@ -60,6 +60,7 @@ for _, s in { -1, 1 } do
 	local p = P(V(27, 5.6, 0.4), g * CF(0, 21.6, s * 2.8), rgb(58, 34, 44)) words(p, "ARENA", 150, rgb(255, 220, 110), if s > 0 then Enum.NormalId.Back else Enum.NormalId.Front, 7)
 	for _, k in { -1, 1 } do local q = g * CF(0, 31.5, s * 1.6) * A(0, 0, k * 0.75) P(V(1.5, 12, 0.7), q * CF(0, 1.5, 0), rgb(214, 226, 240), nil, NS) P(V(4.4, 1, 0.9), q * CF(0, -4.6, 0), GOLD, nil, NS) P(V(1, 3, 0.8), q * CF(0, -6.4, 0), DARK, nil, NS) end
 end
+P(V(30, 0.5, 3), AF(264.4, 0, 0.2), rgb(218, 198, 163), M.Slate, { CastShadow = false }) -- no grass between the paving and the sand
 P(V(16, 0.14, 62), AF(269, 0, 0.7), RED, M.Fabric, NS) for _, s in { -1, 1 } do P(V(0.8, 0.16, 62), AF(269, s * 8, 0.71), GOLD, nil, NS) end
 -- the courts. The fight stands a little above them (server DuelGrounds), so they stay when a match builds its walls.
 local BLUE, TRED, WHITE = rgb(52, 132, 255), rgb(255, 74, 70), rgb(255, 255, 255)
@@ -76,7 +77,7 @@ local function court(id, x, z, size, mode, label, color)
 	P(V(0.06, 22, 22), top * UP, lines, nil, NCYL) P(V(0.08, 20.6, 20.6), top * UP, color, nil, NCYL)
 	for _, s in { -1, 1 } do
 		P(V(size - 1.5, 0.08, 1.6), top * CF(0, 0, s * (size / 2 - 1.6)), if s > 0 then BLUE else TRED, nil, NS) -- the colour of each side
-		local t = P(V(9, 0.1, 34), top * CF(0, -0.01, s * (size / 2 - 7.6)) * A(0, s * math.pi / 2, 0), color, nil, { Transparency = 1, CastShadow = false, CanCollide = false, CanQuery = false, CanTouch = false })
+		local t = P(V(9, 0.1, 34), top * CF(0, -0.01, s * (size / 2 - 7.6)) * A(0, -s * math.pi / 2, 0), color, nil, { Transparency = 1, CastShadow = false, CanCollide = false, CanQuery = false, CanTouch = false })
 		words(t, label, 140, lines, Enum.NormalId.Top, 0)
 	end
 	local n = 0
