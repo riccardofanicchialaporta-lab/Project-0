@@ -281,3 +281,7 @@ Task: movement and fighting as shown in the user's videos. Branch main, this wor
 - **Tests really run in Studio (test store):** real rolls, running thief: Level 15 29 of 100, Level 1 4 of 50. Pounce forced: walking 24 of 24, running 36 of 36, thief moved by its own client 10 of 10. After the last change (faster pounce from far away) forced again: 24 of 24, and 0 of 3 when the roll says no. Guardian test: 20 passed, 5 failed because another test loop was still running; those parts again in a clean playtest 9 of 9. Two players, real theft: the crop was won back 2 of 2 and stood on the owner's farm again; two later forced pounces came too late, which led to the last change.
 - **Not tested:** two players after that last change (speed only); real people. The walking runs were before the last change.
 - **Studio:** Team Create dropped the connection twice during tests, nothing lost. Saved as version 286, equal to the repo (129 831814327), not published. ForgeGUI credits 0.
+
+## 2026-12-24T14:17:02+0100 [Europe/Rome] START: the user's fix plan (S29-fix-plan)
+- **Scope:** `docs/FIX_PLAN.md` (the user's words). Two Opus helpers allowed by the user: PETS (places, 180 attacks, keys 1 to 4), MAP (plaza with waterfall, Arena further away, 3 courts, circles, 2v2). Main chat: farm, one seller, the whole UI, hatching, punches, tutorial.
+- **Note:** the session began at 02:00 but stood still until 14:14, waiting on a permission window the main chat had opened after the user went to sleep. Nothing was built in that time.
