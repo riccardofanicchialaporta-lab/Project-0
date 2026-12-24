@@ -162,18 +162,26 @@ local function main()
 	local farms = workspace.NightgardenMap.CropFarmDistrict
 	local lot = farms:FindFirstChild(string.format("CropPlot_%02d", plot))
 	local home = farms:FindFirstChild(string.format("CropPlot_%02d", b:GetAttribute("CropPlotId")))
-	local spot = Land.World(lot, Land.Spot(1)).Position
-	a.Character:PivotTo(CFrame.new(spot + Vector3.new(0, 4, 3)))
-	task.wait(0.6)
-	call("TryPlant", a, plot, 1, "Emberroot")
-	call("SetTileReadyNow", a, 1)
-	local part = lot.PlantingTiles:FindFirstChild("Tile_1")
-	if part then spot = part.Position end
-	b.Character:PivotTo(CFrame.new(spot + Vector3.new(0, 4, -4)))
-	task.wait(1.6)
-	call("StealHold", b, plot, 1)
-	task.wait(Config.Steal.holdSeconds + 0.1)
-	local r = call("StealTry", b, plot, 1)
+	local function theft(first) -- b takes a ripe crop of a (planting right after a trip can be refused: try the next spot)
+		local r
+		for i = first, first + 2 do
+			local spot = Land.World(lot, Land.Spot(i)).Position
+			a.Character:PivotTo(CFrame.new(spot + Vector3.new(0, 4, 3)))
+			task.wait(1)
+			call("TryPlant", a, plot, i, "Emberroot")
+			task.wait(0.3)
+			call("TryPlant", a, plot, i, "Emberroot")
+			call("SetTileReadyNow", a, i)
+			b.Character:PivotTo(CFrame.new(spot + Vector3.new(0, 4, -4)))
+			task.wait(1.2)
+			call("StealHold", b, plot, i)
+			task.wait(Config.Steal.holdSeconds + 0.1)
+			r = call("StealTry", b, plot, i)
+			if r.ok then break end
+		end
+		return r
+	end
+	local r = theft(3)
 	check("the steal works", r.ok == true, code(r))
 	-- on open ground between the hub and the farms, the owner hits him
 	local z0 = zones.safe[1][4]
@@ -212,17 +220,7 @@ local function main()
 	calm()
 	call("StealReset", a) call("StealReset", b)
 	task.wait(1)
-	call("TryPlant", a, plot, 2, "Emberroot")
-	local two = Land.World(lot, Land.Spot(2)).Position
-	a.Character:PivotTo(CFrame.new(two + Vector3.new(0, 4, 3)))
-	task.wait(1.6)
-	call("TryPlant", a, plot, 2, "Emberroot")
-	call("SetTileReadyNow", a, 2)
-	b.Character:PivotTo(CFrame.new(two + Vector3.new(0, 4, -4)))
-	task.wait(1.6)
-	call("StealHold", b, plot, 2)
-	task.wait(Config.Steal.holdSeconds + 0.1)
-	r = call("StealTry", b, plot, 2)
+	r = theft(6)
 	for _ = 1, 6 do
 		if left(b) > 0 or not r.ok then break end
 		open(b, z0 + 44, z0) open(a, z0 + 48, z0)

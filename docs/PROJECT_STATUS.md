@@ -3,8 +3,8 @@
 ## START HERE — where we are and what is next (2026-12-25, 00:30)
 
 > **Working on now: `docs/FIX_PLAN.md`** (the user's own words, sections 1 to 12; it beats older documents). Session S29. State:
-> - **Done:** 1 clean-up, 3 farm (seed in hand, one seller), 5 new look of all menus. Built, final tests still open: 2 pets (two places, 180 attacks), 4 map and Arena (circles, 2v2), 6 hatching and punches, 7 tutorial, 9 PvP symbol, 10 combat timer, 12 Sell Anywhere. **Being built:** 11 smooth floor (`tools/map/9_smooth.luau`).
-> - **Still to do:** look at 6 and 7 on screen; `pvp_timer_2p_server` (2 players, never ran yet), `stage17_arena_3p_server` and `stage15_duel_2p_server`; film the walk over the stones; play as a new and as an experienced player; one full run of all saved tests after the last change; then delete ServerStorage `NG_Tests`, `MapBackup_1224`, `MAP_T` and ReplicatedStorage `NG_ClientTests`, set UseTestStore and NGQuiet to nil, save.
+> - **Done:** 1 clean-up, 3 farm (seed in hand, one seller), 5 new look of all menus. Built, final tests still open: 2 pets (two places, 180 attacks), 4 map and Arena (circles, 2v2), 6 hatching and punches, 7 tutorial, 12 Sell Anywhere. 9 PvP symbol and 10 combat timer are done (2-player test passed on 2026-12-25, the file was corrected after it). **Being built:** 11 smooth floor (`tools/map/9_smooth.luau`).
+> - **Still to do:** look at 6 and 7 on screen; `stage17_arena_3p_server` and `stage15_duel_2p_server`; film the walk over the stones; play as a new and as an experienced player; one full run of all saved tests after the last change; then delete ServerStorage `NG_Tests`, `MapBackup_1224`, `MAP_T` and ReplicatedStorage `NG_ClientTests`, set UseTestStore and NGQuiet to nil, save.
 > - Studio: Team Create place, version 314, equal to the repo.
 
 **The game in one line:** grow crops, sell them, upgrade your farm and pets, and steal from or defend against other players.
