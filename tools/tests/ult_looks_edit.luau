@@ -1,5 +1,5 @@
--- datamodel: Edit (no playtest needed). Finish plan part 6: runs the drawing of all 60 ultimates and the 16 pet moves
--- (for every fighting pet) through its whole length, with full and with low effects, on copies far above the map.
+-- datamodel: Edit, or Server during a playtest (Edit keeps an old Config after it changed). Finish plan part 6: runs the drawing of all 60 ultimates and the 180 attacks
+-- of the pets through its whole length, with full and with low effects, on copies far above the map.
 -- Reports errors, blocks that are not given back, and how many blocks each needs at once. Cleans up after itself.
 local src=game:GetService("StarterPlayer").StarterPlayerScripts.Gameplay
 local code=Instance.new("Folder") code.Name="FXP_Code" code.Archivable=false
@@ -35,14 +35,25 @@ end
 CS.v.lowEffects=false
 local man=Instance.new("Model") man.Name="FXP_Man" for n,o in {HumanoidRootPart=Vector3.zero,RightHand=Vector3.new(1,0,-1)} do local p=Instance.new("Part") p.Name=n p.Anchored=true p.Position=Vector3.new(0,1503,0)+o p.Parent=man end man.Parent=workspace
 local foe=man:Clone() foe:PivotTo(CFrame.new(0,1503,-9)) foe.Parent=workspace
-local moves=0
-for id,pet in C.pets do man:SetAttribute("BattlePet",id) local m=C.petMoves[pet.move] moves+=1
-	local fx={attacker=man,move=pet.move,position=Vector3.new(0,1503,0),direction=Vector3.new(0,0,-1),duration=m.seconds or m.holdSeconds or m.cloudSeconds or 1}
-	local ok3,e=pcall(function() P.Windup(fx,m.windup>0 and m.windup or .3) run(pet.move.." windup") if not P.Move(fx) then error("not drawn") end run(pet.move)
-		fx.target=foe P.Move(fx) run(pet.move.." target") fx.what="spot" P.On(fx) run("spot") P.Hit(man,foe,foe.HumanoidRootPart.Position) run("hit") fx.duration=nil P.Move(fx) fx.what="end" P.On(fx) run(pet.move.." end") end)
-	if not ok3 then table.insert(errs,id.." "..pet.move..": "..tostring(e)) end end
+local moves,big=0,{0,""}
+local BASE={position=Vector3.new(0,1503,0),direction=Vector3.new(0,0,-1)}
+for id,pet in C.pets do man:SetAttribute("BattlePet",id) for slot,moveId in pet.attacks do local m=C.petMoves[moveId] moves+=1
+	local function fx(o) local t={attacker=man,move=moveId} for k,v in BASE do t[k]=v end for k,v in o or {} do t[k]=v end return t end
+	local stay=m.hold or m.seconds or m.cloudSeconds or 1
+	local n=0 local function go(tag) n=math.max(n,run(moveId.." "..tag)) end
+	local ok3,e=pcall(function()
+		if m.windup>0 then P.Windup(fx(),m.windup) go("windup") end
+		if not P.Move(fx({duration=stay})) then error("not drawn") end go("move")
+		if m.kind~="trap" then P.Move(fx({duration=stay,target=foe})) else P.Move(fx({duration=stay})) P.Move(fx({duration=m.hold,target=foe})) end go("target")
+		local W={pounce={"spot"},rain={"spot"},upheaval={"spot"},burrow={"hunt","lock"},dive={"hunt","lock"},charge={"run"},line={"run"},spit={"shot","burst"},ring={"ring"},orbit={"orbit"},cloud={"cloud"},ambush={"ready","strike"}}
+		for beat=1,2 do for _,w in W[m.kind] or {} do P.On(fx({what=w,beat=beat,target=foe,far={20,20,20,20,20},duration=w=="lock" and .4 or m.seconds or m.windup})) end go("look "..beat) end
+		P.Move(fx({duration=stay})) P.On(fx({what="stop"})) go("stop") P.Move(fx({duration=stay})) P.On(fx({what="end"})) go("end")
+		if slot==1 then P.Hit(man,foe,foe.HumanoidRootPart.Position) run("hit") end end)
+	if n>big[1] then big={n,moveId} end
+	if not ok3 then table.insert(errs,moveId..": "..tostring(e)) end end task.wait() end
+table.insert(out,"most blocks for one attack: "..big[1].." "..big[2])
 S.Still(false)
-table.insert(out,"pets "..moves..", body acts "..B.n..", body errors "..#B.errs.." "..tostring(B.errs[1]))
+table.insert(out,"attacks "..moves..", body acts "..B.n..", body errors "..#B.errs.." "..tostring(B.errs[1]))
 table.insert(out,"errors "..#errs) for i=1,math.min(12,#errs) do table.insert(out,errs[i]) end
 end)
 if not ok then table.insert(out,"CRASH "..tostring(err)) end

@@ -8,8 +8,10 @@
 --   Strike     Left click         RT           big HIT button     (hold = keep hitting)
 --              (the click is off while a phone screen is the preferred input)
 --   Block      F (hold)           LB (hold)    BLOCK button (hold)
---   Pet move   R                  Y            PET button
---   Moonbond   G                  D-pad up     MOON button (appears when the bar is full)
+--   Attack 1   1                  RB           round button 1     (the pet that is with you)
+--   Attack 2   2                  Y            round button 2
+--   Attack 3   3                  X            round button 3
+--   Ultimate   4                  D-pad up     round button 4     (when its ring is full)
 --   Breakout   Q                  B            ROLL UP! button    (only while knocked down)
 --
 -- The ending of a combo (D-100) is chosen with the last press (Config.Combat.comboLength):
@@ -21,13 +23,13 @@
 --
 -- No clashes:
 --   * Three input contexts. "Strike" is on everywhere (D-104): with nobody there it is a punch in
---     the air. In the hub it hits nobody. Menus, buttons and cards keep their clicks. "Fight" (Block, Pet move, Moonbond) is on only in a fight or the yard, so
---     in the hub R stays with the shop prompts and F, G do nothing. "Downed" (Breakout) is on
+--     the air. In the hub it hits nobody. Menus, buttons and cards keep their clicks. "Fight" (Block and the pet's attacks) is on only where a fight
+--     can happen, so in the hub F and 1 to 4 do nothing. 5 to 9 are the seeds (SeedBar). "Downed" (Breakout) is on
 --     only while the player's Downed attribute is true.
 --   * Q and controller B belong to the movement Dodge (MovementInput, context priority 500,
 --     Sink). The Downed context has priority 600 and Sink, so while knocked down the same
 --     press is a Breakout and never also a Dodge. At all other times this file ignores Q and B.
---   * If a ProximityPrompt that uses R (or controller Y) is on screen, the prompt wins.
+--   * If a ProximityPrompt that uses the controller's X or Y is on screen, the prompt wins.
 --   * Space, Ctrl, C, Shift, the right stick and the menu keys (I P T B H L V) are never bound here.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -60,13 +62,13 @@ export type Options = {
 	comboLength: number, -- hits in the combo; the last one is the ending
 	comboReset: number, -- a longer pause starts the combo again at the first hit
 	aimDegrees: number, -- aim help cone for phones and controllers
-	buttons: { strike: GuiButton, block: GuiButton, pet: GuiButton, moon: GuiButton, breakout: GuiButton },
+	buttons: { strike: GuiButton, block: GuiButton, attacks: { GuiButton }, breakout: GuiButton },
 	preferredInput: () -> string,
 	targets: () -> { BasePart }, -- who could be hit right now (for the gentle aim help)
 	carrying: () -> boolean,
 	downed: () -> boolean,
-	petReady: () -> (boolean, boolean), -- has a fighting pet, its move is ready
-	moonReady: () -> boolean,
+	attackReady: (slot: number) -> (boolean, boolean), -- a pet is with you; this attack (4: the ultimate) is ready
+	notReady: (slot: number) -> (),
 	breakoutReady: () -> boolean,
 	-- show the wind-up at once; `seconds` until it lands
 	onStrike: (move: string, comboStep: number, seconds: number, aim: Vector3?, bloom: boolean) -> (),
@@ -107,8 +109,7 @@ local held = false
 local holdToken = 0
 local blocking = false
 local lastStrike = -math.huge
-local lastPet = -math.huge
-local lastMoon = -math.huge
+local lastAttack: { number } = { -math.huge, -math.huge, -math.huge, -math.huge }
 local lastBreakout = -math.huge
 local comboStep = 0
 local comboAt = -math.huge -- when the last hit of the combo lands
@@ -508,45 +509,40 @@ local function blockStart()
 	end
 end
 
-local function petMove()
+-- The pet's attacks 1 to 3 and its ultimate (4).
+local PADS = { Enum.KeyCode.ButtonR1, Enum.KeyCode.ButtonY, Enum.KeyCode.ButtonX, Enum.KeyCode.DPadUp }
+local KEYS = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four }
+local function attack(slot: number)
 	local model = myCharacter()
 	if not model or busyWithUi() or options.downed() then
 		return
 	end
-	if promptUses(Enum.KeyCode.R, Enum.KeyCode.ButtonY) then
-		return -- a shop or stand prompt is using this key right now
+	if options.preferredInput() == "Gamepad" and promptUses(Enum.KeyCode.Unknown, PADS[slot]) then
+		return -- a prompt is using this button right now
 	end
 	local now = os.clock()
-	if now - lastPet < 0.5 then
+	if now - lastAttack[slot] < 0.3 then
 		return
 	end
-	local has, ready = options.petReady()
+	local has, isReady = options.attackReady(slot)
 	if not has then
-		options.note("Pick a fighting pet first!")
+		options.note("Take a fighter with you first!")
 		return
 	end
-	if not ready then
+	if slot == 4 and options.carrying() then
+		options.note("Hands full! Run home!")
 		return
 	end
-	lastPet = now
+	if not isReady then
+		options.notReady(slot)
+		return
+	end
+	lastAttack[slot] = now
 	local aim, target = aimDirection(0)
 	if aim then
 		Lunge.Go(aim, target, 0, options.lungeStop, not facingLocked()) -- only turns
 	end
-	send("petMove", aim)
-end
-
-local function moonbond()
-	local model = myCharacter()
-	if not model or busyWithUi() or not options.moonReady() then
-		return
-	end
-	local now = os.clock()
-	if now - lastMoon < 0.5 then
-		return
-	end
-	lastMoon = now
-	send("moonbond", (aimDirection(0)))
+	send(if slot == 4 then "ultimate" else "attack" .. slot, aim)
 end
 
 local function breakout()
@@ -631,8 +627,11 @@ local function build()
 	local blockAction = makeAction(fightContext, "Block", Enum.KeyCode.F, Enum.KeyCode.ButtonL1, b.block)
 	blockAction.Pressed:Connect(blockStart)
 	blockAction.Released:Connect(blockEnd)
-	makeAction(fightContext, "PetMove", Enum.KeyCode.R, Enum.KeyCode.ButtonY, b.pet).Pressed:Connect(petMove)
-	makeAction(fightContext, "Moonbond", Enum.KeyCode.G, Enum.KeyCode.DPadUp, b.moon).Pressed:Connect(moonbond)
+	for slot = 1, 4 do
+		makeAction(fightContext, if slot == 4 then "Ultimate" else "Attack" .. slot, KEYS[slot], PADS[slot], b.attacks[slot]).Pressed:Connect(function()
+			attack(slot)
+		end)
+	end
 	makeAction(downedContext, "Breakout", Enum.KeyCode.Q, Enum.KeyCode.ButtonB, b.breakout).Pressed:Connect(breakout)
 
 	strikeContext.Parent = script
@@ -759,8 +758,8 @@ function Input.Reset()
 	Lunge.Stop()
 end
 
--- Same as pressing / releasing the control ("Strike" | "Block" | "PetMove" | "Moonbond" |
--- "Breakout"); for the tutorial and tests. Only works while that control's group is live.
+-- Same as pressing / releasing the control ("Strike" | "Block" | "Attack1" to "Attack3" |
+-- "Ultimate" | "Breakout"); for the tutorial and tests. Only works while that control's group is live.
 function Input.Press(name: string, down: boolean?)
 	local binding: any = scripted[name]
 	if not built or not binding then

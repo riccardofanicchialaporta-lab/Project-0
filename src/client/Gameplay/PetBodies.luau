@@ -113,40 +113,6 @@ function M.Where(owner: Instance): (string?, CFrame?)
 	return e.body:GetAttribute("Species"), CFrame.new(e.at) * CFrame.Angles(0, e.turn, 0) * BACK
 end
 
--- Moonbond: the pet grows into its spirit form, with a line of light around it, and shrinks back.
-local SPIRIT = 1.75
-local function spirit(e: any, model: Model, passed: number)
-	local ball = e.body.Parent and e.body.Parent:FindFirstChild("Spirit")
-	if ball and ball:IsA("BasePart") then
-		ball.LocalTransparencyModifier = 1
-	end
-	local want = if ball then SPIRIT else 1
-	local grow = e.grow or 1
-	if ball and not e.halo then
-		local halo = Instance.new("Highlight")
-		halo.DepthMode = Enum.HighlightDepthMode.Occluded
-		local look = PetLooks.Looks[e.body:GetAttribute("Species")]
-		halo.FillColor = Color3.fromHex(look and look[5] or "9CF07C") -- (the few hand-made pets have no colour list)
-		halo.OutlineColor = halo.FillColor:Lerp(Color3.new(1, 1, 1), 0.45)
-		halo.FillTransparency = 0.82
-		halo.OutlineTransparency = 0.1
-		halo.Adornee = model
-		halo.Parent = model
-		e.halo = halo
-	elseif not ball and e.halo and grow < 1.1 then
-		e.halo:Destroy()
-		e.halo = nil
-	end
-	if math.abs(want - grow) > 0.01 then
-		grow += (want - grow) * (1 - math.exp(-7 * passed))
-		if math.abs(want - grow) < 0.03 then
-			grow = want
-		end
-		e.grow = grow
-		model:ScaleTo((model:GetAttribute("Built") or 1) * TALL / 10 * e.size * grow)
-	end
-end
-
 local building = 0
 local function build(e: Entry)
 	local species = e.body:GetAttribute("Species")
@@ -162,8 +128,7 @@ local function build(e: Entry)
 	m.Name = "Look_" .. species
 	m.Parent = folder
 	e.model = m
-	e.at = e.body.Position;
-	(e :: any).grow, (e :: any).halo = 1, nil
+	e.at = e.body.Position
 end
 
 local lastFilter = 0
@@ -264,7 +229,6 @@ local function step(dt: number)
 		local hop = math.abs(math.sin(e.stride)) * 0.75 * run * scale
 		local cf = CFrame.new(e.at + Vector3.new(0, hop, 0)) * CFrame.Angles(0, e.turn, 0) * CFrame.Angles(0.16 * run + math.sin(e.stride * 2) * 0.07 * run, 0, math.sin(e.stride) * 0.06 * run)
 		if not body:GetAttribute("Roam") then
-			pcall(spirit, e, model, passed) -- a look may fail; the pets must not
 			local act = (e :: any).act
 			if act then
 				local rate = RunService:IsStudio() and workspace:GetAttribute("FxRate") -- tests: slow motion, like FxStage

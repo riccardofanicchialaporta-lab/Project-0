@@ -1178,7 +1178,7 @@ local function showNextInvite()
 		return
 	end
 	local asker = inv.by and string.format("%s (for %s's farm)", inv.by, inv.from) or inv.from
-	inviteText.Text = string.format("%s %s invites you to be a %s on %s farm.\n\nAs a %s you %s.", ROLE_ICON[inv.role] or "🤝", asker, inv.role, inv.by and "that" or "their", inv.role, ROLE_CAN[inv.role] or "can help there")
+	inviteText.Text = string.format("%s invites you to be a %s on %s farm.\n\nAs a %s you %s.", asker, inv.role, inv.by and "that" or "their", inv.role, ROLE_CAN[inv.role] or "can help there")
 	inviteNo.Text = "No thanks"
 	openModal(inviteFrame, inviteYes)
 	if ctx.lesson then
@@ -1222,7 +1222,7 @@ local function buildInvite()
 		TextColor3 = WHITE,
 		Font = Enum.Font.GothamBold,
 		TextSize = 15,
-		Text = "🚫 Block invites from this farm",
+		Text = "Block invites from this farm",
 		ZIndex = 31,
 	}, inviteFrame)
 	ctx.corner(block, 8)
@@ -1490,7 +1490,7 @@ local function buildFighterChoice()
 	local pictures = {}
 	for i, species in ipairs(Config.FreeFighter.choices) do
 		local def = Config.GetPet(species)
-		local move = def and Config.Combat.petMoves[def.move]
+		local move = def and Config.Combat.petMoves[Config.Combat.pets[species].attacks[3]] -- its strong attack
 		if def and move then
 			local guard = def.role == "Guardian"
 			local b, inside = UiKit.Card(window, if guard then Color3.fromRGB(72, 196, 84) else Color3.fromRGB(176, 96, 250), {

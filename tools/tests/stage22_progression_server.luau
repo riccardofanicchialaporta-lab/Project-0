@@ -202,7 +202,7 @@ for _, rank in ipairs({ 1, 3 }) do
 	check(("rank %d Long Ward: %d s"):format(rank, Config.Steal.wardSeconds + R("LongWard", rank)), m.ward == Config.Steal.wardSeconds + R("LongWard", rank), m.ward)
 	check(("rank %d Loyal Guard: Guardian rests %d s"):format(rank, Config.Steal.guardian.restSeconds - R("LoyalGuard", rank)), m.rest == math.max(1, Config.Steal.guardian.restSeconds - R("LoyalGuard", rank)), m.rest)
 	check(("rank %d Light Fingers: grab %.1f s faster"):format(rank, R("LightFingers", rank)), near(m.grab, R("LightFingers", rank)), m.grab)
-	check(("rank %d Second Wind and Pet Bond: healing and pet move sooner"):format(rank), m0.times and m.times and m.times.regen == math.max(1, m0.times.regen - R("SecondWind", rank)) and m.times.petMove == math.max(1, m0.times.petMove - R("PetBond", rank)), m.times and ("%s/%s"):format(m.times.regen, m.times.petMove))
+	check(("rank %d Second Wind and Pet Bond: healing and pet attacks sooner"):format(rank), m0.times and m.times and m.times.regen == math.max(1, m0.times.regen - R("SecondWind", rank)) and near(m.times.petMove, m0.times.petMove * (1 - R("PetBond", rank))), m.times and ("%s/%s"):format(m.times.regen, m.times.petMove))
 end
 -- Steady Pull makes a hold just past the normal glow count as perfect
 local P = Config.Pull

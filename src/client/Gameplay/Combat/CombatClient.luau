@@ -66,10 +66,9 @@ local state = {
 	blocking = false,
 	downUntil = 0,
 	immuneUntil = 0,
-	petMoveReadyAt = 0,
+	attackReadyAt = { 0, 0, 0 },
 	breakoutReadyAt = 0,
 	bond = 0,
-	moonbondUntil = 0,
 	ultimateReady = false,
 	class = "Balanced",
 	pet = "",
@@ -91,13 +90,11 @@ local view: any = {
 	health = 110,
 	maxHealth = 110,
 	bond = 0,
-	moonReady = false,
-	moonActive = false,
-	moonLeft = 0,
 	ultimateReady = false,
+	attacks = false,
+	petId = "",
+	attackWaits = { 0, 0, 0 },
 	dodgeWait = 0,
-	petWait = 0,
-	hasPet = false,
 	blocking = false,
 	downed = false,
 	breakoutReady = true,
@@ -413,11 +410,6 @@ local function hasPet(): boolean
 	return pet ~= "" and string.lower(pet) ~= "none"
 end
 
-local function moonUsable(): boolean
-	local moonActive = state.moonbondUntil > serverNow()
-	return (not moonActive and state.bond >= 0.999) or (moonActive and state.ultimateReady)
-end
-
 local function strikeGap(): number
 	local classes: any = C.classes
 	local class = classes and classes[state.class]
@@ -613,21 +605,20 @@ local function refresh()
 
 	Input.SetMode(strikeOn and not downed, fightControls and not downed, downed)
 
-	local moonActive = state.moonbondUntil > now
 	view.show = hudOn
+	view.attacks = fightControls and hasPet() and not downed
+	view.petId = petId()
 	view.strike = strikeOn and not downed
 	view.thiefNear = near
 	view.carrying = carrying
 	view.health = state.health
 	view.maxHealth = state.maxHealth
 	view.bond = state.bond
-	view.moonActive = moonActive
-	view.moonLeft = math.max(0, state.moonbondUntil - now)
-	view.moonReady = not moonActive and state.bond >= 0.999
 	view.ultimateReady = state.ultimateReady
 	view.dodgeWait = math.max(0, dodgeReadyAt - now, moveWait("Dodge"))
-	view.petWait = math.max(0, state.petMoveReadyAt - now)
-	view.hasPet = hasPet()
+	for slot = 1, 3 do
+		view.attackWaits[slot] = math.max(0, state.attackReadyAt[slot] - now)
+	end
 	view.blocking = state.blocking or player:GetAttribute("Blocking") == true or Input.IsBlocking()
 	view.downed = downed
 	view.breakoutReady = now >= state.breakoutReadyAt
@@ -643,10 +634,10 @@ local function refresh()
 		if hudOn and not wasHud then
 			Hud.Lesson("combo")
 		end
-		if hudOn and view.hasPet and view.petWait <= 0 then
-			Hud.Lesson("petMove")
+		if hudOn and view.attacks then
+			Hud.Lesson("petAttack")
 		end
-		if view.moonReady and view.hasPet then
+		if view.ultimateReady and view.attacks then
 			Hud.Lesson("moonbond")
 		end
 	end
@@ -678,10 +669,11 @@ local function onState(s: any)
 	end
 	state.downUntil = num(s.downUntil, 0)
 	state.immuneUntil = num(s.immuneUntil, 0)
-	state.petMoveReadyAt = num(s.petMoveReadyAt, 0)
+	for slot = 1, 3 do
+		state.attackReadyAt[slot] = num(type(s.attackReadyAt) == "table" and s.attackReadyAt[slot] or nil, 0)
+	end
 	state.breakoutReadyAt = num(s.breakoutReadyAt, 0)
 	state.bond = math.clamp(num(s.bond, state.bond), 0, 1)
-	state.moonbondUntil = num(s.moonbondUntil, 0)
 	state.ultimateReady = s.ultimateReady == true
 	if type(s.class) == "string" then
 		state.class = s.class
@@ -864,7 +856,6 @@ local function begin(ctx: any, combat: RemoteEvent, fxRemote: Instance?, stateRe
 		onShake = function(on: boolean)
 			ClientSettings.Set("cameraShake", on)
 		end,
-		moonSeconds = if type(C.moonbond) == "table" then num(C.moonbond.seconds, 8) else 8,
 	})
 
 	Fx.SetShake(ClientSettings.Get("cameraShake") ~= false)
@@ -909,10 +900,11 @@ local function begin(ctx: any, combat: RemoteEvent, fxRemote: Instance?, stateRe
 			return player:GetAttribute("CarryingFrom") ~= nil
 		end,
 		downed = isDowned,
-		petReady = function(): (boolean, boolean)
-			return hasPet(), serverNow() >= state.petMoveReadyAt
+		attackReady = function(slot: number): (boolean, boolean)
+			-- (a little early is fine: the message needs a moment too)
+			return hasPet(), if slot == 4 then state.ultimateReady else serverNow() >= state.attackReadyAt[slot] - 0.05
 		end,
-		moonReady = moonUsable,
+		notReady = Hud.Nudge,
 		breakoutReady = function(): boolean
 			return serverNow() >= state.breakoutReadyAt
 		end,
@@ -1040,8 +1032,8 @@ function Combat.OnInput()
 	end
 end
 
--- Same as pressing / releasing a control ("Strike" | "Block" | "PetMove" | "Moonbond" |
--- "Breakout"); for the tutorial and tests. Works only while that control is live.
+-- Same as pressing / releasing a control ("Strike" | "Block" | "Attack1" to "Attack3" |
+-- "Ultimate" | "Breakout"); for the tutorial and tests. Works only while that control is live.
 function Combat.Press(name: string, down: boolean?)
 	if ready then
 		Input.Press(name, down)

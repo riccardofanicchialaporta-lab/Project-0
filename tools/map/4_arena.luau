@@ -21,15 +21,16 @@ end
 lay(D.DistrictGround, CF(228, 0, -228), 256, 256, 0.3, CREAM, M.SmoothPlastic)
 D.DistrictGround.Transparency, D.DistrictGround.CanCollide, D.DistrictGround.CanQuery = 1, false, false
 -- the floor inside the walls: two rectangles and the triangle behind the front
-local SAND = rgb(236, 214, 174)
+local SAND = rgb(212, 180, 128)
 lay(D.MatchFloor, CF(249, 0, -289), 202, 122, 0.6, SAND, M.Sand)
 P(V(122, 2, 80), CF(289, -0.4, -188), SAND, M.Sand, { CastShadow = false })
 local tri = Instance.new("WedgePart")
 tri.Anchored, tri.Size, tri.Color, tri.Material, tri.CastShadow = true, V(2, 80, 80), SAND, M.Sand, false
-tri.CFrame = CFrame.fromMatrix(V(188, -0.4, -188), V(0, -1, 0), V(0, 0, 1), V(-1, 0, 0)) * A(0, 0, 0)
+tri.CFrame = CFrame.fromMatrix(V(188, -0.4, -188), V(0, 1, 0), V(0, 0, 1), V(1, 0, 0)) -- the right angle lies inside
 tri.Parent = root
 -- the paved place in front of the gate
-lay(P(V(1, 1, 1), CF(), CREAM), AF(238, 0), 172, 52, 0.4, rgb(232, 212, 176), M.Slate)
+lay(P(V(1, 1, 1), CF(), CREAM), AF(238, 0), 172, 52, 0.36, rgb(150, 132, 104), M.Cobblestone)
+for i = 0, 13 do for k = 0, 3 do P(V(11.9, 0.3, 12.6), AF(218.5 + k * 13, (i - 6.5) * 12.28, 0.32), rgb(220, 196, 154):Lerp(rgb(190, 164, 124), (i + k) % 2 * 0.7 + (i * 7 + k * 5) % 5 * 0.06), M.Slate, { CastShadow = false }) end end
 P(V(172, 0.5, 1.4), AF(212.6, 0, 0.35), rgb(150, 142, 128), M.Slate, { CastShadow = false })
 -- walls, 11 high
 local H = 11
@@ -75,8 +76,8 @@ local function court(id, x, z, size, mode, label, color)
 	P(V(0.06, 22, 22), top * UP, lines, nil, NCYL) P(V(0.08, 20.6, 20.6), top * UP, color, nil, NCYL)
 	for _, s in { -1, 1 } do
 		P(V(size - 1.5, 0.08, 1.6), top * CF(0, 0, s * (size / 2 - 1.6)), if s > 0 then BLUE else TRED, nil, NS) -- the colour of each side
-		local t = P(V(34, 0.1, 9), top * CF(0, -0.01, s * (size / 2 - 7.6)) * A(0, if s > 0 then 0 else math.pi, 0), color, nil, { Transparency = 1, CastShadow = false, CanCollide = false, CanQuery = false, CanTouch = false })
-		words(t, label, 170, lines, Enum.NormalId.Top, 0)
+		local t = P(V(9, 0.1, 34), top * CF(0, -0.01, s * (size / 2 - 7.6)) * A(0, s * math.pi / 2, 0), color, nil, { Transparency = 1, CastShadow = false, CanCollide = false, CanQuery = false, CanTouch = false })
+		words(t, label, 140, lines, Enum.NormalId.Top, 0)
 	end
 	local n = 0
 	for _, s in { 1, -1 } do for _, cx in if mode == 2 then { -11, 11 } else { 0 } do
@@ -89,9 +90,9 @@ local function court(id, x, z, size, mode, label, color)
 		inner.Name = "Inner" inner.Parent = ring
 	end end
 end
-court(1, 190, -300, 68, 1, "COURT 1", rgb(58, 176, 168))
-court(2, 300, -190, 68, 1, "COURT 2", rgb(240, 164, 82))
-court(3, 290, -290, 88, 2, "2 v 2", rgb(150, 116, 226))
+court(1, 190, -300, 68, 1, "COURT 1", rgb(44, 150, 146))
+court(2, 300, -190, 68, 1, "COURT 2", rgb(222, 142, 66))
+court(3, 290, -290, 88, 2, "2 v 2", rgb(126, 92, 204))
 K.cur = root
 -- low stands: along the two far walls, and between the courts
 local function seats(cf, long, rows, both)

@@ -178,6 +178,8 @@ local function paint(circle: Circle)
 		circle.inner.Color = if who then TAKEN_IN else circle.calm
 	end
 	put(circle.label, if who then who.name else "")
+	local gui = circle.label.Parent :: BillboardGui
+	gui.PlayerToHideFrom = if who then who.player else nil -- (yours would hang in front of your camera)
 end
 
 local function leaveCircle(circle: Circle)
@@ -724,6 +726,7 @@ local function stepMatch(core: any, match: Match, now: number, dt: number)
 		if now >= match.nextAt then
 			startRound(core, match)
 		end
+		return
 	elseif match.phase == "intro" then
 		if now >= match.moveAt then
 			if match.rebuild then
@@ -1036,7 +1039,7 @@ local function readCourt(part: BasePart, id: number): Court
 	local shape = if two then A.bigCourt else A.court
 	local top = part.Position.Y + part.Size.Y / 2
 	local label = tostring(part:GetAttribute("Label") or ("COURT " .. id))
-	local board, title, info = words(UDim2.fromScale(26, 7), Vector3.new(part.Position.X, top + 15, part.Position.Z), part, "Words", 0.5, SignLook.GOLD)
+	local board, title, info = words(UDim2.fromScale(22, 6), Vector3.new(part.Position.X, top + 17, part.Position.Z), part, "Words", 0.5, SignLook.GOLD)
 	put(title, label)
 	local court: Court = {
 		id = id, mode = if two then 2 else 1, label = label, part = part,
@@ -1046,7 +1049,7 @@ local function readCourt(part: BasePart, id: number): Court
 		local ring = part:FindFirstChild("Circle_" .. k) :: BasePart
 		local inner = ring:FindFirstChild("Inner") :: BasePart?
 		local at = Vector3.new(ring.Position.X, top, ring.Position.Z)
-		local _, name = words(UDim2.fromScale(12, 2.6), at + Vector3.new(0, 9.4, 0), ring, "Name", 1, SignLook.GREEN)
+		local _, name = words(UDim2.fromScale(9, 1.7), at + Vector3.new(0, 8.4, 0), ring, "Name", 1, SignLook.GREEN)
 		name.TextColor3 = SignLook.GREEN
 		table.insert(court.circles, {
 			at = at, team = if ring:GetAttribute("Team") == 2 then 2 else 1, radius = ring.Size.Y / 2, ring = ring,

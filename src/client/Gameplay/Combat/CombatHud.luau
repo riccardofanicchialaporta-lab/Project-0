@@ -1,23 +1,22 @@
 --!strict
 -- The fight HUD (COMBAT_DESIGN.md section 7, redesigned in D-100). Shown only during a fight and
--- in the test yard. Native Roblox UI: deep indigo, moon white, the pet's colour, and gold for
+-- in the test yard. The colours and words of the menus (UiKit), the pet's colour, and gold for
 -- one thing only: the Full Bloom. The middle third of the screen stays free, except for short
 -- moments (K.O., Full Bloom, Roll up).
 --   Top centre     the enemy: name, pet, health
---   Bottom centre  you: health, Bond bar, move slots (keyboard and controller)
+--   Bottom centre  you: health, small slots (hit, dash, block) and your pet's four attacks (AttackBar)
 --   Right          combo counter; phone buttons
 -- Display only: this file never talks to the server. CombatInput binds the buttons made here.
 --
 -- Layout follows UserInputService.PreferredInput (given by the caller), never TouchEnabled:
---   Keyboard / controller: bars and a row of move slots at the bottom centre (D-098):
---   Hit, Dodge, Block, Pet, Moon. A used move's slot darkens from the top and counts
---   down; the dark part shrinks as the move gets ready, and the slot pops when it is.
---   Phone: small bars at the bottom centre and round buttons on the right, placed around
+--   Keyboard / controller: the pet's four slots in the middle, the health bar above them, the small slots
+--   on their left (in the middle when no pet is with you).
+--   Phone: a small bar at the bottom centre and round buttons on the right, placed around
 --   Roblox's jump button (J) and the movement button (Dodge left of J):
 --       Block  64 px  right above J
---       HIT    96 px  above Block (shown everywhere: you can always punch, D-104)
---       PET    64 px  left of HIT
---       MOON   64 px  above PET (only when the Bond bar is full)
+--       HIT    96 px  above Block (outside a fight: small, dark, a fist, where Block is in a fight)
+--       1 2    54 px each, two and two, left of HIT
+--       3 4
 -- Lessons (TUTORIAL.md, D-088): at most 7 words, the key or button shown with them, each
 -- shown once per session (not saved yet).
 local Players = game:GetService("Players")
@@ -29,15 +28,17 @@ local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Ga
 local C: any = Config.Combat or {}
 local FightScreen = require(script.Parent:WaitForChild("FightScreen"))
 local ClientSettings = require(script.Parent.Parent:WaitForChild("ClientSettings"))
+local UiKit = require(script.Parent.Parent:WaitForChild("UiKit")) :: any
+local AttackBar = require(script.Parent:WaitForChild("AttackBar")) :: any
+local Icons = require(script.Parent.Parent:WaitForChild("Icons")) :: any
 
 local Hud = {}
 
-export type Buttons = { strike: TextButton, block: TextButton, pet: TextButton, moon: TextButton, breakout: TextButton }
+export type Buttons = { strike: TextButton, block: TextButton, attacks: { GuiButton }, breakout: TextButton }
 export type Options = {
 	preferredInput: () -> string, -- "KeyboardAndMouse" | "Gamepad" | "Touch"
 	shakeOn: boolean,
 	onShake: (on: boolean) -> (),
-	moonSeconds: number?, -- how long the spirit stays (COMBAT_DESIGN 5.3: 8 s)
 }
 export type Target = {
 	name: string,
@@ -54,14 +55,12 @@ export type View = {
 	carrying: boolean,
 	health: number,
 	maxHealth: number,
-	bond: number, -- 0..1
-	moonReady: boolean, -- bar full: press to call the spirit
-	moonActive: boolean, -- spirit is out
-	moonLeft: number, -- seconds of spirit left
+	attacks: boolean, -- the pet's attacks (a fight, or a place where one can start)
+	petId: string, -- the pet that is with you, or ""
+	bond: number, -- 0..1: the charge of its ultimate
 	ultimateReady: boolean,
+	attackWaits: { number }, -- seconds until each of the three is ready
 	dodgeWait: number, -- seconds until the dodge is ready
-	petWait: number,
-	hasPet: boolean,
 	blocking: boolean,
 	downed: boolean,
 	breakoutReady: boolean,
@@ -71,9 +70,9 @@ export type View = {
 }
 
 local WHITE = Color3.new(1, 1, 1)
-local INDIGO = Color3.fromRGB(20, 17, 44)
-local SLOT_COLOR = Color3.fromRGB(38, 33, 76)
-local RIM = Color3.fromRGB(150, 150, 215)
+local INDIGO = UiKit.INK
+local SLOT_COLOR = UiKit.CARD
+local RIM = UiKit.LINE
 local MOON = Color3.fromRGB(225, 234, 255)
 local GOLD = Color3.fromRGB(255, 212, 84)
 local HURT = Color3.fromRGB(255, 58, 72)
@@ -81,15 +80,17 @@ local ENEMY = Color3.fromRGB(244, 84, 112)
 local HEALTHY = Color3.fromRGB(104, 222, 164)
 local WARNED = Color3.fromRGB(240, 176, 72)
 local CHIP = Color3.fromRGB(255, 238, 222) -- health just lost, before it drains away
+local HIT = Color3.fromRGB(206, 52, 80)
 local BLOCKING = Color3.fromRGB(58, 128, 204)
-local SPIRIT = Color3.fromRGB(122, 108, 200)
+local SPIRIT = Color3.fromRGB(122, 108, 200) -- the ROLL UP! button
 
 local GAP = 14 -- pixels between phone buttons (the movement buttons use the same)
 local SMALL = 64 -- phone button size (same as the movement buttons)
-local BIG = 96 -- the phone HIT button
-local SLOT = 60 -- keyboard/controller move slot, pixels
+local BIG = 96 -- the phone HIT button in a fight ...
+local CALM = 62 -- ... and outside one
+local SLOT = 46 -- the small slots of keyboard and controller, pixels
 local SLOT_GAP = 6
-local ROW_WIDTH = 5 * SLOT + 4 * SLOT_GAP
+local ROW_WIDTH = 3 * SLOT + 2 * SLOT_GAP
 local LESSON_SECONDS = 4
 local LOW_HEALTH = 0.3 -- the bar pulses red from here down
 local COMBO_SECONDS = 2.5 -- a combo number nobody adds to is gone after this
@@ -97,14 +98,15 @@ local COMBO_SECONDS = 2.5 -- a combo number nobody adds to is gone after this
 local LESSONS: { [string]: { text: string, action: string } } = {
 	block = { text = "Hold to block!", action = "Block" },
 	slam = { text = "He blocks? Jump and hit!", action = "Jump" },
-	moonbond = { text = "Your pet is ready. GO BIG!", action = "Moonbond" },
+	petAttack = { text = "Your pet has three attacks!", action = "Attack1" },
+	moonbond = { text = "Your pet is ready. GO BIG!", action = "Ultimate" },
 }
 local YARD_LESSONS: { string } = {}
 -- What to press, shown as a small key picture next to the words (phones also light up the button).
 local KEYS: { [string]: { [string]: string } } = {
-	KeyboardAndMouse = { Strike = "Click", Block = "F", Jump = "Space", Breakout = "Q", Moonbond = "G", PetMove = "R", Dodge = "Q" },
-	Gamepad = { Strike = "RT", Block = "LB", Jump = "A", Breakout = "B", Moonbond = "Pad up", PetMove = "Y", Dodge = "B" },
-	Touch = { Strike = "HIT", Block = "BLOCK", Jump = "JUMP", Moonbond = "MOON", PetMove = "PET" },
+	KeyboardAndMouse = { Strike = "Click", Block = "F", Jump = "Space", Breakout = "Q", Dodge = "Q", Attack1 = "1", Attack2 = "2", Attack3 = "3", Ultimate = "4" },
+	Gamepad = { Strike = "RT", Block = "LB", Jump = "A", Breakout = "B", Dodge = "B", Attack1 = "RB", Attack2 = "Y", Attack3 = "X", Ultimate = "Pad up" },
+	Touch = { Strike = "HIT", Block = "BLOCK", Jump = "JUMP" },
 }
 
 type Bar = { back: Frame, fill: Frame, chip: Frame, stroke: UIStroke, shown: number, drain: Tween? }
@@ -117,7 +119,6 @@ type Chip = {
 	key: TextLabel,
 	cover: Frame,
 	secs: TextLabel,
-	cut: Frame?, -- the bite out of the moon: always the slot's own colour
 	total: number,
 	last: number,
 }
@@ -131,11 +132,8 @@ local containerHome = UDim2.new(0.5, 0, 1, -12)
 local barBox: Frame
 local healthBar: Bar
 local healthText: TextLabel
-local bondBar: Bar
-local bondKey: TextLabel
 local chipRow: Frame
 local chips: { [string]: Chip } = {}
-local petIcon: { Frame } = {}
 local flashFrame: Frame
 local edges: { Frame } = {}
 local targetBox: Frame
@@ -162,9 +160,8 @@ local hintText: TextLabel
 local buttons: Buttons
 local strikeSweep: Sweep
 local touchSweep: Sweep
-local petCover: Frame
-local petSecs: TextLabel
-local petScale: UIScale
+local strikeIcon: any
+local calmStrike = false
 local warns: { WarnSlot } = {}
 local warnIndex = 1
 
@@ -175,10 +172,7 @@ local hidden = true
 local wasShown = false
 local lastHealth = 0
 local lowPulse: Tween? = nil
-local bondPulse: Tween? = nil
-local moonPulse: Tween? = nil
-local petWaiting = false
-local shownPetId = ""
+local withPet = false -- the small slots stand beside the pet's
 local targetOut = true
 local targetStamp = 0
 local targetKey: any = nil
@@ -226,7 +220,7 @@ local function pop(scale: UIScale, from: number, seconds: number?)
 end
 
 local function label(parent: Instance, name: string, font: Enum.Font, size: number, color: Color3, props: { [string]: any }): TextLabel
-	local l: TextLabel = make("TextLabel", { Name = name, BackgroundTransparency = 1, Font = font, TextSize = size, TextColor3 = color, Text = "" }, nil)
+	local l: TextLabel = make("TextLabel", { Name = name, BackgroundTransparency = 1, FontFace = if font == Enum.Font.GothamBlack then UiKit.BIG else UiKit.HEAVY, TextSize = size, TextColor3 = color, Text = "" }, nil)
 	for k, v in pairs(props) do
 		(l :: any)[k] = v
 	end
@@ -257,7 +251,7 @@ end
 local function makeBar(parent: Instance, name: string, position: UDim2, size: UDim2, radius: number, color: Color3): Bar
 	local back = make("Frame", { Name = name, Position = position, Size = size, BackgroundColor3 = INDIGO, BackgroundTransparency = 0.1, ZIndex = 2 }, parent)
 	make("UICorner", { CornerRadius = UDim.new(0, radius) }, back)
-	local stroke = make("UIStroke", { Color = RIM, Transparency = 0.45, Thickness = 2 }, back)
+	local stroke = make("UIStroke", { Color = RIM, Thickness = 1 }, back)
 	local chip = make("Frame", { Name = "Chip", Size = UDim2.fromScale(1, 1), BackgroundColor3 = CHIP, BorderSizePixel = 0, ZIndex = 1 }, back)
 	make("UICorner", { CornerRadius = UDim.new(0, radius) }, chip)
 	local fill = make("Frame", { Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = color, BorderSizePixel = 0, ZIndex = 2 }, back)
@@ -334,15 +328,15 @@ local function roundButton(parent: Instance, name: string, text: string, size: n
 		BackgroundColor3 = color,
 		BackgroundTransparency = 0.2,
 		TextColor3 = WHITE,
-		Font = Enum.Font.GothamBlack,
-		TextSize = if size >= 90 then 24 else 15,
+		FontFace = UiKit.BIG,
+		TextSize = if size >= 90 then 26 else 16,
 		TextWrapped = true,
 		Visible = false,
 		Active = true,
 		ZIndex = 3,
 	}, parent)
 	make("UICorner", { CornerRadius = UDim.new(1, 0) }, b)
-	make("UIStroke", { Name = "Ring", Color = MOON, Transparency = 0.2, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+	make("UIStroke", { Name = "Ring", Color = UiKit.LINE, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
 	return b
 end
 
@@ -363,7 +357,7 @@ local function shape(parent: Instance, x: number, y: number, w: number, h: numbe
 	return f
 end
 
-local function drawIcon(box: Frame, kind: string): Frame?
+local function drawIcon(box: Frame, kind: string)
 	if kind == "Strike" then -- a burst: two squares make a star
 		shape(box, 16, 16, 20, 20, MOON, 2)
 		shape(box, 16, 16, 20, 20, MOON, 2, 45)
@@ -378,17 +372,7 @@ local function drawIcon(box: Frame, kind: string): Frame?
 		shape(box, 16, 17, 17, 17, MOON, 3, 45)
 		shape(box, 16, 15, 4, 16, BLOCKING, 2)
 		shape(box, 16, 13, 14, 4, BLOCKING, 2)
-	elseif kind == "PetMove" then -- a paw, in the pet's colour
-		table.insert(petIcon, shape(box, 16, 21, 17, 14, MOON, 7))
-		table.insert(petIcon, shape(box, 5, 14, 7, 9, MOON, 4, -20))
-		table.insert(petIcon, shape(box, 12, 7, 7, 10, MOON, 4))
-		table.insert(petIcon, shape(box, 20, 7, 7, 10, MOON, 4))
-		table.insert(petIcon, shape(box, 27, 14, 7, 9, MOON, 4, 20))
-	elseif kind == "Moonbond" then -- a crescent: a round moon with a bite
-		shape(box, 15, 16, 26, 26, MOON, 13)
-		return shape(box, 22, 12, 21, 21, SLOT_COLOR, 11)
 	end
-	return nil
 end
 
 local function makeChip(name: string, caption: string, order: number): Chip
@@ -400,15 +384,16 @@ local function makeChip(name: string, caption: string, order: number): Chip
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = SLOT_COLOR,
-		BackgroundTransparency = 0.08,
+		BackgroundTransparency = 0.1,
 		ZIndex = 2,
 	}, holder)
-	make("UICorner", { CornerRadius = UDim.new(0, 12) }, frame)
+	make("UICorner", { CornerRadius = UDim.new(0, 10) }, frame)
 	local scale = make("UIScale", { Scale = 1 }, frame)
-	local stroke = make("UIStroke", { Color = RIM, Transparency = 0.5, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, frame)
-	local box = make("Frame", { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 11), Size = UDim2.fromOffset(32, 32), BackgroundTransparency = 1, ZIndex = 3 }, frame)
-	local cut = drawIcon(box, name)
-	label(frame, "Caption", Enum.Font.GothamBold, 13, WHITE, { Position = UDim2.new(0, 0, 1, -17), Size = UDim2.new(1, 0, 0, 14), Text = caption, ZIndex = 4 })
+	local stroke = make("UIStroke", { Color = UiKit.LINE, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, frame)
+	local box = make("Frame", { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14), Size = UDim2.fromOffset(32, 32), BackgroundTransparency = 1, ZIndex = 3 }, frame)
+	make("UIScale", { Scale = 0.8 }, box)
+	drawIcon(box, name)
+	UiKit.Text(frame, caption, 12, { Name = "Caption", Position = UDim2.new(0, -6, 1, 2), Size = UDim2.new(1, 12, 0, 14), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = UiKit.SOFT, ZIndex = 4 })
 	-- the dark part: hangs from the top and shrinks as the move gets ready
 	local cover = make("Frame", {
 		Name = "Cover",
@@ -420,46 +405,20 @@ local function makeChip(name: string, caption: string, order: number): Chip
 		ZIndex = 5,
 	}, frame)
 	make("UICorner", { CornerRadius = UDim.new(0, 12) }, cover)
-	local secs = label(frame, "Seconds", Enum.Font.GothamBlack, 22, WHITE, { Size = UDim2.new(1, 0, 1, -6), Position = UDim2.fromOffset(0, 2), Visible = false, ZIndex = 6 })
-	outline(secs, 2)
-	-- the key cap sits on the top edge and stays readable while the slot is dark
-	local key = label(frame, "Key", Enum.Font.GothamBlack, 13, INDIGO, {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 0, 0, 1),
-		Size = UDim2.fromOffset(0, 17),
-		AutomaticSize = Enum.AutomaticSize.X,
-		BackgroundTransparency = 0,
-		BackgroundColor3 = MOON,
-		ZIndex = 7,
-	})
-	make("UICorner", { CornerRadius = UDim.new(0, 5) }, key)
-	make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }, key)
-	return { frame = frame, holder = holder, scale = scale, stroke = stroke, key = key, cover = cover, secs = secs, cut = cut, total = 0, last = 0 }
+	local secs = UiKit.Text(frame, "", 18, { Name = "Seconds", Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, Visible = false, ZIndex = 6 }, true)
+	-- the key stays readable while the slot is dark
+	local key = UiKit.Text(frame, "", 12, { Name = "Key", Position = UDim2.fromOffset(5, 1), Size = UDim2.fromOffset(40, 15), ZIndex = 7 })
+	return { frame = frame, holder = holder, scale = scale, stroke = stroke, key = key, cover = cover, secs = secs, total = 0, last = 0 }
 end
 
 local function buildOwnBars(screen: ScreenGui)
 	container = make("Frame", { Name = "Bars", AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, Visible = false, ZIndex = 2 }, screen)
 	containerScale = make("UIScale", { Scale = 1 }, container)
 	barBox = make("Frame", { Name = "Box", BackgroundTransparency = 1, ZIndex = 2 }, container)
-	healthBar = makeBar(barBox, "Health", UDim2.new(), UDim2.new(1, 0, 0, 26), 8, HEALTHY)
+	healthBar = makeBar(barBox, "Health", UDim2.new(), UDim2.new(1, 0, 0, 22), 8, HEALTHY)
 	healthText = label(healthBar.back, "Text", Enum.Font.GothamBlack, 18, WHITE, { Size = UDim2.fromScale(1, 1), ZIndex = 4 })
 	outline(healthText, 2)
-	bondBar = makeBar(barBox, "Bond", UDim2.new(0, 0, 0, 32), UDim2.new(1, 0, 0, 10), 5, MOON)
-	bondBar.chip.Visible = false -- the Bond bar never loses to a hit
-	bondKey = label(bondBar.back, "Key", Enum.Font.GothamBlack, 14, INDIGO, {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(0, 20),
-		AutomaticSize = Enum.AutomaticSize.X,
-		BackgroundTransparency = 0,
-		BackgroundColor3 = MOON,
-		Visible = false,
-		ZIndex = 5,
-	})
-	make("UICorner", { CornerRadius = UDim.new(0, 6) }, bondKey)
-	make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, bondKey)
-
-	chipRow = make("Frame", { Name = "Chips", Position = UDim2.fromOffset(0, 58), Size = UDim2.new(1, 0, 0, SLOT), BackgroundTransparency = 1, ZIndex = 2 }, container)
+	chipRow = make("Frame", { Name = "Chips", Size = UDim2.fromOffset(ROW_WIDTH, SLOT), BackgroundTransparency = 1, ZIndex = 2 }, container)
 	make("UIListLayout", {
 		FillDirection = Enum.FillDirection.Horizontal,
 		SortOrder = Enum.SortOrder.LayoutOrder,
@@ -469,9 +428,7 @@ local function buildOwnBars(screen: ScreenGui)
 	chips.Strike = makeChip("Strike", "Hit", 1)
 	chips.Dodge = makeChip("Dodge", "Dash", 2)
 	chips.Block = makeChip("Block", "Block", 3)
-	chips.PetMove = makeChip("PetMove", "Pet", 4)
-	chips.Moonbond = makeChip("Moonbond", "Moon", 5)
-	strikeSweep = makeSweep(chips.Strike.frame, UDim.new(0, 12))
+	strikeSweep = makeSweep(chips.Strike.frame, UDim.new(0, 10))
 
 end
 
@@ -598,15 +555,10 @@ local function build()
 	buildHint(screen)
 	buildEdges(playerGui)
 
-	local strike = roundButton(screen, "Strike", "HIT", BIG, Color3.fromRGB(206, 52, 80))
+	local strike = roundButton(screen, "Strike", "HIT", BIG, HIT)
+	strikeIcon = Icons.Make(strike, "fist", { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(38, 38), Visible = false, ZIndex = 4 })
 	local block = roundButton(screen, "Block", "BLOCK", SMALL, BLOCKING)
-	local pet = roundButton(screen, "PetMove", "PET", SMALL, Color3.fromRGB(60, 130, 100))
-	local moon = roundButton(screen, "Moonbond", "MOON", SMALL, SPIRIT)
 	touchSweep = makeSweep(strike, UDim.new(1, 0))
-	petScale = make("UIScale", { Scale = 1 }, pet)
-	petCover = make("Frame", { Name = "Cover", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(6, 4, 18), BackgroundTransparency = 0.35, Visible = false, ZIndex = 4 }, pet)
-	make("UICorner", { CornerRadius = UDim.new(1, 0) }, petCover)
-	petSecs = label(petCover, "Seconds", Enum.Font.GothamBlack, 18, WHITE, { Size = UDim2.fromScale(1, 1), ZIndex = 5 })
 
 	local breakout: TextButton = make("TextButton", {
 		Name = "Breakout",
@@ -614,7 +566,7 @@ local function build()
 		Size = UDim2.fromOffset(240, 64),
 		BackgroundColor3 = SPIRIT,
 		TextColor3 = WHITE,
-		Font = Enum.Font.GothamBlack,
+		FontFace = UiKit.BIG,
 		TextSize = 24,
 		Text = "ROLL UP!",
 		Visible = false,
@@ -623,7 +575,7 @@ local function build()
 	}, screen)
 	make("UICorner", { CornerRadius = UDim.new(0, 16) }, breakout)
 	make("UIStroke", { Name = "Ring", Color = MOON, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, breakout)
-	buttons = { strike = strike, block = block, pet = pet, moon = moon, breakout = breakout }
+	buttons = { strike = strike, block = block, attacks = AttackBar.Init(screen), breakout = breakout }
 
 	for i = 1, 3 do
 		local frame = make("Frame", {
@@ -680,32 +632,24 @@ local function layoutTouch()
 	local blockY = jy - GAP - SMALL
 	local strikeX = right - BIG
 	local strikeY = blockY - GAP - BIG
-	local petX = strikeX - GAP - SMALL
-	local petY = strikeY + (BIG - SMALL) / 2
 	buttons.block.Position = UDim2.fromOffset(right - SMALL, blockY)
-	buttons.strike.Position = UDim2.fromOffset(strikeX, strikeY)
-	-- the PET button pops around its middle
-	buttons.pet.AnchorPoint = Vector2.new(0.5, 0.5)
-	buttons.pet.Position = UDim2.fromOffset(petX + SMALL / 2, petY + SMALL / 2)
-	local moonY = petY - GAP - SMALL
-	local comboX = petX
-	if moonY >= 4 then
-		buttons.moon.Position = UDim2.fromOffset(petX, moonY)
-	elseif jy + jh - SMALL - (petY + SMALL) >= SMALL then
-		-- a phone on its side: between PET and Dash (beside PET it lay on the enemy's health)
-		buttons.moon.Position = UDim2.fromOffset(petX, (petY + SMALL + jy + jh - SMALL - SMALL) / 2)
-	else
-		comboX = petX - GAP - SMALL -- very small screens
-		buttons.moon.Position = UDim2.fromOffset(comboX, petY)
-	end
+	buttons.strike.Position = if calmStrike then UDim2.fromOffset(right - CALM, jy - GAP - CALM) else UDim2.fromOffset(strikeX, strikeY)
+	-- the pet's attacks: 1 2 over 3 4, left of HIT
+	local size, apart = AttackBar.TOUCH, 10
+	local x2 = strikeX - GAP - size / 2
+	local x1 = x2 - apart - size
+	local y1 = strikeY - 6 + size / 2
+	local y2 = y1 + size + apart
+	AttackBar.Place(true, 1, { Vector2.new(x1, y1), Vector2.new(x2, y1), Vector2.new(x1, y2), Vector2.new(x2, y2) })
 	-- the combo number stands left of the buttons
-	comboBox.Position = UDim2.fromOffset(comboX - 62, petY + SMALL / 2)
-	bloomWord.Position = UDim2.fromOffset(comboX - 90, petY + SMALL / 2 + 66)
+	local comboX = x1 - size / 2
+	comboBox.Position = UDim2.fromOffset(comboX - 62, y1 + size / 2)
+	bloomWord.Position = UDim2.fromOffset(comboX - 90, y1 + size / 2 + 66)
 	-- bars: bottom centre, but never under the Dodge button (its left edge is one button and a
 	-- gap left of the jump button) nor the shake switch beside them
 	local dodgeLeft = jx - GAP - SMALL
 	local width = math.clamp(dodgeLeft - GAP - 52 - 12, 120, 220)
-	container.Size = UDim2.fromOffset(width, 44)
+	container.Size = UDim2.fromOffset(width, 24)
 	local middle = math.min(screen.AbsoluteSize.X / 2, dodgeLeft - GAP - 52 - width / 2)
 	placeContainer(UDim2.new(0, math.floor(middle), 1, -10))
 end
@@ -723,7 +667,7 @@ function Hud.Layout()
 	local scale = if touch then 1 elseif height > 1300 then 1.25 elseif height > 0 and height < 560 then 0.8 else 1
 	containerScale.Scale = scale
 	targetScale.Scale = scale
-	barBox.Size = UDim2.new(1, 0, 0, 42)
+	barBox.Size = UDim2.new(1, 0, 0, 22)
 	chipRow.Visible = not touch
 	targetBox.Size = UDim2.fromOffset(if touch then 250 else 380, 46)
 	comboNumber.TextSize = if touch then 52 else 72
@@ -736,8 +680,16 @@ function Hud.Layout()
 		setText(buttons.breakout, "ROLL UP!")
 		layoutTouch()
 	else
-		container.Size = UDim2.fromOffset(ROW_WIDTH, 58 + SLOT)
-		placeContainer(UDim2.new(0.5, 0, 1, -14))
+		local foot = AttackBar.FOOT
+		if withPet then
+			container.Size = UDim2.fromOffset(AttackBar.WIDTH, 22 + 10 + AttackBar.SLOT + foot)
+			chipRow.Position = UDim2.new(0, -ROW_WIDTH - 16, 1, -foot - (AttackBar.SLOT + SLOT) / 2)
+		else
+			container.Size = UDim2.fromOffset(AttackBar.WIDTH, 22 + 8 + SLOT + foot)
+			chipRow.Position = UDim2.new(0.5, -ROW_WIDTH / 2, 1, -foot - SLOT)
+		end
+		AttackBar.Place(false, scale)
+		placeContainer(UDim2.new(0.5, 0, 1, -8))
 		comboBox.Position = UDim2.fromScale(0.76, 0.4)
 		bloomWord.Position = UDim2.new(0.76, 0, 0.4, 88)
 		hint.AnchorPoint = Vector2.new(0.5, 0)
@@ -760,10 +712,10 @@ local function buttonFor(action: string): GuiObject?
 		return buttons.block
 	elseif action == "Breakout" then
 		return buttons.breakout
-	elseif action == "Moonbond" then
-		return buttons.moon
-	elseif action == "PetMove" then
-		return buttons.pet
+	elseif action == "Ultimate" then
+		return buttons.attacks[4]
+	elseif action == "Attack1" then
+		return buttons.attacks[1]
 	end
 	return nil
 end
@@ -771,7 +723,7 @@ end
 local function pulse(button: GuiObject?)
 	local stroke = button and button:FindFirstChild("Ring")
 	if stroke and stroke:IsA("UIStroke") then
-		stroke.Thickness = 2
+		stroke.Thickness = 1
 		local info = TweenInfo.new(0.35, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 5, true)
 		TweenService:Create(stroke, info, { Thickness = 7 }):Play()
 	end
@@ -804,7 +756,7 @@ local function showHint(text: string, action: string?, seconds: number)
 	end)
 end
 
--- A first-time lesson: "combo" | "block" | "slam" | "breakout" | "moonbond" | "endStand" |
+-- A first-time lesson: "combo" | "block" | "slam" | "breakout" | "petAttack" | "moonbond" | "endStand" |
 -- "endJump" | "endAir" | "bloom". Once per session. The last four also come by themselves in
 -- the test yard.
 function Hud.Lesson(id: string, urgent: boolean?)
@@ -922,11 +874,10 @@ function Hud.BloomCue(open: boolean)
 	bloomCue = open
 	local ring = buttons.strike:FindFirstChild("Ring")
 	if ring and ring:IsA("UIStroke") then
-		ring.Color = if open then GOLD else MOON
+		ring.Color = if open then GOLD else RIM
 	end
 	local stroke = chips.Strike.stroke
 	stroke.Color = if open then GOLD else RIM
-	stroke.Transparency = if open then 0 else 0.5
 	if open then
 		playSweep(if lastKind == "Touch" then touchSweep else strikeSweep)
 	end
@@ -1016,13 +967,6 @@ local function setChip(chip: Chip, wait: number)
 	end
 end
 
-local function setChipColor(chip: Chip, color: Color3)
-	chip.frame.BackgroundColor3 = color
-	if chip.cut then
-		chip.cut.BackgroundColor3 = color
-	end
-end
-
 -- Starts or stops an endless pulse. Returns the tween to keep.
 local function setPulse(current: Tween?, on: boolean, object: Instance, rest: { [string]: any }, goal: { [string]: any }): Tween?
 	if on == (current ~= nil) then
@@ -1045,7 +989,7 @@ end
 local function setLow(on: boolean)
 	if on ~= (lowPulse ~= nil) then
 		healthBar.stroke.Color = if on then HURT else RIM
-		lowPulse = setPulse(lowPulse, on, healthBar.stroke, { Thickness = if on then 3 else 2, Transparency = if on then 0 else 0.45 }, { Transparency = 0.8, Thickness = 6 })
+		lowPulse = setPulse(lowPulse, on, healthBar.stroke, { Thickness = if on then 3 else 1, Transparency = 0 }, { Transparency = 0.8, Thickness = 6 })
 	end
 end
 
@@ -1060,39 +1004,6 @@ local function renderHealth(v: View, fresh: boolean)
 	healthBar.fill.BackgroundColor3 = if fraction > 0.5 then HEALTHY elseif fraction > LOW_HEALTH then WARNED else HURT
 	setText(healthText, string.format("%d", math.max(0, math.ceil(v.health))))
 	setLow(fraction <= LOW_HEALTH and fraction > 0)
-end
-
-local function renderBond(v: View, touch: boolean, fresh: boolean)
-	local attribute = player:GetAttribute("BattlePet")
-	local id = if type(attribute) == "string" then attribute else ""
-	local _, color = petOf(id)
-	if id ~= shownPetId then
-		shownPetId = id
-		for _, part in ipairs(petIcon) do
-			part.BackgroundColor3 = color
-		end
-	end
-	local call = v.moonReady or (v.moonActive and v.ultimateReady)
-	if v.moonActive then
-		setBar(bondBar, math.clamp(v.moonLeft / math.max(1, options.moonSeconds or 8), 0, 1), fresh)
-		bondBar.fill.BackgroundColor3 = MOON
-	else
-		setBar(bondBar, math.clamp(v.bond, 0, 1), fresh)
-		bondBar.fill.BackgroundColor3 = if v.moonReady then MOON else color
-	end
-	bondKey.Visible = call and not touch
-	if call and not touch then
-		local keys = KEYS[lastKind] or KEYS.KeyboardAndMouse
-		setText(bondKey, keys.Moonbond .. (if v.moonActive then "  GO BIG!" else "  CALL THE MOON"))
-	end
-	if call ~= (bondPulse ~= nil) then
-		bondBar.stroke.Color = if call then MOON else RIM
-		bondPulse = setPulse(bondPulse, call, bondBar.stroke, { Thickness = 2, Transparency = if call then 0 else 0.45 }, { Thickness = 6, Transparency = 0.6 })
-		local ring = buttons.moon:FindFirstChild("Ring")
-		if ring then
-			moonPulse = setPulse(moonPulse, call, ring, { Thickness = 2 }, { Thickness = 6 })
-		end
-	end
 end
 
 local function hideTarget(instant: boolean?)
@@ -1201,14 +1112,6 @@ end
 -- The fight is over: stop everything that moves by itself.
 local function putAway()
 	setLow(false)
-	if bondPulse then
-		bondBar.stroke.Color = RIM
-		bondPulse = setPulse(bondPulse, false, bondBar.stroke, { Thickness = 2, Transparency = 0.45 }, {})
-		local ring = buttons.moon:FindFirstChild("Ring")
-		if ring then
-			moonPulse = setPulse(moonPulse, false, ring, { Thickness = 2 }, {})
-		end
-	end
 	hideTarget()
 	hideCombo(true)
 	Hud.BloomCue(false)
@@ -1218,7 +1121,7 @@ function Hud.Render(v: View)
 	if not gui then
 		return
 	end
-	local nothing = not v.show and not v.strike and not v.downed
+	local nothing = not v.show and not v.strike and not v.downed and not v.attacks and not AttackBar.Always
 	if nothing and hidden then
 		return
 	end
@@ -1233,16 +1136,44 @@ function Hud.Render(v: View)
 		layoutTouch() -- the jump button can appear late or move when the phone turns
 	end
 
+	local keys = KEYS[kind] or KEYS.KeyboardAndMouse
+	AttackBar.Render({
+		show = v.attacks,
+		pet = v.petId,
+		keys = { keys.Attack1, keys.Attack2, keys.Attack3, keys.Ultimate },
+		waits = v.attackWaits,
+		charge = v.bond,
+		ready = v.ultimateReady,
+		blocked = v.carrying,
+	})
+	local pet = C.pets[v.petId] ~= nil
+	if pet ~= withPet then
+		withPet = pet
+		Hud.Layout()
+	end
 	container.Visible = v.show
 	buttons.strike.Visible = touch and v.strike
 	buttons.block.Visible = touch and v.show
-	buttons.pet.Visible = touch and v.show and v.hasPet
-	buttons.moon.Visible = touch and v.show and (v.moonReady or v.moonActive)
 	buttons.breakout.Visible = v.downed and v.breakoutReady
 
-	if touch and v.strike then
+	-- outside a fight HIT is a small dark fist above Jump: the farm is calm
+	local calm = touch and not v.show and not v.thiefNear and not v.attacks
+	if calm ~= calmStrike then
+		calmStrike = calm
+		local size = if calm then CALM else BIG
+		buttons.strike.Size = UDim2.fromOffset(size, size)
+		buttons.strike.BackgroundColor3 = if calm then UiKit.INK else HIT
+		strikeIcon.Visible = calm
+		if touch then
+			layoutTouch()
+		end
+	end
+	if calm then
+		setText(buttons.strike, "")
+		buttons.strike.BackgroundTransparency = if v.carrying then 0.7 else 0.35
+	elseif touch and v.strike then
 		setText(buttons.strike, if v.thiefNear and not v.show then "HIT\nthe thief!" else "HIT")
-		buttons.strike.TextSize = if v.thiefNear and not v.show then 16 else 24
+		buttons.strike.TextSize = if v.thiefNear and not v.show then 17 else 26
 		buttons.strike.BackgroundTransparency = if v.carrying then 0.7 else 0.2
 	end
 	if not v.show then
@@ -1260,35 +1191,25 @@ function Hud.Render(v: View)
 	end
 
 	renderHealth(v, fresh)
-	renderBond(v, touch, fresh)
 	renderTarget(v.target)
 	renderCombo(v.combo)
 	Hud.BloomCue(v.bloomOpen == true)
 
 	if touch then
-		setText(buttons.moon, if v.moonActive and v.ultimateReady then "GO\nBIG!" else "MOON")
-		if v.petWait > 0.05 then
-			petWaiting = true
-			petCover.Visible = true
-			setText(petSecs, waitText(v.petWait))
-		elseif petWaiting then
-			petWaiting = false
-			petCover.Visible = false
-			pop(petScale, 1.18)
-		end
 		local ring = buttons.block:FindFirstChild("Ring")
 		if ring and ring:IsA("UIStroke") then
-			ring.Thickness = if v.blocking then 5 else 2
+			ring.Thickness = if v.blocking then 4 else 1
 		end
 		buttons.block.BackgroundTransparency = if v.blocking then 0 else 0.2
 	else
 		setChip(chips.Dodge, v.dodgeWait)
-		chips.PetMove.holder.Visible = v.hasPet
-		setChip(chips.PetMove, v.petWait)
-		setChipColor(chips.Block, if v.blocking then BLOCKING else SLOT_COLOR)
-		chips.Moonbond.holder.Visible = v.moonReady or v.moonActive
-		setChipColor(chips.Moonbond, if v.moonActive then SPIRIT else SLOT_COLOR)
+		chips.Block.frame.BackgroundColor3 = if v.blocking then BLOCKING else SLOT_COLOR
 	end
+end
+
+-- That attack (1 to 4) cannot be used now.
+function Hud.Nudge(slot: number)
+	AttackBar.Nudge(slot)
 end
 
 function Hud.Init(o: Options): Buttons

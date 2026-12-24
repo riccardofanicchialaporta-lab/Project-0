@@ -8,6 +8,7 @@
 --   M.Move(fx)               its "petMove": it happens now (true: drawn here)
 --   M.On(fx)                 its "look" messages: where and when each part happens (Combat/PetStrikes)
 --   M.Hit(who, target, at)   the pet's light hit after a full combo
+--   M.Colors(species)        { m, l, d, g }: its main, light, dark and glowing colour
 local Players = game:GetService("Players")
 local Combat = script.Parent
 local Stage = require(Combat:WaitForChild("FxStage"))
@@ -62,6 +63,13 @@ end
 local TIER = { Common = 1, Uncommon = 1, Rare = 2, Epic = 3, Legendary = 3, Mythic = 4 }
 -- The colours and the kind of pet somebody fights with (the Lynx is made by hand: no colour list)
 local LYNX = { "quad", "D98A4A", "FFEFD0", "5A3420", "7CE04C" }
+function M.Colors(id: string?)
+	local look = PetLooks.Looks[id] or PetLooks.Looks.GravelHound
+	if not look[5] then
+		look = LYNX
+	end
+	return { m = Color3.fromHex(look[2]), l = Color3.fromHex(look[3]), d = Color3.fromHex(look[4]), g = Color3.fromHex(look[5]) }
+end
 local function about(who: any)
 	local id = World.Attribute(who, "BattlePet")
 	local look = PetLooks.Looks[id] or PetLooks.Looks.GravelHound
@@ -73,7 +81,7 @@ local function about(who: any)
 	return {
 		who = who, id = id, root = root, bird = look[1] == "bird" or look[1] == "bug", rich = def ~= nil and RICH[def.rarity] == true,
 		tier = def and TIER[def.rarity] or 1,
-		c = { m = Color3.fromHex(look[2]), l = Color3.fromHex(look[3]), d = Color3.fromHex(look[4]), g = Color3.fromHex(look[5]) },
+		c = M.Colors(id),
 		edge = if who == Players.LocalPlayer then Color3.fromHex(look[5]) else DANGER,
 	}
 end
@@ -1413,7 +1421,7 @@ function LOOK.orbit(p, fx, m, seconds)
 			if runs then
 				th:Set(CF(spot + V(0, 0.15, 0)) * A(0, w - pi / 2, 0), GROW.print * math.max(0.02, 1 - i * 0.11))
 			else
-				th:Set(CF(spot + V(0, 0.4 + sin(t * 6 + i) * 0.35, 0)) * A(0, w, 0), math.max(0.02, FLY[m.prop] * 1.25 * show))
+				th:Set(CF(spot + V(0, 0.4 + sin(t * 6 + i) * 0.35, 0)) * A(0, w, 0), math.max(0.02, FLY[m.prop] * 0.9 * show))
 			end
 			th:Show(show)
 		end

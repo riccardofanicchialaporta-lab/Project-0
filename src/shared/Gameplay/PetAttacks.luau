@@ -1,7 +1,7 @@
 --!strict
 -- Fix plan section 2 (user, 2026-12-24): every Guardian and Raider has three attacks of its own, plus its
 -- ultimate (Config.Combat.ultimates). Key 1 is quick and light, 2 is the pet's trick, 3 is strong.
--- Only data: the server runs a `kind` in Combat/PetMoves and Combat/PetStrikes, the screens draw it in
+-- Only data: the server runs a `kind` in Combat/PetStrikes, the screens draw it in
 -- Combat/PetMoveLooks. A new attack of a kind that exists needs no new code.
 --
 -- Fair: all pets have the same budget per slot (BUDGET). What an attack does besides damage (hold, slow,
@@ -51,7 +51,7 @@ local KINDS: { [string]: { [string]: any } } = {
 	-- from afar
 	spit = { ease = 1, range = 32, speed = 60, radius = 1.6, shots = 1, spread = 10 }, -- flies; step aside
 	ring = { ease = 1.05, distance = 18, speed = 26, jump = true }, -- grows along the ground
-	orbit = { ease = 1.2, windup = 0.35, radius = 8, seconds = 3, beats = 3 }, -- circles you, hits who comes near
+	orbit = { ease = 1.2, windup = 0.45, radius = 8, seconds = 3, beats = 3 }, -- circles you, hits who comes near
 	cloud = { ease = 1.2, windup = 0.45, distance = 8, radius = 8, seconds = 4, beats = 3, slow = { 0.7, 0.6 } }, -- stays; slows and stings inside
 	-- tricks
 	hold = { ease = 1, windup = 0.35, range = 12, cone = 65, hold = 1, through = true },
@@ -330,13 +330,13 @@ local ROWS: { [string]: { Row } } = {
 	},
 	GeodePangolin = {
 		{ "Crystal Flip", "spit", "Flips a big, slow crystal", "crystal", { speed = 42, radius = 2.4, range = 26, windup = 0.38 } },
-		{ "Geode Shell", "guard", "Three hits, but only a moment", "crystal", { hits = 2.2, seconds = 2.4 } },
+		{ "Geode Shell", "guard", "Three hits, but only a moment", "crystal", { hits = 3, seconds = 1.2 } },
 		{ "Rolling Geode", "charge", "Rolls through and slows", "crystal", { slow = { 1.5, 0.5 }, half = 3.4, distance = 28, speed = 55 } },
 	},
 	ShardhornRhino = {
 		{ "Horn Poke", "bite", "A short poke that pushes", "crystal", { push = 6, range = 9, windup = 0.3 } },
 		{ "Shard Ram", "ram", "A heavy push with crystals", "crystal", { push = 27, range = 12, windup = 0.5, cone = 45 } },
-		{ "Crystal Rows", "line", "Two rows of crystals burst up", "crystal", { lanes = { -4.5, 4.5 }, half = 2.6, distance = 34 } },
+		{ "Crystal Rows", "line", "Two rows of crystals burst up", "crystal", { lanes = { -3.2, 3.2 }, half = 2.6, distance = 34 } },
 	},
 	MirrorwingFalcon = {
 		{ "Glint Dive", "dive", "A flash, and it is there", "diamond", { windup = 0.7, radius = 4.2, lock = 0.3, range = 26 } },

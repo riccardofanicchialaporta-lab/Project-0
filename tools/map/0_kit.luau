@@ -24,10 +24,13 @@ function K.P(size, cf, col, mat, opt)
 end
 -- words on one side of a part; edge: the dark outline in pixels
 function K.words(part, s, size, col, face, edge)
-	local g = Instance.new("SurfaceGui") g.Face = face or Enum.NormalId.Back g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud g.PixelsPerStud = 30 g.LightInfluence = 0 g.MaxDistance = 500 g.Parent = part
+	local fine = math.min(1, 100 / size) -- (100 is the biggest TextSize there is: bigger letters get fewer pixels)
+	size *= fine
+	edge = (edge or 5) * fine
+	local g = Instance.new("SurfaceGui") g.Face = face or Enum.NormalId.Back g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud g.PixelsPerStud = 30 * fine g.LightInfluence = 0 g.MaxDistance = 500 g.Parent = part
 	local l = Instance.new("TextLabel") l.Size = UDim2.fromScale(1, 1) l.BackgroundTransparency = 1 l.Text = s l.TextSize = size l.TextColor3 = col
 	l.FontFace = Font.new("rbxasset://fonts/families/BuilderExtended.json", Enum.FontWeight.ExtraBold) l.Parent = g
-	local st = Instance.new("UIStroke") st.Thickness = edge or 5 st.Color = rgb(28, 18, 22) st.LineJoinMode = Enum.LineJoinMode.Round st.Parent = l
+	local st = Instance.new("UIStroke") st.Thickness = edge st.Color = rgb(28, 18, 22) st.LineJoinMode = Enum.LineJoinMode.Round st.Parent = l
 	return l
 end
 function K.motion(model, pivot, attributes) -- moved by the client (WorldMotion)

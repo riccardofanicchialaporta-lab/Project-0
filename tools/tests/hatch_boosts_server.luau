@@ -144,14 +144,14 @@ if yard then
 			if h < last then lost += last - h end
 			last = h
 		end)
-		hook:Invoke("CombatAct", p, "petMove", -look)
+		hook:Invoke("CombatAct", p, "attack2", -look)
 		task.wait(0.8)
 		c:Disconnect()
 		return lost
 	end
 	local plainHit = stomp("Normal", false)
 	local rainbowHit = stomp("Rainbow", true)
-		-- the dummy shows whole health points (rounded up), so 4 x 1.35 = 5.4 shows as a loss of 5;
+		-- the dummy shows whole health points (rounded up), so 3 x 1.35 = 4.05 shows as a loss of 4;
 	-- without the cap (x2.5) it would be 10
 	check("Stomp on a dummy: a Huge Rainbow hits 1.35 times as hard (cap), not 2.5 times", plainHit > 0 and rainbowHit == math.floor(plainHit * 1.35 + 1e-6) and rainbowHit < math.floor(plainHit * 2.5), f2(plainHit) .. " -> " .. f2(rainbowHit))
 	hook:Invoke("CombatSet", p, "own", true)

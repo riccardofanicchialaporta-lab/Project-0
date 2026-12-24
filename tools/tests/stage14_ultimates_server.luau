@@ -54,7 +54,7 @@ end
 -- Ram from behind the dummy: there is room in that direction
 set("pet", "CopperGoat") set("cooldowns", true) quiet(stand) place(stand, 5, 0, true)
 do
-	local ok, far = act("petMove"), 0
+	local ok, far = act("attack2"), 0
 	waitFor(1.1, function() far = math.max(far, (stand.Root.Position - homes[stand].Position).Magnitude) return false end)
 	check("Ram: pushes 24 studs when there is room", ok and far >= 20, f2(far))
 end
@@ -66,9 +66,7 @@ local dodge = {
 }
 local function fire(ult)
 	set("bond", 1)
-	act("moonbond")
-	task.wait(0.15) -- not the same request bucket
-	return act("moonbond")
+	return act("ultimate")
 end
 for i, petId in ipairs(C.allPets) do
 	if _G.ULT_PART and (_G.ULT_PART == 1) ~= (i <= #C.allPets / 2) then continue end -- 48 ultimates now: about 3 minutes each half

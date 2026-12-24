@@ -311,7 +311,7 @@ function M.Play(info: any, options: any): any
 	end
 
 	--------------------------------------------------------------------------- moving things
-	local cam = { pos = V(4, 1.5, 16), look = V(0, 60, 0), fov = 70, k = 6 }
+	local cam = { pos = V(4, 1.5, 16), look = V(0, 60, 0), fov = 70, k = 6, tight = false }
 	local camNow = { pos = cam.pos, look = cam.look, fov = cam.fov }
 	local shake, kick = 0, 0
 	local clock, wind = 0, 0 -- the scene's own time, and the real one
@@ -346,6 +346,9 @@ function M.Play(info: any, options: any): any
 		local shape = camera.ViewportSize.X / math.max(1, camera.ViewportSize.Y)
 		if shape > 1.7 then -- a low wide phone too, so no head is cut off
 			wide = math.clamp(shape / 1.5, 1, 1.32)
+		end
+		if cam.tight then -- the egg may fill the picture
+			wide = 1 + (wide - 1) * 0.35
 		end
 		local pos = camNow.look + (camNow.pos - camNow.look) * wide
 		camera.CFrame = CFrame.lookAt((O * CF(pos)).Position, (O * CF(camNow.look)).Position) * CF((math.noise(wind * 23, 1) * s), (math.noise(wind * 23, 9) * s), 0) * A(0, 0, math.noise(wind * 19, 5) * s * 0.03)
@@ -660,12 +663,12 @@ function M.Play(info: any, options: any): any
 			for _, name in ipairs({ "RightHand", "LeftHand" }) do
 				local hand = clone:FindFirstChild(name)
 				if hand and hand:IsA("BasePart") then
-					local ball = part(V(1, 1, 1) * (1.7 + tier * 0.16), hand.CFrame, punch.color, N, clone, { Shape = Enum.PartType.Ball, Transparency = 0.45, CastShadow = false, Massless = true, Name = "Glove" })
+					local ball = part(V(1, 1, 1) * (1.35 + tier * 0.08), hand.CFrame, punch.color, N, clone, { Shape = Enum.PartType.Ball, Transparency = 0.6, CastShadow = false, Massless = true, Name = "Glove" })
 					ball.Anchored = false
 					local w = Instance.new("WeldConstraint")
 					w.Part0, w.Part1 = hand, ball
 					w.Parent = ball
-					new("ParticleEmitter", { Texture = GLOW, Rate = if low then 4 else 10 + tier * 5, LightEmission = 1, LightInfluence = 0, Speed = NumberRange.new(0.5, 2), Lifetime = NumberRange.new(0.25, 0.5), Size = NumberSequence.new(0.9 + tier * 0.15, 0), Transparency = NumberSequence.new(0.2, 1), Color = ColorSequence.new(punch.color) }, ball)
+					new("ParticleEmitter", { Texture = GLOW, Rate = if low then 4 else 10 + tier * 5, LightEmission = 1, LightInfluence = 0, Speed = NumberRange.new(0.5, 2), Lifetime = NumberRange.new(0.25, 0.5), Size = NumberSequence.new(0.7 + tier * 0.08, 0), Transparency = NumberSequence.new(0.35, 1), Color = ColorSequence.new(punch.color) }, ball)
 				end
 			end
 		end
@@ -692,12 +695,14 @@ function M.Play(info: any, options: any): any
 	local petAt, act_ = CF(), CF() -- where it is (in the scene), and its own little act on top
 	local mood, turn = 0, 0
 	local standing: Model? = nil
+	local tall = 1 -- against a usual pet: a flat one is seen from closer by
 	local function makePet(kind: string) -- "pet" | "plain" (before its variant shows) | "black"
 		local pet = PetLooks.Build(species, if low then 1 else 2, if kind == "pet" then info.variant else nil)
 		if kind == "black" then
 			PetKit.Shadow(pet)
 		end
 		pet:ScaleTo(pet:GetScale() * size)
+		tall = math.clamp(pet:GetExtentsSize().Y / 8.4, 0.66, 1.15)
 		ready[kind] = pet
 	end
 	local function addPet(kind: string): Model
@@ -1001,13 +1006,13 @@ function M.Play(info: any, options: any): any
 				end
 			end
 		end
-		cam.pos, cam.look, cam.fov, cam.k = V(3, 5, 15), V(0, 3 * size, 0), 58, 5
+		cam.pos, cam.look, cam.fov, cam.k = V(3, 5, 15), V(0, 3 * size * tall, 0), 58, 5
 		local start = clock
 		steps.orbit = function(_, t)
 			local a = math.sin((t - start) * 0.5) * 0.42
-			local r = 15 * math.max(1, size * 1.05)
+			local r = 15 * math.max(1, size * 1.05) * tall
 			cam.pos = V(math.sin(a) * r, 5, math.cos(a) * r)
-			cam.look = V(0, 3 * size, 0)
+			cam.look = V(0, 3 * size * tall, 0)
 			turn = math.sin((t - start) * 0.9) * 0.3
 			if mood > 0 then
 				mood = 0.35 + math.max(0, math.sin(t * 0.8)) * 0.5
@@ -1384,9 +1389,10 @@ function M.Play(info: any, options: any): any
 				lengths[i] = 0.86 ^ i
 				all += lengths[i]
 			end
+			cam.tight = true
 			steps.shape = function(_, t)
 				local u = math.clamp((t - started) / (long * speed), 0, 1)
-				local a = (u - 0.35) * of("sweep")
+				local a = (0.72 - u) * of("sweep") -- ends where your fist opened it
 				local d = far + (near - far) * lean
 				cam.pos = V(math.sin(a) * d, middle.Y + 0.4 - 1.6 * u, math.cos(a) * d)
 				cam.look = V(0, middle.Y * (1 + swell * 0.8) + 0.3, 0)
@@ -1527,6 +1533,7 @@ function M.Play(info: any, options: any): any
 		end
 		steps.egg = nil
 		egg:Destroy()
+		cam.tight = false
 		steps.hero = nil
 		if hero then
 			local gone: Model = hero
@@ -1596,7 +1603,7 @@ function M.Play(info: any, options: any): any
 			during(of("count"), function(t)
 				local n = climb(t)
 				local now = math.min(shots, 1 + math.floor(t * shots))
-				local view = if now == shots then { V(0.4, 4, 19), V(0, 5, 0), 54 } else views[now]
+				local view = if now == shots then { V(0.4, 4, 17.5 * tall), V(0, 5 * tall, 0), 54 } else views[now]
 				if now ~= shot then
 					shot = now
 					cut(view[1] * V(1, size, 1), view[2] * V(1, size, 1), view[3])

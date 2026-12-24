@@ -18,6 +18,7 @@ local Remotes = Shared:WaitForChild("Remotes")
 local PetAction = Remotes:WaitForChild("PetAction") :: RemoteEvent
 local StoreRemote = Remotes:WaitForChild("Store") :: RemoteEvent
 local UiKit = require(Here:WaitForChild("UiKit"))
+local PetAttacks = require(Shared:WaitForChild("PetAttacks")) :: any
 local Sounds = require(Here:WaitForChild("Sounds"))
 local ClientSettings = require(Here:WaitForChild("ClientSettings"))
 local Icons = require(Here:WaitForChild("Icons")) :: any
@@ -150,7 +151,7 @@ end
 local function buildFoot()
 	local barW = if SMALL then 380 else 470
 	local luckBox = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(0, barW + 90, 1, 0) }, foot)
-	Text(luckBox, "👊", 46, { Size = UDim2.new(0, 70, 1, 0), TextXAlignment = Enum.TextXAlignment.Center })
+	Icons.Make(luckBox, "luck", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 34, 0.5, 0), Size = UDim2.fromOffset(62, 62) })
 	local title = Text(luckBox, "", 28, { Position = UDim2.fromOffset(76, 0), TextColor3 = rgb(255, 224, 96), Size = UDim2.new(0, barW, 0, 32) }, true)
 	local back = new("Frame", { Position = UDim2.fromOffset(76, 36), Size = UDim2.fromOffset(barW, 30), BackgroundColor3 = INK }, luckBox)
 	UiKit.Round(back, 15)
@@ -515,7 +516,7 @@ local function showDetail(parent: Frame, w: number, h: number, spec: any)
 		local b, inside, rim = Card(parent, color, { Size = UDim2.fromOffset(w, h), Active = false, Selectable = false })
 		local rays = new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.fromOffset(w * 1.5, w * 1.5), BackgroundTransparency = 1, Image = UiKit.RAYS, ImageTransparency = 0.6 }, inside)
 		-- on a phone the picture is at the left and the words at the right
-		local pic = UiKit.Picture(inside, { Size = if SMALL then UDim2.new(0.4, 0, 1, -76) else UDim2.new(1, 0, 0, h * 0.46), Position = UDim2.fromOffset(0, 6), ZIndex = 2 })
+		local pic = UiKit.Picture(inside, { Size = if SMALL then UDim2.new(0.4, 0, 1, -76) else UDim2.new(1, 0, 0, h * 0.38), Position = UDim2.fromOffset(0, 6), ZIndex = 2 })
 		detail = { parent = parent, rim = rim, inside = inside, rays = rays, pic = pic, jump = 0 }
 	end
 	local d = detail
@@ -549,15 +550,23 @@ local function showDetail(parent: Frame, w: number, h: number, spec: any)
 			table.insert(small, x)
 		end
 	end
-	for i = #buttons, 1, -1 do
-		local x = buttons[i]
+	local big = {}
+	for _, x in ipairs(buttons) do
 		if not x.small and not SMALL then
-			Button(words, x.text, x.color, { Name = x.name or "Action", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.fromOffset(w - 44, bh + 6), ZIndex = 6 }, x.fn, x.icon)
+			table.insert(big, x)
+		end
+	end
+	local half = #big == 2 and spec.pair == true -- two places to choose from stand side by side
+	for i = #big, 1, -1 do
+		local x = big[i]
+		local w2 = if half then (w - 44) / 2 else w - 36
+		Button(words, x.text, x.color, { Name = x.name or "Action", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromOffset(18 + (if half and i == 2 then w2 + 8 else 0), y), Size = UDim2.fromOffset(w2, bh + 6), ZIndex = 6 }, x.fn, x.icon)
+		if not half or i == 1 then
 			y -= bh + 12
 		end
 	end
 	if #small > 0 then
-		local each = (w - 44 - (#small - 1) * 8) / #small
+		local each = (w - 36 - (#small - 1) * 8) / #small
 		local least = 99 -- buttons side by side have words of one size
 		local made = {}
 		for i, x in ipairs(small) do
@@ -569,11 +578,25 @@ local function showDetail(parent: Frame, w: number, h: number, spec: any)
 		end
 		y -= if SMALL then 66 else bh + 4
 	end
-	local topAt = if SMALL then 28 else h * 0.46
+	local topAt = if SMALL then 28 else h * 0.385
 	local box = scroller(words, { Position = if SMALL then UDim2.new(0.4, 6, 0, topAt) else UDim2.fromOffset(16, topAt), Size = UDim2.new(if SMALL then 0.6 else 1, if SMALL then -14 else -26, 0, math.max(60, y - topAt - 4)), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 6, ZIndex = 5 })
 	new("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }, box)
 	Text(box, spec.title, if SMALL then 23 else 31, { LayoutOrder = 1, Size = UDim2.new(1, -10, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true, ZIndex = 6 }, true)
 	for i, l in ipairs(spec.lines or {}) do
+		if l.key then -- an attack: its key, name, what it does, how long it rests
+			local high = if SMALL then 27 else 42
+			local row = new("Frame", { Name = "Attack" .. l.key, LayoutOrder = i + 1, Size = UDim2.new(1, -10, 0, high), BackgroundTransparency = 1, ZIndex = 6 }, box)
+			local side2 = if SMALL then 22 else 32
+			local badge = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(side2, side2), BackgroundColor3 = if l[2] then UiKit.GOLD else UiKit.INK, ZIndex = 6 }, row)
+			UiKit.Round(badge, 7)
+			Text(badge, l.key, if SMALL then 15 else 20, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 7 }, true)
+			Text(row, l[1], if SMALL then 16 else 19, { Position = UDim2.fromOffset(side2 + 8, 0), Size = UDim2.new(1, -side2 - 64, if SMALL then 1 else 0, if SMALL then 0 else 23), TextColor3 = l[2] or WHITE, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 6 })
+			Text(row, l.right, if SMALL then 13 else 15, { Size = UDim2.new(1, 0, if SMALL then 1 else 0, if SMALL then 0 else 23), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = UiKit.SOFT, ZIndex = 6 })
+			if not SMALL then
+				Text(row, l.says, 15, { Position = UDim2.fromOffset(side2 + 8, 21), Size = UDim2.new(1, -side2 - 8, 0, 19), TextColor3 = UiKit.SOFT, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 6 })
+			end
+			continue
+		end
 		Text(box, l[1], if SMALL then 17 else l[3] or 20, { LayoutOrder = i + 1, Size = UDim2.new(1, -10, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true, TextColor3 = l[2] or WHITE, ZIndex = 6 })
 	end
 end
@@ -630,16 +653,15 @@ local HARVEST = {
 -- what a pet of this kind does, in short lines
 local function about(def: any, pet: any?): { any }
 	local lines = { { string.format("%s  ·  %s", def.rarity, JOB[def.role] or def.role), ctx.rarityColor(def.rarity):Lerp(WHITE, 0.25) } }
-	local move = def.move and Config.Combat.petMoves[def.move]
+	local own = PetAttacks.of[def.id]
+	local move = own ~= nil
 	local ultimate = def.ultimate and Config.Combat.ultimates[def.ultimate]
-	if move then
-		table.insert(lines, { string.format("%s: %s.", move.name, move.says) })
+	for i, id in ipairs(own or {}) do -- its three attacks, under the keys that call them
+		local a = PetAttacks.list[id]
+		table.insert(lines, { a.name, key = tostring(i), says = a.says, right = string.format("%d s", a.cooldown) })
 	end
 	if ultimate then
-		table.insert(lines, { "Ultimate: " .. ultimate.name, UiKit.GOLD })
-		if ultimate.surprise then
-			table.insert(lines, { ultimate.surprise .. ".", UiKit.GOLD })
-		end
+		table.insert(lines, { ultimate.name, UiKit.GOLD, key = "4", says = ultimate.surprise or "Its ultimate", right = "Ultimate" })
 	end
 	local special = Config.WorkerSpecials[def.id]
 	if special then
@@ -652,7 +674,7 @@ local function about(def: any, pet: any?): { any }
 		local value = pet.value * (1 + bonus * ((tonumber(pet.level) or 1) - 1)) * (1 + (tonumber(pet.farmBoost) or 0))
 		table.insert(lines, { string.format("+%d%% %s", math.floor(value * 100 + 0.5), Config.WorkerEffectNames[pet.effect] or tostring(pet.effect)), rgb(150, 255, 140) })
 		if pet.crop and pet.crop ~= "" then
-			table.insert(lines, { string.format("♥ %s x%.1f", pet.crop, Config.WorkerFavoriteMult), rgb(255, 170, 200) })
+			table.insert(lines, { string.format("Loves %s: x%.1f", pet.crop, Config.WorkerFavoriteMult), rgb(255, 170, 200) })
 		end
 	elseif not move then
 		table.insert(lines, { Config.WorkerEffectNames[def.effect] or "" })
@@ -667,14 +689,14 @@ local function petSpec(pet: any): any
 	local lines = about(def, pet)
 	local farm, fight = tonumber(pet.farmBoost) or 0, tonumber(pet.fightBoost) or 0
 	if farm > 0 then
-		table.insert(lines, { string.format("✨ +%d%% farm · +%d%% fight", math.floor(farm * 100 + 0.5), math.floor(fight * 100 + 0.5)), rgb(255, 236, 130) })
+		table.insert(lines, { string.format("Lucky pet: +%d%% farm, +%d%% fight", math.floor(farm * 100 + 0.5), math.floor(fight * 100 + 0.5)), rgb(255, 236, 130) })
 	end
 	if pet.role == "Harvester" and pet.equipped then
 		table.insert(lines, { HARVEST[type(state.harvester) == "table" and tostring(state.harvester.state) or ""] or HARVEST.idle })
 	end
 	local rest = math.ceil((tonumber(pet.restUntil) or 0) - workspace:GetServerTimeNow())
 	if rest > 0 then
-		table.insert(lines, { string.format("💤 Rests after a failed raid (%d min)", math.ceil(rest / 60)), rgb(190, 210, 255) })
+		table.insert(lines, { string.format("Rests after a failed raid (%d min)", math.ceil(rest / 60)), rgb(190, 210, 255) })
 	end
 	local buttons = {}
 	local merge = type(pet.merge) == "table" and pet.merge or nil
@@ -689,7 +711,7 @@ local function petSpec(pet: any): any
 		local options = type(pet.choices) == "table" and pet.choices or {}
 		local chosen = tonumber(pet.choice) or 0
 		if options[chosen] then
-			table.insert(lines, { "★ Level 15 power: " .. tostring(options[chosen]), UiKit.GOLD })
+			table.insert(lines, { "Level 15 power: " .. tostring(options[chosen]), UiKit.GOLD })
 		elseif #options > 0 then
 			table.insert(lines, { "Level 15! Pick its power. It stays forever.", UiKit.GOLD })
 			table.insert(buttons, { name = "Choose", small = true, text = "Choose", color = UiKit.GOLD, fn = function()
@@ -709,16 +731,16 @@ local function petSpec(pet: any): any
 		end })
 	end
 	if def.move and place ~= "with" then
-		table.insert(buttons, { name = "With", text = "Take with me", color = if def.role == "Raider" then UiKit.GREEN else UiKit.BLUE, fn = function()
+		table.insert(buttons, { name = "With", text = if def.role == "Guardian" and place == nil then "With me" else "Take with me", color = if def.role == "Raider" then UiKit.GREEN else UiKit.BLUE, fn = function()
 			M.Send(id, "with")
 		end })
 	end
 	if def.role ~= "Raider" and place ~= "farm" then
-		table.insert(buttons, { name = "Farm", text = "Put on my farm", color = UiKit.GREEN, fn = function()
+		table.insert(buttons, { name = "Farm", text = if def.role == "Guardian" and place == nil then "On my farm" else "Put on my farm", color = UiKit.GREEN, fn = function()
 			M.Send(id, "farm")
 		end })
 	end
-	return { key = id, species = pet.species, variant = pet.variant, huge = pet.huge, title = if type(pet.title) == "string" then pet.title else pet.name, tag = "Lv " .. lv, lines = lines, buttons = buttons }
+	return { pair = place == nil, key = id, species = pet.species, variant = pet.variant, huge = pet.huge, title = if type(pet.title) == "string" then pet.title else pet.name, tag = "Lv " .. lv, lines = lines, buttons = buttons }
 end
 
 local function bestOwned(species: string): (any, number)

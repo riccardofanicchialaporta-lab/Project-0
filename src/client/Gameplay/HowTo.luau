@@ -136,7 +136,7 @@ local function button(keyText: string, padText: string, held: boolean?)
 	end
 end
 BUILD.take = button("5", ">")
-BUILD.pet = button("1", "Y")
+BUILD.pet = button("1", "R1")
 BUILD.block = button("F", "L1", true)
 BUILD.strike = function(box, kind)
 	return if kind == "pad" then button("", "R2")(box, kind) else BUILD.tap(box, kind)

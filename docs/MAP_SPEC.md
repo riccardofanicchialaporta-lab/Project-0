@@ -3,7 +3,14 @@
 **Status:** Approved scope for the first implementation stage; exact dimensions/server capacity remain provisional.
 **Current authorization:** Greybox map only. No gameplay functionality and no ForgeGUI assets.
 
-> **v3 look (D-129, D-130, 2026-12-22) — current:** the layout of v2.1 with a new look and farms of 160 by 180 studs with ten fields. Built by `tools/map/1` to `8`.
+> **v4 (user, 2026-12-24) — current:** built by `tools/map/0_kit`, `1_ground`, `2_plaza`, `2b_waterfall`, `3_hub`, `4_arena`, `4b_way`, `5_farms`, `6_fields`, `7_crops`, run in Edit in this order (each one can be run again; `1_ground` clears `Art`, so run 2 to 6 after it; the farms stay as they are).
+> - **Plaza:** a waterfall in the exact middle (0, 0). Around it an even ring of eight places, 96 studs from the middle, 45 degrees apart, all turned to it. From the north, counter-clockwise: MORE LAND, SEEDS, board, MY PETS, HARVESTERS, record crop, SELL (the only one in the game), EGGS. Players appear south of the water and look north.
+> - **Arena:** its own place in the north east (x 148 to 350, z -350 to -148), its gate 175 studs of straight way from the plaza's edge (`4b_way`). The five bots and the sign stand in an open row before the gate. Inside: Court 1 and 2 (1v1, 68 studs) and the 2v2 court (88 studs). Scripts read the parts of `ArenaDistrict`: `Court_n` with `Circle_n`, `BotSpot_n`, `ArrivalSpot`, `Queue_Casual` (the sign), `DistrictGround`.
+> - **Roads:** all 24 wide; in the north east the ring road runs straight across, in front of the Arena. The training yard stands at the end of the east way, the cross road passes it on both sides.
+> - **Kept empty:** 60 by 58 studs of grass across the road from every farm gate (the tutorial's rival farm). Farms 4 and 5 lie behind the Arena: theirs are in the north east corner (x 382 to 438 and 490 to 548, z -440 to -382).
+> - Safe zones: the whole hub and the inside of the Arena's walls.
+>
+> **v3 look (D-129, D-130, 2026-12-22):** the layout of v2.1 with a new look and farms of 160 by 180 studs with ten fields. Built by `tools/map/1` to `8`.
 >
 > **v2.1 layout change (D-072, 2026-12-14) — current:** 16 players per server and **16 Crop Farm lots** (four per side, numbered clockwise from the north-west), with lot road edges 428 studs from the centre. Between the hub ring road (220–244) and the outer road (404–428) is an **open PvP field** with two staggered rows of cover per side and four cross roads to the hub. The corner clearings run 330–534. The Wilds belt runs 560–630 with boundary walls. **The Animal Farm district is removed for now** (placement decided before Stage 20). Base walk speed is 50 (D-074; was 32). Generator version 2.1, 981 parts. View: `docs/stage1_views/17_v21_top.jpg`. Where v2.0 below conflicts, v2.1 wins.
 >

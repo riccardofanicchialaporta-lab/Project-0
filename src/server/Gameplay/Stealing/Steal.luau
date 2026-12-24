@@ -481,7 +481,7 @@ function Steal.HoldBegan(thief: Player, plotId: any, tileIndex: any)
 	end
 	if (lastAlert[o] or 0) + 8 < os.clock() then
 		lastAlert[o] = os.clock()
-		Net.Tell(o, string.format("⚠ %s is raiding your farm! Press Defend and fight them.", Steal.ShownName(thief)))
+		Net.Tell(o, string.format("%s is raiding your farm! Press Defend and fight them.", Steal.ShownName(thief)))
 	end
 end
 

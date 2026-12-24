@@ -12,7 +12,7 @@
 --   Side dash: A twice or D twice, on the ground or in the air: the dodge to that side (D-104)
 --   Run:   W twice (keep moving), press left stick, or push the phone stick all the way (D-101)
 --   Dash-jump: Jump during a ground dodge
--- R (shop prompts, later Pet move), F (Block), G, I and P are left alone. Shift is shift lock (ShiftLock).
+-- F (Block), 1 to 4 (the pet's attacks), 5 to 9 (seeds), R, I and P are left alone. Shift is shift lock (ShiftLock).
 -- The keys are only taken while they can do something: not while a menu or panel has the
 -- focus, not while knocked down (Q / B is then the Breakout) or stunned.
 local GuiService = game:GetService("GuiService")
@@ -74,6 +74,9 @@ local started = false
 local gui: ScreenGui
 local hintLabel: TextLabel
 local buttons: { [string]: TextButton } = {}
+local dashIcon: any
+local UiKit = require(script.Parent:WaitForChild("UiKit")) :: any
+local Icons = require(script.Parent:WaitForChild("Icons")) :: any
 local hintStamp = 0
 local lastJump = 0
 local movesContext: InputContext
@@ -579,22 +582,19 @@ local function buildGui()
 	for _, name in ipairs({ "Dodge" }) do
 		local button = Instance.new("TextButton")
 		button.Name = name
-		button.Text = "Dash"
+		button.Text = ""
 		button.Size = UDim2.fromOffset(M.touchButtonSize, M.touchButtonSize)
-		button.BackgroundColor3 = Color3.fromRGB(24, 28, 48)
+		button.BackgroundColor3 = UiKit.INK
 		button.BackgroundTransparency = 0.35
-		button.TextColor3 = Color3.new(1, 1, 1)
-		button.Font = Enum.Font.GothamBold
-		button.TextSize = 15
+		dashIcon = Icons.Make(button, "run", { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(38, 38) })
 		button.Visible = false
 		button.Parent = gui
 		local corner = Instance.new("UICorner")
 		corner.CornerRadius = UDim.new(1, 0)
 		corner.Parent = button
 		local stroke = Instance.new("UIStroke")
-		stroke.Color = Color3.fromRGB(200, 225, 255)
-		stroke.Transparency = 0.4
-		stroke.Thickness = 2
+		stroke.Color = UiKit.LINE
+		stroke.Thickness = 1
 		stroke.Parent = button
 		buttons[name] = button
 	end
@@ -633,7 +633,7 @@ local function refresh()
 	layoutButtons()
 	local dodgeReady = Rules.Check(rules, "Dodge", now, ctx)
 	buttons.Dodge.BackgroundTransparency = if dodgeReady then 0.35 else 0.75
-	buttons.Dodge.TextTransparency = if dodgeReady then 0 else 0.5
+	dashIcon.ImageTransparency = if dodgeReady then 0 else 0.5
 end
 
 ----------------------------------------------------------------------------------------------

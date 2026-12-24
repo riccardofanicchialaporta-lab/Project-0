@@ -1586,9 +1586,6 @@ resolveAttack = function(f: Fighter, attack: Attack)
 		if f.pet then
 			table.insert(extras, { damage = C.petHitDamage * bonus, move = "petHit" })
 		end
-		if now < f.moonbondUntil then
-			table.insert(extras, { damage = C.spiritStrikeDamage, move = "spirit" })
-		end
 		spec.extras = extras
 	end
 	local result = Combat.DealHit(f, target, spec)

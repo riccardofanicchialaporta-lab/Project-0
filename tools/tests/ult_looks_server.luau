@@ -1,5 +1,5 @@
 -- datamodel: Server (during a playtest, one player; UseTestStore = true). Finish plan part 6: fires every ultimate
--- (or the ids in LIST) at the straw dummy, about 3.4 s each, and the 16 pet moves when MOVES = true.
+-- (or the ids in LIST) at the straw dummy, about 3.4 s each, and the 180 attacks when MOVES = true.
 -- Run ult_looks_client.luau first: it notes what arrived and compares the drawn times with the hits.
 local LIST, MOVES = nil, false
 local Players = game:GetService("Players")
@@ -20,10 +20,11 @@ end
 local function set(k, v) return hook:Invoke("CombatSet", p, k, v) end
 local rows, seen = {}, {}
 for id, pet in pairs(C.pets) do
-	local key = if MOVES then pet.move else pet.ultimate
-	if not seen[key] and (not LIST or table.find(LIST, key)) then
-		seen[key] = true
-		table.insert(rows, { pet = id, key = key })
+	for slot, key in ipairs(if MOVES then pet.attacks else { pet.ultimate }) do
+		if not seen[key] and (not LIST or table.find(LIST, key)) then
+			seen[key] = true
+			table.insert(rows, { pet = id, key = key, slot = slot })
+		end
 	end
 end
 table.sort(rows, function(a, b) return a.key < b.key end)
@@ -36,14 +37,12 @@ task.spawn(function()
 		set("cooldowns", true)
 		workspace:SetAttribute("UltTest", r.key)
 		if MOVES then
-			hook:Invoke("CombatAct", p, "petMove", -look)
+			hook:Invoke("CombatAct", p, "attack" .. r.slot, -look)
 			task.wait(2.2)
 		else
 			set("bond", 1)
-			hook:Invoke("CombatAct", p, "moonbond", -look)
-			task.wait(0.35)
-			hook:Invoke("CombatAct", p, "moonbond", -look)
-			task.wait(2.9)
+			hook:Invoke("CombatAct", p, "ultimate", -look) -- key 4
+			task.wait(3.25)
 		end
 	end
 	workspace:SetAttribute("UltTest", "done")

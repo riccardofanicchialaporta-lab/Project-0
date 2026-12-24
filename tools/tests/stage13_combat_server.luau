@@ -3,7 +3,7 @@
 -- Combat remote. Dummy health and state are read from the dummy models' attributes.
 -- Checks: combo damage per class, pet hit, block 30% and guard break, Slam breaks a block,
 -- the dummy's strike / slam on the player, Perfect Guard, the 45-damage combo cap, helpless
--- never above 2 s, healing after 8 s, the hub is safe, Grip, Ash Step, Moonbond, both ultimates.
+-- never above 2 s, healing after 8 s, the hub is safe, a hold, a jump back, both ultimates.
 -- Takes about 2.5 minutes. Not covered: player against player (needs 2 players), Wilds, chase.
 local Players = game:GetService("Players")
 local hook = game:GetService("ServerStorage").GameplayTestHook
@@ -358,8 +358,8 @@ do
 	strikeUntil(rec, LAST, 6)
 	local down = rec.first("Downed", true)
 	if down then
-		task.wait(math.max(0, rec.t0 + down.t + C.getUpSeconds - C.petMoves.Grip.windup + 0.06 - os.clock()))
-		gripOk = act("petMove")
+		task.wait(math.max(0, rec.t0 + down.t + C.getUpSeconds - C.petMoves.GravelHound2.windup + 0.06 - os.clock()))
+		gripOk = act("attack2")
 		gripAt = os.clock() - rec.t0
 	end
 	task.wait(2.2)
@@ -383,12 +383,12 @@ do
 	end
 	check("Grip was used as the dummy got up", gripOk == true and upAt ~= nil and gripAt ~= nil, gripAt and upAt and string.format("pressed %.2f, up %.2f", gripAt, upAt.t))
 	-- exactly what the limit leaves, and clearly less than a full hold
-	check("the 1 s hold is cut short by the helpless limit", room ~= nil and near(stunAfterUp, room, 0.1) and stunAfterUp < C.petMoves.Grip.holdSeconds - 0.2, f2(stunAfterUp) .. " of " .. f2(room))
+	check("the 1 s hold is cut short by the helpless limit", room ~= nil and near(stunAfterUp, room, 0.1) and stunAfterUp < C.petMoves.GravelHound2.hold - 0.2, f2(stunAfterUp) .. " of " .. f2(room))
 	check("helpless in a row is never above 2 s (and the limit was reached)", longest <= C.fairness.maxHelplessSeconds + 0.12 and longest >= C.fairness.maxHelplessSeconds - 0.15, f2(longest))
 end
 
 ------------------------------------------------------------------------------------------
--- 5. Pet moves: Grip (also through a block) and Ash Step
+-- 5. Pet attacks: Stone Jaw (also through a block) and Ash Veil
 ------------------------------------------------------------------------------------------
 set("cooldowns", true)
 settle(blocker)
@@ -398,28 +398,28 @@ do
 	repeat task.wait(0.1) until blocker:GetAttribute("Blocking") or os.clock() - t > 3
 	local bond0 = state().bond
 	local rec = watch(blocker)
-	local used = act("petMove")
+	local used = act("attack2")
 	task.wait(0.1)
-	local again = act("petMove")
+	local again = act("attack2")
 	task.wait(1.9)
 	rec.stop()
 	local on = rec.first("Stunned", true)
 	local off = on and rec.first("Stunned", false, on.t)
-	check("Grip: the pet move starts", used == true)
-	check("Grip: holds the target after its 0.3 s wind-up", on ~= nil and near(on.t, C.petMoves.Grip.windup, 0.12), on and f2(on.t))
-	check("Grip: the hold lasts 1 s", on ~= nil and off ~= nil and near(off.t - on.t, C.petMoves.Grip.holdSeconds, 0.12), on and off and f2(off.t - on.t))
-	check("Grip: a block does not stop it, and it does no damage", #rec.drops == 0 and hp(blocker) == C.dummies.health, rec.list())
-	check("Grip: fills the Bond bar by 0.1", near(state().bond - bond0, C.bond.petMove, 0.001), state().bond - bond0)
-	check("Grip: cannot be used again at once", again == false)
-	local wait = state().petMoveReadyAt - workspace:GetServerTimeNow()
-	check("Grip: ready again after 13 s (Balanced class)", near(wait, C.classes.Balanced.petMoveCooldown - 2, 0.4), f2(wait + 2))
+	check("Stone Jaw: the pet move starts", used == true)
+	check("Stone Jaw: holds the target after its wind-up", on ~= nil and near(on.t, C.petMoves.GravelHound2.windup, 0.12), on and f2(on.t))
+	check("Stone Jaw: the hold lasts 1 s", on ~= nil and off ~= nil and near(off.t - on.t, C.petMoves.GravelHound2.hold, 0.12), on and off and f2(off.t - on.t))
+	check("Stone Jaw: a block does not stop it, and it does little damage", C.dummies.health - hp(blocker) <= C.petMoves.GravelHound2.damage + 1, rec.list())
+	check("Stone Jaw: charges the ultimate by 0.06", near(state().bond - bond0, C.bond.petAttack[2], 0.001), state().bond - bond0)
+	check("Stone Jaw: cannot be used again at once", again == false)
+	local wait = state().attackReadyAt[2] - workspace:GetServerTimeNow()
+	check("Stone Jaw: ready again after its cooldown (Balanced class: 0.9)", near(wait, C.petMoves.GravelHound2.cooldown * C.classes.Balanced.petCooldownRatio - 2, 0.4), f2(wait + 2))
 end
 set("pet", "AshCrow")
 set("cooldowns", true)
 settle(stand)
 do
 	local from = place(stand, 6)
-	local used = act("petMove")
+	local used = act("attack2")
 	local far, backwards = 0, true
 	local t = os.clock()
 	while os.clock() - t < 1.5 do
@@ -430,15 +430,13 @@ do
 		end
 		task.wait()
 	end
-	local cloud = game:GetService("ServerStorage").CombatEffectsUnseen:FindFirstChild("AshCloud") -- D-134: the server shapes are unseen now, each device draws the look
-	check("Ash Step: the pet move starts", used == true)
-	check("Ash Step: the player jumps back about 16 studs", far >= 10 and far <= 24 and backwards, f2(far))
-	check("Ash Step: leaves a cloud where they stood", cloud ~= nil and (cloud.Position - from).Magnitude < 4, cloud and f2((cloud.Position - from).Magnitude))
-	check("Ash Step: hurts nobody", hp(stand) == C.dummies.health)
+	check("Ash Veil: the pet move starts", used == true)
+	check("Ash Veil: the player jumps back about 16 studs", far >= 10 and far <= 24 and backwards, f2(far))
+	check("Ash Veil: hurts nobody", hp(stand) == C.dummies.health)
 end
 
 ------------------------------------------------------------------------------------------
--- 6. Moonbond and the two ultimates
+-- 6. Two ultimates
 ------------------------------------------------------------------------------------------
 local function ultimate(petId, name, blockedToo)
 	set("pet", petId)
@@ -450,24 +448,22 @@ local function ultimate(petId, name, blockedToo)
 	place(stand, 10)
 	set("bond", 0)
 	task.wait(0.5)
-	check(name .. ": Moonbond does not start with an empty Bond bar", act("moonbond") == false)
+	check(name .. ": nothing without a full charge", act("ultimate") == false)
 	set("bond", 1)
-	local started = act("moonbond")
-	local s = state()
-	check(name .. ": Moonbond starts with a full bar, lasts 8 s", started == true and near(s.moonbondUntil - workspace:GetServerTimeNow(), C.moonbond.seconds, 0.3) and s.ultimateReady == true and s.bond == 0, f2(s.moonbondUntil - workspace:GetServerTimeNow()))
+	check(name .. ": ready with a full charge", state().ultimateReady == true)
 	task.wait(0.3)
 	local rec = watch(stand)
 	local recB = blockedToo and watch(blocker)
-	local fired = act("moonbond")
+	local fired = act("ultimate")
 	task.wait(2)
 	rec.stop()
 	local ult = C.ultimates[C.pets[petId].ultimate]
-	check(name .. ": the second press fires the ultimate", fired == true and state().ultimateReady == false)
+	check(name .. ": one press fires the ultimate", fired == true and state().ultimateReady == false)
 	check(name .. ": hits for " .. ult.damage, rec.list() == tostring(ult.damage), rec.list())
 	local hit = rec.drops[1]
 	check(name .. ": lands after the " .. ult.windup .. " s warning", hit ~= nil and hit.t >= ult.windup - 0.03 and hit.t <= ult.windup + 0.45, hit and f2(hit.t))
 	check(name .. ": knocks the target down", rec.first("Downed", true) ~= nil)
-	check(name .. ": cannot be fired twice", act("moonbond") == false)
+	check(name .. ": cannot be fired twice", act("ultimate") == false)
 	if recB then
 		recB.stop()
 		check(name .. ": a block stops the wave (the Blocking Dummy takes 0)", #recB.drops == 0, recB.list())
@@ -568,11 +564,10 @@ do
 		check("air punches do not slow you down", p.Character.Humanoid.WalkSpeed >= Config.Movement.safeWalkSpeed - 0.5, p.Character.Humanoid.WalkSpeed)
 		act("strike")
 		task.wait(0.05)
-		check("in the hub a pet move is refused", act("petMove") == false)
+		check("in the hub a pet attack is refused", act("attack2") == false)
 		set("bond", 1)
-		act("moonbond")
 		task.wait(0.2)
-		check("in the hub an ultimate is refused", act("moonbond") == false and state().ultimateReady == true)
+		check("in the hub an ultimate is refused", act("ultimate") == false and state().ultimateReady == true)
 		check("in the hub no combat zone is shown", p:GetAttribute("CombatZone") == nil, p:GetAttribute("CombatZone"))
 	else
 		check("a hub safe zone exists on the map", false)

@@ -929,7 +929,7 @@ RevealRemote.OnClientEvent:Connect(function(msg)
 		FightScreen.Slide(banner :: TextLabel, UDim2.new(0.5, 0, 0, -260))
 	end
 	local b = banner :: TextLabel
-	local text = "✨ " .. msg.text
+	local text = msg.text
 	FightScreen.After("serverMessage", function()
 		b.Text = text
 		b.Visible = true

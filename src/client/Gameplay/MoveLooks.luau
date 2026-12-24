@@ -94,7 +94,7 @@ end
 
 -- The double jump: three soft curved streaks that shoot out under the feet and thin away. Four sets,
 -- used in turn; they move only while they show.
-type Gust = { part: Part, beams: { Beam }, at: CFrame, startedAt: number, on: boolean }
+type Gust = { part: Part, beams: { Beam }, at: CFrame, startedAt: number, on: boolean, of: Body? }
 local GUST_SECONDS = 0.34
 local gusts: { Gust } = {}
 local gustTurn = 0
@@ -113,11 +113,11 @@ local function gustOf(): Gust
 		local a, c = Instance.new("Attachment"), Instance.new("Attachment")
 		-- from under the feet, down and then outward like the lip of a bell
 		a.CFrame = turn * CFrame.fromMatrix(Vector3.new(0.35, 0, 0), -Vector3.yAxis, Vector3.xAxis)
-		c.CFrame = turn * CFrame.Angles(0, 0.75, 0) * CFrame.fromMatrix(Vector3.new(2, -1.7, 0), Vector3.xAxis, Vector3.yAxis)
+		c.CFrame = turn * CFrame.Angles(0, 1.1, 0) * CFrame.fromMatrix(Vector3.new(2.3, -1.1, 0), Vector3.new(0.35, 0.2, -1).Unit, Vector3.yAxis)
 		a.Parent, c.Parent = part, part
 		local beam = Instance.new("Beam")
 		beam.Attachment0, beam.Attachment1 = a, c
-		beam.CurveSize0, beam.CurveSize1 = 1.3, 1.1
+		beam.CurveSize0, beam.CurveSize1 = 1.2, 1.6
 		beam.Segments = 12
 		beam.FaceCamera = true
 		beam.LightEmission = 0.15 -- (more, and it is gone in front of light ground)
@@ -128,7 +128,7 @@ local function gustOf(): Gust
 		beam.Parent = part
 		table.insert(beams, beam)
 	end
-	local made: Gust = { part = part, beams = beams, at = CFrame.identity, startedAt = 0, on = false }
+	local made: Gust = { part = part, beams = beams, at = CFrame.identity, startedAt = 0, on = false, of = nil }
 	gusts[gustTurn] = made
 	return made
 end
@@ -143,7 +143,7 @@ local function gust(b: Body)
 	local up = (Vector3.yAxis + (if way.Magnitude > 2 then way.Unit * 0.55 else Vector3.zero)).Unit
 	local g = gustOf()
 	g.at = World.Along(at + Vector3.new(0, 0.4, 0), up) * CFrame.Angles(0, math.random() * 2, 0)
-	g.startedAt, g.on = os.clock(), true
+	g.startedAt, g.on, g.of = os.clock(), true, b
 	pcall(Shapes.Dust, at, -up, AIR, 7, 15, 1.3, 38)
 	pcall(Debris.Petals, at, -up, LEAF, 5, 17, 55)
 end
@@ -159,16 +159,19 @@ local function drawGusts(now: number)
 				end
 			else
 				local out = 1 - (1 - t) * (1 - t)
-				g.part.CFrame = g.at * CFrame.new(0, -1.5 * out, 0) * CFrame.Angles(0, out * 0.9, 0)
+				-- it goes up with you most of the way, else it is out of the picture at once
+				local b = g.of
+				local up = if b and b.root.Parent then (feet(b) + Vector3.new(0, 0.4, 0) - g.at.Position) * 0.8 else Vector3.zero
+				g.part.CFrame = (g.at + up) * CFrame.new(0, -0.5 * out, 0) * CFrame.Angles(0, out * 0.9, 0)
 				-- the near end lets go first, so each streak runs outward
 				local tail = math.clamp(t * 1.5, 0, 0.9)
 				local shown = 0.05 + 0.95 * t * t
 				for _, beam in ipairs(g.beams) do
-					beam.Width0, beam.Width1 = 0.12, 0.85 * (1 - 0.6 * t)
+					beam.Width0, beam.Width1 = 0.1, 0.42 * (1 - 0.7 * t)
 					beam.Transparency = NumberSequence.new({
 						NumberSequenceKeypoint.new(0, 1),
-						NumberSequenceKeypoint.new(math.clamp(tail, 0.02, 0.9), math.min(1, shown + 0.25)),
-						NumberSequenceKeypoint.new(0.95, shown),
+						NumberSequenceKeypoint.new(math.clamp(tail, 0.02, 0.86), math.min(1, shown + 0.25)),
+						NumberSequenceKeypoint.new(0.92, shown),
 						NumberSequenceKeypoint.new(1, 1),
 					})
 					beam.Enabled = true

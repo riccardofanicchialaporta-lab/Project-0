@@ -123,11 +123,11 @@ function celebrate(title: string, under: string?, entries: { any }, big: boolean
 	table.clear(pop.live)
 	pop.content:ClearAllChildren()
 	local c = pop.content
-	local clip = new("Frame", { Position = UDim2.fromOffset(10, 10), Size = UDim2.new(1, -20, 1, -20), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 3 }, c)
+	local clip = new("Frame", { Position = UDim2.fromOffset(4, 76), Size = UDim2.new(1, -8, 1, -72), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 3 }, c)
 	local rays = new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(700, 700), BackgroundTransparency = 1, Image = UiKit.RAYS, ImageColor3 = rgb(255, 226, 140), ImageTransparency = 0.55, ZIndex = 3 }, clip)
-	Text(c, title, 44, { Position = UDim2.fromOffset(0, 20), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = rgb(255, 232, 110), ZIndex = 5 }, true)
+	Text(c, title, 42, { Position = UDim2.fromOffset(0, 14), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = rgb(255, 232, 110), ZIndex = 5 }, true)
 	if under then
-		Text(c, under, 22, { Position = UDim2.fromOffset(20, 72), Size = UDim2.new(1, -40, 0, 30), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 5 })
+		Text(c, under, 22, { Position = UDim2.fromOffset(20, 82), Size = UDim2.new(1, -40, 0, 30), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 5 })
 	end
 	local n = math.min(#entries, 6)
 	local w = math.min(if n == 1 then 330 else 230, 700 / math.max(n, 1))

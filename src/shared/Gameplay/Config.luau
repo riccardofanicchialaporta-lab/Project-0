@@ -951,6 +951,7 @@ Config.Lessons = {
 	-- shown by the fight screen itself (client CombatHud), remembered here
 	block = { icon = "shield", words = "Hold to block!" },
 	slam = { icon = "jump", words = "He blocks? Jump and hit!" },
+	petAttack = { icon = "pets", words = "Your pet has three attacks!" },
 	moonbond = { icon = "pets", words = "Your pet is ready. GO BIG!" },
 	-- two cards of their own (client Combat/DuelScreen), only remembered here
 	duelRules = { icon = "arena", words = "Steal? They can fight you 1v1!" },
@@ -1137,7 +1138,7 @@ Config.Arena = {
 	circleSeconds = 3, -- every circle of a court is taken: this long until the match starts
 	circleStay = 0.8, -- studs you may lean out of your circle before it is free again
 	firstCountdown = 2, -- the 3, 2, 1 of round one is shorter: the circles already counted down
-	statusSeconds = 0.5, -- the words over the courts
+	statusSeconds = 0.3, -- the words over the courts
 	prizes = {
 		win = { coins = 60 }, -- the XP: Config.FightXp
 		lose = { coins = 25 }, -- only for somebody who fought
@@ -1458,7 +1459,6 @@ Config.Combat = {
 	fourthKnockback = 18, -- studs a Full Bloom last hit (or one that wins the fight) sends the target back
 	fourthUp = 45, -- ... and its upward speed (about 5 studs high)
 	petHitDamage = 3, -- the Battle Pet's light hit on each fourth hit
-	spiritStrikeDamage = 4, -- during Moonbond, after each fourth hit
 	slam = { damage = 12, windup = 0.45, recovery = 0.3, missRecovery = 0.6 },
 	-- The other endings of the combo (D-100). up / rise: how the body flies; recovery: the attacker waits.
 	-- uppercut: the fourth hit with Jump held (action "strikeUp"). maxHeight keeps the rise under what

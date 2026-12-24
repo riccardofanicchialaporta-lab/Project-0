@@ -81,7 +81,7 @@ local function draw()
 		end
 	end
 	hint.Visible = held == nil
-	bar.Visible = #list > 0 and atFarm and player:GetAttribute("PanelOpen") ~= true and player:GetAttribute("CarryingFrom") == nil
+	bar.Visible = #list > 0 and atFarm and player:GetAttribute("PanelOpen") ~= true and player:GetAttribute("CarryingFrom") == nil and player:GetAttribute("AttackBar") ~= true -- (the pet's attacks have this place in a fight)
 end
 
 -- Takes this seed in the hand; nil or the one you hold: puts it away.
@@ -158,6 +158,7 @@ function M.Init(c: any)
 	hint = Text(slots[1].button, "Pick a seed", 17, { Name = "Hint", Position = UDim2.fromOffset(2, -20), Size = UDim2.fromOffset(0, 22), AutomaticSize = Enum.AutomaticSize.X, TextColor3 = UiKit.SOFT, Visible = false }, true)
 	player:GetAttributeChangedSignal("PanelOpen"):Connect(draw)
 	player:GetAttributeChangedSignal("CarryingFrom"):Connect(draw)
+	player:GetAttributeChangedSignal("AttackBar"):Connect(draw)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(draw)
 	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
 		if processed or not usable() or UserInputService:GetFocusedTextBox() then

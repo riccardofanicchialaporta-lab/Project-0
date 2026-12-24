@@ -323,7 +323,7 @@ local function refreshSign(player: Player)
 	end
 	local worth = Social.FarmWorth(player)
 	local shield = Steal.IsWarded(plotId) or Steal.IsProtected(plotId)
-	FarmPlots.SetSign(plotId, string.format("%s%s's Farm\nFarm Worth: %s Coins", shield and "🛡 " or "", player.DisplayName, withCommas(worth)))
+	FarmPlots.SetSign(plotId, string.format("%s%s's Farm\nFarm Worth: %s Coins", shield and "Shielded: " or "", player.DisplayName, withCommas(worth)))
 	local lot = FarmPlots.GetLot(plotId)
 	if lot then
 		if lot:GetAttribute("FarmWorth") ~= worth then

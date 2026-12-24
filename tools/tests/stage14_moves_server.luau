@@ -1,6 +1,7 @@
--- datamodel: Server (during a playtest, one player). Stage 14: the 10 new pet moves on the training dummies.
+-- datamodel: Server (during a playtest, one player). The tricks (key 2) that need more than a dummy that stands there:
+-- a wall, a guard against a strike, a hit through a block. All 180 attacks once: pet_attacks_server.
 -- Start the playtest with ServerStorage.UseTestStore = true (it stops on a real save).
--- Not covered: Grip and Ash Step (stage13_combat_server), and a dodge really being refilled.
+-- Not covered: a dodge really being refilled.
 local Players = game:GetService("Players")
 local hook = game:GetService("ServerStorage"):WaitForChild("GameplayTestHook", 20)
 local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Config)
@@ -13,6 +14,7 @@ local function check(name, ok, info)
 	if ok then pass += 1 else fail += 1 end
 	table.insert(out, (ok and "PASS " or "FAIL ") .. name .. (info ~= nil and (": " .. tostring(info)) or ""))
 end
+local function dmg(pet) return C.petMoves[C.pets[pet].attacks[2]].damage * (1 + C.rarityBonus[C.pets[pet].rarity]) end
 local function f2(n) return type(n) == "number" and string.format("%.2f", n) or tostring(n) end
 local yard = workspace:WaitForChild("CombatTestYard", 20)
 local info = hook:Invoke("CombatYard", p)
@@ -62,25 +64,25 @@ local function use(pet) set("pet", pet) set("class", "Balanced") set("cooldowns"
 set("health", C.maxHealth)
 use("HarborSeal") quiet(stand) place(stand, 8)
 do
-	local rec = watch(stand) local ok = act("petMove") task.wait(0.8) rec.stop()
-	check("Stomp: 4 damage around you", ok and math.abs(rec.sum - 4) <= 1.01, rec.list())
+	local rec = watch(stand) local ok = act("attack2") task.wait(0.8) rec.stop()
+	check("Belly Flop: its damage around you", ok and math.abs(rec.sum - dmg("HarborSeal")) <= 1.01, rec.list())
 end
 use("CopperGoat") quiet(blocker) place(blocker, 6, away * 1)
 do
 	waitFor(3, function() return blocker:GetAttribute("Blocking") end)
-	local rec = watch(blocker) local ok = act("petMove") local far = 0
+	local rec = watch(blocker) local ok = act("attack2") local far = 0
 	waitFor(1.1, function() far = math.max(far, (blocker.Root.Position - homes[blocker].Position).Magnitude) return false end) rec.stop()
-	check("Ram: goes through a block (5 damage) and pushes (the yard wall is close here)", ok and math.abs(rec.sum - 5) <= 1.01 and far >= 3.5, rec.list() .. " damage, " .. f2(far) .. " studs")
+	check("Ram: goes through a block and pushes (the yard wall is close here)", ok and math.abs(rec.sum - dmg("CopperGoat")) <= 1.01 and far >= 3.5, rec.list() .. " damage, " .. f2(far) .. " studs")
 end
 use("NightHeron") quiet(stand)
 do
-	local pos = place(stand, 15) local rec = watch(stand) local ok = act("petMove") local near = 99
+	local pos = place(stand, 15) local rec = watch(stand) local ok = act("attack2") local near = 99
 	waitFor(1.1, function() near = math.min(near, ((stand.Root.Position - pos) * Vector3.new(1, 0, 1)).Magnitude) return false end) rec.stop()
-	check("Lash: 3 damage and pulls the dummy to you", ok and math.abs(rec.sum - 3) <= 1.01 and near <= 7.5, rec.list() .. " damage, " .. f2(near) .. " studs away")
+	check("Fishing Line: its damage, and it pulls the dummy to you", ok and math.abs(rec.sum - dmg("NightHeron")) <= 1.01 and near <= 7.5, rec.list() .. " damage, " .. f2(near) .. " studs away")
 end
 use("ShadeFerret") quiet(stand) place(stand, 12)
 do
-	local ok = act("petMove") task.wait(0.15)
+	local ok = act("attack2") task.wait(0.15)
 	local rel = (root().Position - homes[stand].Position) * Vector3.new(1, 0, 1)
 	check("Slip: you stand behind the dummy", ok and rel:Dot(look) < -3 and rel.Magnitude < 7, f2(rel:Dot(look)))
 	task.wait(1)
@@ -89,7 +91,7 @@ do
 end
 use("ShellguardCrab") quiet(stand) place(stand, 7)
 do
-	local ok = act("petMove") task.wait(0.4)
+	local ok = act("attack2") task.wait(0.4)
 	local wall = workspace:FindFirstChild("PetWall", true)
 	local rec = watch(stand) act("strike") task.wait(0.6) act("strike") task.wait(0.6)
 	check("Wall: stands for a while and no hit goes through it", ok and wall ~= nil and wall.CanCollide and rec.sum == 0, rec.list())
@@ -100,15 +102,15 @@ end
 use("BrookOtter") place(stand, 12)
 do
 	local hum = p.Character:FindFirstChildOfClass("Humanoid") local before, best = hum.WalkSpeed, 0
-	local ok = act("petMove")
+	local ok = act("attack2")
 	waitFor(1.2, function() best = math.max(best, hum.WalkSpeed) return false end)
-	check("Twin Leap: you run 1.3 times faster", ok and best >= before * 1.25, f2(before) .. " to " .. f2(best))
-	task.wait(1.4) check("Twin Leap: back to normal after 2 s", hum.WalkSpeed <= before + 0.1, f2(hum.WalkSpeed))
+	check("Stream Slide: you run faster", ok and best >= before * 1.2, f2(before) .. " to " .. f2(best))
+	task.wait(1.9) check("Stream Slide: back to normal", hum.WalkSpeed <= before + 0.1, f2(hum.WalkSpeed))
 end
 use("WildcrownLynx") quiet(blocker) place(blocker, 5, away * 1)
 do
 	waitFor(3, function() return blocker:GetAttribute("Blocking") end)
-	local ok = act("petMove") local lit = state().flare
+	local ok = act("attack2") local lit = state().flare
 	local rec = watch(blocker) act("strike") task.wait(0.8) rec.stop()
 	check("Flare: the next hit goes through a block and breaks it", ok and lit and math.abs((rec.drops[1] and rec.drops[1].d or 0) - 5) <= 1.01 and rec.stunned, rec.list())
 	check("Flare: only one hit", state().flare == false)
@@ -128,12 +130,12 @@ local function guardTest(pet, name, judge)
 	place(swing, 6)
 	if not strikeStarts() then check(name .. ": the dummy strikes", false) return end
 	task.wait(0.3)
-	local rec = watch(swing) local before = state().health local ok = act("petMove") task.wait(0.85) rec.stop()
+	local rec = watch(swing) local before = state().health local ok = act("attack2") task.wait(0.85) rec.stop()
 	judge(ok, rec, before - state().health)
 	place(swing, 25)
 end
-guardTest("ThornbackBoar", "Brace", function(ok, rec, lost) check("Brace: no damage, half is thrown back, the attacker staggers", ok and lost <= 0.01 and math.abs(rec.sum - 3) <= 1.01 and rec.stunned, "lost " .. f2(lost) .. ", back " .. rec.list()) end)
-guardTest("RootbackTortoise", "Shelter", function(ok, rec, lost) check("Shelter: no damage, and one more hit is left", ok and lost <= 0.01 and state().guard == true, "lost " .. f2(lost)) end)
+guardTest("BurrHedgehog", "Curl Up", function(ok, rec, lost) check("Curl Up: no damage, half is thrown back, the attacker staggers", ok and lost <= 0.01 and math.abs(rec.sum - 3) <= 1.01 and rec.stunned, "lost " .. f2(lost) .. ", back " .. rec.list()) end)
+guardTest("RootbackTortoise", "Mossy Shelter", function(ok, rec, lost) check("Mossy Shelter: no damage, and one more hit is left", ok and lost <= 0.01 and state().guard == true, "lost " .. f2(lost)) end)
 guardTest("NightwatchOwl", "Screech", function(ok, rec, lost) check("Screech: stops the attack that was starting", ok and lost <= 0.01 and rec.stunned and rec.sum == 0, "lost " .. f2(lost)) end)
 table.insert(out, 1, string.format("stage14 moves: %d passed, %d failed", pass, fail))
 return table.concat(out, "\n")

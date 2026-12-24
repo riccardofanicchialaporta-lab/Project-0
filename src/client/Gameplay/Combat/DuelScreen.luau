@@ -21,6 +21,7 @@ local Gameplay = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gameplay
 local Config = require(Gameplay:WaitForChild("Config")) :: any
 local UiKit = require(script.Parent.Parent:WaitForChild("UiKit")) :: any
 local Sounds = require(script.Parent.Parent:WaitForChild("Sounds"))
+local Icons = require(script.Parent.Parent:WaitForChild("Icons")) :: any
 local D = Config.Duel
 
 local DuelScreen = {}
@@ -528,11 +529,11 @@ local function build()
 	round(offerRing, 4)
 
 	-- the thief's one card
-	rulesCard = card("Rules", UDim2.fromOffset(460, 276), UDim2.fromScale(0.5, 0.45), Color3.fromRGB(64, 140, 246))
+	rulesCard = card("Rules", UDim2.fromOffset(460, 290), UDim2.fromScale(0.5, 0.45), Color3.fromRGB(64, 140, 246))
 	words(rulesCard, { Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -24, 0, 34), TextSize = 22, Text = "Stealing: how it works" })
-	for i, row in ipairs({ { "🥕", "Take a ripe crop and run home with it." }, { "⚔️", "The owner can challenge you to a 1v1." }, { "🏆", "Win: you keep the crop." }, { "↩️", "Lose: the crop goes back." } }) do
-		words(rulesCard, { Position = UDim2.fromOffset(16, 14 + i * 36), Size = UDim2.fromOffset(40, 32), TextSize = 24, Text = row[1] })
-		words(rulesCard, { Position = UDim2.fromOffset(64, 14 + i * 36), Size = UDim2.new(1, -80, 0, 32), TextSize = 17, Font = Enum.Font.GothamMedium, TextXAlignment = Enum.TextXAlignment.Left, Text = row[2] })
+	for i, row in ipairs({ { "basket", "Take a ripe crop and run home with it." }, { "arena", "The owner can challenge you to a 1v1." }, { "top", "Win: you keep the crop." }, { "sprout", "Lose: the crop goes back." } }) do
+		Icons.Make(rulesCard, row[1], { Position = UDim2.fromOffset(18, 28 + i * 36), Size = UDim2.fromOffset(34, 34), ZIndex = 3 })
+		words(rulesCard, { Position = UDim2.fromOffset(64, 28 + i * 36), Size = UDim2.new(1, -80, 0, 32), TextSize = 17, Font = Enum.Font.GothamMedium, TextXAlignment = Enum.TextXAlignment.Left, Text = row[2] })
 	end
 	rulesButton = button(rulesCard, "Ok", UDim2.new(0.5, -110, 1, -70), UDim2.fromOffset(220, 58), GREEN, closeRules)
 
@@ -544,7 +545,7 @@ local function build()
 		UiKit.Window(f, if i == 1 then OWNER_BLUE else RED)
 		sides[i] = {
 			name = words(f, { Position = UDim2.fromOffset(8, 8), Size = UDim2.new(1, -16, 0, 36), TextSize = 22, TextScaled = false, TextTruncate = Enum.TextTruncate.AtEnd, TextWrapped = false }),
-			info = words(f, { Position = UDim2.fromOffset(8, 46), Size = UDim2.new(1, -16, 0, 58), TextSize = 16, Font = Enum.Font.GothamMedium }),
+			info = words(f, { Position = UDim2.fromOffset(8, 60), Size = UDim2.new(1, -16, 0, 46), TextSize = 16, Font = Enum.Font.GothamMedium }),
 		}
 	end
 	stake = words(versus, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.48), Size = UDim2.fromOffset(520, 50), TextSize = 21, TextColor3 = GOLD, TextStrokeTransparency = 0.3 })

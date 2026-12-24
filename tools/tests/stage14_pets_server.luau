@@ -131,7 +131,7 @@ check("not picked yet: offered again after a rejoin", shown().fighterOffer == tr
 local r = slow("FreeFighter", "AshCrow")
 local d = data()
 local crowId = r.pet
-check("the pick gives exactly that pet, Level 1, and it comes out", r.ok and d.pets.owned[crowId].species == "AshCrow" and d.pets.owned[crowId].level == 1 and table.find(d.pets.equipped, crowId) ~= nil, code(r))
+check("the pick gives exactly that pet, Level 1, and it goes with you", r.ok and d.pets.owned[crowId].species == "AshCrow" and d.pets.owned[crowId].level == 1 and d.pets.battle == crowId, code(r))
 check("a second pick is refused", code(slow("FreeFighter", "GravelHound")) == "already" and count(data().pets.owned) == base + 1)
 hook:Invoke("Rejoin", p, 0)
 check("after a rejoin: no second offer, no second pet", shown().fighterOffer == false and code(slow("FreeFighter", "GravelHound")) == "already" and count(data().pets.owned) == base + 1)
@@ -149,16 +149,14 @@ local function fights(want) -- what fights beside the player (the server looks a
 	return s or {}
 end
 local s = fights(crowId)
-check("the first fighter that is out fights beside the player", s.petId == crowId, s.petId)
+check("the fighter with you fights beside you", s.petId == crowId, s.petId)
 check("class: Ash Crow is Balanced", s.class == "Balanced", s.class)
 local function give(species) return hook:Invoke("GivePet", p, species) end
 local boar, worker = give("ThornbackBoar"), give("TwigSquirrel")
 local eel, gull = give("RiptideEel"), give("StormtideGull")
 d = data()
-check("4 slots fill by themselves, the 5th pet waits", #d.pets.equipped == 4 and not table.find(d.pets.equipped, gull), #d.pets.equipped)
-check("a 5th pet out is refused (4 slots, D-073)", code(slow("Equip", gull)) == "slots")
-check("choosing a farm pet to fight is refused", code(slow("Battle", worker)) == "no_fighter")
-check("choosing a pet that is not out is refused", code(slow("Battle", gull)) == "not_equipped")
+check("the farm fills by itself, one fighter with you", #d.pets.equipped >= 2 and d.pets.battle == crowId, #d.pets.equipped .. " + " .. tostring(d.pets.battle)) -- (places: pet_places_server)
+check("a farm pet cannot go with you", code(slow("Battle", worker)) == "farm_only")
 for _, bad in ipairs({ "999", 12, true, string.rep("9", 400) }) do
 	check("a wrong pet id is refused", slow("Battle", bad).ok == false)
 end
@@ -168,9 +166,10 @@ check("the boar fights now, and its class comes with it (Heavy)", s.petId == boa
 hook:Invoke("Rejoin", p, 0)
 check("the choice is saved", data().pets.battle == boar and fights(boar).petId == boar)
 slow("Unequip", boar)
-check("put away: the next fighter takes over", fights(crowId).petId == crowId)
-slow("Equip", boar)
-check("put out again: the chosen one is back", fights(boar).petId == boar)
+task.wait(0.4)
+check("put away: nobody is with you", hook:Invoke("CombatState", p).petId == nil or hook:Invoke("CombatState", p).petId == "", hook:Invoke("CombatState", p).petId)
+slow("Battle", boar)
+check("with you again", fights(boar).petId == boar)
 hook:Invoke("SetPetLevel", p, boar, 15, 1)
 task.wait(0.3)
 s = fights(boar)

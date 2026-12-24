@@ -16,13 +16,13 @@ P(V(0.7, 182, 182), CF(0, 0.08, 0) * UP, rgb(150, 116, 78), M.Ground, CYL)
 for r = 29, 81, 7.43 do
 	local n = math.floor(r * 2 * math.pi / 8.2)
 	for i = 1, n do
-		P(V(7.3, 0.5, 6.8), CF(0, 0.45, 0) * A(0, i / n * math.pi * 2 + r, 0) * CF(0, rnd:NextNumber(-0.04, 0.04), r), rgb(232, 212, 176):Lerp(rgb(198, 178, 146), rnd:NextNumber()), M.Slate, { CastShadow = false })
+		P(V(7.3, 0.5, 6.8), CF(0, 0.45, 0) * A(0, i / n * math.pi * 2 + r, 0) * CF(0, rnd:NextNumber(-0.04, 0.04), r), rgb(220, 196, 154):Lerp(rgb(184, 158, 120), rnd:NextNumber()), M.Slate, { CastShadow = false })
 	end
 end
 for k = 0, 3 do
 	for z = 89.5, 217, 7.42 do
 		for _, x in { -6.2, 0, 6.2 } do
-			P(V(5.9, 0.5, 7), CF(0, 0.33, 0) * A(0, k * math.pi / 2, 0) * CF(x, rnd:NextNumber(-0.04, 0.04), z), rgb(196, 184, 162):Lerp(rgb(158, 148, 134), rnd:NextNumber()), M.Slate, { CastShadow = false })
+			P(V(5.9, 0.5, 7), CF(0, 0.33, 0) * A(0, k * math.pi / 2, 0) * CF(x, rnd:NextNumber(-0.04, 0.04), z), rgb(204, 184, 150):Lerp(rgb(168, 148, 118), rnd:NextNumber()), M.Slate, { CastShadow = false })
 		end
 	end
 	for _, x in { -10.2, 10.2 } do

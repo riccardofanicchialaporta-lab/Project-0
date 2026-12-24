@@ -54,7 +54,7 @@ local range = _G.ATK or { from = 1, to = 60 }
 local tried = 0
 for i, s in ipairs(A.names) do
 	if i < range.from or i > range.to then continue end
-	set("pet", s) set("class", "Swift")
+	set("pet", s) set("class", "Fast")
 	for slot = 1, 3 do
 		local a = A.list[A.of[s][slot]]
 		if _G.ATK_KIND and a.kind ~= _G.ATK_KIND then continue end
@@ -81,6 +81,7 @@ for i, s in ipairs(A.names) do
 		elseif a.kind == "upheaval" then total += a.seconds
 		elseif a.kind == "charge" or a.kind == "line" or a.kind == "ring" then total += a.beats * dist * 2 / a.speed + (if a.beats > 1 then a.beats * a.distance / a.speed else 0)
 		elseif a.kind == "spit" then total += dist / a.speed
+		elseif a.kind == "hold" and a.push then total += a.hold
 		elseif a.kind == "ambush" then total += 0.1 end
 		local t0 = os.clock()
 		while os.clock() - t0 < total do

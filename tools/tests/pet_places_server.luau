@@ -4,7 +4,8 @@ local Players = game:GetService("Players")
 local H = game:GetService("HttpService")
 local hook = game:GetService("ServerStorage").GameplayTestHook
 local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Config)
-local p = Players:GetPlayers()[1]
+local p = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+repeat task.wait(0.1) until p.Character and hook:Invoke("CombatState", p)
 if hook:Invoke("Persistent") then return "STOPPED: real save" end
 local out, pass, fail = {}, 0, 0
 local function check(name, ok, info)
@@ -109,7 +110,8 @@ local function load(name, equipped, battle, extra, wantFarm, wantWith, version)
 	x.data.pets.equipped, x.data.pets.battle, x.data.pets.extraSlots = equipped, battle, extra
 	inv("ResetProfile", H:JSONEncode(x)) local n = data().pets
 	local kept = count(n.owned) == #kinds
-	for i, k in ipairs(kinds) do local o = n.owned[tostring(i)] kept = kept and o ~= nil and o.species == k and o.level == i and o.locked == (i == 2) and o.huge == (i == 4) and o.variant == (i == 5 and "Ruby" or "Normal") end
+	local v = version == 5 -- (saves this old had no variants and no Huge pets)
+	for i, k in ipairs(kinds) do local o = n.owned[tostring(i)] kept = kept and o ~= nil and o.species == k and o.level == i and o.locked == (i == 2) and (v or (o.huge == (i == 4) and o.variant == (i == 5 and "Ruby" or "Normal"))) end
 	check(name .. ": all pets kept", kept)
 	check(name .. ": places", table.concat(n.equipped, ",") == wantFarm and n.battle == wantWith, table.concat(n.equipped, ",") .. " + " .. tostring(n.battle))
 	check(name .. ": the bought place stays", n.extraSlots == (extra or 0), n.extraSlots)
