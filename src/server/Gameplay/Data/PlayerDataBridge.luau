@@ -126,6 +126,7 @@ export type SocialData = {
 -- (one of each). credits: product key -> paid picks still to choose (the receipt came but the
 -- chosen pet was lost or no longer possible). pending: the pet chosen before the last prompt.
 -- slotPass: the fifth-slot pass was seen as owned (pets.extraSlots holds the slot itself).
+-- sellAnywhere: the Sell Anywhere pass was seen as owned (only Roblox's own answer sets it, Economy/Shop).
 export type StoreData = {
 	version: number,
 	codes: { [string]: boolean },
@@ -134,6 +135,7 @@ export type StoreData = {
 	credits: { [string]: number },
 	pending: { key: string, species: string, at: number }?,
 	slotPass: boolean,
+	sellAnywhere: boolean,
 }
 -- Finish plan part 7. owned: look id -> true (an id this server does not know is kept: it may be paid for).
 -- worn: slot -> look id. boost: seconds of faster growth left, they run while the player is here.
@@ -598,7 +600,7 @@ local function normalizeSocial(raw: any): SocialData
 end
 
 local function normalizeStore(raw: any): StoreData
-	local d: StoreData = { version = 1, codes = {}, receipts = {}, fighters = {}, credits = {}, pending = nil, slotPass = false }
+	local d: StoreData = { version = 1, codes = {}, receipts = {}, fighters = {}, credits = {}, pending = nil, slotPass = false, sellAnywhere = false }
 	if type(raw) ~= "table" then
 		return d
 	end
@@ -638,6 +640,7 @@ local function normalizeStore(raw: any): StoreData
 		d.pending = { key = p.key, species = p.species, at = int(p.at, 0, 2 ^ 40, 0) }
 	end
 	d.slotPass = raw.slotPass == true
+	d.sellAnywhere = raw.sellAnywhere == true
 	return d
 end
 

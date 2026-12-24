@@ -1,6 +1,6 @@
 --!nonstrict
 -- Finish plan part 7: the inside of the Shop tab (PetMenu is the window around it).
---   Packs     the season pass and the four bundles, always with everything that is inside
+--   Packs     the Sell Anywhere pass, the season pass and the four bundles, always with everything that is inside
 --   Looks     every look; a card shows the real thing moving
 --   Pets      the fighters and Harvesters of PetMenu, and the fifth pet slot
 --   My looks  what you own: put it on or take it off
@@ -14,6 +14,7 @@ local Facts = require(Shared:WaitForChild("Cosmetics")) :: any
 local StoreRemote = Shared:WaitForChild("Remotes"):WaitForChild("Store") :: RemoteEvent
 local UiKit = require(Here:WaitForChild("UiKit"))
 local Sounds = require(Here:WaitForChild("Sounds"))
+local Icons = require(Here:WaitForChild("Icons"))
 local Moments = require(Here:WaitForChild("ShopMoments"))
 local CosmeticsWorld = require(Here:WaitForChild("CosmeticsWorld"))
 
@@ -247,10 +248,41 @@ local function packCard(list: ScrollingFrame, parent: Instance, order: number, w
 end
 
 local PACK_COLOR = { BundleStarter = rgb(84, 196, 92), BundleFarmer = rgb(56, 156, 240), BundleFighter = rgb(236, 70, 84), BundleSupporter = rgb(255, 184, 46) }
+-- Sell Anywhere: a wide card on top. The picture: the bag, and Coins that jump out of it.
+local function sellCard(list: ScrollingFrame, w: number)
+	local small = E.small
+	local pass, mine, sells = Config.Shop.passes.SellAnywhere, E.store().sellAnywhere == true, E.available("SellAnywhere")
+	local h = if small then 108 else 138
+	local color = rgb(84, 190, 96)
+	local _, inside = Card(list, color, { Name = "SellAnywhere", LayoutOrder = 1, Size = UDim2.fromOffset(w, h), Selectable = false, Active = false })
+	inside.BackgroundColor3 = color:Lerp(INK, 0.55)
+	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, rgb(130, 130, 150)) }, inside)
+	local art = h - 8
+	new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(art * 0.7, h / 2), Size = UDim2.fromOffset(h * 2, h * 2), BackgroundTransparency = 1, Image = UiKit.RAYS, ImageColor3 = color:Lerp(WHITE, 0.4), ImageTransparency = 0.7 }, inside)
+	local size = h * 0.2
+	for i, at in ipairs({ { 0.24, 0.28 }, { 1.16, 0.26 }, { 1.24, 0.62 }, { 0.14, 0.64 } }) do
+		local coin = UiKit.Coin(inside, size * (if i % 2 == 0 then 1.15 else 0.95))
+		coin.AnchorPoint, coin.Position, coin.ZIndex = Vector2.new(0.5, 0.5), UDim2.fromOffset(art * at[1], art * at[2]), 2
+	end
+	Icons.Make(inside, "bag", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(art * 0.7, h / 2), Size = UDim2.fromOffset(art * 0.9, art * 0.9), ZIndex = 3 })
+	local x, bw = math.floor(art * 1.42), if small then 180 else 220
+	Text(inside, pass.name, if small then 27 else 34, { Position = UDim2.fromOffset(x, if small then 14 else 20), Size = UDim2.new(1, -x - bw - 20, 0, 38), ZIndex = 4 }, true)
+	Text(inside, "Sell your crops from anywhere. Forever.", if small then 17 else 21, { Position = UDim2.fromOffset(x, if small then 50 else 62), Size = UDim2.new(1, -x - bw - 20, 0, 48), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 4 })
+	Button(inside, if mine then "Yours" else tostring(pass.robux), if sells and not mine then UiKit.GREEN else UiKit.GREY, { Name = "Buy", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, if mine or sells then 0 else -10), Size = UDim2.fromOffset(bw, if small then 54 else 64), ZIndex = 5 }, function()
+		if not mine then
+			StoreRemote:FireServer("buy", "SellAnywhere")
+		end
+	end, if mine then nil else "robux")
+	if not mine and not sells then
+		Text(inside, "Not available yet", 16, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -10, 1, -3), Size = UDim2.fromOffset(bw, 20), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = rgb(255, 236, 150), ZIndex = 5 })
+	end
+end
+
 local function pagePacks()
 	local list, w = scroller("Packs")
 	picksLine(list)
-	local grid = new("Frame", { LayoutOrder = 1, BackgroundTransparency = 1, Size = UDim2.fromOffset(w, 0), AutomaticSize = Enum.AutomaticSize.Y }, list)
+	sellCard(list, w)
+	local grid = new("Frame", { LayoutOrder = 2, BackgroundTransparency = 1, Size = UDim2.fromOffset(w, 0), AutomaticSize = Enum.AutomaticSize.Y }, list)
 	local cw, ch = math.floor((w - 12) / 2), if E.small then 256 else 344
 	new("UIGridLayout", { CellSize = UDim2.fromOffset(cw, ch), CellPadding = UDim2.fromOffset(12, 12), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
 	for i, bundle in ipairs(Facts.Bundles) do
@@ -445,6 +477,7 @@ function M.Signature(state: any): string
 	for key, v in pairs(s.bundles or {}) do
 		table.insert(parts, key .. tostring(v))
 	end
+	table.insert(parts, "sell" .. tostring(s.sellAnywhere))
 	table.sort(parts)
 	local season = if type(state.season) == "table" then state.season else {}
 	return section .. tostring(open) .. table.concat(parts, "|") .. tostring(season.id) .. tostring(season.pass)

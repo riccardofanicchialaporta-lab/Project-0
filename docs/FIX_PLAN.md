@@ -72,3 +72,48 @@ Everything above is in the running game, all the saved tests pass in one full ru
 In the morning I want a short summary in simple words: what changed, with before and after pictures, the choices you made for me, what is not finished or not tested, and the first five things I should try.
 
 Make visuals look better.
+
+
+---
+
+# Added by the user on 2026-12-24, about 19:52 (his words)
+
+Add the four things below to that plan, build them, and finish everything else that is still open in it. Work until all of it is done.
+
+# 9. PvP symbol
+Add a small PvP symbol in the top right that is visible only while I'm in an area where players can fight. It appears and disappears as I cross the border, matches the new UI, and doesn't cover the event pill or Roblox's own buttons, also on a phone. Use the same zones the server uses for fighting, so the symbol is always right.
+
+# 10. 15-second combat timer
+Check what exists first: today only teleports are blocked, for a few seconds after a fight.
+- When a player's attack hits another player, both of them are in combat for 15 seconds and can't leave the combat zone. Every new hit between players restarts the 15 seconds for both.
+- Only hits count. A missed attack doesn't start or restart the timer for anyone.
+- While the timer runs, neither can enter a safe zone or teleport out. Stop them gently at the border, without bouncing, damage or getting stuck, and show the seconds left next to the PvP symbol.
+- Exception: a thief carrying a stolen crop can still run home and deliver it. He still can't teleport or enter a safe zone.
+- The timer ends when the player is knocked out or a 1v1 or Arena match takes over, so nobody gets stuck. The server decides all of this.
+
+# 11. Stones on the ground
+The stones that stick out of the ground make players bounce, which is annoying to walk on. Put a very, very, very thin invisible floor on top of them so walking is completely smooth. It must not make players visibly float, block anything, or create a new edge to trip on. Check every area with these stones, and put the fix in the map scripts in tools/map so it stays when the map is built again.
+
+# 12. "Sell Anywhere" game pass
+Add a game pass called "Sell Anywhere". Its owner can sell the crops in the Bag from anywhere, with a sell button in the Bag. Everyone else still sells at the one Sell stall on the plaza, and for them the button offers the pass.
+- It gives the same prices as the stall. It doesn't work during combat, in a match, or for a stolen crop that hasn't been delivered yet.
+- Show it in the Robux shop with a picture, a clear description and a price you propose.
+- Use the existing safe game pass system: the server checks ownership, and it works right after buying and after rejoining.
+- Add it to docs/CREATE_SHOP_PRODUCTS_TASK.md, because I have to create it on Roblox. Until then it shows "Not available yet".
+
+# No questions
+He is away: don't ask anything and don't stop just to give an update. If something is unclear, choose what fits his wishes and the existing game best, record it as provisional in docs/DECISIONS.md, and keep going. If one way is blocked, try another safe way. If something is truly blocked, skip it, note why, and finish everything else. If a test or tool fails, fix the cause and go on.
+
+# Permission
+Full permission for everything this task needs in the Project 0 folder, its GitHub repo and Roblox Studio (edit, run, install needed tools, playtests, Studio windows, save the place, commit and push), and to control the computer for Roblox Studio and its normal windows. Never approve Claude's own permission prompts, macOS security prompts, passwords, logins or purchases. Never spend money, publish, force-push, or risk losing saved data or someone else's work. Never commit his videos or screenshots.
+
+# After every section
+Look at it in the running game at PC and phone sizes, run the related tests, save the place, commit and push, and update the top of docs/PROJECT_STATUS.md so a new chat can continue.
+
+# Finished when (all of it)
+- A test with two players shows that a hit starts the timer for both, a new hit restarts it, a miss does nothing, the border and teleports are blocked, and a thief can still get home.
+- Walking and running over the stones is smooth, filmed from the side.
+- Selling works from anywhere with the pass, and only at the stall without it.
+- Everything in this file is in the running game, and all the saved tests pass in one full run after the last change.
+
+At the end, in simple words: what changed, with screenshots, the choices made for him, what is not finished or not tested, and how to try each new thing, including what he can test alone and what needs a second player. "Make visuals look better."

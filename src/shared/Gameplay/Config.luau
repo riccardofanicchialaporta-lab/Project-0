@@ -1314,6 +1314,7 @@ export type ShopProduct = { id: number, robux: number, kind: string, rarity: str
 Config.Shop = {
 	passes = {
 		FifthPetSlot = { id = 0, robux = 299, kind = "slot", name = "Fifth pet slot" },
+		SellAnywhere = { id = 0, robux = 249, kind = "sell", name = "Sell Anywhere" }, -- the Bag sells from everywhere, at the stall's prices
 	} :: { [string]: ShopProduct },
 	-- one developer product per rarity: the player picks the exact pet before the prompt
 	products = {
@@ -1450,6 +1451,8 @@ Config.Combat = {
 	-- Pace: after a hit both fighters ease to fightSpeed; back to normal holdSeconds after the last hit.
 	pace = { fightSpeed = 34, holdSeconds = 3, easePerSecond = 45, blockSpeedRatio = 0.5 },
 	hudSeconds = 8, -- player attribute InCombat stays true this long after the last hit
+	-- a hit between two players: both stay in the fighting area this long (user, 2026-12-24; server Combat/HitTimer)
+	timer = { seconds = 15, marginStuds = 1 },
 
 	-- The combo (D-105, from the user's video): two overhand punches, three kicks, then the ending.
 	-- "fourth" in the names below is that last hit. Each class lists the damage of the hits before it.

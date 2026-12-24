@@ -1,6 +1,7 @@
 --!strict
 -- Stage 24B (SUCCESS_PLAN B9, D-114): the Robux shop. Guaranteed items only:
 --   * the fifth pet slot (a game pass, D-073), once per player;
+--   * Sell Anywhere (a game pass): the Bag's button sells from everywhere, at the stall's prices;
 --   * an exact fighter pet (Guardian or Raider, D-086), one of each per player;
 --   * an exact Harvester pet (also sold for Coins), one of each;
 --   * looks (one product per price, the exact look is picked first, like the pets), bundles with fixed
@@ -350,7 +351,7 @@ function Shop.Forget(player: Player)
 end
 
 ------------------------------------------------------------------------------------------
--- The fifth pet slot (a game pass)
+-- The game passes: the fifth pet slot and Sell Anywhere
 ------------------------------------------------------------------------------------------
 local function grantSlot(player: Player): boolean
 	local profile = Bridge.GetWritable(player)
@@ -372,17 +373,50 @@ local function grantSlot(player: Player): boolean
 	return true
 end
 
+local function grantSellAnywhere(player: Player): boolean
+	local profile = Bridge.GetWritable(player)
+	if not profile then
+		return false
+	end
+	if profile.store.sellAnywhere then
+		return true
+	end
+	profile.store.sellAnywhere = true
+	Bridge.MarkDirty(player)
+	Net.MarkStateDirty(player)
+	task.spawn(save, player)
+	Net.Tell(player, "Thank you! Your bag now sells from anywhere.", "success")
+	Log.Info("Shop", "u%d: Sell Anywhere granted", player.UserId)
+	return true
+end
+
+-- May this player's Bag sell away from the stall? (Seen as owned by Roblox, now or on an earlier visit.)
+function Shop.SellsAnywhere(player: Player): boolean
+	local profile = Bridge.Get(player)
+	return profile ~= nil and profile.store.sellAnywhere == true
+end
+
+local SELL_KEY = "SellAnywhere"
+local GRANT: { [string]: (Player) -> boolean } = { [SLOT_KEY] = grantSlot, [SELL_KEY] = grantSellAnywhere }
+local function ownsPass(profile: Bridge.Profile, key: string): boolean
+	if key == SLOT_KEY then
+		return profile.pets.extraSlots >= Config.PetSlotsMax - Config.PetSlots
+	end
+	return profile.store.sellAnywhere
+end
+
 -- The "purchase finished" event of a game pass can be sent by a cheater's own device, so it is only a hint:
 -- Roblox is asked, and only its answer gives the slot. A real purchase can take a few seconds to show there.
 local owns = function(userId: number, passId: number): boolean
 	return MarketplaceService:UserOwnsGamePassAsync(userId, passId)
 end
-local asking: { [Player]: boolean } = {}
-local function confirmSlot(player: Player, passId: number): boolean
-	if asking[player] then
+local asking: { [string]: boolean } = {} -- one question at a time for each player and pass
+local function confirmPass(player: Player, key: string, passId: number): boolean
+	local mark = player.UserId .. key
+	if asking[mark] then
 		return false
 	end
-	asking[player] = true
+	asking[mark] = true
 	local got = false
 	for try = 1, 5 do
 		local ok, has = pcall(owns, player.UserId, passId)
@@ -390,30 +424,39 @@ local function confirmSlot(player: Player, passId: number): boolean
 			break
 		end
 		if ok and has == true then
-			got = grantSlot(player)
+			got = GRANT[key](player)
 			break
 		end
 		task.wait(testWait or 2 * try)
 	end
-	asking[player] = nil
+	asking[mark] = nil
 	return got
 end
 
 -- On join: a pass bought on another server, on the website or while the data was not loaded
--- is applied now. The saved slot (pets.extraSlots) stays even if Roblox cannot be asked.
-function Shop.OnJoin(player: Player)
-	local passId = ids[SLOT_KEY] or 0
-	if passId == 0 then
-		return
-	end
-	task.spawn(function()
-		local ok, owns = pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, passId)
-		if ok and owns == true and player.Parent then
-			grantSlot(player)
-		elseif not ok then
-			Log.Warn("Shop", "u%d: pass check failed: %s", player.UserId, tostring(owns))
+-- is applied now. What was granted before stays saved, even if Roblox cannot be asked.
+local function checkOnJoin(player: Player, key: string, passId: number)
+	for try = 1, 3 do -- again only when Roblox did not answer
+		local ok, has = pcall(owns, player.UserId, passId)
+		if not player.Parent then
+			return
+		elseif ok then
+			if has == true then
+				GRANT[key](player)
+			end
+			return
 		end
-	end)
+		Log.Warn("Shop", "u%d: %s check failed: %s", player.UserId, key, tostring(has))
+		task.wait(testWait or 4 * try)
+	end
+end
+function Shop.OnJoin(player: Player)
+	for key in pairs(GRANT) do
+		local passId = ids[key] or 0
+		if passId ~= 0 then
+			task.spawn(checkOnJoin, player, key, passId)
+		end
+	end
 end
 
 ------------------------------------------------------------------------------------------
@@ -485,8 +528,8 @@ function Shop.Buy(player: Player, key: any, species: any): Result
 		return fail("not_ready", "Your data isn't loaded, so the shop is paused. Try rejoining.")
 	end
 	if pass then
-		if profile.pets.extraSlots >= Config.PetSlotsMax - Config.PetSlots then
-			return fail("owned", "You already have the fifth pet slot.")
+		if ownsPass(profile, key) then
+			return fail("owned", string.format("You already have %s.", if key == SLOT_KEY then "the fifth pet slot" else pass.name))
 		end
 		local id = ids[key] or 0
 		if id == 0 then
@@ -561,18 +604,21 @@ function Shop.Snapshot(player: Player): { [string]: any }?
 		available = available,
 		fighters = table.clone(profile.store.fighters),
 		credits = table.clone(profile.store.credits),
-		slot = profile.pets.extraSlots >= Config.PetSlotsMax - Config.PetSlots,
+		slot = ownsPass(profile, SLOT_KEY),
+		sellAnywhere = ownsPass(profile, SELL_KEY),
 	}
 end
 
 function Shop.Init()
 	MarketplaceService.ProcessReceipt = Shop.ProcessReceipt
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player: Player, passId: number, purchased: boolean)
-		if purchased and passId ~= 0 and passId == ids[SLOT_KEY] then
-			if confirmSlot(player, passId) then
-				Analytics.Funnel(player, "Shop", 3, "Bought")
-			else
-				Log.Warn("Shop", "u%d: a pass purchase was reported but Roblox does not confirm it yet; checked again on the next join", player.UserId)
+		for key in pairs(GRANT) do
+			if purchased and passId ~= 0 and passId == ids[key] then
+				if confirmPass(player, key, passId) then
+					Analytics.Funnel(player, "Shop", 3, "Bought")
+				else
+					Log.Warn("Shop", "u%d: a pass purchase was reported but Roblox does not confirm it yet; checked again on the next join", player.UserId)
+				end
 			end
 		end
 	end)
@@ -615,15 +661,30 @@ function Shop.TestApi(what: string, player: Player?, a: any, b: any): any
 		return if ok then "ok" else code
 	elseif what == "GrantSlot" then -- the pass-bought path
 		return player and grantSlot(player)
-	elseif what == "PassEvent" then -- (does Roblox say this player owns it?): the reported purchase, checked
-		local real = owns
+	elseif what == "PassEvent" or what == "PassJoin" then -- (does Roblox say this player owns it?, key): the reported purchase or the join check
+		local real, key = owns, if type(b) == "string" then b else SLOT_KEY
 		owns = function()
+			if a == "error" then
+				error("test: no answer")
+			end
 			return a == true
 		end
 		testWait = 0
-		local got = player and confirmSlot(player, 1)
+		local got: any = nil
+		if player and what == "PassJoin" then
+			checkOnJoin(player, key, 1)
+		elseif player then
+			got = confirmPass(player, key, 1)
+		end
 		owns, testWait = real, nil
 		return got
+	elseif what == "TakeSellAnywhere" then -- the player does not own the pass (tests only)
+		local profile = player and Bridge.GetWritable(player)
+		if profile then
+			profile.store.sellAnywhere = false
+			Net.MarkStateDirty(player :: Player)
+		end
+		return true
 	elseif what == "UsePick" then -- (pickKey, id): the real request path
 		return player and Shop.UsePick(player, a, b)
 	elseif what == "Credits" then -- (table): paid picks

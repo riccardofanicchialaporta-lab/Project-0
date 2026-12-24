@@ -203,7 +203,7 @@ rec.schemaVersion = 5
 rec.data.pets.battle, rec.data.pets.freeFighter = nil, nil
 d = reset(H:JSONEncode(rec))
 check("a version 5 save loads: pets, Level and Coins are kept", count(d.pets.owned) == owned and d.economy.coins == coins and d.progression.level == 5)
-check("a version 5 player is offered the free fighter once", d.pets.freeFighter == false and d.pets.battle == "" and shown().fighterOffer == true)
+check("a version 5 player is offered the free fighter once", d.pets.freeFighter == false and d.pets.battle ~= "" and shown().fighterOffer == true) -- (the fighter that was out goes with you now)
 hook:Invoke("Save", p)
 rec = H:JSONDecode(hook:Invoke("Record", p))
 rec.lock = nil

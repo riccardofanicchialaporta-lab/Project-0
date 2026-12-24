@@ -190,7 +190,7 @@ check("id 0: a fighter is not on sale, no prompt", code(shop("Buy", "FighterComm
 task.wait(1.05)
 check("id 0: the fifth slot is not on sale, no prompt", code(shop("Buy", "FifthPetSlot")) == "not_available")
 local st = H:JSONDecode(hook:Invoke("State", p))
-check("the shop shows every item as not available", st.store and st.store.available.FighterRare == false and st.store.available.FifthPetSlot == false and st.store.slot == false)
+check("the shop shows every item as not available", st.store and st.store.available.FighterRare == false and st.store.available.FifthPetSlot == false and st.store.slot == false and st.store.available.SellAnywhere == false and st.store.sellAnywhere == false)
 task.wait(1.05)
 check("an unknown product key is refused", code(shop("Buy", "Coins1000")) == "bad_request")
 task.wait(1.05)

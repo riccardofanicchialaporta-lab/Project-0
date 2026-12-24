@@ -785,6 +785,7 @@ function M.Play(info: any, options: any): any
 		end
 		local function button(text: string, x: number, w: number, c: Color3, icon: string?, press: () -> ()): TextButton
 			local b = UiKit.Button(ui, text, c, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, x, 0, 672), Size = UDim2.fromOffset(w, 62), ZIndex = 8 }, press, icon)
+			b.Name = if icon then "Again" else "Keep"
 			local s = UiKit.ScaleOf(b)
 			s.Scale = 0.2
 			tween(s, 0.32, { Scale = 1 }, Enum.EasingStyle.Back)
@@ -1537,7 +1538,9 @@ function M.Play(info: any, options: any): any
 		if oneIn then
 			if luck > 1 then
 				local mine = M.OneIn(info, luck)
-				if mine then
+				if mine == oneIn then
+					luckLine = "1 in " .. commas(oneIn)
+				elseif mine then
 					luckLine = string.format("1 in %s  (your luck made it 1 in %s)", commas(oneIn), commas(mine))
 				end
 			else

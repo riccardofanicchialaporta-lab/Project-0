@@ -1194,7 +1194,7 @@ StateRemote.OnClientEvent:Connect(function(s)
 	local step = type(s.tutorial) == "table" and (tonumber(s.tutorial.step) or 0) + (if s.tutorial.part == 2 then 6 else 0) or 0
 	TopMenu.SetShown("bag", not tutorialOn or step >= 2) -- after the first crop
 	TopMenu.SetShown("pets", not tutorialOn or step >= 5) -- after the first pet
-	BagPanel.OnState(s.inventory or {})
+	BagPanel.OnState(s.inventory or {}, s.store)
 	local okPets, errPets = pcall(PetMenu.OnState, s)
 	if not okPets then
 		warn("[GameplayClient] PetMenu.OnState failed: " .. tostring(errPets))

@@ -56,7 +56,7 @@ end
 for _, setup in ipairs(want.pets) do
 	local species, level = setup[1], setup[2]
 	for id in pairs(data().pets.owned) do task.wait(0.22) inv("Unequip", id) end
-	local id = inv("GivePet", species) inv("SetPetLevel", id, level, 0)
+	local id = inv("GivePet", species) inv("SetPetLevel", id, level, 0) task.wait(0.3) inv("Place", id, "farm")
 	for _, gait in ipairs(want.gaits or { { "walk", 16.8 }, { "run", 25.2 } }) do
 		local n, wins, bites, secs, list = 0, 0, 0, 0, {}
 		for i = 1, RUNS do

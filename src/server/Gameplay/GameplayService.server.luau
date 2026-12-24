@@ -784,20 +784,29 @@ Net.TutorialAction.OnServerEvent:Connect(function(player, action)
 	end
 end)
 
--- The Sell button of the bag: the same sale as the prompt at a Market counter.
-Net.SellAll.OnServerEvent:Connect(function(player)
-	if not joined[player] then
-		return
+-- The Sell button of the bag: the same sale and prices as the prompt at the Sell stall. Away from the stall
+-- only owners of the Sell Anywhere pass may use it. Never in a fight, a match, or with a stolen crop on the back.
+local function sellFromBag(player: Player): Economy.Result
+	if Steal.IsCarrying(player) or player:GetAttribute("CarryingFrom") ~= nil then
+		return { ok = false, code = "carrying", message = CARRYING_REASON }
+	elseif player:GetAttribute("Downed") == true then
+		return { ok = false, code = "downed", message = "Get up first." }
+	elseif player:GetAttribute("InDuel") == true or player:GetAttribute("BotFight") ~= nil then
+		return { ok = false, code = "match", message = "Finish the match first." }
 	end
-	if Steal.IsCarrying(player) then
-		Net.Tell(player, CARRYING_REASON)
-		return
+	local untilTime = player:GetAttribute("CombatUntil")
+	if type(untilTime) == "number" and untilTime > workspace:GetServerTimeNow() then
+		return { ok = false, code = "combat", message = "You can't sell in a fight." }
 	end
 	local pad = sellPad()
-	if pad and Net.IsNear(player, pad.Position, SERVICE_PROMPT_RANGE + 6) then
-		report(player, Economy.SellAll(player))
-	else
-		Net.Tell(player, "Sell at the Sell stall on the plaza.")
+	if Shop.SellsAnywhere(player) or (pad and Net.IsNear(player, pad.Position, SERVICE_PROMPT_RANGE + 6)) then
+		return Economy.SellAll(player)
+	end
+	return { ok = false, code = "need_pass", message = "Sell at the Sell stall on the plaza." }
+end
+Net.SellAll.OnServerEvent:Connect(function(player)
+	if joined[player] then
+		report(player, sellFromBag(player))
 	end
 end)
 
@@ -1239,6 +1248,8 @@ if RunService:IsStudio() then
 			return r
 		elseif action == "SellAll" then
 			return Economy.SellAll(player)
+		elseif action == "SellBag" then -- the real answer to the Bag's button
+			return sellFromBag(player)
 		elseif action == "ToggleFavorite" then
 			return Economy.ToggleFavorite(player, a)
 		elseif action == "AddXp" then

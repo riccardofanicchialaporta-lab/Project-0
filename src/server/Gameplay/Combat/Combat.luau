@@ -31,6 +31,7 @@ local FarmPlots = require(Gameplay.Farming.FarmPlots)
 local Steal = require(Gameplay.Stealing.Steal)
 local Log = require(Gameplay.Log)
 local Zones = require(script.Parent.Zones)
+local HitTimer = require(script.Parent.HitTimer)
 local TestYard = require(script.Parent.TestYard)
 local Dummies = require(script.Parent.Dummies)
 local Bots = require(script.Parent.Bots)
@@ -747,6 +748,9 @@ local function engage(attacker: Fighter?, target: Fighter, now: number)
 		attacker.target = target
 		attacker.targetAt = now
 		attacker.dirty = true
+		if attacker.player and target.player and attacker ~= target and not target.duel then
+			HitTimer.Hit(attacker.player, rootOf(attacker), target.player, rootOf(target), now) -- 15 s in combat, both
+		end
 	end
 end
 
@@ -1268,6 +1272,9 @@ lose = function(f: Fighter, attacker: Fighter?, now: number)
 		return
 	end
 	local player = f.player
+	if player then
+		HitTimer.Clear(player)
+	end
 	if player and attacker and attacker.player and attacker ~= f and not inYard then
 		FightLuck.Result(attacker.player, player, true, 1, 0, true) -- D-126: a knockout out in the world
 	end
@@ -2082,7 +2089,10 @@ function Combat.TravelBlock(player: Player): string?
 		return nil
 	end
 	local now = os.clock()
-	if f.duel then
+	local left = HitTimer.Left(player, now)
+	if left > 0 then
+		return string.format("You are in a fight! Wait %d s.", math.ceil(left))
+	elseif f.duel then
 		return "You can't teleport during a duel."
 	elseif f.down or f.lostUntil > 0 then
 		return "You can't teleport while knocked down."
@@ -2168,6 +2178,7 @@ function Combat.EnterDuel(player: Player, duel: any): number
 		f.petId = ""
 	end
 	f.lastFightAt = -math.huge
+	HitTimer.Clear(player) -- the duel takes over
 	syncPet(f, player, now)
 	f.duel = duel
 	f.health = f.maxHealth
@@ -2450,6 +2461,9 @@ end
 local function bindCharacter(f: Fighter, character: Model)
 	local now = os.clock()
 	f.character = character
+	if f.player then
+		HitTimer.Clear(f.player)
+	end
 	interrupt(f)
 	dropBlock(f, now)
 	f.wantBlock = false
@@ -2507,6 +2521,7 @@ function Combat.Forget(player: Player)
 		return
 	end
 	fighters[player] = nil
+	HitTimer.Clear(player)
 	if f.health < f.maxHealth then
 		lastHealth[player.UserId] = { health = if f.lostUntil > 0 then C.loseHealth else f.health, at = os.clock() }
 	end
@@ -2577,6 +2592,7 @@ local function slowStep(now: number, dt: number)
 			syncPet(f, player, now)
 			applySpeed(f, now, dt)
 			local root = rootOf(f)
+			HitTimer.Step(player, root, now, carrying(f) or Steal.IsRobbed(player))
 			if f.pet and root then
 				local target: Fighter? = f.target
 				local targetRoot = if target and now - f.targetAt < C.pace.holdSeconds then rootOf(target) else nil
@@ -2714,6 +2730,7 @@ function Combat.Debug(player: Player): { [string]: any }?
 	end
 	local now = os.clock()
 	local s = stateOf(f, now)
+	s.timerLeft, s.timerHold = HitTimer.Left(player, now), HitTimer.Hold(player)
 	s.longestHelpless = f.longestHelpless
 	s.chainDamage = f.chainDamage
 	s.blockHits = f.blockHits

@@ -1017,6 +1017,9 @@ function Combat.Start(ctx: any)
 			warn("[Combat] this server has no Combat remote: fight controls stay off")
 			return
 		end
+		task.spawn(function()
+			(require(script.Parent:WaitForChild("PvpZone")) :: any).Start() -- the PvP symbol and the border of a fight
+		end)
 		local fxRemote = remotes:WaitForChild("CombatFx", 3)
 		if fxRemote and fxRemote:IsA("RemoteEvent") then
 			(require(script.Parent:WaitForChild("FxSurprises")) :: any).Init(fxRemote) -- Legendary and Mythic ultimates

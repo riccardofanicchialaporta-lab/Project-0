@@ -1,8 +1,9 @@
 --!nonstrict
 -- The bag. On top your seeds: tap one to take it in your hand (D-137). Below your crops as pictures: the
 -- look (Golden, Frozen ...), the size, how many and what one is worth. Tap a crop to keep it: "Sell all"
--- never sells what you keep. The button sells at the Sell stall on the plaza, else it brings you there.
--- Display only: the server checks and sells (Economy.SellAll).
+-- never sells what you keep. The green button sells at the Sell stall on the plaza, and everywhere for owners
+-- of the Sell Anywhere pass. Without it, away from the stall: one button brings you there, one offers the pass.
+-- Display only: the server checks and sells (GameplayService sellFromBag).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -26,8 +27,13 @@ local seedGrid: Frame
 local seedNote: TextLabel
 local grid: Frame
 local cropNote: TextLabel
+local away: Frame -- what your crops are worth, "Go to stall" and the pass
 local total: TextLabel
+local goButton: TextButton
+local passButton: TextButton
 local button: TextButton
+local store: any = {}
+local blocked: string? = nil
 local seedCards: { [string]: any } = {}
 local cards: { [string]: any } = {}
 local items: { any } = {}
@@ -46,6 +52,20 @@ local function nearMarket(): boolean
 		end
 	end
 	return false
+end
+
+-- Why nothing can be sold right now (the server checks the same).
+local function whyNot(): string?
+	local me = Players.LocalPlayer
+	local untilTime = me:GetAttribute("CombatUntil")
+	if me:GetAttribute("CarryingFrom") ~= nil then
+		return "Take the crop home first"
+	elseif me:GetAttribute("InDuel") == true or me:GetAttribute("BotFight") ~= nil then
+		return "Finish the match first"
+	elseif me:GetAttribute("Downed") == true or (type(untilTime) == "number" and untilTime > workspace:GetServerTimeNow()) then
+		return "Not in a fight"
+	end
+	return nil
 end
 
 -- A quiet card with a thin edge: { button, face, edge, pic, count }
@@ -152,10 +172,20 @@ local function draw()
 	end
 	cropNote.Text = if #items > 0 then "Tap one to keep it" else "Pull ripe crops on your farm"
 	total.Text = ctx.commas(worth)
-	local words = button:FindFirstChild("Label", true)
-	words.Text = if atMarket then "Sell all" else "Go sell"
-	button:FindFirstChild("Face").BackgroundColor3 = if worth > 0 then UiKit.GREEN else UiKit.GREY
-	button:SetAttribute("Can", worth > 0)
+	local sells = atMarket or store.sellAnywhere == true
+	button.Visible, away.Visible = sells or blocked ~= nil, not sells and blocked == nil
+	local row = (button:FindFirstChild("Label", true) :: Instance).Parent :: Instance
+	local can = worth > 0 and blocked == nil
+	row.Label.Text = blocked or "Sell all"
+	row.Coin.Visible, row.Amount.Visible = blocked == nil, blocked == nil
+	row.Amount.Text = ctx.commas(worth)
+	button:FindFirstChild("Face").BackgroundColor3 = if can then UiKit.GREEN else UiKit.GREY
+	button:SetAttribute("Can", can)
+	-- the pass; not during the first lessons
+	local onSale = type(store.available) == "table" and store.available.SellAnywhere == true
+	passButton.Visible = Players.LocalPlayer:GetAttribute("InTutorial") ~= true
+	passButton:FindFirstChild("Face").BackgroundColor3 = if onSale then UiKit.GREEN else UiKit.GREY
+	goButton.Position = UDim2.new(1, if passButton.Visible then -262 else 0, 0, 0)
 end
 
 -- One part of the bag: a title with a few quiet words, and the cards under it.
@@ -174,35 +204,47 @@ end
 function M.Init(c: any): Frame
 	ctx = c
 	panel, list = ctx.sidePanel("Inventory", "Bag", nil, 430)
-	list.Size -= UDim2.fromOffset(0, 62)
+	list.Size -= UDim2.fromOffset(0, 70)
 	seedGrid, seedNote = section(1, "Seeds", UDim2.fromOffset(92, 92))
 	grid, cropNote = section(3, "Crops", UDim2.fromOffset(104, 122))
-	local foot = new("Frame", { Name = "Foot", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 18, 1, -14), Size = UDim2.new(1, -36, 0, 52), BackgroundTransparency = 1 }, panel)
+	local foot = new("Frame", { Name = "Foot", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 18, 1, -12), Size = UDim2.new(1, -36, 0, 62), BackgroundTransparency = 1 }, panel)
 	foot:SetAttribute("Skip", true)
-	UiKit.Coin(foot, 30).Position = UDim2.fromOffset(4, 11)
-	total = Text(foot, "0", 26, { Position = UDim2.fromOffset(44, 0), Size = UDim2.new(1, -240, 1, 0) }, true)
-	button = UiKit.Button(foot, "Sell all", UiKit.GREEN, { Name = "Sell", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(184, 52) }, function()
-		if not button:GetAttribute("Can") then
-			return
-		end
-		if atMarket then
+	button = UiKit.Button(foot, "Sell all", UiKit.GREEN, { Name = "Sell", AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.fromOffset(330, 62) }, function()
+		if button:GetAttribute("Can") then
 			Remotes.SellAll:FireServer()
-		else
-			Remotes.Travel:FireServer("market")
 		end
 	end)
+	local row = (button:FindFirstChild("Label", true) :: Instance).Parent
+	local coin = UiKit.Coin(row, 28)
+	coin.Name, coin.LayoutOrder = "Coin", 3
+	Text(row, "0", 25, { Name = "Amount", Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 4 }, true)
+	away = new("Frame", { Name = "Away", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, foot)
+	UiKit.Coin(away, 28).Position = UDim2.fromOffset(2, 17)
+	total = Text(away, "0", 24, { Position = UDim2.fromOffset(38, 0), Size = UDim2.new(1, -470, 1, 0), TextScaled = true }, true)
+	new("UITextSizeConstraint", { MaxTextSize = 24 }, total)
+	goButton = UiKit.Button(away, "Go to stall", UiKit.BLUE, { Name = "GoSell", AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(158, 62) }, function()
+		Remotes.Travel:FireServer("market")
+	end)
+	local pass = Config.Shop.passes.SellAnywhere
+	passButton = UiKit.Button(away, "Sell anywhere", UiKit.GREY, { Name = "SellAnywhere", AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.fromOffset(254, 62) }, function()
+		Remotes.Store:FireServer("buy", "SellAnywhere") -- not on sale yet: the server says so
+	end)
+	local words = passButton:FindFirstChild("Label", true) :: TextLabel
+	words.TextSize = 20
+	UiKit.Coin(words.Parent, 20, "robux").LayoutOrder = 3
+	Text(words.Parent, tostring(pass.robux), 20, { Name = "Price", Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 4 }, true)
 	SeedBar.OnChange(draw)
 	panel:GetPropertyChangedSignal("Visible"):Connect(function()
-		atMarket = nearMarket()
+		atMarket, blocked = nearMarket(), whyNot()
 		draw()
 	end)
 	task.spawn(function()
 		while panel.Parent do
 			task.wait(0.5)
 			if panel.Visible then
-				local now = nearMarket()
-				if now ~= atMarket then
-					atMarket = now
+				local now, why = nearMarket(), whyNot()
+				if now ~= atMarket or why ~= blocked then
+					atMarket, blocked = now, why
 					draw()
 				end
 			end
@@ -211,8 +253,9 @@ function M.Init(c: any): Frame
 	return panel
 end
 
-function M.OnState(list_: { any })
+function M.OnState(list_: { any }, store_: any)
 	items = list_
+	store = if type(store_) == "table" then store_ else {}
 	draw()
 end
 
