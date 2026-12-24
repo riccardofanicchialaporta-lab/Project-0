@@ -1,6 +1,11 @@
 # Nightgarden — Project Status
 
-## START HERE — where we are and what is next (2026-12-23)
+## START HERE — where we are and what is next (2026-12-25, 00:30)
+
+> **Working on now: `docs/FIX_PLAN.md`** (the user's own words, sections 1 to 12; it beats older documents). Session S29. State:
+> - **Done:** 1 clean-up, 3 farm (seed in hand, one seller), 5 new look of all menus. Built, final tests still open: 2 pets (two places, 180 attacks), 4 map and Arena (circles, 2v2), 6 hatching and punches, 7 tutorial, 9 PvP symbol, 10 combat timer, 12 Sell Anywhere. **Being built:** 11 smooth floor (`tools/map/9_smooth.luau`).
+> - **Still to do:** look at 6 and 7 on screen; `pvp_timer_2p_server` (2 players, never ran yet), `stage17_arena_3p_server` and `stage15_duel_2p_server`; film the walk over the stones; play as a new and as an experienced player; one full run of all saved tests after the last change; then delete ServerStorage `NG_Tests`, `MapBackup_1224`, `MAP_T` and ReplicatedStorage `NG_ClientTests`, set UseTestStore and NGQuiet to nil, save.
+> - Studio: Team Create place, version 314, equal to the repo.
 
 **The game in one line:** grow crops, sell them, upgrade your farm and pets, and steal from or defend against other players.
 
@@ -11,7 +16,7 @@
 | **Waiting for the user's approval** | Stages 2, 8, 9, 9A, 9B, 9C, 9D, 10–17, 22, 23, 24, map v2.1, D-111 |
 | **Next in the build order** | Stages 25 and 26 (full testing, Core Complete). Do not start before the user says so |
 | **Not before launch** | Stages 18–21 |
-| **Studio** | Saved, equal to the repo, **not published**. Save version 286 |
+| **Studio** | Saved, equal to the repo, **not published**. Save version 314 |
 | **ForgeGUI credits spent** | 6,400 (4 images). Account 1 has 1,106 left until 2027-01-13; one image costs 1,600 |
 | **Finish plan** | Everything in `docs/FINISH_PLAN.md` that Claude can do is built and tested (`docs/MISSING_LIST.md`). What is left needs the user, see below |
 
