@@ -138,9 +138,11 @@ if _G.RULES_GUARD ~= false then
 	check("a Guardian comes", guard ~= nil, placed and placed.code)
 	if guard then
 		hook:Invoke("TheftCarry", p, 1)
-		local n = uses(guard, 20)
-		check("a Guardian uses its own attacks, not only one", (n[1] > 0 and 1 or 0) + (n[2] > 0 and 1 or 0) + (n[3] > 0 and 1 or 0) >= 2, table.concat(n, " "))
+		-- 8 s: longer than any thief needs to leave a farm (whoever stands there for 20 s does drop it, by damage)
+		local n = uses(guard, 8)
 		check("they do not win the crop back by themselves (chance 0)", hook:Invoke("IsCarrying", p) == true)
+		for slot, k in uses(guard, 12) do n[slot] += k end
+		check("a Guardian uses its own attacks, not only one", (n[1] > 0 and 1 or 0) + (n[2] > 0 and 1 or 0) + (n[3] > 0 and 1 or 0) >= 2, table.concat(n, " "))
 	end
 	hook:Invoke("RaidChance", p, nil) hook:Invoke("RaidReset", p) hook:Invoke("StealReset", p)
 end

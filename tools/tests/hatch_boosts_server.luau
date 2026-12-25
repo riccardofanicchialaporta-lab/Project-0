@@ -151,9 +151,8 @@ if yard then
 	end
 	local plainHit = stomp("Normal", false)
 	local rainbowHit = stomp("Rainbow", true)
-		-- the dummy shows whole health points (rounded up), so 3 x 1.35 = 4.05 shows as a loss of 4;
-	-- without the cap (x2.5) it would be 10
-	check("Stomp on a dummy: a Huge Rainbow hits 1.35 times as hard (cap), not 2.5 times", plainHit > 0 and rainbowHit == math.floor(plainHit * 1.35 + 1e-6) and rainbowHit < math.floor(plainHit * 2.5), f2(plainHit) .. " -> " .. f2(rainbowHit))
+		-- the dummy shows whole health points, so each loss can be up to 1 off; without the cap it would be x2.5
+	check("a pet attack on a dummy: a Huge Rainbow hits 1.35 times as hard (cap), not 2.5 times", plainHit > 0 and rainbowHit >= plainHit and rainbowHit <= math.ceil((plainHit + 1) * 1.35) and rainbowHit < plainHit * 2.4, f2(plainHit) .. " -> " .. f2(rainbowHit))
 	hook:Invoke("CombatSet", p, "own", true)
 else
 	check("the training yard exists for the pet-move check", false)

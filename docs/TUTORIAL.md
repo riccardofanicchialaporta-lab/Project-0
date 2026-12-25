@@ -22,7 +22,7 @@
 | 3 | "Pull them out! 0/3" | Hold, let go in the glow |
 | 4 | "Sell your crops!" | "Go to the market!" button, then the one Sell stall |
 | 5 | "Buy a seed!" | "Go to the seeds!" button; the lit card |
-| 6 | "Open your first egg!" | "Go to the eggs!" button. The missing Coins are given once. The full hatch |
+| 6 | "Open your first egg!" | "Go to the eggs!" button, an arrow over the first egg. The missing Coins are given once. The full hatch |
 
 ## 3. Part 2: the rival
 

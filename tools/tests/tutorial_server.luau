@@ -100,7 +100,7 @@ local function lesson()
 	check("dying on the run: again, easier", step() == "steal" and rival().phase == "farm" and rival().ease < 1, step() .. " " .. tostring(rival().ease))
 	r = rival() put(r.star + Vector3.new(0, 1, 6)) help() phase("run", 3)
 	h:Invoke("CombatSet", p, "health", 1) local down = wait(12, function() return p:GetAttribute("Downed") == true or rival().phase == "farm" end)
-	if rival().phase == "run" and not down then put(rival().star or rival().origin) end
+	check("the PvP timer never starts here", p:GetAttribute("CombatUntil") == nil)
 	check("beaten on the run: back at his farm", down and phase("farm", 8) ~= nil, rival().phase)
 	r = rival() put(r.star + Vector3.new(0, 1, 6)) help() phase("run", 3) put(rival().home)
 	check("home -> he comes", reach("defend", 3), step())
