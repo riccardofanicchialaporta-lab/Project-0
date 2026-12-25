@@ -49,7 +49,7 @@ local function watch(d)
 	return rec
 end
 local function fire()
-	set("bond", 1) task.wait(0.15)
+	set("foughtAgo", 1) set("bond", 1) task.wait(0.15) -- (a charge fades 30 s after a fight)
 	return act("ultimate")
 end
 local function to(at) local h = homes[stand] stand.Root.CFrame = CFrame.new(at.X, h.Position.Y, at.Z) * h.Rotation end
