@@ -596,6 +596,7 @@ local function buildGui()
 		stroke.Color = UiKit.LINE
 		stroke.Thickness = 1
 		stroke.Parent = button
+		UiKit.Dress(button)
 		buttons[name] = button
 	end
 	gui.Parent = player:WaitForChild("PlayerGui")

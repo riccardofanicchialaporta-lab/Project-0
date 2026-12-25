@@ -17,6 +17,7 @@ local CosmeticsWorld = require(Here:WaitForChild("CosmeticsWorld"))
 local Build = require(Here:WaitForChild("Looks"):WaitForChild("Cosmetics"))
 
 local me = Players.LocalPlayer
+local Icons = require(script.Parent:WaitForChild("Icons")) :: any
 local M = {}
 local new, Text = UiKit.New, UiKit.Text
 local rgb, WHITE = Color3.fromRGB, UiKit.WHITE
@@ -59,17 +60,30 @@ function M.Draw(parent: Instance, e: any, props: any): (((number) -> ())?, Insta
 		pic.Show(e.id, nil)
 		return nil, pic.frame
 	end
+	if e.kind ~= "look" then -- Coins, faster crops
+		local f = new("Frame", { BackgroundTransparency = 1 }, nil)
+		for k, x in pairs(props) do
+			f[k] = x
+		end
+		local function icon(name: string, at: number, y: number, size: number)
+			local i = Icons.Make(f, name, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(at, y), Size = UDim2.fromScale(size, size), ZIndex = f.ZIndex })
+			new("UIAspectRatioConstraint", {}, i)
+		end
+		if e.kind == "coins" then
+			icon("coin", 0.5, 0.5, 0.84)
+		else
+			icon("sprout", 0.46, 0.5, 0.84)
+			icon("bolt", 0.76, 0.3, 0.46)
+		end
+		f.Parent = parent
+		return nil, f
+	end
 	local v = new("ViewportFrame", { BackgroundTransparency = 1, Ambient = rgb(156, 156, 170), LightColor = rgb(255, 250, 238), LightDirection = Vector3.new(-0.5, -0.9, 0.6) }, nil)
 	for k, x in pairs(props) do
 		v[k] = x
 	end
 	v.CurrentCamera = new("Camera", {}, v)
 	v.Parent = parent
-	if e.kind ~= "look" then
-		v.LightDirection = Vector3.new(-0.5, -0.9, -0.6)
-		Build.Token(v, e.kind)
-		return nil, v
-	end
 	local item = Facts.Items[e.id]
 	if item.slot == "pet" then
 		v.LightDirection = Vector3.new(-0.5, -0.9, -0.8)
@@ -83,21 +97,35 @@ function M.Draw(parent: Instance, e: any, props: any): (((number) -> ())?, Insta
 	return step, v
 end
 
--- a line at the top that goes by itself
+-- a line at the top that goes by itself; a new one pushes the others down
 local toastGui: ScreenGui? = nil
+local toasts: { Frame } = {}
 function M.Toast(text: string, color: Color3?)
-	toastGui = toastGui or new("ScreenGui", { Name = "NG_Toasts", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 12 }, me:WaitForChild("PlayerGui"))
+	toastGui = toastGui or new("ScreenGui", { Name = "NG_Toasts", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 12, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, me:WaitForChild("PlayerGui"))
 	local gui = toastGui :: ScreenGui
-	gui:ClearAllChildren()
-	local f = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -70), Size = UDim2.fromOffset(0, 50), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = color or rgb(120, 84, 230) }, gui)
-	UiKit.Round(f, 16)
-	new("UIStroke", { Color = UiKit.INK, Thickness = 4 }, f)
-	new("UIPadding", { PaddingLeft = UDim.new(0, 22), PaddingRight = UDim.new(0, 22) }, f)
-	Text(f, text, 22, { Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, TextXAlignment = Enum.TextXAlignment.Center }, true)
-	UiKit.Tween(f, 0.35, { Position = UDim2.new(0.5, 0, 0, 74) }, Enum.EasingStyle.Back)
-	task.delay(2.8, function()
-		if f.Parent then
-			UiKit.Tween(f, 0.3, { Position = UDim2.new(0.5, 0, 0, -70) })
+	local f = new("Frame", { Name = "Toast", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -90), Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY }, gui)
+	UiKit.Plate(f, color or UiKit.PURPLE, 18, 4)
+	local l = Text(f, text, 23, { Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY, TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true }, true)
+	new("UISizeConstraint", { MaxSize = Vector2.new(math.min(640, gui.AbsoluteSize.X - 60), 200) }, l)
+	new("UIPadding", { PaddingLeft = UDim.new(0, 24), PaddingRight = UDim.new(0, 24), PaddingTop = UDim.new(0, 12), PaddingBottom = UDim.new(0, 12) }, l)
+	table.insert(toasts, 1, f)
+	if #toasts > 3 then
+		(table.remove(toasts) :: Frame):Destroy()
+	end
+	local function place()
+		local y = 74
+		for _, t in ipairs(toasts) do
+			UiKit.Tween(t, 0.3, { Position = UDim2.new(0.5, 0, 0, y) }, Enum.EasingStyle.Back)
+			y += t.AbsoluteSize.Y + 12
+		end
+	end
+	place()
+	task.delay(2.6 + #text * 0.03, function()
+		local at = table.find(toasts, f)
+		if at then
+			table.remove(toasts, at)
+			UiKit.Tween(f, 0.3, { Position = UDim2.new(0.5, 0, 0, -90) })
+			place()
 			task.wait(0.35)
 			f:Destroy()
 		end
@@ -123,18 +151,20 @@ function celebrate(title: string, under: string?, entries: { any }, big: boolean
 	table.clear(pop.live)
 	pop.content:ClearAllChildren()
 	local c = pop.content
-	local clip = new("Frame", { Position = UDim2.fromOffset(4, 76), Size = UDim2.new(1, -8, 1, -72), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 3 }, c)
-	local rays = new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(700, 700), BackgroundTransparency = 1, Image = UiKit.RAYS, ImageColor3 = rgb(255, 226, 140), ImageTransparency = 0.55, ZIndex = 3 }, clip)
-	Text(c, title, 42, { Position = UDim2.fromOffset(0, 14), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = rgb(255, 232, 110), ZIndex = 5 }, true)
+	local clip = new("Frame", { Position = UDim2.fromOffset(8, 88), Size = UDim2.new(1, -16, 1, -92), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 3 }, c)
+	local rays = new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(700, 700), BackgroundTransparency = 1, Image = UiKit.RAYS, ImageColor3 = rgb(128, 150, 255), ImageTransparency = 0.45, ZIndex = 3 }, clip)
+	new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromOffset(460, 460), BackgroundTransparency = 1, Image = UiKit.GLOW, ImageColor3 = rgb(255, 224, 120), ImageTransparency = 0.25, ZIndex = 3 }, clip)
+	UiKit.Sparkles(clip, { { 0.2, 0.3, 40 }, { 0.8, 0.22, 46 }, { 0.74, 0.62, 34 }, { 0.27, 0.66, 30 } })
+	Text(c, title, 48, { Position = UDim2.fromOffset(0, 15), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = rgb(255, 232, 110), ZIndex = 5 }, true)
 	if under then
-		Text(c, under, 22, { Position = UDim2.fromOffset(20, 82), Size = UDim2.new(1, -40, 0, 30), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 5 })
+		Text(c, under, 22, { Position = UDim2.fromOffset(20, 94), Size = UDim2.new(1, -40, 0, 30), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 5 })
 	end
 	local n = math.min(#entries, 6)
 	local w = math.min(if n == 1 then 330 else 230, 700 / math.max(n, 1))
 	local steps = {}
 	for i = 1, n do
 		local e = entries[i]
-		local cell = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, (i - (n + 1) / 2) * w, 0, 104), Size = UDim2.fromOffset(w, 240), BackgroundTransparency = 1, ZIndex = 4 }, c)
+		local cell = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, (i - (n + 1) / 2) * w, 0, 118), Size = UDim2.fromOffset(w, 236), BackgroundTransparency = 1, ZIndex = 4 }, c)
 		local s = new("UIScale", { Scale = 0 }, cell)
 		task.delay(0.12 + i * 0.12, function()
 			if shown == mine and cell.Parent then

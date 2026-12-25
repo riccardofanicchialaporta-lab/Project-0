@@ -1,7 +1,7 @@
 --!strict
--- D-136: the few buttons that are always on screen (user, 2026-12-24: like Snipe for an Animal, but cleaner).
---   * the places (Farm, Plaza, Arena) and "More" are small round icons in Roblox's own top row
---   * Shop, Bag and Pets are three quiet tiles: at the left middle, on a phone beside the Coins
+-- D-146: the few buttons that are always on screen, as coloured plates with a drawn picture that stands out.
+--   * the places (Farm, Plaza, Arena) and "More" are small round plates in Roblox's own top row
+--   * Shop, Bag and Pets are three big plates: at the left middle, on a phone beside the Coins
 --   * everything else is a row in the More list
 --   * hover, long-press or controller selection shows a short tip (a few words)
 --   * a red dot marks what has something to claim; "More" gets the dot of what it hides
@@ -16,8 +16,9 @@ local Icons = require(script.Parent:WaitForChild("Icons")) :: any
 local M = {}
 
 M.ROUND = 44 -- a round icon in the top row (still a full thumb on a phone)
-M.TILE = 62 -- a side tile
-M.GAP = 8
+M.TILE = 72 -- a side tile
+M.GAP = 10
+M.STEP = 16 -- between the side tiles: their pictures stand out at the top
 
 export type Def = {
 	id: string,
@@ -43,9 +44,9 @@ type Item = {
 }
 
 local INK, WHITE = UiKit.INK :: Color3, UiKit.WHITE :: Color3
-local RIM = Color3.fromRGB(96, 98, 114)
+local RIM = INK
+local PLATE: { [string]: Color3 } = { shop = UiKit.GREEN, bag = UiKit.BLUE, pets = UiKit.PURPLE, farm = UiKit.GOLD, spawn = Color3.fromRGB(80, 220, 200), arena = UiKit.RED, more = UiKit.GREY }
 local HOT = UiKit.GOLD :: Color3
-local DOT = Color3.fromRGB(240, 58, 62)
 
 local items: { [string]: Item } = {}
 local ordered: { Item } = {}
@@ -157,11 +158,8 @@ local function lively(b: GuiButton)
 	end)
 end
 
-local function addDot(b: GuiObject, at: UDim2): Frame
-	local dot = make("Frame", { Name = "Dot", AnchorPoint = Vector2.new(0.5, 0.5), Position = at, Size = UDim2.fromOffset(13, 13), BackgroundColor3 = DOT, Visible = false }, b)
-	UiKit.Round(dot, 7)
-	make("UIStroke", { Color = INK, Thickness = 2 }, dot)
-	return dot
+local function addDot(b: GuiObject, at: UDim2, size: number): Frame
+	return UiKit.Dot(b, { AnchorPoint = Vector2.new(0.5, 0.5), Position = at, Size = UDim2.fromOffset(size, size), Visible = false })
 end
 
 local function roundIcon(id: string, order: number, parent: Instance): TextButton
@@ -170,13 +168,14 @@ local function roundIcon(id: string, order: number, parent: Instance): TextButto
 		LayoutOrder = order,
 		Size = UDim2.fromOffset(M.ROUND, M.ROUND),
 		BackgroundColor3 = INK,
-		BackgroundTransparency = 0.25,
 		AutoButtonColor = false,
 		Text = "",
 		Active = true, -- a click on the menu is not a punch
 		Selectable = true,
 	}, parent)
 	UiKit.Round(b, M.ROUND / 2)
+	local face = make("Frame", { Name = "Face", Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 1, -7) }, b)
+	UiKit.Plate(face, PLATE[id] or UiKit.GREY, 100)
 	make("UIStroke", { Name = "Edge", Thickness = 0, Color = HOT, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
 	return b
 end
@@ -190,26 +189,28 @@ local function build(def: Def): Item
 	local z = 5
 	if def.more then
 		z = 7
-		b = make("TextButton", { Name = "Btn_" .. def.id, LayoutOrder = def.order, Size = UDim2.fromOffset(200, 46), BackgroundColor3 = UiKit.CARD, AutoButtonColor = true, Text = "", Active = true, Selectable = true }, moreList)
-		UiKit.Round(b, 10)
-		make("UIStroke", { Name = "Edge", Thickness = 0, Color = HOT, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
-		Icons.Make(b, picture, { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(26, 23), Size = UDim2.fromOffset(34, 34) })
-		caption = UiKit.Text(b, def.label, 17, { Name = "Caption", Position = UDim2.fromOffset(52, 0), Size = UDim2.new(1, -84, 1, 0) })
+		b = make("TextButton", { Name = "Btn_" .. def.id, LayoutOrder = def.order, Size = UDim2.fromOffset(200, 46), BackgroundColor3 = UiKit.CARD, AutoButtonColor = false, Text = "", Active = true, Selectable = true }, moreList)
+		UiKit.Plate(b, UiKit.CARD, 12)
+		make("UIStroke", { Name = "Edge", Thickness = 3, Color = INK, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+		Icons.Make(b, picture, { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(27, 21), Size = UDim2.fromOffset(50, 50) })
+		caption = UiKit.Text(b, def.label, 18, { Name = "Caption", Position = UDim2.fromOffset(58, 0), Size = UDim2.new(1, -84, 1, 0) }, true)
 		if def.key then
 			keyBadge = UiKit.Text(b, def.key.Name, 14, { Name = "Key", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 0), Size = UDim2.new(0, 20, 1, 0), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = UiKit.SOFT })
 		end
-		dot = addDot(b, UDim2.new(1, -3, 0, 3))
+		dot = addDot(b, UDim2.new(1, -4, 0, 4), 22)
 	elseif def.side then
-		b = make("TextButton", { Name = "Btn_" .. def.id, LayoutOrder = def.order, Size = UDim2.fromOffset(M.TILE, M.TILE), BackgroundColor3 = INK, BackgroundTransparency = 0.2, AutoButtonColor = false, Text = "", Active = true, Selectable = true }, side)
-		UiKit.Round(b, 12)
-		make("UIStroke", { Name = "Edge", Thickness = 1.5, Color = RIM, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
-		Icons.Make(b, picture, { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 25), Size = UDim2.fromOffset(44, 44) })
-		caption = UiKit.Text(b, def.label, 15, { Name = "Caption", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 1), Size = UDim2.new(1, 20, 0, 20), TextXAlignment = Enum.TextXAlignment.Center }, true)
-		dot = addDot(b, UDim2.new(1, -3, 0, 3))
+		b = make("TextButton", { Name = "Btn_" .. def.id, LayoutOrder = def.order, Size = UDim2.fromOffset(M.TILE, M.TILE), BackgroundColor3 = INK, AutoButtonColor = false, Text = "", Active = true, Selectable = true }, side)
+		UiKit.Round(b, 19)
+		local face = make("Frame", { Name = "Face", Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 1, -9) }, b)
+		UiKit.Plate(face, PLATE[def.id] or UiKit.GREY, 16)
+		make("UIStroke", { Name = "Edge", Thickness = 0, Color = RIM, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+		Icons.Make(b, picture, { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 22), Size = UDim2.fromOffset(66, 66) })
+		caption = UiKit.Text(b, def.label, 19, { Name = "Caption", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -7), Size = UDim2.new(1, 20, 0, 22), TextXAlignment = Enum.TextXAlignment.Center }, true)
+		dot = addDot(b, UDim2.new(1, -2, 0, 0), 26)
 	else
 		b = roundIcon(def.id, def.order, row)
-		Icons.Make(b, picture, { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(34, 34) })
-		dot = addDot(b, UDim2.new(1, -6, 0, 6))
+		Icons.Make(b, picture, { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.46), Size = UDim2.fromScale(0.82, 0.82) })
+		dot = addDot(b, UDim2.new(1, -4, 0, 5), 20)
 	end
 	lift(b, z)
 	lively(b)
@@ -239,15 +240,19 @@ local function refreshDots()
 end
 
 local function refreshShown()
-	local anyMore = false
+	local anyMore, many = false, 0
 	for _, item in ipairs(ordered) do
 		item.button.Visible = item.shown
 		if item.def.more and item.shown then
 			anyMore = true
+			many += 1
 		end
 		if item.keyBadge then
 			item.keyBadge.Visible = keysShown
 		end
+	end
+	if moreList then -- two columns, one while there is a single button (a width of its own: a grid cannot find it by itself)
+		moreList.Size = UDim2.fromOffset(if many > 1 then 440 else 228, 0)
 	end
 	if moreButton then
 		moreButton.Visible = anyMore
@@ -286,13 +291,17 @@ local function place()
 	if M.Low() then
 		list.FillDirection = Enum.FillDirection.Horizontal
 		sideHolder.AnchorPoint = Vector2.zero
-		sideHolder.Position = UDim2.fromOffset(238, 8)
+		list.Padding = UDim.new(0, M.GAP)
+		sideHolder.Position = UDim2.fromOffset(262, 14)
 		sideHolder.Size = UDim2.fromOffset(3 * M.TILE + 2 * M.GAP, M.TILE)
 	else
 		list.FillDirection = Enum.FillDirection.Vertical
 		sideHolder.AnchorPoint = Vector2.new(0, 0.5)
-		sideHolder.Position = UDim2.new(0, 14, 0.44, 0)
-		sideHolder.Size = UDim2.fromOffset(M.TILE, 3 * M.TILE + 2 * M.GAP)
+		list.Padding = UDim.new(0, M.STEP)
+		-- left middle, but always above the Coins, Level and Luck in the corner
+		local tall = gui.AbsoluteSize.Y / s
+		sideHolder.Position = UDim2.fromOffset(14, math.max(math.min(tall * 0.42, tall - 372), 144))
+		sideHolder.Size = UDim2.fromOffset(M.TILE, 3 * M.TILE + 2 * M.STEP)
 	end
 end
 
@@ -313,24 +322,26 @@ function M.Init(gui: ScreenGui, input: () -> string)
 	UiKit.Round(tip, 8)
 
 	moreButton = roundIcon("more", 1000, row)
-	local bars = make("Frame", { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(20, 16), BackgroundTransparency = 1 }, moreButton)
+	local bars = make("Frame", { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(20, 17), BackgroundTransparency = 1 }, moreButton)
 	for i = 0, 2 do
-		local bar = make("Frame", { Position = UDim2.fromOffset(0, i * 6.5), Size = UDim2.new(1, 0, 0, 3), BackgroundColor3 = WHITE }, bars)
+		local bar = make("Frame", { Position = UDim2.fromOffset(0, i * 6.5), Size = UDim2.new(1, 0, 0, 4), BackgroundColor3 = WHITE }, bars)
 		UiKit.Round(bar, 2)
+		make("UIStroke", { Color = INK, Thickness = 1.5 }, bar)
 	end
-	moreDot = addDot(moreButton, UDim2.new(1, -6, 0, 6))
+	moreDot = addDot(moreButton, UDim2.new(1, -4, 0, 5), 20)
 	lift(moreButton, 5)
 	lively(moreButton)
 
-	moreList = make("Frame", { Name = "MoreList", AutomaticSize = Enum.AutomaticSize.XY, BackgroundColor3 = UiKit.DARK, Visible = false, Active = true, ZIndex = 6 }, gui)
+	moreList = make("Frame", { Name = "MoreList", Size = UDim2.fromOffset(440, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = UiKit.DARK, Visible = false, Active = true, ZIndex = 6 }, gui)
 	for _, o in ipairs({ moreList, row, side } :: { Instance }) do
 		o:SetAttribute("Skip", true)
 	end
-	UiKit.Round(moreList, 14)
-	make("UIStroke", { Thickness = 2, Color = INK }, moreList)
-	make("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10), PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, moreList)
+	UiKit.Round(moreList, 20)
+	make("UIStroke", { Thickness = 5, Color = INK, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, moreList)
+	make("UIStroke", { Thickness = 2, Color = UiKit.LINE, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, BorderStrokePosition = Enum.BorderStrokePosition.Inner }, moreList)
+	make("UIPadding", { PaddingTop = UDim.new(0, 16), PaddingBottom = UDim.new(0, 14), PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }, moreList)
 	-- two columns, so it stays short enough for a phone held sideways
-	make("UIGridLayout", { CellSize = UDim2.fromOffset(200, 46), CellPadding = UDim2.fromOffset(8, 8), FillDirection = Enum.FillDirection.Horizontal, FillDirectionMaxCells = 2, SortOrder = Enum.SortOrder.LayoutOrder }, moreList)
+	make("UIGridLayout", { CellSize = UDim2.fromOffset(200, 48), CellPadding = UDim2.fromOffset(12, 12), FillDirection = Enum.FillDirection.Horizontal, FillDirectionMaxCells = 2, SortOrder = Enum.SortOrder.LayoutOrder }, moreList)
 
 	tips(moreButton, function(): string
 		return "More"
@@ -404,7 +415,7 @@ end
 function M.SetDim(id: string, dim: boolean)
 	local item = items[id]
 	local icon = item and item.button:FindFirstChild("Icon") :: any
-	if icon and icon:IsA("ViewportFrame") then
+	if icon and icon:IsA("ImageLabel") then
 		icon.ImageTransparency = if dim then 0.55 else 0
 	elseif icon and icon:IsA("TextLabel") then
 		icon.TextTransparency = if dim then 0.55 else 0
@@ -481,10 +492,10 @@ local function glow(button: GuiObject, seconds: number)
 		return
 	end
 	local edge = e :: UIStroke
-	local rest = if button.Parent == side then 1.5 else 0
+	local rest = if button.Parent == moreList then 3 else 0
 	edge.Color = HOT
-	edge.Thickness = 2.5
-	local t = TweenService:Create(edge, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, math.max(1, math.floor(seconds / 1.2)), true), { Thickness = 5 })
+	edge.Thickness = 3
+	local t = TweenService:Create(edge, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, math.max(1, math.floor(seconds / 1.2)), true), { Thickness = 7 })
 	t:Play()
 	t.Completed:Connect(function()
 		edge.Thickness = rest

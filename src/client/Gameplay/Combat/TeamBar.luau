@@ -39,9 +39,9 @@ local function build()
 	for side = 1, 2 do
 		rows[side] = {}
 		for i = 1, 2 do
-			local f = new("Frame", { BackgroundColor3 = UiKit.DARK, BackgroundTransparency = 0.2 }, gui)
-			UiKit.Round(f, 9)
-			local name = Text(f, "", 14, { Position = UDim2.fromOffset(10, 2), Size = UDim2.new(1, -20, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
+			local f = new("Frame", {}, gui)
+			UiKit.Plate(f, UiKit.CARD, 11, 3)
+			local name = Text(f, "", 16, { Position = UDim2.fromOffset(10, 2), Size = UDim2.new(1, -20, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
 			local well = new("Frame", { Position = UDim2.new(0, 9, 1, -13), Size = UDim2.new(1, -18, 0, 8), BackgroundColor3 = UiKit.INK }, f)
 			UiKit.Round(well, 4)
 			local fill = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = if side == 1 then UiKit.BLUE else UiKit.RED }, well)

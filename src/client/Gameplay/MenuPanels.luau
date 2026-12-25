@@ -49,13 +49,13 @@ local function toggleRow(list: Instance, order: number, def: any)
 		BackgroundColor3 = OFF,
 		TextColor3 = Color3.new(1, 1, 1),
 		Font = Enum.Font.GothamBold,
-		TextSize = 15,
+		TextSize = 19,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Text = "",
 	}, list)
 	ctx.corner(b, 8)
-	make("UIPadding", { PaddingLeft = UDim.new(0, 54) }, b)
-	Icons.Make(b, def.picture, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, -48, 0.5, 0), Size = UDim2.fromOffset(40, 40) })
+	make("UIPadding", { PaddingLeft = UDim.new(0, 68) }, b)
+	Icons.Make(b, def.picture, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, -63, 0.5, -2), Size = UDim2.fromOffset(54, 54) })
 	local function refresh()
 		local on = ClientSettings.Get(def.name) == true
 		b.Text = string.format("%s: %s", def.label, on and "ON" or "OFF")
@@ -71,14 +71,14 @@ end
 local function volumeRow(list: Instance, order: number, def: any)
 	local frame = make("Frame", { Name = "Set_" .. def.name, LayoutOrder = order, Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = OFF }, list)
 	ctx.corner(frame, 8)
-	Icons.Make(frame, def.picture, { Position = UDim2.fromOffset(6, 2), Size = UDim2.fromOffset(40, 40) })
+	Icons.Make(frame, def.picture, { Position = UDim2.fromOffset(2, -7), Size = UDim2.fromOffset(54, 54) })
 	local label = make("TextLabel", {
-		Position = UDim2.fromOffset(54, 0),
-		Size = UDim2.new(1, -164, 1, 0),
+		Position = UDim2.fromOffset(68, 0),
+		Size = UDim2.new(1, -170, 1, 0),
 		BackgroundTransparency = 1,
 		TextColor3 = Color3.new(1, 1, 1),
 		Font = Enum.Font.GothamBold,
-		TextSize = 15,
+		TextSize = 19,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Text = "",
 	}, frame)
@@ -88,7 +88,7 @@ local function volumeRow(list: Instance, order: number, def: any)
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, x, 0.5, 0),
 			Size = UDim2.fromOffset(44, 40),
-			BackgroundColor3 = Color3.fromRGB(70, 80, 110),
+			BackgroundColor3 = UiKit.BLUE,
 			TextColor3 = Color3.new(1, 1, 1),
 			Font = Enum.Font.GothamBlack,
 			TextSize = 20,
@@ -137,14 +137,14 @@ local function renderHelp()
 		local def = Config.Lessons[id]
 		local row = make("Frame", { Name = "Lesson_" .. id, LayoutOrder = i, Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = Color3.fromRGB(40, 46, 60) }, helpList)
 		ctx.corner(row, 8)
-		Icons.Make(row, def.icon, { Position = UDim2.fromOffset(6, 3), Size = UDim2.fromOffset(42, 42) })
+		Icons.Make(row, def.icon, { Position = UDim2.fromOffset(0, -4), Size = UDim2.fromOffset(54, 54) })
 		make("TextLabel", {
-			Position = UDim2.fromOffset(52, 0),
-			Size = UDim2.new(1, -124, 1, 0),
+			Position = UDim2.fromOffset(60, 0),
+			Size = UDim2.new(1, -132, 1, 0),
 			BackgroundTransparency = 1,
 			TextColor3 = Color3.new(1, 1, 1),
 			Font = Enum.Font.GothamMedium,
-			TextSize = 14,
+			TextSize = 18,
 			TextWrapped = true,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Text = def.words,
@@ -154,7 +154,7 @@ local function renderHelp()
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, -4, 0.5, 0),
 			Size = UDim2.fromOffset(64, 40),
-			BackgroundColor3 = Color3.fromRGB(70, 90, 140),
+			BackgroundColor3 = UiKit.BLUE,
 			TextColor3 = Color3.new(1, 1, 1),
 			Font = Enum.Font.GothamBold,
 			TextSize = 14,

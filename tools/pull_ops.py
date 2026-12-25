@@ -12,7 +12,7 @@ import json, pathlib, re, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent / "src"
 log, state = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
 done = set(json.loads(state.read_text())) if state.exists() else set()
-S = r'(?:\[====\[\n?(.*?)\]====\]|"")'
+S = r'(?:\[====\[\n?(.*?)\]====\]|\[\[\n?(.*?)\]\]|"")'
 OP = re.compile(r'\{"(client|server|shared)","([^"]+)","(new|sub|cut)",' + S + r"(?:," + S + r")?(?:," + S + r")?\}", re.S)
 
 
@@ -49,7 +49,8 @@ for cid, code in calls:
         continue
     texts = {}  # written only when every operation of this call fits
     count = 0
-    for side, name, kind, a, b, c in OP.findall(code):
+    for side, name, kind, a, a2, b, b2, c, c2 in OP.findall(code):  # [====[ text ]====] or [[ text ]]
+        a, b, c = a or a2, b or b2, c or c2
         path = file_for(side, name)
         if kind == "new":
             texts[path] = a

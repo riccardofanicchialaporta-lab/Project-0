@@ -103,16 +103,14 @@ local function buy(card: any, amount: number)
 end
 
 local function priceButton(card: any, name: string, x: number, w: number, y: number): any
-	local b = new("TextButton", { Name = name, Text = "", AutoButtonColor = false, Position = UDim2.new(0, x, 1, y), Size = UDim2.fromOffset(w, 58), BackgroundColor3 = INK, ZIndex = 6 }, card.inside)
-	UiKit.Round(b, 10)
-	local face = new("Frame", { Name = "Face", Position = UDim2.fromOffset(2, 2), Size = UDim2.new(1, -4, 1, -5), BackgroundColor3 = UiKit.GREEN, ZIndex = 6 }, b)
-	UiKit.Round(face, 8)
-	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, rgb(214, 214, 222)) }, face)
-	new("UIStroke", { Color = WHITE, Transparency = 0.78, Thickness = 1 }, face)
-	local count = Text(face, "", 15, { Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 7 })
-	local line = new("Frame", { Position = UDim2.fromOffset(0, 20), Size = UDim2.new(1, 0, 0, 28), BackgroundTransparency = 1, ZIndex = 7 }, face)
+	local b = new("TextButton", { Name = name, Text = "", AutoButtonColor = false, Position = UDim2.new(0, x, 1, y), Size = UDim2.fromOffset(w, 62), BackgroundColor3 = INK, ZIndex = 6 }, card.inside)
+	UiKit.Round(b, 16)
+	local face = new("Frame", { Name = "Face", Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 1, -10), ZIndex = 6 }, b)
+	UiKit.Plate(face, UiKit.GREEN, 13)
+	local count = Text(face, "", 17, { Position = UDim2.fromOffset(0, 3), Size = UDim2.new(1, 0, 0, 18), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 7 })
+	local line = new("Frame", { Position = UDim2.fromOffset(0, 21), Size = UDim2.new(1, 0, 0, 28), BackgroundTransparency = 1, ZIndex = 7 }, face)
 	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }, line)
-	local coin = UiKit.Coin(line, 18)
+	local coin = UiKit.Coin(line, 26)
 	coin.ZIndex = 7
 	for _, c in ipairs(coin:GetDescendants()) do
 		if c:IsA("GuiObject") then
@@ -137,21 +135,20 @@ local function buildCard(cropId: string, order: number)
 	made:FindFirstChild("Body").Parent = b
 	made:Destroy()
 	b.Parent = list
-	inside.BackgroundColor3 = color:Lerp(INK, 0.5)
-	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, rgb(112, 112, 134)) }, inside)
 	local card: any = { id = cropId, button = b, inside = inside, rim = rim, shake = b:FindFirstChild("Body"), kind = "" }
-	card.rays = new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 128), Size = UDim2.fromOffset(350, 350), BackgroundTransparency = 1, Image = UiKit.RAYS, ImageColor3 = color:Lerp(WHITE, 0.45), ImageTransparency = 0.7 }, inside)
+	card.rays = new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 128), Size = UDim2.fromOffset(350, 350), BackgroundTransparency = 1, Image = UiKit.RAYS, ImageTransparency = 0.78 }, inside)
 	local holder = new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, 212), Size = UDim2.fromOffset(CARD_W - 26, 176), BackgroundTransparency = 1, ZIndex = 2 }, inside)
 	card.bounce = new("UIScale", {}, holder)
 	card.pic = UiKit.CropPicture(holder, { ZIndex = 2 })
-	local name = Text(inside, crop.displayName, 25, { Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -20, 0, 30), TextScaled = true, ZIndex = 4 }, true)
-	new("UITextSizeConstraint", { MaxTextSize = 25 }, name)
+	local name = Text(inside, crop.displayName, 25, { Position = UDim2.fromOffset(10, 7), Size = UDim2.new(1, -20, 0, 32), TextScaled = true, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 4 }, true)
+	new("UITextSizeConstraint", { MaxTextSize = 28 }, name)
+	UiKit.Sparkles(inside, { { 0.12, 0.3, 22 }, { 0.88, 0.45, 26 } })
 	-- how long it grows and what one plant sells for
 	local facts = new("Frame", { Position = UDim2.new(0, 8, 1, -104), Size = UDim2.new(1, -16, 0, 30), BackgroundColor3 = INK, BackgroundTransparency = 0.35, ZIndex = 4 }, inside)
 	UiKit.Round(facts, 10)
 	Icons.Make(facts, "clock", { Position = UDim2.fromOffset(4, 1), Size = UDim2.fromOffset(28, 28), ZIndex = 5 })
 	Text(facts, M.GrowText(crop.growSeconds), 17, { Position = UDim2.fromOffset(34, 0), Size = UDim2.new(0.5, -34, 1, 0), ZIndex = 5 })
-	Icons.Make(facts, "market", { Position = UDim2.new(0.5, 2, 0, 1), Size = UDim2.fromOffset(28, 28), ZIndex = 5 })
+	Icons.Make(facts, "coin", { Position = UDim2.new(0.5, 2, 0, 1), Size = UDim2.fromOffset(28, 28), ZIndex = 5 })
 	local sale = Text(facts, ctx.commas(crop.sellPrice * crop.harvestQuantity), 17, { Position = UDim2.new(0.5, 33, 0, 0), Size = UDim2.new(0.5, -36, 1, 0), TextColor3 = rgb(255, 226, 96), ZIndex = 5 })
 	sale.TextScaled = true
 	new("UITextSizeConstraint", { MaxTextSize = 17 }, sale)
@@ -192,9 +189,10 @@ local function refresh()
 		if kind ~= card.kind then
 			card.kind = kind
 			local dark = kind ~= "open"
-			card.pic.frame.ImageColor3 = if kind == "locked" then rgb(28, 22, 44) elseif dark then rgb(120, 116, 136) else WHITE
+			card.pic.image.ImageColor3 = if kind == "locked" then rgb(28, 22, 44) elseif dark then rgb(120, 116, 136) else WHITE
 			card.rays.Visible = not dark
-			card.rim.BackgroundColor3 = if dark then rgb(112, 108, 134) else M.Color(cropId)
+			card.rim.BackgroundColor3 = if dark then UiKit.GREY else M.Color(cropId)
+			card.inside.BackgroundColor3 = card.rim.BackgroundColor3
 			card.sign.Visible = kind == "locked" or kind == "out"
 			Icons.Set(card.sign, if kind == "out" then "clock" else "lock")
 			card.words.Visible = kind == "locked" or kind == "out"
@@ -204,7 +202,7 @@ local function refresh()
 				card.sticker = nil
 			end
 		end
-		card.pic.Show(cropId, nil, { zoom = 1.25 })
+		card.pic.Show(cropId, nil, { zoom = 1.02 })
 		if kind == "locked" then
 			card.words.Text = "Level " .. crop.level
 		elseif kind == "out" then
@@ -218,7 +216,7 @@ local function refresh()
 				card.sticker = nil
 			end
 			if leftText ~= "" then
-				card.sticker = UiKit.Sticker(card.shake, leftText, UiKit.RED, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 6, 0, 36), Size = UDim2.fromOffset(0, 32) })
+				card.sticker = UiKit.Sticker(card.shake, leftText, UiKit.RED, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 4, 0, 47), Size = UDim2.fromOffset(0, 30) })
 			end
 		end
 		for _, b in ipairs({ card.one, card.more }) do
@@ -231,7 +229,7 @@ local function refresh()
 		end
 		local wide = kind ~= "locked" and kind ~= "out" and many <= 1
 		card.more.button.Visible = card.one.button.Visible and not wide
-		card.one.button.Size = UDim2.fromOffset(if wide then 176 else 88, 58)
+		card.one.button.Size = UDim2.fromOffset(if wide then 176 else 88, 62)
 		local have = (state.seeds or {})[cropId] or 0
 		card.have.Text = if have > 0 then "x" .. ctx.commas(have) else ""
 		card.heart.Visible = kind ~= "locked" and lovedBy(cropId)
@@ -253,25 +251,25 @@ local function refresh()
 end
 
 local function buildShop()
-	pop = UiKit.Popup("SeedShop", 920, 470, rgb(64, 186, 84), 1.75)
+	pop = UiKit.Popup("SeedShop", 940, 500, UiKit.GREEN, 1.7)
 	local w = pop.window
-	Icons.Make(w, "seeds", { Position = UDim2.fromOffset(20, -14), Size = UDim2.fromOffset(92, 92) })
-	Text(w, "Seed Shop", 38, { Position = UDim2.fromOffset(118, 16), Size = UDim2.fromOffset(260, 50) }, true)
+	Icons.Make(w, "seeds", { Position = UDim2.fromOffset(-30, -40), Size = UDim2.fromOffset(150, 150), Rotation = -8 })
+	Text(w, "Seed Shop", 50, { Position = UDim2.fromOffset(124, 13), Size = UDim2.fromOffset(300, 60) }, true)
 	local function pill(x: number, wide: number): Frame
-		local f = new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, x, 0, 18), Size = UDim2.fromOffset(wide, 46), BackgroundColor3 = INK }, w)
+		local f = new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, x, 0, 20), Size = UDim2.fromOffset(wide, 46), BackgroundColor3 = INK, BackgroundTransparency = 0.25 }, w)
 		UiKit.Round(f, 23)
 		return f
 	end
-	local clock = pill(-296, 128)
-	Icons.Make(clock, "clock", { Position = UDim2.fromOffset(6, 4), Size = UDim2.fromOffset(38, 38) })
-	timer = Text(clock, "", 24, { Position = UDim2.fromOffset(48, 0), Size = UDim2.new(1, -50, 1, 0) }, true)
-	local money = pill(-92, 190)
+	local clock = pill(-268, 138)
+	Icons.Make(clock, "clock", { Position = UDim2.fromOffset(-6, -5), Size = UDim2.fromOffset(56, 56) })
+	timer = Text(clock, "", 28, { Position = UDim2.fromOffset(54, 0), Size = UDim2.new(1, -50, 1, 0) }, true)
+	local money = pill(-62, 194)
 	purseScale = new("UIScale", {}, money)
-	UiKit.Coin(money, 32).Position = UDim2.fromOffset(9, 7)
-	purse = Text(money, "0", 24, { Position = UDim2.fromOffset(50, 0), Size = UDim2.new(1, -60, 1, 0), TextScaled = true }, true)
-	new("UITextSizeConstraint", { MaxTextSize = 24 }, purse)
-	UiKit.Button(w, "X", UiKit.RED, { Name = "Close", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 10), Size = UDim2.fromOffset(64, 60) }, M.Close)
-	list = new("ScrollingFrame", { Name = "List", Position = UDim2.fromOffset(18, 82), Size = UDim2.new(1, -36, 1, -98), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollingDirection = Enum.ScrollingDirection.X, AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(), ScrollBarThickness = 10, ScrollBarImageColor3 = WHITE }, w)
+	UiKit.Coin(money, 56).Position = UDim2.fromOffset(-6, -5)
+	purse = Text(money, "0", 28, { Position = UDim2.fromOffset(54, 0), Size = UDim2.new(1, -66, 1, 0), TextScaled = true }, true)
+	new("UITextSizeConstraint", { MaxTextSize = 28 }, purse)
+	UiKit.Button(w, "X", UiKit.RED, { Name = "Close", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -20, 0, 18), Size = UDim2.fromOffset(78, 84), ZIndex = 8 }, M.Close)
+	list = new("ScrollingFrame", { Name = "List", Position = UDim2.fromOffset(18, 96), Size = UDim2.new(1, -36, 1, -122), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollingDirection = Enum.ScrollingDirection.X, AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(), ScrollBarThickness = 10, ScrollBarImageColor3 = WHITE }, w)
 	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }, list)
 	new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 8) }, list)
 	for i, id in ipairs(Config.CropOrder) do

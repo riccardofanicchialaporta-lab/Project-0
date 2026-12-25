@@ -74,8 +74,8 @@ local function draw()
 			local on = held == id
 			s.pic.Show(id, nil, { zoom = 1.4 })
 			s.count.Text = if n > 999 then "999+" else tostring(n)
-			s.face.BackgroundColor3 = if on then M.Color(id):Lerp(UiKit.INK, 0.25) else UiKit.CARD
-			s.edge.Color, s.edge.Thickness = if on then UiKit.WHITE else UiKit.LINE, if on then 2 else 1
+			s.face.BackgroundColor3 = if on then M.Color(id) else UiKit.CARD
+			UiKit.Choose(s.b, on)
 			s.key.Visible = keys
 			UiKit.Tween(s.lift, 0.12, { PaddingBottom = UDim.new(0, if on then 6 else 0) })
 		end
@@ -116,13 +116,12 @@ local function place(i: number): any
 	local holder = new("Frame", { Name = "Place" .. i, LayoutOrder = i, Size = UDim2.fromOffset(SLOT, SLOT + 6), BackgroundTransparency = 1 }, bar)
 	local lift = new("UIPadding", {}, holder)
 	local b = new("TextButton", { Name = "Seed", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromOffset(SLOT, SLOT), BackgroundColor3 = UiKit.INK }, holder)
-	UiKit.Round(b, 11)
-	local face = new("Frame", { Name = "Face", Position = UDim2.fromOffset(2, 2), Size = UDim2.new(1, -4, 1, -4), BackgroundColor3 = UiKit.CARD }, b)
-	UiKit.Round(face, 9)
-	local edge = new("UIStroke", { Color = UiKit.LINE, Thickness = 1 }, face)
-	local pic = UiKit.CropPicture(face, { Position = UDim2.fromOffset(5, 3), Size = UDim2.new(1, -10, 1, -10) })
-	local count = Text(b, "", 15, { Name = "Count", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -5, 1, -2), Size = UDim2.fromOffset(46, 17), TextXAlignment = Enum.TextXAlignment.Right }, true)
-	local key = Text(b, tostring(i + 4), 13, { Name = "Key", Position = UDim2.fromOffset(6, 3), Size = UDim2.fromOffset(16, 15), TextColor3 = UiKit.SOFT })
+	UiKit.Round(b, 15)
+	local face = new("Frame", { Name = "Face", Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 1, -9) }, b)
+	UiKit.Plate(face, UiKit.CARD, 12)
+	local pic = UiKit.CropPicture(face, { Position = UDim2.fromOffset(1, -3), Size = UDim2.new(1, -2, 1, 0) })
+	local count = Text(b, "", 20, { Name = "Count", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -5, 1, -2), Size = UDim2.fromOffset(46, 20), TextXAlignment = Enum.TextXAlignment.Right }, true)
+	local key = Text(b, tostring(i + 4), 15, { Name = "Key", Position = UDim2.fromOffset(6, 3), Size = UDim2.fromOffset(16, 15), TextColor3 = UiKit.SOFT })
 	UiKit.Lively(b, 1.06)
 	b.Activated:Connect(function()
 		local id = (state.seedBar or {})[i]
@@ -131,7 +130,7 @@ local function place(i: number): any
 		end
 	end)
 	-- `button`: what is shown and hidden
-	return { button = holder, lift = lift, face = face, edge = edge, pic = pic, count = count, key = key }
+	return { button = holder, b = b, lift = lift, face = face, pic = pic, count = count, key = key }
 end
 
 local function look()

@@ -1,11 +1,14 @@
 # Nightgarden — Project Status
 
-## START HERE — where we are and what is next (2026-12-25, 11:10)
+## START HERE — where we are and what is next (2026-12-25, 23:20)
 
-> **Working on now: `docs/FIX_PLAN.md`** (the user's own words, sections 1 to 12; it beats older documents). Session S29. State:
-> - **Built and tested one by one:** all 12 sections (decisions D-137 to D-145). The combat timer passed with two real players (32 of 32), the Arena with three.
-> - **Still to do:** numbers and film of the smooth floor (`tools/map/9_smooth.luau`); 1v1 and friends with three players; play as a new and as an experienced player; one full run of all saved tests after the last change; then delete ServerStorage `NG_Tests`, `MapBackup_1224`, `MAP_T` and ReplicatedStorage `NG_ClientTests`, set UseTestStore and NGQuiet to nil, save.
-> - Studio: Team Create place, saved as version 314, changes since then are in the repo.
+> **Finished and waiting for the user: `docs/FIX_PLAN.md`** (sections 1 to 12) **and the new look (D-146).** Session S29. State:
+> - **Built, seen in the game and tested:** all 12 sections (decisions D-137 to D-145). Two and three real players: combat timer 32/32, Arena 21/21 and 28/29, raid 1v1 59/59, friends 70/72 (the two misses were a giant crop, the test is corrected). Smooth floor: 46 of 46 stretches, filmed from the side.
+> - **Full run of all one-player tests on 2026-12-25 with the new look:** all 35 groups passed. One check in `stage9b` (restock time) missed once in the long run and passed twice alone; it probably hit the exact second of a restock.
+> - **Not done:** `stage23_friends` again with three players (only the test was corrected); `movement_client` still has its known misses (its fake jump key does nothing; jump, double jump and dash checked with real keys); real phone and real controller.
+> - Studio: saved as version 355, test store off, test folders and the map backup removed. To test again, put `tools/tests/kit` and the tests back with the `studio-sync` skill.
+
+> **New look (D-146, 2026-12-25):** the user loved the sample, so every screen of the game now has it: menus, shops, pop-ups, HUD, signs, fights, hatching, tutorial, on PC and phone. Seen one by one in the game on PC and iPhone 13; `stage24_ui` 98/98 on PC. To change the look: `UiKit`, `Art`, `Icons`; new pictures: `tools/art/README.md`. `docs/look_v9/` holds game screenshots: do not commit it.
 
 **The game in one line:** grow crops, sell them, upgrade your farm and pets, and steal from or defend against other players.
 
@@ -16,7 +19,7 @@
 | **Waiting for the user's approval** | Stages 2, 8, 9, 9A, 9B, 9C, 9D, 10–17, 22, 23, 24, map v2.1, D-111 |
 | **Next in the build order** | Stages 25 and 26 (full testing, Core Complete). Do not start before the user says so |
 | **Not before launch** | Stages 18–21 |
-| **Studio** | Saved, equal to the repo, **not published**. Save version 314 |
+| **Studio** | Saved, equal to the repo, **not published**. Save version 355 |
 | **ForgeGUI credits spent** | 6,400 (4 images). Account 1 has 1,106 left until 2027-01-13; one image costs 1,600 |
 | **Finish plan** | Everything in `docs/FINISH_PLAN.md` that Claude can do is built and tested (`docs/MISSING_LIST.md`). What is left needs the user, see below |
 

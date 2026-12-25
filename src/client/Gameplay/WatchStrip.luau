@@ -16,14 +16,13 @@ local NEAR = 34 -- studs from the court's wall
 local strip: any = nil
 local function build()
 	local gui = new("ScreenGui", { Name = "NG_WatchStrip", ResetOnSpawn = false, IgnoreGuiInset = false, DisplayOrder = 5 }, player:WaitForChild("PlayerGui"))
-	local bar = new("Frame", { Name = "Strip", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 54), Size = UDim2.fromOffset(470, 46), BackgroundColor3 = Color3.fromRGB(38, 30, 66), BackgroundTransparency = 0.12, Visible = false }, gui)
-	UiKit.Round(bar, 10)
-	new("UIStroke", { Color = UiKit.WHITE, Thickness = 2, Transparency = 0.2 }, bar)
+	local bar = new("Frame", { Name = "Strip", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 54), Size = UDim2.fromOffset(490, 56), Visible = false }, gui)
+	UiKit.Plate(bar, UiKit.CARD, 16, 4)
 	local scale = new("UIScale", {}, bar)
-	local names = UiKit.Text(bar, "", 18, { Position = UDim2.fromOffset(14, 2), Size = UDim2.new(1, -130, 0, 24), TextScaled = true })
-	new("UITextSizeConstraint", { MaxTextSize = 18 }, names) -- two long names get smaller, never cut
-	local info = UiKit.Text(bar, "", 14, { Position = UDim2.fromOffset(14, 24), Size = UDim2.new(1, -130, 0, 18), TextColor3 = UiKit.GOLD })
-	UiKit.Button(bar, "Leave", UiKit.BLUE, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(96, 34) }, function()
+	local names = UiKit.Text(bar, "", 21, { Position = UDim2.fromOffset(16, 5), Size = UDim2.new(1, -130, 0, 24), TextScaled = true })
+	new("UITextSizeConstraint", { MaxTextSize = 21 }, names) -- two long names get smaller, never cut
+	local info = UiKit.Text(bar, "", 17, { Position = UDim2.fromOffset(16, 30), Size = UDim2.new(1, -130, 0, 18), TextColor3 = UiKit.GOLD })
+	UiKit.Button(bar, "Leave", UiKit.BLUE, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(108, 42) }, function()
 		(Remotes:WaitForChild("Travel") :: RemoteEvent):FireServer("spawn")
 	end)
 	strip = { bar = bar, scale = scale, names = names, info = info }

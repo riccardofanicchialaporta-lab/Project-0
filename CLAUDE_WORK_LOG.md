@@ -291,3 +291,20 @@ Task: movement and fighting as shown in the user's videos. Branch main, this wor
 - **One player:** arena_circles 32/32, arena_bots 26/26, tutorial 67/67, shop_season 174/175 (it expected the old save version, corrected), stage9c_11 66/66, worker_powers 20/20, stage24_settings 16/16, hatch_boosts 9/9, pet_attacks_rules 28/28, stage24_ui 98/98 at 797x568, movement: only the 4 known misses of the scripted jump key.
 - **Changed:** in the tutorial a punch turns toward Rusty by itself; small hints wait until the 15 seconds of combat are over.
 - **Next:** numbers and film of the smooth floor, playing as a new and as an experienced player, one full run of all tests, clean up, save.
+
+## 2026-12-25T12:47:21+0100 [Europe/Rome] CHECKPOINT: stopped by the usage limit, almost done (S29-fix-plan)
+- **Done:** smooth floor (46/46 stretches; map scripts checked against the place, 0 differences), Rusty stands before a beginner and every attack finds him, seats fade behind the camera, titles hidden in a match, full run of the one-player tests (two tests corrected).
+- **Not done:** one full run after the last small change (titles), the friends test again with three players, removing the test folders. Exact steps: top of docs/PROJECT_STATUS.md.
+
+## 2026-12-25T20:20:01+0100 [Europe/Rome] CHECKPOINT: sample of a new pets screen and button (S29-fix-plan)
+- **Asked:** the UI looks bad and lacks a touch; make the best pets screen and button possible from his references; would Blender help?
+- **Done:** 14 of our pet models and 20 icons rendered with soft light, rounded edges and a dark outline (three.js, no installs, 0 credits); a clickable demo in docs/look_v9/ (not committed, it holds screenshots).
+- **Checked in Chrome only:** choosing a pet, filters, equip best, close, open, button mouse-over and press. Nothing is in the Roblox game yet.
+
+## 2026-12-25T23:21:23+0100 [Europe/Rome] COMPLETE: the new look in every screen (S29-fix-plan)
+- **Asked:** "Just integrate that UI into every UI aspect of the game" (D-146).
+- **Done:** new Art.luau (pets, eggs, crops, icons as pictures of our own models), UiKit and Icons redrawn, every window, HUD, sign, pop-up, fight, hatching and tutorial screen on them. Picture tools in tools/art. Uploading the pictures was approved by the user.
+- **Found and fixed while looking:** match clock over the hint line and, on a phone, over attack 1; phone bars under the menu tiles; the More list in one long column off a phone's screen; page tabs and shop buttons too small for a thumb; two pictures on the welcome-back card; small text in Settings and Help; B on a controller now always closes a window.
+- **Tests (Studio, one player, in-memory store):** stage24_ui 98/98 at 1279x720; Galaxy A06 98 of 99 (D-pad selection of a controller on a phone); all 35 server groups passed, one check in stage9b missed once in the long run and passed twice alone. Real keys: double jump 11.7 studs, dash 80 studs/s. Seen by eye on PC and iPhone 13.
+- **Not tested:** three players with the new look, a real phone, a real controller. ForgeGUI credits: 0.
+- **Studio:** saved as version 355, not published, test things removed, code digest 139 43068573 = repo.

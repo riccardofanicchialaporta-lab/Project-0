@@ -72,20 +72,19 @@ end
 local function base(name: string, parent: Instance, color: Color3): any
 	local b = new("TextButton", { Name = name, Text = "", AutoButtonColor = false, BackgroundTransparency = 1 }, nil)
 	local body = new("Frame", { Name = "Body", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundColor3 = INK }, b)
-	UiKit.Round(body, 12)
-	local face = new("Frame", { Position = UDim2.fromOffset(2, 2), Size = UDim2.new(1, -4, 1, -4), BackgroundColor3 = UiKit.CARD:Lerp(color, 0.22) }, body)
-	UiKit.Round(face, 10)
-	local edge = new("UIStroke", { Color = UiKit.LINE, Thickness = 1 }, face)
-	local pic = UiKit.CropPicture(face, { Position = UDim2.fromOffset(6, 12), Size = UDim2.new(1, -12, 1, -36) })
-	local count = Text(face, "", 17, { Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, -7, 0, 20), TextXAlignment = Enum.TextXAlignment.Right }, true)
+	UiKit.Round(body, 16)
+	local face = new("Frame", { Name = "Face", Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 1, -9) }, body)
+	UiKit.Plate(face, color, 13)
+	local pic = UiKit.CropPicture(face, { Position = UDim2.fromOffset(4, 6), Size = UDim2.new(1, -8, 1, -30) })
+	local count = Text(face, "", 21, { Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, -7, 0, 20), TextXAlignment = Enum.TextXAlignment.Right }, true)
 	UiKit.Lively(b, 1.04)
 	b.Parent = parent
-	return { button = b, body = body, face = face, edge = edge, pic = pic, count = count }
+	return { button = b, body = body, face = face, pic = pic, count = count }
 end
 
 local function label(face: Instance, text: string, y: number, color: Color3?)
-	local l = Text(face, text, 14, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 5, 1, y), Size = UDim2.new(1, -10, 0, 17), TextScaled = true, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = color or WHITE })
-	new("UITextSizeConstraint", { MaxTextSize = 14 }, l)
+	local l = Text(face, text, 16, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 5, 1, y), Size = UDim2.new(1, -10, 0, 17), TextScaled = true, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = color or WHITE })
+	new("UITextSizeConstraint", { MaxTextSize = 16 }, l)
 end
 
 local function seedCard(cropId: string, order: number): any
@@ -116,9 +115,9 @@ local function card(item: any): any
 	label(out.face, if #words > 0 then table.concat(words, " ") else Config.Crops[item.crop].displayName, -19, if mutation then GOLDEN else nil)
 	local line = new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -3), Size = UDim2.new(1, 0, 0, 17), BackgroundTransparency = 1 }, out.face)
 	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, line)
-	UiKit.Coin(line, 13)
-	Text(line, ctx.commas(item.unitValue), 15, { Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2 }, true)
-	out.heart = Icons.Make(out.body, "heart", { Position = UDim2.fromOffset(2, 0), Size = UDim2.fromOffset(28, 28), Visible = false })
+	UiKit.Coin(line, 24)
+	Text(line, ctx.commas(item.unitValue), 18, { Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2 }, true)
+	out.heart = Icons.Make(out.body, "heart", { Position = UDim2.fromOffset(-8, -8), Size = UDim2.fromOffset(44, 44), Rotation = -10, Visible = false })
 	out.button.Activated:Connect(function()
 		Sounds.Play("pop", if out.kept then 0.9 else 1.3, 0.3)
 		Remotes.ToggleFavorite:FireServer(item.key)
@@ -139,7 +138,7 @@ local function draw()
 			c = c or seedCard(id, i)
 			seedCards[id] = c
 			c.count.Text = "x" .. ctx.commas(n)
-			c.edge.Color, c.edge.Thickness = if held == id then WHITE else UiKit.LINE, if held == id then 2 else 1
+			UiKit.Choose(c.button, held == id)
 		end
 		if c then
 			c.button.Visible = n > 0
@@ -159,7 +158,6 @@ local function draw()
 		c.button.LayoutOrder = i
 		c.count.Text = "x" .. ctx.commas(item.count)
 		c.heart.Visible = c.kept
-		c.edge.Color, c.edge.Thickness = if c.kept then UiKit.RED else UiKit.LINE, if c.kept then 2 else 1
 		if not c.kept then
 			worth += item.unitValue * item.count
 		end
@@ -192,7 +190,7 @@ end
 local function section(order: number, title: string, cell: UDim2): (Frame, TextLabel)
 	local head = new("Frame", { Name = title .. "Head", LayoutOrder = order, Size = UDim2.new(1, 0, 0, 26), BackgroundTransparency = 1 }, list)
 	head:SetAttribute("Skip", true)
-	Text(head, title, 21, { Size = UDim2.new(0.4, 0, 1, 0) }, true)
+	Text(head, title, 25, { Size = UDim2.new(0.4, 0, 1, 0) }, true)
 	local note = Text(head, "", 15, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0.6, 0, 1, 0), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = UiKit.SOFT })
 	local holder = new("Frame", { Name = title, LayoutOrder = order + 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, list)
 	holder:SetAttribute("Skip", true)
@@ -205,8 +203,8 @@ function M.Init(c: any): Frame
 	ctx = c
 	panel, list = ctx.sidePanel("Inventory", "Bag", nil, 430)
 	list.Size -= UDim2.fromOffset(0, 70)
-	seedGrid, seedNote = section(1, "Seeds", UDim2.fromOffset(92, 92))
-	grid, cropNote = section(3, "Crops", UDim2.fromOffset(104, 122))
+	seedGrid, seedNote = section(1, "Seeds", UDim2.fromOffset(98, 100))
+	grid, cropNote = section(3, "Crops", UDim2.fromOffset(112, 134))
 	local foot = new("Frame", { Name = "Foot", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 18, 1, -12), Size = UDim2.new(1, -36, 0, 62), BackgroundTransparency = 1 }, panel)
 	foot:SetAttribute("Skip", true)
 	button = UiKit.Button(foot, "Sell all", UiKit.GREEN, { Name = "Sell", AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.fromOffset(330, 62) }, function()
@@ -215,11 +213,11 @@ function M.Init(c: any): Frame
 		end
 	end)
 	local row = (button:FindFirstChild("Label", true) :: Instance).Parent
-	local coin = UiKit.Coin(row, 28)
+	local coin = UiKit.Coin(row, 42)
 	coin.Name, coin.LayoutOrder = "Coin", 3
 	Text(row, "0", 25, { Name = "Amount", Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 4 }, true)
 	away = new("Frame", { Name = "Away", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, foot)
-	UiKit.Coin(away, 28).Position = UDim2.fromOffset(2, 17)
+	UiKit.Coin(away, 44).Position = UDim2.fromOffset(-6, 8)
 	total = Text(away, "0", 24, { Position = UDim2.fromOffset(38, 0), Size = UDim2.new(1, -470, 1, 0), TextScaled = true }, true)
 	new("UITextSizeConstraint", { MaxTextSize = 24 }, total)
 	goButton = UiKit.Button(away, "Go to stall", UiKit.BLUE, { Name = "GoSell", AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(158, 62) }, function()
@@ -231,7 +229,7 @@ function M.Init(c: any): Frame
 	end)
 	local words = passButton:FindFirstChild("Label", true) :: TextLabel
 	words.TextSize = 20
-	UiKit.Coin(words.Parent, 20, "robux").LayoutOrder = 3
+	UiKit.Coin(words.Parent, 32, "robux").LayoutOrder = 3
 	Text(words.Parent, tostring(pass.robux), 20, { Name = "Price", Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 4 }, true)
 	SeedBar.OnChange(draw)
 	panel:GetPropertyChangedSignal("Visible"):Connect(function()

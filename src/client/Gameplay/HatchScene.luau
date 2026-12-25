@@ -753,10 +753,9 @@ function M.Play(info: any, options: any): any
 	local function endCard(luckLine: string?)
 		local egg = Config.GetEgg(info.egg)
 		local title = if type(info.title) == "string" then info.title else tostring(info.name)
-		local plate = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 486), Size = UDim2.fromOffset(250, 40), BackgroundColor3 = rare, ZIndex = 6 }, ui)
-		new("UICorner", { CornerRadius = UDim.new(0, 8) }, plate)
-		new("UIStroke", { Thickness = 2, Color = rgb(13, 13, 17) }, plate)
-		new("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, FontFace = BIG, TextSize = 25, TextColor3 = UiKit.INK, Text = tostring(info.rarity), ZIndex = 7 }, plate)
+		local plate = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 478), Size = UDim2.fromOffset(270, 48), ZIndex = 6 }, ui)
+		UiKit.Plate(plate, rare, 15, 5)
+		UiKit.Text(plate, string.upper(tostring(info.rarity)), 30, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 7 }, true)
 		local name = label({ Position = UDim2.new(0.5, 0, 0, 564), TextSize = 62, Text = title, Size = UDim2.fromOffset(1140, 74), TextScaled = true })
 		new("UITextSizeConstraint", { MaxTextSize = 62 }, name)
 		if info.variant == "Rainbow" or info.variant == "Disco" then
@@ -798,7 +797,7 @@ function M.Play(info: any, options: any): any
 		end)
 		if again then
 			local b: TextButton
-			b = button("Again  " .. commas(egg.price), -125, 260, UiKit.GREY, "coin", function()
+			b = button("Again  " .. commas(egg.price), -125, 260, UiKit.BLUE, "coin", function()
 				if self.waiting then
 					return
 				end

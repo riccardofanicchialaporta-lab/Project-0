@@ -51,12 +51,11 @@ local function gift(E: any, list: ScrollingFrame, parent: Instance, s: any, trac
 	local ready = reached and mine and not taken
 	local color = if ready then READY elseif track == "free" then FREE else PASS
 	local b, inside = Card(parent, color, { Name = track .. level, Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h) })
-	inside.BackgroundColor3 = color:Lerp(INK, if ready then 0.35 else 0.6)
 	local wake = ShopPage.Picture(E, b, list, inside, e, { Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, 0, 1, if E.small then -20 else -32), ZIndex = 2 })
 	Text(inside, if e.kind == "boost" then Moments.Time(r.boost) else e.words, if E.small then 13 else 19, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 3, 1, -2), Size = UDim2.new(1, -6, 0, if E.small then 18 else 28), TextScaled = true, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 4 }, true)
 	if taken then
 		local veil = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = INK, BackgroundTransparency = 0.45, ZIndex = 5 }, inside)
-		Text(veil, "✓", if E.small then 40 else 70, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = rgb(140, 255, 120), ZIndex = 6 }, true)
+		UiKit.Art.Make(veil, UiKit.Art.Icon("tick"), { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.46), Size = UDim2.fromScale(0.62, 0.62), ZIndex = 6 })
 	elseif not reached or not mine then
 		new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = INK, BackgroundTransparency = 0.68, ZIndex = 3 }, inside)
 	end
@@ -101,18 +100,14 @@ function M.Render(E: any)
 	local small = E.small
 	-- the level and the way to the next one
 	local head = if small then 54 else 96
-	local badge = new("Frame", { Size = UDim2.fromOffset(head - 6, head - 6), BackgroundColor3 = READY }, page)
-	UiKit.Round(badge, 14)
-	new("UIStroke", { Color = INK, Thickness = 5 }, badge)
+	local badge = new("Frame", { Size = UDim2.fromOffset(head - 6, head - 6) }, page)
+	UiKit.Plate(badge, READY, if small then 12 else 20, 5)
 	local number = Text(badge, "", if small then 28 else 50, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center }, true)
 	Text(page, s.name, if small then 24 else 38, { Position = UDim2.fromOffset(head + 12, -4), Size = UDim2.new(0.5, 0, 0, if small then 28 else 46) }, true)
 	local days = math.max(1, math.ceil((s.ends - workspace:GetServerTimeNow()) / 86400))
 	Text(page, string.format("%d day%s left", days, if days == 1 then "" else "s"), if small then 17 else 23, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 0), Size = UDim2.new(0.4, 0, 0, 28), TextXAlignment = Enum.TextXAlignment.Right })
-	local bar = new("Frame", { Position = UDim2.fromOffset(head + 10, if small then 27 else 48), Size = UDim2.new(1, -head - 14, 0, if small then 22 else 36), BackgroundColor3 = INK }, page)
-	UiKit.Round(bar, 11)
-	local hold = new("Frame", { Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 1, -8), BackgroundTransparency = 1 }, bar)
-	local fill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = READY }, hold)
-	UiKit.Round(fill, 8)
+	local fill = UiKit.Bar(page, READY, { Position = UDim2.fromOffset(head + 10, if small then 27 else 46), Size = UDim2.new(1, -head - 14, 0, if small then 24 else 40) })
+	local bar = (fill.Parent :: any).Parent
 	local words = Text(bar, "", if small then 14 else 20, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3 })
 	local function show()
 		local now = E.state().season
@@ -143,9 +138,8 @@ function M.Render(E: any)
 		local x = 12 + (level - 1) * step
 		gift(E, list, list, s, "free", level, x, air, cw, rh)
 		gift(E, list, list, s, "pass", level, x, mid + node + gap, cw, rh)
-		local dot = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(x + cw / 2, mid), Size = UDim2.fromOffset(node + 8, node), BackgroundColor3 = if level <= s.level then READY else rgb(92, 88, 120), ZIndex = 2 }, list)
-		UiKit.Round(dot, 9)
-		new("UIStroke", { Color = INK, Thickness = 4 }, dot)
+		local dot = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(x + cw / 2, mid), Size = UDim2.fromOffset(node + 8, node), ZIndex = 2 }, list)
+		UiKit.Plate(dot, if level <= s.level then READY else UiKit.GREY, if small then 8 else 12, 4)
 		Text(dot, tostring(level), if small then 16 else 24, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3 }, true)
 	end
 	list.InputChanged:Connect(function(input)

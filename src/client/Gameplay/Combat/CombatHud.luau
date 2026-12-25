@@ -71,6 +71,8 @@ export type View = {
 
 local WHITE = Color3.new(1, 1, 1)
 local INDIGO = UiKit.INK
+local healthTone: Color3? = nil
+local blockShown: boolean? = nil
 local SLOT_COLOR = UiKit.CARD
 local RIM = UiKit.LINE
 local MOON = Color3.fromRGB(225, 234, 255)
@@ -249,15 +251,16 @@ end
 -- Building
 ----------------------------------------------------------------------------------------------
 local function makeBar(parent: Instance, name: string, position: UDim2, size: UDim2, radius: number, color: Color3): Bar
-	local back = make("Frame", { Name = name, Position = position, Size = size, BackgroundColor3 = INDIGO, BackgroundTransparency = 0.1, ZIndex = 2 }, parent)
+	local back = make("Frame", { Name = name, Position = position, Size = size, BackgroundColor3 = Color3.fromRGB(44, 52, 104), ZIndex = 2 }, parent)
 	make("UICorner", { CornerRadius = UDim.new(0, radius) }, back)
-	local stroke = make("UIStroke", { Color = RIM, Thickness = 1 }, back)
+	local stroke = make("UIStroke", { Color = INDIGO, Thickness = 4 }, back)
 	local chip = make("Frame", { Name = "Chip", Size = UDim2.fromScale(1, 1), BackgroundColor3 = CHIP, BorderSizePixel = 0, ZIndex = 1 }, back)
 	make("UICorner", { CornerRadius = UDim.new(0, radius) }, chip)
 	local fill = make("Frame", { Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = color, BorderSizePixel = 0, ZIndex = 2 }, back)
 	make("UICorner", { CornerRadius = UDim.new(0, radius) }, fill)
-	-- a little light from above, so the bar does not look like a flat box
-	make("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, Color3.fromRGB(176, 176, 196)) }, fill)
+	UiKit.Paint(fill, color)
+	local light = make("Frame", { Position = UDim2.new(0, 6, 0.14, 0), Size = UDim2.new(1, -12, 0.24, 0), BackgroundColor3 = WHITE, BackgroundTransparency = 0.55, BorderSizePixel = 0, ZIndex = 2 }, fill)
+	make("UICorner", { CornerRadius = UDim.new(1, 0) }, light)
 	return { back = back, fill = fill, chip = chip, stroke = stroke, shown = 1, drain = nil }
 end
 
@@ -336,45 +339,12 @@ local function roundButton(parent: Instance, name: string, text: string, size: n
 		ZIndex = 3,
 	}, parent)
 	make("UICorner", { CornerRadius = UDim.new(1, 0) }, b)
-	make("UIStroke", { Name = "Ring", Color = UiKit.LINE, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+	make("UIStroke", { Name = "Ring", Color = UiKit.INK, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+	UiKit.Dress(b)
 	return b
 end
 
--- One simple shape of a move picture; x and y are the middle, inside a 32 x 32 box.
-local function shape(parent: Instance, x: number, y: number, w: number, h: number, color: Color3, radius: number, rotation: number?): Frame
-	local f = make("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(x, y),
-		Size = UDim2.fromOffset(w, h),
-		BackgroundColor3 = color,
-		BorderSizePixel = 0,
-		Rotation = rotation or 0,
-		ZIndex = 3,
-	}, parent)
-	if radius > 0 then
-		make("UICorner", { CornerRadius = UDim.new(0, radius) }, f)
-	end
-	return f
-end
-
-local function drawIcon(box: Frame, kind: string)
-	if kind == "Strike" then -- a burst: two squares make a star
-		shape(box, 16, 16, 20, 20, MOON, 2)
-		shape(box, 16, 16, 20, 20, MOON, 2, 45)
-		shape(box, 16, 16, 9, 9, ENEMY, 5)
-	elseif kind == "Dodge" then -- two arrow heads
-		for i = 0, 1 do
-			shape(box, 10 + i * 11, 11, 14, 5, MOON, 2, 45)
-			shape(box, 10 + i * 11, 20, 14, 5, MOON, 2, -45)
-		end
-	elseif kind == "Block" then -- a shield
-		shape(box, 16, 10, 24, 14, MOON, 3)
-		shape(box, 16, 17, 17, 17, MOON, 3, 45)
-		shape(box, 16, 15, 4, 16, BLOCKING, 2)
-		shape(box, 16, 13, 14, 4, BLOCKING, 2)
-	end
-end
-
+local CHIP_ICON = { Strike = "fist", Dodge = "run", Block = "shield" }
 local function makeChip(name: string, caption: string, order: number): Chip
 	-- the holder keeps its place in the row while the slot inside pops
 	local holder = make("Frame", { Name = name, LayoutOrder = order, Size = UDim2.fromOffset(SLOT, SLOT), BackgroundTransparency = 1, ZIndex = 2 }, chipRow)
@@ -383,17 +353,13 @@ local function makeChip(name: string, caption: string, order: number): Chip
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = SLOT_COLOR,
-		BackgroundTransparency = 0.1,
 		ZIndex = 2,
 	}, holder)
-	make("UICorner", { CornerRadius = UDim.new(0, 10) }, frame)
+	UiKit.Plate(frame, SLOT_COLOR, 11)
 	local scale = make("UIScale", { Scale = 1 }, frame)
-	local stroke = make("UIStroke", { Color = UiKit.LINE, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, frame)
-	local box = make("Frame", { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14), Size = UDim2.fromOffset(32, 32), BackgroundTransparency = 1, ZIndex = 3 }, frame)
-	make("UIScale", { Scale = 0.8 }, box)
-	drawIcon(box, name)
-	UiKit.Text(frame, caption, 12, { Name = "Caption", Position = UDim2.new(0, -6, 1, 2), Size = UDim2.new(1, 12, 0, 14), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = UiKit.SOFT, ZIndex = 4 })
+	local stroke = make("UIStroke", { Color = UiKit.INK, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, frame)
+	Icons.Make(frame, CHIP_ICON[name], { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.54, 0.54), Size = UDim2.fromScale(0.86, 0.86), ZIndex = 3 })
+	UiKit.Text(frame, caption, 14, { Name = "Caption", Position = UDim2.new(0, -6, 1, 2), Size = UDim2.new(1, 12, 0, 16), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 4 })
 	-- the dark part: hangs from the top and shrinks as the move gets ready
 	local cover = make("Frame", {
 		Name = "Cover",
@@ -407,7 +373,7 @@ local function makeChip(name: string, caption: string, order: number): Chip
 	make("UICorner", { CornerRadius = UDim.new(0, 12) }, cover)
 	local secs = UiKit.Text(frame, "", 18, { Name = "Seconds", Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, Visible = false, ZIndex = 6 }, true)
 	-- the key stays readable while the slot is dark
-	local key = UiKit.Text(frame, "", 12, { Name = "Key", Position = UDim2.fromOffset(5, 1), Size = UDim2.fromOffset(40, 15), ZIndex = 7 })
+	local key = UiKit.Text(frame, "", 14, { Name = "Key", Position = UDim2.fromOffset(4, 0), Size = UDim2.fromOffset(40, 16), ZIndex = 7 })
 	return { frame = frame, holder = holder, scale = scale, stroke = stroke, key = key, cover = cover, secs = secs, total = 0, last = 0 }
 end
 
@@ -415,7 +381,7 @@ local function buildOwnBars(screen: ScreenGui)
 	container = make("Frame", { Name = "Bars", AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, Visible = false, ZIndex = 2 }, screen)
 	containerScale = make("UIScale", { Scale = 1 }, container)
 	barBox = make("Frame", { Name = "Box", BackgroundTransparency = 1, ZIndex = 2 }, container)
-	healthBar = makeBar(barBox, "Health", UDim2.new(), UDim2.new(1, 0, 0, 22), 8, HEALTHY)
+	healthBar = makeBar(barBox, "Health", UDim2.new(), UDim2.new(1, 0, 0, 22), 11, UiKit.GREEN)
 	healthText = label(healthBar.back, "Text", Enum.Font.GothamBlack, 18, WHITE, { Size = UDim2.fromScale(1, 1), ZIndex = 4 })
 	outline(healthText, 2)
 	chipRow = make("Frame", { Name = "Chips", Size = UDim2.fromOffset(ROW_WIDTH, SLOT), BackgroundTransparency = 1, ZIndex = 2 }, container)
@@ -450,7 +416,7 @@ local function buildTarget(screen: ScreenGui)
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	})
 	outline(targetPet, 2)
-	targetBar = makeBar(targetBox, "Health", UDim2.fromOffset(0, 24), UDim2.new(1, 0, 0, 20), 7, ENEMY)
+	targetBar = makeBar(targetBox, "Health", UDim2.fromOffset(0, 24), UDim2.new(1, 0, 0, 20), 10, UiKit.RED)
 	targetHealth = label(targetBar.back, "Text", Enum.Font.GothamBlack, 15, WHITE, { Size = UDim2.fromScale(1, 1), ZIndex = 4 })
 	outline(targetHealth, 2)
 end
@@ -493,12 +459,12 @@ local function buildHint(screen: ScreenGui)
 		AnchorPoint = Vector2.new(0.5, 1),
 		Size = UDim2.fromOffset(0, 44),
 		AutomaticSize = Enum.AutomaticSize.X,
-		BackgroundColor3 = INDIGO,
-		BackgroundTransparency = 0.15,
 		Visible = false,
 		ZIndex = 6,
 	}, screen)
-	make("UICorner", { CornerRadius = UDim.new(0, 12) }, hint)
+	make("UICorner", { CornerRadius = UDim.new(0, 14) }, hint)
+	make("UIStroke", { Color = INDIGO, Thickness = 4 }, hint)
+	UiKit.Paint(hint, UiKit.CARD)
 	make("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }, hint)
 	make("UIListLayout", {
 		FillDirection = Enum.FillDirection.Horizontal,
@@ -574,7 +540,8 @@ local function build()
 		ZIndex = 9,
 	}, screen)
 	make("UICorner", { CornerRadius = UDim.new(0, 16) }, breakout)
-	make("UIStroke", { Name = "Ring", Color = MOON, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, breakout)
+	make("UIStroke", { Name = "Ring", Color = INDIGO, Thickness = 4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, breakout)
+	UiKit.Dress(breakout)
 	buttons = { strike = strike, block = block, attacks = AttackBar.Init(screen), breakout = breakout }
 
 	for i = 1, 3 do
@@ -737,6 +704,9 @@ local function showHint(text: string, action: string?, seconds: number)
 	hintKey.Visible = key ~= nil
 	hintKey.Text = key or ""
 	hintText.Text = text
+	if kind ~= "Touch" then -- a match has its clock right under the enemy's bar: the hint goes below it
+		hint.Position = UDim2.new(0.5, 0, 0, if player:GetAttribute("InDuel") == true then 118 else 66)
+	end
 	hint.Visible = true
 	hintBusyUntil = os.clock() + seconds
 	if kind == "Touch" and action then
@@ -876,10 +846,10 @@ function Hud.BloomCue(open: boolean)
 	bloomCue = open
 	local ring = buttons.strike:FindFirstChild("Ring")
 	if ring and ring:IsA("UIStroke") then
-		ring.Color = if open then GOLD else RIM
+		ring.Color = if open then GOLD else INDIGO
 	end
 	local stroke = chips.Strike.stroke
-	stroke.Color = if open then GOLD else RIM
+	stroke.Color = if open then GOLD else INDIGO
 	if open then
 		playSweep(if lastKind == "Touch" then touchSweep else strikeSweep)
 	end
@@ -991,8 +961,8 @@ end
 
 local function setLow(on: boolean)
 	if on ~= (lowPulse ~= nil) then
-		healthBar.stroke.Color = if on then HURT else RIM
-		lowPulse = setPulse(lowPulse, on, healthBar.stroke, { Thickness = if on then 3 else 1, Transparency = 0 }, { Transparency = 0.8, Thickness = 6 })
+		healthBar.stroke.Color = if on then HURT else INDIGO
+		lowPulse = setPulse(lowPulse, on, healthBar.stroke, { Thickness = 4, Transparency = 0 }, { Transparency = 0.8, Thickness = 7 })
 	end
 end
 
@@ -1004,7 +974,11 @@ local function renderHealth(v: View, fresh: boolean)
 	end
 	lastHealth = v.health
 	setBar(healthBar, fraction, fresh)
-	healthBar.fill.BackgroundColor3 = if fraction > 0.5 then HEALTHY elseif fraction > LOW_HEALTH then WARNED else HURT
+	local tone = if fraction > 0.5 then UiKit.GREEN elseif fraction > LOW_HEALTH then UiKit.GOLD else UiKit.RED
+	if tone ~= healthTone then
+		healthTone = tone
+		healthBar.fill.BackgroundColor3 = tone
+	end
 	setText(healthText, string.format("%d", math.max(0, math.ceil(v.health))))
 	setLow(fraction <= LOW_HEALTH and fraction > 0)
 end
@@ -1201,12 +1175,15 @@ function Hud.Render(v: View)
 	if touch then
 		local ring = buttons.block:FindFirstChild("Ring")
 		if ring and ring:IsA("UIStroke") then
-			ring.Thickness = if v.blocking then 4 else 1
+			ring.Thickness = if v.blocking then 6 else 3
 		end
 		buttons.block.BackgroundTransparency = if v.blocking then 0 else 0.2
 	else
 		setChip(chips.Dodge, v.dodgeWait)
-		chips.Block.frame.BackgroundColor3 = if v.blocking then BLOCKING else SLOT_COLOR
+		if v.blocking ~= blockShown then
+			blockShown = v.blocking
+			chips.Block.frame.BackgroundColor3 = if v.blocking then UiKit.BLUE else SLOT_COLOR
+		end
 	end
 end
 

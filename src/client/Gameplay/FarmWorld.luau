@@ -212,7 +212,7 @@ local function buildWorldHud()
 	}, ctx.gui)
 	ctx.corner(pill, 17)
 	make("UIPadding", { PaddingLeft = UDim.new(0, 38), PaddingRight = UDim.new(0, 14), PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5) }, pill)
-	pillIcon = Icons.Make(pill, "glow", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, -33, 0.5, 0), Size = UDim2.fromOffset(30, 30) })
+	pillIcon = Icons.Make(pill, "glow", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, -40, 0.5, 0), Size = UDim2.fromOffset(42, 42) })
 	banner = make("TextLabel", {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0.22, 0),

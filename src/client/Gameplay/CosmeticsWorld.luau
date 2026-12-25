@@ -97,6 +97,10 @@ local function titleOver(b: Body, id: string?, head: BasePart?)
 		UiKit.New("UIGradient", { Rotation = 90, Color = M.TitleColors(id) }, l)
 		b.title, b.titleId = gui, id
 	end
+	if b.title then
+		local who = head and head.Parent and Players:GetPlayerFromCharacter(head.Parent)
+		b.title.Enabled = not (who and who:GetAttribute("InDuel") == true) -- it hung in front of the match's clock
+	end
 end
 
 local function step(dt: number)

@@ -56,7 +56,8 @@ end
 -- A little court seen from above: the ground, the middle line and its circles.
 local function picture(parent: Instance, color: Color3, two: boolean)
 	local field = new("Frame", { Position = UDim2.fromOffset(14, 48), Size = UDim2.new(1, -28, 0, 116), BackgroundColor3 = color }, parent)
-	UiKit.Round(field, 8)
+	UiKit.Round(field, 12)
+	new("UIStroke", { Color = UiKit.INK, Thickness = 4 }, field)
 	new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, 3, 1, -12), BackgroundColor3 = UiKit.WHITE, BackgroundTransparency = 0.45, BorderSizePixel = 0 }, field)
 	for i, x in ipairs({ 0.22, 0.78 }) do
 		for k, y in ipairs(if two then { 0.28, 0.72 } else { 0.5 }) do
@@ -72,14 +73,15 @@ end
 local function build()
 	card = UiKit.Popup("ArenaCard", 600, 408, UiKit.PURPLE, 1.1)
 	local w = card.window
-	Text(w, "Arena", 34, { Position = UDim2.fromOffset(24, 16), Size = UDim2.new(1, -110, 0, 42) }, true)
-	local x = UiKit.Button(w, "X", UiKit.RED, { Name = "Close", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 14), Size = UDim2.fromOffset(48, 46) }, closeCard)
+	UiKit.Art.Make(w, UiKit.Art.Icon("arena"), { Position = UDim2.fromOffset(-26, -38), Size = UDim2.fromOffset(138, 138), Rotation = -6 })
+	Text(w, "Arena", 48, { Position = UDim2.fromOffset(118, 14), Size = UDim2.new(1, -200, 0, 58) }, true)
+	local x = UiKit.Button(w, "X", UiKit.RED, { Name = "Close", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -18, 0, 16), Size = UDim2.fromOffset(70, 76) }, closeCard)
 	x.ZIndex += 1
 	local how = Text(w, "Stand in a circle. All green? The fight starts!", 21, { Position = UDim2.fromOffset(20, 86), Size = UDim2.new(1, -40, 0, 30) })
 	how.TextXAlignment = Enum.TextXAlignment.Center
 	for i, def in ipairs({ { "1 v 1", Color3.fromRGB(58, 176, 168), 1 }, { "2 v 2", Color3.fromRGB(150, 116, 226), 3 } }) do
-		local side = new("Frame", { Name = "Court" .. i, Position = UDim2.fromOffset(22 + (i - 1) * 283, 124), Size = UDim2.fromOffset(273, 236), BackgroundColor3 = UiKit.CARD }, w)
-		UiKit.Round(side, 12)
+		local side = new("Frame", { Name = "Court" .. i, Position = UDim2.fromOffset(22 + (i - 1) * 283, 124), Size = UDim2.fromOffset(273, 236) }, w)
+		UiKit.Plate(side, def[2], 18, 4)
 		Text(side, def[1], 26, { Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 34), TextXAlignment = CENTER.TextXAlignment }, true)
 		picture(side, def[2], i == 2)
 		local b = UiKit.Button(side, "Take me there", UiKit.GREEN, { Name = "Go", Position = UDim2.fromOffset(14, 176), Size = UDim2.fromOffset(245, 50) }, function()
@@ -91,9 +93,8 @@ local function build()
 	Text(w, "Win Coins, XP and Egg Luck. You lose nothing.", 17, { Position = UDim2.fromOffset(20, 368), Size = UDim2.new(1, -40, 0, 26), TextColor3 = UiKit.SOFT, TextXAlignment = CENTER.TextXAlignment })
 
 	local gui = new("ScreenGui", { Name = "ArenaScreen", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 6, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, player:WaitForChild("PlayerGui"))
-	pill = new("Frame", { Name = "InCircle", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.2, 0), Size = UDim2.fromOffset(280, 46), BackgroundColor3 = UiKit.DARK, BackgroundTransparency = 0.1, Visible = false }, gui)
-	UiKit.Round(pill, 23)
-	new("UIStroke", { Color = UiKit.GREEN, Thickness = 2 }, pill)
+	pill = new("Frame", { Name = "InCircle", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.2, 0), Size = UDim2.fromOffset(280, 46), Visible = false }, gui)
+	UiKit.Plate(pill, UiKit.GREEN, 23, 4)
 	pillScale = new("UIScale", {}, pill)
 	pillText = Text(pill, "", 22, { Size = UDim2.fromScale(1, 1), TextXAlignment = CENTER.TextXAlignment }, true)
 end

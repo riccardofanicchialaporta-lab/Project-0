@@ -20,11 +20,12 @@ function M.Init(c: any)
 	local box = ctx.make("TextBox", {
 		Name = "CodeBox",
 		Size = UDim2.new(1, -104, 1, 0),
-		BackgroundColor3 = Color3.fromRGB(240, 240, 248),
-		TextColor3 = Color3.fromRGB(20, 20, 30),
+		BackgroundColor3 = Color3.fromRGB(22, 18, 52),
+		TextColor3 = Color3.new(1, 1, 1),
 		PlaceholderText = "CODE",
+		PlaceholderColor3 = Color3.fromRGB(140, 150, 205),
 		Font = Enum.Font.GothamBold,
-		TextSize = 18,
+		TextSize = 20,
 		ClearTextOnFocus = false,
 		Text = "",
 	}, holder)
@@ -43,7 +44,7 @@ function M.Init(c: any)
 		BackgroundColor3 = Color3.fromRGB(50, 120, 70),
 		TextColor3 = Color3.new(1, 1, 1),
 		Font = Enum.Font.GothamBold,
-		TextSize = 14,
+		TextSize = 18,
 		Text = "Use code",
 	}, holder)
 	ctx.corner(b, 8)

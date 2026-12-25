@@ -421,6 +421,22 @@ local function mmss(seconds: number): string
 	return string.format("%d:%02d", s // 60, s % 60)
 end
 
+-- The clock's plate: wide for the long lines; on a phone left of the attack buttons.
+local clockLook = ""
+local function fitClock(long: boolean)
+	local camera = workspace.CurrentCamera
+	local low = camera ~= nil and camera.ViewportSize.Y < 480
+	local look = tostring(low) .. tostring(long)
+	if look == clockLook then
+		return
+	end
+	clockLook = look
+	clock.AnchorPoint = Vector2.new(if low then 1 else 0.5, 0)
+	clock.Position = if low then UDim2.new(0.5, 70, 0, 116) else UDim2.new(0.5, 0, 0, 122)
+	clock.Size = if low then UDim2.fromOffset(if long then 290 else 140, 36) else UDim2.fromOffset(if long then 440 else 250, 44)
+	clock.TextSize = if low then (if long then 16 else 22) elseif long then 23 else 28
+end
+
 -- Look at the opponent when the fade opens.
 local function faceFoe(at: CFrame?)
 	local character = player.Character
@@ -476,6 +492,7 @@ local function step()
 			end
 			stake.Visible = false
 			clock.Visible = true
+			fitClock(t >= d.overtimeAt)
 			if t < d.overtimeAt then
 				local left = d.overtimeAt - t
 				clock.Text = if d.arena and not d.bot then string.format("%d : %d   %s", d.mine, d.theirs, mmss(left)) else mmss(left)
@@ -558,7 +575,8 @@ local function build()
 	count = words(versus, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.68), Size = UDim2.fromOffset(520, 84), TextSize = 76, Font = Enum.Font.GothamBlack, TextStrokeTransparency = 0.2 })
 
 	-- under the enemy's bar
-	clock = words(gui, { Name = "Clock", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 122), Size = UDim2.fromOffset(420, 30), TextSize = 24, Font = Enum.Font.GothamBlack, TextStrokeTransparency = 0.2, Visible = false, ZIndex = 2 })
+	clock = words(gui, { Name = "Clock", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 122), Size = UDim2.fromOffset(250, 44), TextSize = 28, Font = Enum.Font.GothamBlack, BackgroundTransparency = 0, BackgroundColor3 = UiKit.INK, Visible = false, ZIndex = 2 })
+	round(clock, 16)
 	make("UIScale", { Scale = 1 }, clock)
 
 	resultCard = card("Result", UDim2.fromOffset(480, 226), UDim2.fromScale(0.5, 0.36), Color3.fromRGB(148, 88, 244))

@@ -189,16 +189,11 @@ local function box(parent: Instance, order: number, height: number, color: Color
 		b[k] = v
 	end
 	b:SetAttribute("Skip", true)
-	UiKit.Round(b, 12)
-	-- quiet, with a thin edge in its colour; only what is yours to take now is filled (D-136)
-	local strong = color == UiKit.GOLD or color == GREENER
-	local plainEdge = color == DULL or color == PLAIN
-	local face = make("Frame", { Name = "Face", Position = UDim2.fromOffset(2, 2), Size = UDim2.new(1, -4, 1, -5), BackgroundColor3 = if strong then color elseif plainEdge then UiKit.CARD else UiKit.CARD:Lerp(color, 0.2) }, b)
-	UiKit.Round(face, 10)
-	make("UIStroke", { Color = if strong then WHITE elseif plainEdge then UiKit.LINE else color, Transparency = if strong then 0.6 else 0, Thickness = 1.2 }, face)
-	if strong then
-		make("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, Color3.fromRGB(206, 206, 216)) }, face)
-	end
+	UiKit.Round(b, 16)
+	-- a full-colour plate; the usual and the finished ones are navy, so what matters stands out (D-146)
+	local quiet = color == DULL or color == PLAIN
+	local face = make("Frame", { Name = "Face", Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 1, -9) }, b)
+	UiKit.Plate(face, if quiet then UiKit.CARD else color, 13, 0, quiet)
 	b.Parent = parent
 	return b, face
 end
@@ -211,12 +206,9 @@ local function words(parent: Instance, text: string, size: number, x: number, y:
 	return l
 end
 local function meter(parent: Instance, x: number, y: number, w: UDim, fraction: number, text: string, color: Color3)
-	local back = make("Frame", { Position = UDim2.fromOffset(x, y), Size = UDim2.new(w.Scale, w.Offset, 0, 20), BackgroundColor3 = UiKit.INK }, parent)
-	UiKit.Round(back, 10)
-	local inner = make("Frame", { Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 1, -6), BackgroundTransparency = 1 }, back)
-	local fill = make("Frame", { Size = UDim2.fromScale(math.clamp(fraction, 0, 1), 1), BackgroundColor3 = color, Visible = fraction > 0 }, inner)
-	UiKit.Round(fill, 7)
-	UiKit.Text(back, text, 15, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center })
+	local fill = UiKit.Bar(parent, color, { Position = UDim2.fromOffset(x, y - 2), Size = UDim2.new(w.Scale, w.Offset, 0, 24) })
+	fill.Size, fill.Visible = UDim2.fromScale(math.clamp(fraction, 0.05, 1), 1), fraction > 0
+	UiKit.Text((fill.Parent :: any).Parent, text, 17, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center })
 end
 -- A reward as a picture: Coins, seeds of a crop or a pet, and how much of it.
 local function rewardPicture(parent: Instance, r: any, size: number, at: UDim2)
@@ -243,7 +235,7 @@ local function rewardPicture(parent: Instance, r: any, size: number, at: UDim2)
 		elseif it.pet then
 			UiKit.Picture(cell, { Size = UDim2.fromScale(1, 0.82) }).Show("pet", it.pet, { level = 1 })
 		else
-			UiKit.Coin(cell, size * 0.56).Position = UDim2.fromScale(0.22, 0.12)
+			UiKit.Coin(cell, size * 0.9).Position = UDim2.fromScale(0.05, -0.06)
 		end
 		words(cell, it.text, 17, -6, 0, UDim.new(1, 12), 20, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, -6, 1, 2), TextXAlignment = Enum.TextXAlignment.Center }, true)
 	end
@@ -256,20 +248,21 @@ local function modal(name: string, height: number, z: number): (Frame, TextLabel
 		Name = name,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.new(0, 380, 0, height),
+		Size = UDim2.new(0, 400, 0, height + 34),
 		BackgroundColor3 = Color3.fromRGB(24, 30, 40),
 		Visible = false,
 		Active = true, -- a click on the card is not a punch
 		ZIndex = z,
 	}, ctx.gui)
-	UiKit.Window(frame, Color3.fromRGB(64, 140, 246))
+	UiKit.Window(frame, Color3.fromRGB(64, 140, 246), 40)
+	Icons.Make(frame, if string.find(name, "Buy") then "coin" elseif name == "Comeback" then "sprout" elseif name == "TraitReset" then "card" else "farmcrew", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 16), Size = UDim2.fromOffset(92, 92), ZIndex = z + 1 })
 	local text = make("TextLabel", {
-		Position = UDim2.new(0, 14, 0, 12),
-		Size = UDim2.new(1, -28, 1, -(BUTTON_H + 36)),
+		Position = UDim2.new(0, 18, 0, 58),
+		Size = UDim2.new(1, -36, 1, -(BUTTON_H + 80)),
 		BackgroundTransparency = 1,
 		TextColor3 = WHITE,
 		Font = Enum.Font.GothamMedium,
-		TextSize = 16,
+		TextSize = 19,
 		TextWrapped = true,
 		Text = "",
 		ZIndex = z + 1,
@@ -379,7 +372,7 @@ local function renderDaily()
 		end
 		if past then
 			for _, d in ipairs(face:GetDescendants()) do
-				if d:IsA("ViewportFrame") then
+				if d.Name == "Drawn" then
 					d.ImageTransparency = 0.6
 				end
 			end
@@ -396,7 +389,7 @@ local function renderDaily()
 	else
 		giftTimer = words(line, "", 22, 0, 14, UDim.new(1, 0), 30, { TextXAlignment = Enum.TextXAlignment.Center })
 	end
-	local TASK_ICON = { perfect = "glow", harvest = "hand", plant = "sprout", earn = "market", sell = "market", hatch = "egg" }
+	local TASK_ICON = { perfect = "glow", harvest = "hand", plant = "sprout", earn = "coin", sell = "market", hatch = "egg" }
 	for i, t in ipairs(social.tasks or {}) do
 		local goal = math.max(1, tonumber(t.goal) or 1)
 		local progress = math.clamp(tonumber(t.progress) or 0, 0, goal)
@@ -414,7 +407,7 @@ local function renderDaily()
 				fire("Claim", "task", id)
 			end, "coin")
 		else
-			UiKit.Coin(face, 26).Position = UDim2.new(1, -110, 0, 19)
+			UiKit.Coin(face, 36).Position = UDim2.new(1, -118, 0, 14)
 			words(face, coins, 21, 0, 18, UDim.new(0, 74), 28, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 18) }, true)
 		end
 	end
@@ -575,12 +568,9 @@ local function renderGuide()
 	grid:SetAttribute("Skip", true)
 	for i, cropId in ipairs(Config.CropOrder) do
 		local crop, n = Config.Crops[cropId], perCrop[cropId] or 0
-		local _, face = box(grid, i, 124, if n > 0 then UiKit.Vivid(crop.matureColor):Lerp(UiKit.INK, 0.3) else Color3.fromRGB(58, 54, 88), { Position = UDim2.new((i - 1) % 4 / 4, 2, 0, (i - 1) // 4 * 130), Size = UDim2.new(1 / 4, -4, 0, 124) })
+		local _, face = box(grid, i, 124, if n > 0 then UiKit.Vivid(crop.matureColor) else DULL, { Position = UDim2.new((i - 1) % 4 / 4, 2, 0, (i - 1) // 4 * 130), Size = UDim2.new(1 / 4, -4, 0, 124) })
 		local pic = UiKit.CropPicture(face, { Position = UDim2.fromOffset(8, 4), Size = UDim2.new(1, -16, 0, 68) })
-		pic.Show(cropId)
-		if n == 0 then
-			pic.frame.ImageColor3 = Color3.fromRGB(16, 12, 28)
-		end
+		pic.Show(cropId, nil, { black = n == 0 })
 		words(face, if n > 0 then crop.displayName else "???", 16, 4, 70, UDim.new(1, -8), 18, { TextXAlignment = Enum.TextXAlignment.Center })
 		meter(face, 8, 90, UDim.new(1, -16), n / perCropTotal, string.format("%d / %d", n, perCropTotal), Color3.fromRGB(255, 208, 58))
 	end
@@ -605,7 +595,7 @@ local function renderGuide()
 					fire("Claim", "guide", key)
 				end, "coin")
 			else
-				UiKit.Coin(face, 26).Position = UDim2.new(1, -118, 0, 15)
+				UiKit.Coin(face, 36).Position = UDim2.new(1, -126, 0, 10)
 				words(face, ctx.commas(Config.FieldGuide.eggSetReward.coins), 21, 0, 14, UDim.new(0, 82), 28, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 14) }, true)
 			end
 		end
@@ -654,7 +644,7 @@ local function renderTops()
 		ctx.note(topsList, 3, "No lists right now. Your own scores still count.", SOFT)
 	end
 	local MEDAL = { Color3.fromRGB(255, 196, 46), Color3.fromRGB(196, 206, 226), Color3.fromRGB(226, 146, 84) }
-	local BOARD_ICON = { coinsEarned = "market", bestCrop = "big", recovered = "shield" }
+	local BOARD_ICON = { coinsEarned = "coin", bestCrop = "big", recovered = "shield" }
 	for i, b in ipairs(boards) do
 		local order = 10 + i * 20
 		local head = make("Frame", { LayoutOrder = order, Size = UDim2.new(1, 0, 0, 42), BackgroundTransparency = 1 }, topsList)
@@ -971,7 +961,7 @@ local function traitValue(def: any, rank: number): string
 	return string.format("+%s s", tostring(v))
 end
 
-local TRAIT_ICON = { QuickFeet = "run", StrongBack = "bag", GreenHands = "sprout", SteadyPull = "glow", FairPrice = "market", LongWard = "shield", LoyalGuard = "pets", LightFingers = "hand", SecondWind = "heart", PetBond = "luck" }
+local TRAIT_ICON = { QuickFeet = "run", StrongBack = "bag", GreenHands = "sprout", SteadyPull = "glow", FairPrice = "coin", LongWard = "shield", LoyalGuard = "pets", LightFingers = "hand", SecondWind = "heart", PetBond = "luck" }
 local UNLOCK_ICON = { ["🥚"] = "egg", ["🧺"] = "basket", ["🃏"] = "card", ["🧱"] = "field", ["👊"] = "luck", ["🏃"] = "run", ["🐕"] = "shield" }
 local function rankOf(id: string): number
 	local t = state.traits
@@ -1281,8 +1271,7 @@ local comebackShown = false
 local function buildComeback()
 	local frame, text, giftButton, closeButton = modal("Comeback", 260, 26)
 	frame.Position = UDim2.fromScale(0.5, 0.42)
-	text.Position, text.Size = UDim2.new(0, 14, 0, 96), UDim2.new(1, -28, 1, -176)
-	Icons.Make(frame, "sprout", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(92, 92), ZIndex = 27 })
+	text.Position, text.Size, text.TextSize = UDim2.new(0, 14, 0, 66), UDim2.new(1, -28, 1, -136), 22
 	giftButton.Text = "Daily gift"
 	closeButton.Text = "Go farm!"
 	closeButton.BackgroundColor3 = BLUE
@@ -1495,8 +1484,8 @@ local function buildFighterChoice()
 			local guard = def.role == "Guardian"
 			local b, inside = UiKit.Card(window, if guard then Color3.fromRGB(72, 196, 84) else Color3.fromRGB(176, 96, 250), {
 				Name = "Pick_" .. species,
-				Position = UDim2.fromOffset(if i == 1 then 34 else 411, 84),
-				Size = UDim2.fromOffset(355, 356),
+				Position = UDim2.fromOffset(if i == 1 then 34 else 411, 100),
+				Size = UDim2.fromOffset(355, 346),
 			})
 			local floor = UiKit.New("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 104), Size = UDim2.fromOffset(330, 330), BackgroundTransparency = 1, Image = UiKit.RAYS, ImageColor3 = if guard then Color3.fromRGB(150, 255, 150) else Color3.fromRGB(220, 170, 255), ImageTransparency = 0.45 }, inside)
 			local pic = UiKit.Picture(inside, { Size = UDim2.new(1, 0, 0, 206), ZIndex = 2 })

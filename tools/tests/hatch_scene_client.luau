@@ -29,7 +29,7 @@ _G.Go = function(rarity, o, max, hold)
 		task.wait(0.05)
 		local g = player.PlayerGui:FindFirstChild("HatchGui")
 		if g and not shown then
-			for _, b in g:GetDescendants() do if b:IsA("TextLabel") and b.Text == "Keep" then shown = os.clock() - t end end
+			for _, b in g:GetDescendants() do if b:IsA("TextLabel") and string.upper(b.Text) == "KEEP" then shown = os.clock() - t end end
 		end
 	until (shown and os.clock() - t > shown + (hold or 1.5)) or os.clock() - t > (max or 30) or closed > 0
 	s.Close() s.Close()

@@ -210,8 +210,10 @@ NoticeRemote.OnClientEvent:Connect(function(text, kind)
 	end
 	if kind == "success" then
 		floatText(text, Color3.fromRGB(170, 255, 170))
+	elseif player:GetAttribute("InFight") == true or player:GetAttribute("InDuel") == true then
+		notify(text) -- the corner: the middle belongs to the fight
 	else
-		notify(text)
+		require(script.Parent:WaitForChild("ShopMoments")).Toast(text, UiKit.BLUE)
 	end
 end)
 
@@ -406,7 +408,7 @@ local function placeMenu()
 	corner3.AnchorPoint = Vector2.new(0, if low then 0 else 1)
 	corner3.Position = if low then UDim2.fromOffset(14, 6) else UDim2.new(0, 16, 1, -14)
 	menuCorner.AnchorPoint = Vector2.new(if low then 0 else 1, 0)
-	menuCorner.Position = if low then UDim2.fromOffset(238, 78) else UDim2.new(1, -12, 0, 50)
+	menuCorner.Position = if low then UDim2.fromOffset(262, 98) else UDim2.new(1, -12, 0, 50)
 end
 placeMenu()
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeMenu)
@@ -515,21 +517,9 @@ local function sidePanel(name: string, title: string, _color: Color3?, height: n
 			UiKit.Tween(pop, 0.22, { Scale = base }, Enum.EasingStyle.Back)
 		end
 	end)
-	Icons.Make(frame, PANEL_ICON[name] or "level", { Position = UDim2.fromOffset(10, -8), Size = UDim2.fromOffset(66, 66) })
-	UiKit.Text(frame, title, 27, { Position = UDim2.new(0, 82, 0, 8), Size = UDim2.new(1, -146, 0, BUTTON_H), TextTruncate = Enum.TextTruncate.AtEnd }, true):SetAttribute("Skinned", true)
-	local close = make("TextButton", {
-		Name = "Close",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -14, 0, 10),
-		Size = UDim2.new(0, BUTTON_H, 0, BUTTON_H - 2),
-		BackgroundColor3 = Color3.fromRGB(255, 64, 88),
-		TextColor3 = Color3.new(1, 1, 1),
-		Font = Enum.Font.GothamBold,
-		TextSize = 20,
-		Text = "X",
-	}, frame)
-	corner(close, 12)
-	close.Activated:Connect(function()
+	Icons.Make(frame, PANEL_ICON[name] or "level", { Position = UDim2.fromOffset(-20, -30), Size = UDim2.fromOffset(108, 108), Rotation = -8, ZIndex = 3 })
+	UiKit.Text(frame, title, 38, { Position = UDim2.new(0, 94, 0, 8), Size = UDim2.new(1, -160, 0, 50), TextTruncate = Enum.TextTruncate.AtEnd }, true):SetAttribute("Skinned", true)
+	local close = UiKit.Button(frame, "X", UiKit.RED, { Name = "Close", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -16, 0, 16), Size = UDim2.fromOffset(60, 64), ZIndex = 4 }, function()
 		frame.Visible = false
 		local selected = GuiService.SelectedObject
 		if selected and selected:IsDescendantOf(frame) then
@@ -538,8 +528,8 @@ local function sidePanel(name: string, title: string, _color: Color3?, height: n
 	end)
 	local list = make("ScrollingFrame", {
 		Name = "List",
-		Position = UDim2.new(0, 16, 0, BUTTON_H + 16),
-		Size = UDim2.new(1, -32, 1, -(BUTTON_H + 36)),
+		Position = UDim2.new(0, 16, 0, 74),
+		Size = UDim2.new(1, -32, 1, -96),
 		BackgroundColor3 = UiKit.INK,
 		BackgroundTransparency = 0.45,
 		BorderSizePixel = 0,
@@ -635,7 +625,8 @@ local function onInput(key: Enum.KeyCode, inputType: Enum.UserInputType, process
 	end
 	if key == Enum.KeyCode.ButtonB then
 		local selected = GuiService.SelectedObject
-		if selected and (selected:IsDescendantOf(gui) or selected:FindFirstAncestor("PetMenuGui")) then
+		-- an open window always closes, wherever the selection is (it can sit on a sign in the world)
+		if player:GetAttribute("PanelOpen") == true or selected and (selected:IsDescendantOf(gui) or selected:FindFirstAncestor("PetMenuGui")) then
 			closeTop()
 		end
 		return
@@ -743,7 +734,7 @@ local function note(list: ScrollingFrame, order: number, text: string, color: Co
 		BackgroundTransparency = 1,
 		TextColor3 = color,
 		Font = bold and Enum.Font.GothamBold or Enum.Font.Gotham,
-		TextSize = 14,
+		TextSize = 17,
 		TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Text = text,
@@ -1229,18 +1220,19 @@ local dialog = make("Frame", {
 	Name = "ExpansionDialog",
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromScale(0.5, 0.5),
-	Size = UDim2.new(0, 360, 0, 190),
+	Size = UDim2.new(0, 400, 0, 236),
 	BackgroundColor3 = Color3.fromRGB(24, 30, 40),
 	Visible = false,
 }, gui)
-UiKit.Window(dialog, Color3.fromRGB(64, 176, 84))
+UiKit.Window(dialog, Color3.fromRGB(64, 176, 84), 40)
+Icons.Make(dialog, "field", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 14), Size = UDim2.fromOffset(96, 96) })
 local dialogText = make("TextLabel", {
-	Position = UDim2.new(0, 14, 0, 12),
-	Size = UDim2.new(1, -28, 0, 110),
+	Position = UDim2.new(0, 18, 0, 58),
+	Size = UDim2.new(1, -36, 0, 106),
 	BackgroundTransparency = 1,
 	TextColor3 = Color3.new(1, 1, 1),
 	Font = Enum.Font.GothamMedium,
-	TextSize = 16,
+	TextSize = 20,
 	TextWrapped = true,
 	Text = "",
 }, dialog)

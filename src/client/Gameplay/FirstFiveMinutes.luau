@@ -207,9 +207,8 @@ local function buildGuide()
 	guide:SetAttribute("Skip", true)
 	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, guide)
 	local main = make("Frame", { Name = "Main", Size = UDim2.new(0, 200, 1, 0), BackgroundTransparency = 1, LayoutOrder = 1 }, guide)
-	local card = make("Frame", { Name = "Card", Size = UDim2.fromOffset(0, 50), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = UiKit.INK, BackgroundTransparency = 0.12, Active = true, ZIndex = 14 }, main) -- Active: a click on it is not a punch
-	UiKit.Round(card, 12)
-	make("UIStroke", { Color = UiKit.LINE, Thickness = 1 }, card)
+	local card = make("Frame", { Name = "Card", Size = UDim2.fromOffset(0, 50), AutomaticSize = Enum.AutomaticSize.X, Active = true, ZIndex = 14 }, main) -- Active: a click on it is not a punch
+	UiKit.Plate(card, UiKit.CARD, 16, 4)
 	guidePop = make("UIScale", {}, card)
 	local row = make("Frame", { Name = "Row", Size = UDim2.fromOffset(0, 44), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, ZIndex = 14 }, card)
 	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, row)
@@ -217,7 +216,7 @@ local function buildGuide()
 	howBox = make("Frame", { Name = "How", Size = UDim2.fromOffset(72, 40), BackgroundTransparency = 1, LayoutOrder = 1, Visible = false, ZIndex = 14 }, row)
 	howTo = HowTo.Make(howBox, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 14 })
 	make("UIScale", { Scale = 0.58 }, howTo.frame)
-	guideIcon = Icons.Make(row, "sprout", { Size = UDim2.fromOffset(38, 38), LayoutOrder = 2, ZIndex = 15 })
+	guideIcon = Icons.Make(row, "sprout", { Size = UDim2.fromOffset(46, 46), LayoutOrder = 2, ZIndex = 15 })
 	guideText = UiKit.Text(row, "", 24, { Name = "Words", Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 3, ZIndex = 15 }, true)
 	local dots = make("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Size = UDim2.fromOffset(120, 4), BackgroundTransparency = 1, ZIndex = 14 }, card)
 	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 4) }, dots)
@@ -587,13 +586,13 @@ end
 
 -- The card at the very end: what to do now.
 local function endCard()
-	local pop = UiKit.Popup("TutorialDone", 520, 400, UiKit.GREEN, 1)
-	UiKit.Text(pop.window, "You are ready!", 34, { Position = UDim2.fromOffset(24, 14), Size = UDim2.new(1, -48, 0, 46), TextXAlignment = Enum.TextXAlignment.Center }, true)
+	local pop = UiKit.Popup("TutorialDone", 520, 424, UiKit.GREEN, 1)
+	UiKit.Text(pop.window, "You are ready!", 44, { Position = UDim2.fromOffset(24, 20), Size = UDim2.new(1, -48, 0, 46), TextXAlignment = Enum.TextXAlignment.Center }, true)
 	for i, w in ipairs({ { "sprout", "Grow and sell crops" }, { "field", "Open more land" }, { "egg", "Hatch better pets" }, { "arena", "Fight in the Arena" } }) do
-		local row = make("Frame", { Position = UDim2.fromOffset(28, 88 + (i - 1) * 54), Size = UDim2.new(1, -56, 0, 48), BackgroundColor3 = UiKit.CARD }, pop.window)
-		UiKit.Round(row, 10)
-		Icons.Make(row, w[1], { Position = UDim2.fromOffset(10, 4), Size = UDim2.fromOffset(40, 40) })
-		UiKit.Text(row, w[2], 21, { Position = UDim2.fromOffset(66, 0), Size = UDim2.new(1, -76, 1, 0) })
+		local row = make("Frame", { Position = UDim2.fromOffset(28, 98 + (i - 1) * 58), Size = UDim2.new(1, -56, 0, 48), BackgroundColor3 = UiKit.CARD }, pop.window)
+		UiKit.Plate(row, UiKit.CARD, 14, 4)
+		Icons.Make(row, w[1], { Position = UDim2.fromOffset(4, -5), Size = UDim2.fromOffset(58, 58) })
+		UiKit.Text(row, w[2], 24, { Position = UDim2.fromOffset(74, 0), Size = UDim2.new(1, -84, 1, 0) }, true)
 	end
 	local close = UiKit.Button(pop.window, "Let's go!", UiKit.GREEN, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -18), Size = UDim2.fromOffset(240, 58) }, function()
 		GuiService.SelectedObject = nil
@@ -1083,19 +1082,20 @@ local function showHint(w: Waiting): boolean
 	local new = if w.level then opens(w.level) else nil
 	local words = if def then def.words elseif new then "Level " .. w.level .. "! New: " .. new.text else "Level " .. tostring(w.level) .. "!"
 	-- not a button and not Active: a click goes through it
-	local card = make("Frame", { Name = "Lesson", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, if ctx.gui.AbsoluteSize.Y < 500 then 144 else 78), Size = UDim2.fromOffset(0, 58), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = UiKit.INK, BackgroundTransparency = 0.12, ZIndex = 15 }, ctx.gui)
+	local card = make("Frame", { Name = "Lesson", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, if ctx.gui.AbsoluteSize.Y < 500 then 144 else 78), Size = UDim2.fromOffset(0, 58), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 15 }, ctx.gui)
 	card:SetAttribute("Skip", true)
-	UiKit.Round(card, 18)
-	make("UIStroke", { Color = if w.level then UiKit.GOLD else Color3.new(1, 1, 1), Thickness = 3 }, card)
-	make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 18) }, card)
-	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, card)
+	UiKit.Plate(card, if w.level then UiKit.GOLD else UiKit.PURPLE, 20, 5)
 	local scale = make("UIScale", { Scale = 0.6 }, card)
+	card = make("Frame", { Name = "Row", Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, ZIndex = 16 }, card)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 20) }, card)
+	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, card)
 	if new and new.crop then
 		UiKit.CropPicture(card, { Size = UDim2.fromOffset(54, 54), ZIndex = 17 }).Show(new.crop)
 	else
 		Icons.Make(card, if def then def.icon elseif new then new.icon else "level", { Size = UDim2.fromOffset(50, 50), ZIndex = 17 })
 	end
-	UiKit.Text(card, words, 23, { Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, ZIndex = 17 })
+	UiKit.Text(card, words, 25, { Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, ZIndex = 17 }, true)
+	card = card.Parent
 	TweenService:Create(scale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	if not w.level then
 		Sounds.Play("lesson")

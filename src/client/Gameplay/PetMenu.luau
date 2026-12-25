@@ -22,7 +22,7 @@ local PetAttacks = require(Shared:WaitForChild("PetAttacks")) :: any
 local Sounds = require(Here:WaitForChild("Sounds"))
 local ClientSettings = require(Here:WaitForChild("ClientSettings"))
 local Icons = require(Here:WaitForChild("Icons")) :: any
-local EggLooks = require(Here:WaitForChild("Looks"):WaitForChild("EggLooks"))
+local Art = require(Here:WaitForChild("Art")) :: any
 local ShopPage = require(Here:WaitForChild("ShopPage")) :: any
 local SeasonPage = require(Here:WaitForChild("SeasonPage")) :: any
 local ShopMoments = require(Here:WaitForChild("ShopMoments"))
@@ -43,19 +43,22 @@ local foot: Frame
 local footScale: UIScale
 local purseScale: UIScale
 local purse: TextLabel
+local heading: TextLabel -- the name of the open page
+local badge: any -- its picture, standing out of the strip
+local countChip: TextLabel
 local tabs: { [string]: TextButton } = {}
 local scale: UIScale
-local HEAD = 76 -- the coloured strip with the pages, the Coins and the X
+local HEAD = 92 -- the coloured strip with the name of the page and the Coins; the pages stand on it like folders
 local W, H, SMALL = 1400, 880, false
 local tab = "Eggs"
 local view = "mine" -- in Pets: "mine" or an egg id
 local picked: any = nil -- in Pets: a pet id or a species
 local picking: string? = nil -- in Shop: "FighterRare", "HarvesterEpic", ...
 local TABS = {
-	{ id = "Eggs", color = rgb(255, 98, 56), floor = rgb(255, 160, 44) },
-	{ id = "Pets", color = rgb(36, 196, 92), floor = rgb(52, 128, 246) },
-	{ id = "Season", color = rgb(16, 178, 170), floor = rgb(24, 146, 164) },
-	{ id = "Shop", color = rgb(152, 92, 250), floor = rgb(142, 70, 240) },
+	{ id = "Eggs", title = "Eggs", icon = "egg", color = UiKit.PURPLE, floor = rgb(176, 110, 250) },
+	{ id = "Pets", title = "My Pets", icon = "paw", color = UiKit.BLUE, floor = UiKit.GOLD },
+	{ id = "Season", title = "Season", icon = "star", color = UiKit.RED, floor = UiKit.RED },
+	{ id = "Shop", title = "Shop", icon = "shop", color = UiKit.GREEN, floor = UiKit.GREEN },
 }
 -- the window takes the colour of the egg you point at
 local EGG_COLOR = {
@@ -71,7 +74,7 @@ local function low(): boolean
 	return ClientSettings.Get("lowEffects") == true
 end
 local function flood(c: Color3)
-	UiKit.Tween(floor, 0.35, { BackgroundColor3 = c })
+	floor.BackgroundColor3 = c -- the strip paints itself in the plate of this colour
 end
 local function petName(id: string): string
 	local def = Config.GetPet(id)
@@ -117,7 +120,7 @@ local function wipe()
 	end
 end
 local function scroller(parent: Instance, props: any): ScrollingFrame
-	local s = new("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 12, ScrollBarImageColor3 = WHITE, ScrollBarImageTransparency = 0.15, CanvasSize = UDim2.new(), ElasticBehavior = Enum.ElasticBehavior.WhenScrollable }, nil)
+	local s = new("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 10, ScrollBarImageColor3 = UiKit.LINE, ScrollBarImageTransparency = 0, CanvasSize = UDim2.new(), ElasticBehavior = Enum.ElasticBehavior.WhenScrollable }, nil)
 	for k, v in pairs(props) do
 		s[k] = v
 	end
@@ -152,13 +155,9 @@ local function buildFoot()
 	local barW = if SMALL then 380 else 470
 	local luckBox = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(0, barW + 90, 1, 0) }, foot)
 	Icons.Make(luckBox, "luck", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 34, 0.5, 0), Size = UDim2.fromOffset(62, 62) })
-	local title = Text(luckBox, "", 28, { Position = UDim2.fromOffset(76, 0), TextColor3 = rgb(255, 224, 96), Size = UDim2.new(0, barW, 0, 32) }, true)
-	local back = new("Frame", { Position = UDim2.fromOffset(76, 36), Size = UDim2.fromOffset(barW, 30), BackgroundColor3 = INK }, luckBox)
-	UiKit.Round(back, 15)
-	local inner = new("Frame", { Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 1, -8), BackgroundTransparency = 1 }, back)
-	local fill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = rgb(255, 130, 40) }, inner)
-	UiKit.Round(fill, 11)
-	new("UIGradient", { Color = ColorSequence.new(rgb(255, 255, 255), rgb(255, 230, 120)) }, fill)
+	local title = Text(luckBox, "", 27, { Position = UDim2.fromOffset(76, 0), TextColor3 = rgb(255, 232, 110), Size = UDim2.new(0, barW, 0, 32) }, true)
+	local fill = UiKit.Bar(luckBox, UiKit.GOLD, { Position = UDim2.fromOffset(76, 35), Size = UDim2.fromOffset(barW, 32) })
+	local back = fill.Parent.Parent
 	local words = Text(back, "", 18, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3 })
 	local function show()
 		local c, now, top = charge(), luck(), Config.MaxLuck(level())
@@ -169,11 +168,8 @@ local function buildFoot()
 	show()
 	refresh.luck = show
 	local total, have = 0, 0
-	local count = new("Frame", { Visible = not (tab == "Pets" and view == "mine"), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 8), Size = UDim2.fromOffset(if SMALL then 260 else 440, 54), BackgroundColor3 = INK }, foot)
-	UiKit.Round(count, 27)
-	local cin = new("Frame", { Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 1, -12), BackgroundTransparency = 1 }, count)
-	local cfill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = UiKit.GOLD }, cin)
-	UiKit.Round(cfill, 20)
+	local cfill = UiKit.Bar(foot, UiKit.GREEN, { Visible = not (tab == "Pets" and view == "mine"), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 8), Size = UDim2.fromOffset(if SMALL then 260 else 420, 52) })
+	local count = cfill.Parent.Parent
 	local cwords = Text(count, "", 22, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3 }, true)
 	refresh.count = function()
 		total, have = 0, 0
@@ -181,7 +177,7 @@ local function buildFoot()
 			total += 1
 			have += if found(id) then 1 else 0
 		end
-		cwords.Text = string.format("%d of %d pets", have, total)
+		cwords.Text = string.format("%d / %d pets", have, total)
 		cfill.Size = UDim2.fromScale(math.max(0.07, have / math.max(1, total)), 1)
 	end
 	refresh.count()
@@ -211,6 +207,37 @@ local function setFocus(card: any?)
 	end
 end
 
+-- the drawn egg in two halves: it wobbles, and the top flies off
+local function eggPicture(parent: Instance, id: string, props: any): any
+	local place = new("Frame", { BackgroundTransparency = 1 }, nil)
+	for k, v in pairs(props) do
+		place[k] = v
+	end
+	local box = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.06, 1.06), BackgroundTransparency = 1 }, place)
+	new("UIAspectRatioConstraint", {}, box)
+	local art = Art.Egg(id)
+	local CUT = 0.5
+	local function half(z: number, from: number, to: number): ImageLabel
+		return new("ImageLabel", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, (from + to) / 2), Size = UDim2.fromScale(1, to - from), Image = art.image, ImageRectOffset = art.at + Vector2.new(0, art.size.Y * from), ImageRectSize = art.size * Vector2.new(1, to - from), ZIndex = z }, box)
+	end
+	local low, top = half(4, CUT, 1), half(4, 0, CUT)
+	place.Parent = parent
+	local egg: any = { frame = place }
+	function egg.Wobble(a: number, lift: number)
+		box.Rotation = a
+		box.Position = UDim2.fromScale(0.5, 0.5 - lift)
+	end
+	function egg.Open(f: number) -- 0 = whole, 1 = open
+		egg.Wobble(0, 0)
+		local e = 1 - (1 - f) ^ 3
+		top.Position = UDim2.fromScale(0.5 + e * 0.34, CUT / 2 - e * 0.5 + f * f * 0.12)
+		top.Rotation = e * 70
+		top.ImageTransparency = math.max(0, f * 1.6 - 0.6)
+		low.Position = UDim2.fromScale(0.5, (CUT + 1) / 2 + e * 0.1)
+	end
+	return egg
+end
+
 local function eggCard(list: ScrollingFrame, id: string, order: number, w: number, h: number)
 	local egg = Config.Eggs[id]
 	local rarest = egg.odds[1]
@@ -222,31 +249,30 @@ local function eggCard(list: ScrollingFrame, id: string, order: number, w: numbe
 	local best = Config.GetPet(rarest.pet)
 	local color = EGG_COLOR[id]
 	local b, inside, rim = Card(list, color, { LayoutOrder = order, Size = UDim2.fromOffset(w, h), Name = id, ClipsDescendants = false })
-	inside.BackgroundColor3 = color:Lerp(INK, 0.55)
-	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, rgb(110, 110, 130)) }, inside)
-	local rays = new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, h * 1.25, 0, h * 1.25), BackgroundTransparency = 1, Image = UiKit.RAYS, ImageColor3 = color:Lerp(WHITE, 0.4), ImageTransparency = 0.72 }, inside)
-	local top0, less = if SMALL then 22 else h * 0.13, if SMALL then 96 else h * 0.27
-	local pic = UiKit.Picture(inside, { Position = UDim2.new(0, 0, 0, top0), Size = UDim2.new(1, 0, 1, -less), ZIndex = 2 })
-	pic.Aim(0.35, 1.14, 0.9)
+	local rays = new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.46), Size = UDim2.new(0, h * 1.25, 0, h * 1.25), BackgroundTransparency = 1, Image = UiKit.RAYS, ImageTransparency = 0.78 }, inside)
+	new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.46), Size = UDim2.new(0, w * 1.1, 0, w * 1.1), BackgroundTransparency = 1, Image = UiKit.GLOW, ImageTransparency = 0.35 }, inside)
+	local top0, less = if SMALL then 26 else h * 0.12, if SMALL then 100 else h * 0.29
 	local petPic = UiKit.Picture(inside, { Position = UDim2.new(0, 0, 0, top0), Size = UDim2.new(1, 0, 1, -less), ZIndex = 3, Visible = false })
-	petPic.Aim(0.45, 0.98, 0.6)
-	local title = Text(inside, eggName(id), 34, { Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -24, 0, 40), ZIndex = 5 }, true)
+	local pic = eggPicture(inside, id, { Position = UDim2.new(0, 0, 0, top0), Size = UDim2.new(1, 0, 1, -less), ZIndex = 4 })
+	UiKit.Sparkles(inside, { { 0.13, 0.32, 30 }, { 0.87, 0.24, 24 }, { 0.84, 0.6, 32 } })
+	local title = Text(inside, eggName(id), 34, { Position = UDim2.fromOffset(12, 9), Size = UDim2.new(1, -24, 0, 42), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 7 }, true)
 	title.TextScaled = true
-	new("UITextSizeConstraint", { MaxTextSize = if SMALL then 27 else 34 }, title)
-	local sub = Text(inside, "", if SMALL then 18 else 21, { Position = UDim2.fromOffset(15, if SMALL then 42 else 50), Size = UDim2.new(1, -24, 0, 26), ZIndex = 5 })
-	local chance = Text(inside, "", if SMALL then 46 else 66, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -112), Size = UDim2.new(1, 0, 0, 70), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 6, Visible = false }, true)
+	new("UITextSizeConstraint", { MaxTextSize = if SMALL then 28 else 38 }, title)
+	local sub = Text(inside, "", if SMALL then 18 else 21, { Position = UDim2.fromOffset(12, if SMALL then 42 else 51), Size = UDim2.new(1, -24, 0, 26), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 7 })
+	local chance = Text(inside, "", if SMALL then 46 else 66, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -110), Size = UDim2.new(1, 0, 0, 70), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 6, Visible = false }, true)
 	local chanceSub = Text(inside, "", 19, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -90), Size = UDim2.new(1, 0, 0, 24), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 6, Visible = false })
 	-- one dot for every pet of this egg: lit when you have found it
-	local dots = new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -74), Size = UDim2.new(1, -28, 0, 10), BackgroundTransparency = 1, ZIndex = 6 }, inside)
+	local dots = new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -74), Size = UDim2.new(1, -32, 0, 11), BackgroundTransparency = 1, ZIndex = 6 }, inside)
 	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), HorizontalFlex = Enum.UIFlexAlignment.Fill, SortOrder = Enum.SortOrder.LayoutOrder }, dots)
 	local lights = {}
 	for i, o in ipairs(egg.odds) do
 		local d = new("Frame", { LayoutOrder = i, Size = UDim2.new(0, 10, 1, 0), BackgroundColor3 = INK, ZIndex = 6 }, dots)
-		UiKit.Round(d, 5)
+		UiKit.Round(d, 6)
+		new("UIStroke", { Color = INK, Thickness = 2 }, d)
 		lights[o.pet] = d
 	end
 	local veil = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = INK, BackgroundTransparency = 1, ZIndex = 9 }, rim)
-	UiKit.Round(veil, 21)
+	UiKit.Round(veil, 17)
 	local sticker: Frame? = nil
 	local buy: TextButton? = nil
 	local kind = ""
@@ -275,12 +301,12 @@ local function eggCard(list: ScrollingFrame, id: string, order: number, w: numbe
 			if buy then
 				buy:Destroy()
 			end
-			buy = Button(inside, if levelOk then ctx.commas(egg.price) else "Level " .. egg.level, if levelOk and coinsOk then UiKit.GREEN else UiKit.GREY, { Name = "Hatch", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.fromOffset(w - 40, 62), ZIndex = 7 }, function()
+			buy = Button(inside, if levelOk then ctx.commas(egg.price) else "Level " .. egg.level, if levelOk and coinsOk then UiKit.GREEN else UiKit.GREY, { Name = "Hatch", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -7), Size = UDim2.fromOffset(w - 40, 62), ZIndex = 7 }, function()
 				if levelOk and coinsOk then
 					Sounds.Play("cash")
 				end
 				PetAction:FireServer("hatch", id) -- a grey button still asks: the server says what is missing
-			end, if levelOk then "coin" else nil)
+			end, if levelOk then "coin" else "lock")
 			for _, i in ipairs(buy:GetDescendants()) do
 				if i:IsA("GuiObject") then
 					i.ZIndex = 8
@@ -294,45 +320,19 @@ local function eggCard(list: ScrollingFrame, id: string, order: number, w: numbe
 		end
 	end
 	card.Refresh = state_
-	-- the parts of the shell that fly off when it opens
-	local top: { { p: BasePart, at: CFrame, dir: Vector3 } } = {}
-	local model: Model? = nil
-	pic.onModel = function(m: Model)
-		model = m
-		table.clear(top)
-		for _, p in ipairs(m:GetDescendants()) do
-			if p:IsA("BasePart") then
-				local r = p:GetAttribute("Ring")
-				if (r and r >= 5) or (not r and p.Position.Y > 6.1) then
-					table.insert(top, { p = p, at = m:GetPivot():ToObjectSpace(p.CFrame), dir = Vector3.new(p.Position.X * 0.9, 3 + p.Position.Y * 0.35, p.Position.Z * 0.9) })
-				end
-			end
-		end
-	end
-	whenSeen(b, list, function()
-		pic.Show("egg", id, { level = if low() then 1 else 2, done = pic.onModel })
-	end, function()
-		pic.Clear()
-		petPic.Clear()
-		model = nil
-		table.clear(top)
-	end)
+	whenSeen(b, list, function() end, petPic.Clear)
 	local opened = false
 	function card.Wake()
 		card.since = os.clock()
 		opened = false
-		petPic.Show("pet", rarest.pet, { level = if low() then 1 else 2 })
+		petPic.Show("pet", rarest.pet)
 		UiKit.Tween(UiKit.ScaleOf(b), 0.18, { Scale = 1.05 }, Enum.EasingStyle.Back)
 		b.ZIndex = 5
 		live[card] = function(_, t)
 			local on = os.clock() - card.since
 			rays.Rotation = t * 16 % 360
-			if not model then
-				return
-			end
 			if on < 0.6 then -- it wobbles, harder and harder
-				local a = math.sin(on * 34) * 0.05 * (1 + on * 5)
-				model:PivotTo(CFrame.Angles(0, 0, a) * CFrame.new(0, math.abs(math.sin(on * 17)) * 0.35 * on, 0))
+				pic.Wobble(math.sin(on * 34) * 3 * (1 + on * 5), math.abs(math.sin(on * 17)) * 0.05 * on)
 				if not card.knock or on - card.knock > 0.18 or on < card.knock then
 					card.knock = on
 					Sounds.Play("crack2", 1.3 + on, 0.12 + on * 0.2)
@@ -341,14 +341,13 @@ local function eggCard(list: ScrollingFrame, id: string, order: number, w: numbe
 			end
 			if not opened then -- and opens
 				opened = true
-				model:PivotTo(CFrame.identity)
 				Sounds.Play("crack1", 1.1, 0.5)
 				Sounds.Play("sparkle", 1.2, 0.3)
 				petPic.frame.Visible = true
-				rays.ImageTransparency = 0.35
+				rays.ImageTransparency = 0.5
 				title.Text = best.name
 				sub.Text = best.rarity
-				sub.TextColor3 = ctx.rarityColor(best.rarity):Lerp(WHITE, 0.15)
+				sub.TextColor3 = select(3, UiKit.Pair(ctx.rarityColor(best.rarity)))
 				local now = luck()
 				local real = 0
 				for _, o in ipairs(Config.EggOddsWithLuck(egg, now)) do
@@ -363,32 +362,20 @@ local function eggCard(list: ScrollingFrame, id: string, order: number, w: numbe
 				s.Scale = 2
 				UiKit.Tween(s, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
 			end
-			local fly = math.min(1, (on - 0.6) / 0.45)
-			for _, x in ipairs(top) do
-				if fly < 1 then
-					x.p.CFrame = model:GetPivot() * (x.at + x.dir * fly * 1.6) * CFrame.Angles(fly * x.dir.X, 0, fly * x.dir.Z)
-					x.p.Transparency = fly
-				elseif x.p.Transparency < 1 then
-					x.p.Transparency = 1
-				end
-			end
+			pic.Open(math.min(1, (on - 0.6) / 0.5))
 			local rise = 1 - (1 - math.min(1, (on - 0.6) / 0.5)) ^ 3
-			petPic.Pose(t, if on < 2.4 then 0.8 else 0.25, CFrame.new(0, -2.6 + rise * 4.1, 0) * CFrame.Angles(0, math.sin(on * 1.2) * 0.35, 0))
+			petPic.frame.Position = UDim2.new(0, 0, 0, top0 + (0.34 - rise * 0.44) * (h - less))
+			petPic.Aim(nil, 0.45 + rise * 0.55)
+			petPic.Pose(t, if on < 2.4 then 0.9 else 0.3)
 		end
 	end
 	function card.Rest()
 		live[card] = nil
 		b.ZIndex = 1
 		UiKit.Tween(UiKit.ScaleOf(b), 0.15, { Scale = 1 })
-		rays.ImageTransparency = 0.72
+		rays.ImageTransparency = 0.78
 		chance.Visible, chanceSub.Visible, petPic.frame.Visible = false, false, false
-		if model then
-			model:PivotTo(CFrame.identity)
-			for _, x in ipairs(top) do
-				x.p.Transparency = 0
-				x.p.CFrame = model:GetPivot() * x.at
-			end
-		end
+		pic.Open(0)
 		title.Text = eggName(id)
 		sub.Text = "Up to " .. best.rarity
 		sub.TextColor3 = ctx.rarityColor(best.rarity):Lerp(WHITE, 0.25)
@@ -427,13 +414,13 @@ local function chances()
 	end
 	local now = luck()
 	local back = new("TextButton", { Name = "Chances", Size = UDim2.fromScale(1, 1), BackgroundColor3 = INK, BackgroundTransparency = 0.35, Text = "", AutoButtonColor = false, ZIndex = 30 }, root)
-	local box = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(780, math.min(H - 60, 700)), BackgroundColor3 = rgb(62, 42, 112), ZIndex = 31 }, back)
+	local box = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(800, math.min(H - 40, 740)), ZIndex = 31 }, back)
 	new("UIScale", { Scale = scale.Scale }, box)
-	UiKit.Round(box, 26)
-	new("UIStroke", { Thickness = 6, Color = WHITE }, box)
-	Text(box, "Chances", 36, { Position = UDim2.fromOffset(28, 16), ZIndex = 32 }, true)
-	Text(box, string.format("Your luck now: x%.1f. Luck comes from fighting and is never sold.", now), 21, { Position = UDim2.fromOffset(28, 62), ZIndex = 32 })
-	local list = scroller(box, { Position = UDim2.fromOffset(28, 104), Size = UDim2.new(1, -46, 1, -126), AutomaticCanvasSize = Enum.AutomaticSize.Y, ZIndex = 32 })
+	UiKit.Window(box, UiKit.PURPLE, 78)
+	Icons.Make(box, "luck", { Position = UDim2.fromOffset(-26, -30), Size = UDim2.fromOffset(120, 120), Rotation = -8, ZIndex = 33 })
+	Text(box, "Chances", 46, { Position = UDim2.fromOffset(104, 16), ZIndex = 32 }, true)
+	Text(box, string.format("Your luck now: x%.1f. Luck comes from fighting and is never sold.", now), 20, { Position = UDim2.fromOffset(30, 94), ZIndex = 32 })
+	local list = scroller(box, { Position = UDim2.fromOffset(30, 130), Size = UDim2.new(1, -50, 1, -156), AutomaticCanvasSize = Enum.AutomaticSize.Y, ZIndex = 32 })
 	new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, list)
 	local n = 0
 	local function line(a: string, c: Color3?, big: boolean?)
@@ -460,7 +447,7 @@ local function chances()
 		end
 		line(table.concat(words, "  ·  "))
 	end
-	local x = Button(box, "X", UiKit.RED, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 14, 0, -14), Size = UDim2.fromOffset(66, 66), ZIndex = 34 }, function()
+	local x = Button(box, "X", UiKit.RED, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 18, 0, -18), Size = UDim2.fromOffset(78, 82), ZIndex = 34 }, function()
 		back:Destroy()
 	end)
 	for _, i in ipairs(x:GetDescendants()) do
@@ -498,7 +485,7 @@ local function pageEggs()
 			list.CanvasPosition += Vector2.new(-input.Position.Z * 160 * scale.Scale, 0)
 		end
 	end)
-	local q = Button(foot, "Chances", rgb(120, 84, 230), { Position = UDim2.fromOffset(if SMALL then 480 else 590, 6), Size = UDim2.fromOffset(170, if SMALL then 68 else 58) }, chances)
+	local q = Button(foot, "Chances", UiKit.PURPLE, { Position = UDim2.fromOffset(if SMALL then 480 else 590, 6), Size = UDim2.fromOffset(200, if SMALL then 68 else 62) }, chances, "info")
 	q.Name = "ChancesButton"
 	ctx.lesson("luck") -- "Fight first. Better pets!"
 end
@@ -506,118 +493,158 @@ end
 ------------------------------------------------------------------------------------------
 -- The big card on the right: one pet, what it does, what you can do with it
 ------------------------------------------------------------------------------------------
--- spec = { species, black, variant, huge, title, tag, lines = { {text, color} }, buttons = { {text, color, fn, icon, small} } }
+-- spec = { species, black, variant, huge, title, tag, rarity, role, lines = { {text, color} }, buttons = { {text, color, fn, icon, small} } }
+local ROLE_ICON = { Worker = "leaf", Guardian = "shield", Raider = "sword", Harvester = "basket" }
+local MOVE_ICON = { "sword", "shield", "bolt", "crown" }
 local detail: any = nil
 local function showDetail(parent: Frame, w: number, h: number, spec: any)
 	local def = Config.GetPet(spec.species)
-	local color = if spec.black then rgb(90, 84, 120) else ctx.rarityColor(def.rarity)
+	local color = if spec.black then UiKit.GREY else ctx.rarityColor(def.rarity)
 	if not detail or detail.parent ~= parent then
 		parent:ClearAllChildren()
 		local b, inside, rim = Card(parent, color, { Size = UDim2.fromOffset(w, h), Active = false, Selectable = false })
-		local rays = new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.fromOffset(w * 1.5, w * 1.5), BackgroundTransparency = 1, Image = UiKit.RAYS, ImageTransparency = 0.6 }, inside)
-		-- on a phone the picture is at the left and the words at the right
-		local pic = UiKit.Picture(inside, { Size = if SMALL then UDim2.new(0.4, 0, 1, -76) else UDim2.new(1, 0, 0, h * 0.38), Position = UDim2.fromOffset(0, 6), ZIndex = 2 })
-		detail = { parent = parent, rim = rim, inside = inside, rays = rays, pic = pic, jump = 0 }
+		local rays = new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = if SMALL then UDim2.fromScale(0.2, 0.45) else UDim2.fromScale(0.5, 0.24), Size = UDim2.fromOffset(w * 1.8, w * 1.8), BackgroundTransparency = 1, Image = UiKit.RAYS, ImageTransparency = 0.72 }, inside)
+		new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = rays.Position, Size = UDim2.fromOffset(w * 1.1, w * 1.1), BackgroundTransparency = 1, Image = UiKit.GLOW, ImageTransparency = 0.4 }, inside)
+		-- the pet stands out of the top of its card; on a phone it is at the left and the words at the right
+		local pic = UiKit.Picture(b, { Size = if SMALL then UDim2.new(0.42, 0, 1, -78) else UDim2.fromOffset(w, h * 0.47), Position = UDim2.fromOffset(if SMALL then -4 else 0, if SMALL then 14 else -h * 0.035), ZIndex = 3 })
+		UiKit.Sparkles(b, if SMALL then { { 0.07, 0.2, 24 }, { 0.36, 0.12, 20 } } else { { 0.1, 0.19, 34 }, { 0.9, 0.07, 42 }, { 0.92, 0.3, 26 }, { 0.08, 0.36, 22 } })
+		detail = { parent = parent, card = b, inside = inside, rim = rim, rays = rays, pic = pic, jump = 0 }
 	end
 	local d = detail
-	d.rim.BackgroundColor3 = color
-	d.inside.BackgroundColor3 = color:Lerp(INK, 0.66)
-	d.rays.ImageColor3 = color:Lerp(WHITE, 0.3)
-	d.pic.Show("pet", spec.species, { level = if low() then 1 else 2, variant = spec.variant, black = spec.black, angle = 0.55, zoom = if spec.huge then 1.12 else 1 })
+	d.inside.BackgroundColor3, d.rim.BackgroundColor3 = color, color
+	d.pic.Show("pet", spec.species, { variant = spec.variant, black = spec.black, zoom = if spec.huge then 1.1 else 0.98 })
 	if d.key ~= spec.key then
 		d.key = spec.key
 		d.jump = os.clock()
 	end
 	live.detail = function(_, t)
-		d.rays.Rotation = t * 10 % 360
-		d.pic.Pose(t, if os.clock() - d.jump < 1.6 then 0.9 else 0.15, CFrame.Angles(0, math.sin(t * 0.8) * 0.25, 0))
+		d.rays.Rotation = t * 9 % 360
+		d.pic.Pose(t, if os.clock() - d.jump < 1.2 then 0.9 else 0.35)
 	end
 	if d.words then
 		d.words:Destroy()
 	end
-	local words = new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 4 }, d.inside)
+	local words = new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 4 }, d.card)
 	d.words = words
 	if spec.tag then
-		Text(words, spec.tag, if SMALL then 26 else 36, { Position = UDim2.new(0, 0, 0, if SMALL then 2 else 10), Size = UDim2.new(1, -16, 0, 42), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = color:Lerp(WHITE, 0.2), ZIndex = 5 }, true)
+		Text(words, spec.tag, if SMALL then 24 else 36, { Position = UDim2.new(0, if SMALL then 12 else 20, 0, if SMALL then 6 else 14), Size = UDim2.new(1, -16, 0, 42), ZIndex = 5 }, true)
 	end
 	local buttons = spec.buttons or {}
-	local bh = if SMALL then 50 else 56
-	local y = h - 24
+	local bh = if SMALL then 50 else 62
+	local y = h - (if SMALL then 14 else 24)
 	-- small buttons share a row; the big one is last, at the bottom
-	local small = {}
+	local small, big = {}, {}
 	for _, x in ipairs(buttons) do
-		if x.small or SMALL then
-			table.insert(small, x)
-		end
-	end
-	local big = {}
-	for _, x in ipairs(buttons) do
-		if not x.small and not SMALL then
-			table.insert(big, x)
-		end
+		table.insert(if x.small or SMALL then small else big, x)
 	end
 	local half = #big == 2 and spec.pair == true -- two places to choose from stand side by side
 	for i = #big, 1, -1 do
 		local x = big[i]
-		local w2 = if half then (w - 44) / 2 else w - 36
-		Button(words, x.text, x.color, { Name = x.name or "Action", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromOffset(18 + (if half and i == 2 then w2 + 8 else 0), y), Size = UDim2.fromOffset(w2, bh + 6), ZIndex = 6 }, x.fn, x.icon)
+		local w2 = if half then (w - 48) / 2 else w - 40
+		Button(words, x.text, x.color, { Name = x.name or "Action", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromOffset(20 + (if half and i == 2 then w2 + 8 else 0), y), Size = UDim2.fromOffset(w2, bh + (if half then 4 else 12)), ZIndex = 6 }, x.fn, x.icon)
 		if not half or i == 1 then
-			y -= bh + 12
+			y -= bh + 18
 		end
 	end
 	if #small > 0 then
-		local each = (w - 36 - (#small - 1) * 8) / #small
-		local least = 99 -- buttons side by side have words of one size
+		-- a button with only a picture is square, the others share the rest
+		local high = if SMALL then 60 else bh
+		local squares = 0
+		for _, x in ipairs(small) do
+			squares += if x.text == "" then 1 else 0
+		end
+		local each = (w - 40 - (#small - 1) * 8 - squares * (high + 6)) / math.max(1, #small - squares)
+		local least, x0 = 99, 20 -- buttons side by side have words of one size
 		local made = {}
 		for i, x in ipairs(small) do
-			made[i] = Button(words, x.text, x.color, { Name = x.name or "Small", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromOffset(18 + (i - 1) * (each + 8), y), Size = UDim2.fromOffset(each, if SMALL then 62 else bh - 4), ZIndex = 6 }, x.fn, x.icon)
-			least = math.min(least, (made[i]:FindFirstChild("Label", true) :: any).TextSize)
+			local wide = if x.text == "" then high + 6 else each
+			made[i] = Button(words, x.text, x.color, { Name = x.name or "Small", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromOffset(x0, y), Size = UDim2.fromOffset(wide, high), ZIndex = 6 }, x.fn, x.icon)
+			x0 += wide + 8
+			local l = made[i]:FindFirstChild("Label", true)
+			if l then
+				least = math.min(least, l.TextSize)
+			end
 		end
 		for _, b in ipairs(made) do
-			(b:FindFirstChild("Label", true) :: any).TextSize = least
-		end
-		y -= if SMALL then 66 else bh + 4
-	end
-	local topAt = if SMALL then 28 else h * 0.385
-	local box = scroller(words, { Position = if SMALL then UDim2.new(0.4, 6, 0, topAt) else UDim2.fromOffset(16, topAt), Size = UDim2.new(if SMALL then 0.6 else 1, if SMALL then -14 else -26, 0, math.max(60, y - topAt - 4)), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 6, ZIndex = 5 })
-	new("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }, box)
-	Text(box, spec.title, if SMALL then 23 else 31, { LayoutOrder = 1, Size = UDim2.new(1, -10, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true, ZIndex = 6 }, true)
-	for i, l in ipairs(spec.lines or {}) do
-		if l.key then -- an attack: its key, name, what it does, how long it rests
-			local high = if SMALL then 27 else 42
-			local row = new("Frame", { Name = "Attack" .. l.key, LayoutOrder = i + 1, Size = UDim2.new(1, -10, 0, high), BackgroundTransparency = 1, ZIndex = 6 }, box)
-			local side2 = if SMALL then 22 else 32
-			local badge = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(side2, side2), BackgroundColor3 = if l[2] then UiKit.GOLD else UiKit.INK, ZIndex = 6 }, row)
-			UiKit.Round(badge, 7)
-			Text(badge, l.key, if SMALL then 15 else 20, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 7 }, true)
-			Text(row, l[1], if SMALL then 16 else 19, { Position = UDim2.fromOffset(side2 + 8, 0), Size = UDim2.new(1, -side2 - 64, if SMALL then 1 else 0, if SMALL then 0 else 23), TextColor3 = l[2] or WHITE, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 6 })
-			Text(row, l.right, if SMALL then 13 else 15, { Size = UDim2.new(1, 0, if SMALL then 1 else 0, if SMALL then 0 else 23), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = UiKit.SOFT, ZIndex = 6 })
-			if not SMALL then
-				Text(row, l.says, 15, { Position = UDim2.fromOffset(side2 + 8, 21), Size = UDim2.new(1, -side2 - 8, 0, 19), TextColor3 = UiKit.SOFT, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 6 })
+			local l = b:FindFirstChild("Label", true) :: any
+			if l then
+				l.TextSize = least
 			end
-			continue
 		end
-		Text(box, l[1], if SMALL then 17 else l[3] or 20, { LayoutOrder = i + 1, Size = UDim2.new(1, -10, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true, TextColor3 = l[2] or WHITE, ZIndex = 6 })
+		y -= high + 8
+	end
+	-- the name, the rarity, the attacks and the rest
+	local left, wide = if SMALL then w * 0.42 else 14, if SMALL then w * 0.58 - 12 else w - 28
+	local at = if SMALL then 8 else h * 0.435
+	local size = if SMALL then 24 else 40
+	size = math.floor(math.min(size, wide / (math.max(1, #spec.title) * 0.56)))
+	Text(words, spec.title, size, { Position = UDim2.fromOffset(left, at), Size = UDim2.fromOffset(wide, size + 8), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 6 }, true)
+	at += size + (if SMALL then 6 else 10)
+	local _, _, bright = UiKit.Pair(color)
+	local row = new("Frame", { Position = UDim2.fromOffset(left, at), Size = UDim2.fromOffset(wide, if SMALL then 24 else 36), BackgroundTransparency = 1, ZIndex = 5 }, words)
+	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 7), SortOrder = Enum.SortOrder.LayoutOrder }, row)
+	Icons.Make(row, ROLE_ICON[def.role] or "paw", { Size = UDim2.fromOffset(if SMALL then 24 else 38, if SMALL then 24 else 38), LayoutOrder = 1, ZIndex = 6 })
+	Text(row, string.upper(def.rarity), if SMALL then 17 else 25, { Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, TextColor3 = bright, LayoutOrder = 2, ZIndex = 6 }, true)
+	at += if SMALL then 28 else 44
+	local moves, rest = {}, {}
+	for _, l in ipairs(spec.lines or {}) do
+		table.insert(if l.key then moves else rest, l)
+	end
+	if #moves > 0 then -- one plate for every attack; pointing at it or tapping it tells what it does
+		local n = #moves
+		local gap = if SMALL then 6 else 12
+		local side = math.min(if SMALL then 42 else 74, (wide - (n - 1) * gap) / n)
+		local says = Text(words, "", if SMALL then 13 else 17, { Name = "Says", Position = UDim2.fromOffset(left, at + side + (if SMALL then 1 else 4)), Size = UDim2.fromOffset(wide, if SMALL then 18 else 24), TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 6 })
+		local x0 = left + (wide - n * side - (n - 1) * gap) / 2
+		for i, l in ipairs(moves) do
+			local m = Button(words, "", if l[2] then UiKit.GOLD else UiKit.GREY, { Name = "Attack" .. l.key, Position = UDim2.fromOffset(x0 + (i - 1) * (side + gap), at), Size = UDim2.fromOffset(side, side), ZIndex = 6 }, nil, MOVE_ICON[i] or "star")
+			Text(m, l.key, if SMALL then 14 else 22, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, if SMALL then -5 else -9, 1, if SMALL then -6 else -10), Size = UDim2.fromOffset(20, 22), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 8 }, true)
+			local function tell()
+				says.Text = string.format("%s: %s", l[1], l.says)
+			end
+			m.MouseEnter:Connect(tell)
+			m.SelectionGained:Connect(tell)
+			m.Activated:Connect(function()
+				Sounds.Play("click")
+				tell()
+			end)
+			if i == 1 then
+				tell()
+			end
+		end
+		at += side + (if SMALL then 20 else 32)
+	end
+	if #rest > 0 and y - at > 16 then
+		local box = scroller(words, { Position = UDim2.fromOffset(left, at), Size = UDim2.fromOffset(wide, y - at), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 5, ZIndex = 5 })
+		new("UIListLayout", { Padding = UDim.new(0, if SMALL then 1 else 4), SortOrder = Enum.SortOrder.LayoutOrder }, box)
+		for i, l in ipairs(rest) do
+			Text(box, l[1], if SMALL then 14 else (l[3] or 20), { LayoutOrder = i, Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = l[2] or WHITE, ZIndex = 6 })
+		end
 	end
 end
 
 -- a cell of the grid. item = { key, species, variant, black, name, tag, mark, color }
+local STARS = { Epic = { { 0.1, 0.56, 24 }, { 0.88, 0.36, 28 } }, Legendary = { { 0.1, 0.56, 24 }, { 0.9, 0.34, 30 }, { 0.2, 0.17, 18 } }, Mythic = { { 0.1, 0.56, 26 }, { 0.9, 0.34, 32 }, { 0.2, 0.17, 20 }, { 0.8, 0.68, 20 } } }
 local function cell(list: ScrollingFrame, item: any, order: number, size: number, onPick: () -> (), parent: Instance?): any
 	local b, inside, rim = Card(parent or list, item.color, { LayoutOrder = order, Name = "Cell_" .. tostring(item.key), Size = UDim2.fromOffset(size, size) })
-	inside.BackgroundColor3 = item.color:Lerp(INK, 0.62)
-	local pic = UiKit.Picture(inside, { Size = UDim2.new(1, 0, 1, -14), ZIndex = 2 })
-	pic.Aim(0.6, 1.02, 0.3)
-	local name = Text(inside, item.name, if SMALL then 15 else 19, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -4), Size = UDim2.new(1, -14, 0, 24), ZIndex = 4, TextTruncate = Enum.TextTruncate.AtEnd })
+	new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = UiKit.GLOW, ImageTransparency = if item.black then 0.75 else 0.3 }, inside)
+	local pic = UiKit.Picture(inside, { Position = UDim2.fromScale(0, -0.02), Size = UDim2.new(1, 0, 1, -8), ZIndex = 2 })
+	local tall = if SMALL then 14 else math.floor(math.min(21, (size - 18) / (math.max(1, #item.name) * 0.56)))
+	local name = Text(inside, item.name, math.max(tall, if SMALL then 12 else 15), { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 3, 1, -5), Size = UDim2.new(1, -6, 0, 24), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 5, TextTruncate = Enum.TextTruncate.AtEnd }, true)
 	if item.tag then
-		Text(inside, item.tag, if SMALL then 16 else 23, { Position = UDim2.fromOffset(0, if SMALL then 0 else 4), Size = UDim2.new(1, -8, 0, 28), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 4 }, true)
+		Text(inside, item.tag, if SMALL then 16 else 23, { Position = UDim2.fromOffset(0, if SMALL then 0 else 3), Size = UDim2.new(1, -8, 0, 28), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 5 }, true)
 	end
-	for i, id in ipairs(item.icons or {}) do -- where it is, and a lock
-		Icons.Make(inside, id, { Position = UDim2.fromOffset(5, 5 + (i - 1) * (if SMALL then 24 else 32)), Size = UDim2.fromOffset(if SMALL then 24 else 32, if SMALL then 24 else 32), ZIndex = 4 })
+	if not SMALL and not item.black and STARS[item.rarity or ""] then
+		UiKit.Sparkles(inside, STARS[item.rarity])
+	end
+	local side = if SMALL then 28 else 48
+	for i, id in ipairs(item.icons or {}) do -- where it is, and a lock: they stand out of the corner
+		Icons.Make(b.Body, id, { Position = UDim2.fromOffset(-7, -9 + (i - 1) * (side * 0.8)), Size = UDim2.fromOffset(side, side), ZIndex = 6 })
 	end
 	if item.mark then
-		Text(inside, item.mark, if SMALL then 16 else 24, { Position = UDim2.fromOffset(7, if SMALL then 0 else 4), Size = UDim2.new(0, 60, 0, 28), ZIndex = 4 })
+		Icons.Make(b.Body, "tick", { Position = UDim2.fromOffset(-6, -8), Size = UDim2.fromOffset(side, side), ZIndex = 6 })
 	end
-	UiKit.Lively(b, 1.05, function(on)
+	UiKit.Lively(b, 1.06, function(on)
 		b.ZIndex = if on then 3 else 1
 		live[b] = if on
 			then function(_, t)
@@ -633,7 +660,7 @@ local function cell(list: ScrollingFrame, item: any, order: number, size: number
 		onPick()
 	end)
 	whenSeen(b, list, function()
-		pic.Show("pet", item.species, { level = 1, variant = item.variant, black = item.black })
+		pic.Show("pet", item.species, { variant = item.variant, black = item.black })
 	end, pic.Clear)
 	return { button = b, rim = rim, color = item.color, name = name }
 end
@@ -645,14 +672,13 @@ local RANK: { [string]: number } = {}
 for i, r in ipairs(Config.PetRarities) do
 	RANK[r.id] = i
 end
-local JOB = { Worker = "Helps on the farm", Guardian = "Guards your farm and fights", Raider = "Fights and raids", Harvester = "Picks your crops for you" }
 local HARVEST = {
 	working = "Working: pulling your ripe crops.", idle = "Out: waiting for ripe crops.", left = "Out: the ripe crops left are yours to pull.",
 	bagFull = "Paused: your bag is full. Sell at the Market!", off = "Paused: your farm is not ready.",
 }
 -- what a pet of this kind does, in short lines
 local function about(def: any, pet: any?): { any }
-	local lines = { { string.format("%s  ·  %s", def.rarity, JOB[def.role] or def.role), ctx.rarityColor(def.rarity):Lerp(WHITE, 0.25) } }
+	local lines: { any } = {}
 	local own = PetAttacks.of[def.id]
 	local move = own ~= nil
 	local ultimate = def.ultimate and Config.Combat.ultimates[def.ultimate]
@@ -672,7 +698,7 @@ local function about(def: any, pet: any?): { any }
 	elseif not move and pet then
 		local bonus = Config.PetMerge and Config.PetMerge.levelBonus or 0
 		local value = pet.value * (1 + bonus * ((tonumber(pet.level) or 1) - 1)) * (1 + (tonumber(pet.farmBoost) or 0))
-		table.insert(lines, { string.format("+%d%% %s", math.floor(value * 100 + 0.5), Config.WorkerEffectNames[pet.effect] or tostring(pet.effect)), rgb(150, 255, 140) })
+		table.insert(lines, { string.format("+%d%% %s", math.floor(value * 100 + 0.5), Config.WorkerEffectNames[pet.effect] or tostring(pet.effect)), rgb(180, 255, 110), 26 })
 		if pet.crop and pet.crop ~= "" then
 			table.insert(lines, { string.format("Loves %s: x%.1f", pet.crop, Config.WorkerFavoriteMult), rgb(255, 170, 200) })
 		end
@@ -703,8 +729,8 @@ local function petSpec(pet: any): any
 	if merge and not merge.maxed then
 		local need, have, cost = tonumber(merge.need) or 0, tonumber(merge.have) or 0, tonumber(merge.cost) or 0
 		local ok = have >= need and coins() >= cost
-		table.insert(lines, { string.format("Level %d: %s Coins and %d spare %s (you have %d)", lv + 1, ctx.commas(cost), need, if need == 1 then "copy" else "copies", have), if ok then rgb(150, 255, 140) else rgb(214, 208, 232), 18 })
-		table.insert(buttons, { name = "Merge", small = true, text = "Level up", color = if ok then UiKit.GOLD else UiKit.GREY, fn = function()
+		table.insert(lines, { string.format("Level %d: %s Coins + %d/%d copies", lv + 1, ctx.commas(cost), math.min(have, need), need), if ok then rgb(150, 255, 140) else rgb(214, 208, 232), 18 })
+		table.insert(buttons, { name = "Merge", small = true, icon = "up", text = "Up", color = if ok then UiKit.BLUE else UiKit.GREY, fn = function()
 			PetAction:FireServer("merge", id) -- grey still asks: the server says what is missing
 		end })
 	elseif merge then
@@ -720,13 +746,13 @@ local function petSpec(pet: any): any
 			end })
 		end
 	end
-	table.insert(buttons, { name = "Lock", small = true, text = if pet.locked then "Unlock" else "Lock", color = UiKit.GREY, fn = function()
+	table.insert(buttons, { name = "Lock", small = true, text = "", icon = "lock", color = if pet.locked then UiKit.GOLD else UiKit.PURPLE, fn = function()
 		PetAction:FireServer("lock", id)
 	end })
 	-- the two places: a Guardian may stand in both, a Raider only goes with you, the others stay on the farm
 	local place = pet.place
 	if place then
-		table.insert(buttons, { name = "Store", small = def.role == "Guardian", text = "Put away", color = UiKit.GREY, fn = function()
+		table.insert(buttons, { name = "Store", small = def.role == "Guardian", text = if def.role == "Guardian" then "Away" else "Put away", color = UiKit.RED, fn = function()
 			PetAction:FireServer("place", id, "store")
 		end })
 	end
@@ -761,17 +787,17 @@ local function gridAndCard(left: number, items: { any }, current: any, specOf: (
 	local h, room = pageHolder.Size.Y.Offset, pageHolder.Size.X.Offset
 	local dw = math.floor(if SMALL then math.clamp(room * 0.48, 380, 480) else math.clamp(room * 0.3, 300, 390))
 	local gw = room - left - dw - 22
-	local columns = math.max(2, math.floor(gw / (if SMALL then 150 else 215)))
-	local size = math.floor((gw - 16 - (columns - 1) * 8) / columns)
+	local columns = math.max(2, math.floor(gw / (if SMALL then 150 else 205)))
+	local size = math.floor((gw - 24 - (columns - 1) * 12) / columns)
 	local list = scroller(pageHolder, { Name = "Grid", Position = UDim2.fromOffset(left, -8 + (top or 0)), Size = UDim2.fromOffset(gw, h + 8 - (top or 0)), AutomaticCanvasSize = Enum.AutomaticSize.Y })
-	new("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingLeft = UDim.new(0, 4), PaddingBottom = UDim.new(0, 10) }, list)
-	new("UIGridLayout", { CellSize = UDim2.fromOffset(size, size), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }, list)
+	new("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingLeft = UDim.new(0, 8), PaddingBottom = UDim.new(0, 12) }, list)
+	new("UIGridLayout", { CellSize = UDim2.fromOffset(size, size), CellPadding = UDim2.fromOffset(12, 12), SortOrder = Enum.SortOrder.LayoutOrder }, list)
 	local side = new("Frame", { Name = "Detail", BackgroundTransparency = 1, Position = UDim2.fromOffset(room - dw, 0), Size = UDim2.fromOffset(dw, h) }, pageHolder)
 	detail = nil
 	local cells = {}
 	local function choose(item: any)
 		for k, c in pairs(cells) do
-			c.rim.BackgroundColor3 = if k == item.key then WHITE else c.color
+			UiKit.Choose(c.button, k == item.key)
 		end
 		local spec = specOf(item)
 		if spec then
@@ -804,10 +830,10 @@ end
 -- below them the four kinds, each under its own name.
 ------------------------------------------------------------------------------------------
 local KINDS = {
-	{ id = "Guardian", name = "Guardians", says = "Guard your farm, or fight beside you" },
-	{ id = "Worker", name = "Workers", says = "Make your farm better" },
-	{ id = "Harvester", name = "Harvesters", says = "Pull your ripe crops" },
-	{ id = "Raider", name = "Raiders", says = "Fight beside you" },
+	{ id = "Guardian", name = "Guardians", icon = "shield" },
+	{ id = "Worker", name = "Workers", icon = "leaf" },
+	{ id = "Harvester", name = "Harvesters", icon = "basket" },
+	{ id = "Raider", name = "Raiders", icon = "sword" },
 }
 local only, findText = "all", ""
 local swapping: { id: string, where: string }? = nil -- a pet waits for a place: tap the one that makes room
@@ -835,22 +861,22 @@ end
 local function slot(parent: Instance, order: number, size: number, pet: any?, locked: boolean, onTap: () -> ()): any
 	local def = pet and Config.GetPet(pet.species)
 	local color = if def then ctx.rarityColor(def.rarity) else UiKit.LINE
+	color = if def then color elseif locked then UiKit.GOLD else UiKit.GREY
 	local b, inside, rim = Card(parent, color, { Name = if pet then "Slot_" .. pet.id elseif locked then "Slot_Buy" else "Slot_Empty" .. order, LayoutOrder = order, Size = UDim2.fromOffset(size, size) })
-	inside.BackgroundColor3 = if def then color:Lerp(INK, 0.62) else UiKit.INK
 	if pet and def then
-		local pic = UiKit.Picture(inside, { Size = UDim2.fromScale(1, 1), ZIndex = 2 })
-		pic.Aim(0.6, 1.05, 0.3)
-		pic.Show("pet", pet.species, { level = 1, variant = pet.variant })
-		Text(inside, "Lv " .. (tonumber(pet.level) or 1), if SMALL then 14 else 17, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 7, 1, -2), Size = UDim2.new(1, -8, 0, 22), ZIndex = 4 }, true)
+		new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = UiKit.GLOW, ImageTransparency = 0.3 }, inside)
+		local pic = UiKit.Picture(b.Body, { Position = UDim2.fromScale(0, -0.08), Size = UDim2.fromScale(1, 1), ZIndex = 3 })
+		pic.Show("pet", pet.species, { variant = pet.variant })
+		Text(b.Body, "Lv " .. (tonumber(pet.level) or 1), if SMALL then 14 else 20, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, if SMALL then -8 else -13), Size = UDim2.new(1, 0, 0, 20), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 5 }, true)
 	elseif locked then
 		local slotPass = Config.Shop.passes.FifthPetSlot
-		Text(inside, "+1", if SMALL then 24 else 32, { Position = UDim2.fromScale(0, 0.1), Size = UDim2.fromScale(1, 0.46), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = UiKit.GOLD, ZIndex = 3 }, true)
-		local row = new("Frame", { Position = UDim2.fromScale(0, 0.58), Size = UDim2.fromScale(1, 0.32), BackgroundTransparency = 1, ZIndex = 3 }, inside)
-		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, row)
-		UiKit.Coin(row, if SMALL then 12 else 16, "robux").ZIndex = 3
-		Text(row, tostring(slotPass.robux), if SMALL then 15 else 19, { Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, ZIndex = 3 }, true)
+		Icons.Make(inside, "lock", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.04), Size = UDim2.fromScale(0.6, 0.6), ZIndex = 3 })
+		local row = new("Frame", { Position = UDim2.fromScale(0, 0.62), Size = UDim2.fromScale(1, 0.32), BackgroundTransparency = 1, ZIndex = 3 }, inside)
+		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }, row)
+		UiKit.Coin(row, if SMALL then 17 else 26, "robux").ZIndex = 3
+		Text(row, tostring(slotPass.robux), if SMALL then 15 else 22, { Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, ZIndex = 3 }, true)
 	else
-		Text(inside, "+", if SMALL then 32 else 44, { Size = UDim2.fromScale(1, 0.94), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = UiKit.GREY, ZIndex = 3 }, true)
+		Icons.Make(inside, "plus", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.5, 0.5), ImageTransparency = 0.45, ZIndex = 3 })
 	end
 	UiKit.Lively(b, 1.05)
 	b.Activated:Connect(function()
@@ -885,7 +911,7 @@ local function pageMine()
 	local function choose(id: string)
 		picked = id
 		for k, c in pairs(cells) do
-			c.rim.BackgroundColor3 = if k == id then WHITE else c.color
+			UiKit.Choose(c.button, k == id)
 		end
 		if byId[id] then
 			showDetail(side, dw, h, petSpec(byId[id]))
@@ -893,11 +919,11 @@ local function pageMine()
 	end
 
 	-- the places
-	local head = if SMALL then 22 else 32
+	local head = if SMALL then 22 else 36
 	local size = math.min(if SMALL then 72 else 112, math.floor((left - 5 * 8 - 26) / 6))
 	local function box(name: string, x: number, count: string, n: number): Frame
-		Text(pageHolder, name, if SMALL then 17 else 23, { Position = UDim2.fromOffset(x, -4), Size = UDim2.fromOffset(0, head), AutomaticSize = Enum.AutomaticSize.X }, true)
-		Text(pageHolder, count, if SMALL then 16 else 20, { Position = UDim2.fromOffset(x, -4), Size = UDim2.fromOffset(n * size + (n - 1) * 8, head), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = UiKit.SOFT }, true)
+		Text(pageHolder, name, if SMALL then 17 else 26, { Position = UDim2.fromOffset(x + 2, -4), Size = UDim2.fromOffset(0, head), AutomaticSize = Enum.AutomaticSize.X }, true)
+		Text(pageHolder, count, if SMALL then 16 else 22, { Position = UDim2.fromOffset(x, -4), Size = UDim2.fromOffset(n * size + (n - 1) * 8, head), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = UiKit.SOFT }, true)
 		local f = new("Frame", { Name = "Place", BackgroundTransparency = 1, Position = UDim2.fromOffset(x, head), Size = UDim2.fromOffset(n * size + (n - 1) * 8, size) }, pageHolder)
 		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, f)
 		return f
@@ -906,7 +932,7 @@ local function pageMine()
 		only = kind
 		M.Render(true)
 	end
-	local a = box(if SMALL then "You" else "With you", 0, (if with then "1" else "0") .. "/1", 1)
+	local a = box(if SMALL then "Me" else "With me", 0, "", 1)
 	slot(a, 1, size, with, false, function()
 		if with then
 			choose(with.id)
@@ -914,8 +940,8 @@ local function pageMine()
 			want("Raider")
 		end
 	end)
-	new("Frame", { Position = UDim2.fromOffset(size + 12, 4), Size = UDim2.fromOffset(2, size + head - 6), BackgroundColor3 = UiKit.LINE, BorderSizePixel = 0 }, pageHolder)
-	local b = box(if swapping then "Who makes room?" else "Your farm", size + 26, string.format("%d/%d", #onFarm, farmMax), 5)
+	new("Frame", { Position = UDim2.fromOffset(size + 12, 4), Size = UDim2.fromOffset(4, size + head - 6), BackgroundColor3 = UiKit.CARD, BorderSizePixel = 0 }, pageHolder)
+	local b = box(if swapping then "Who makes room?" else "On my farm", size + 26, string.format("%d/%d", #onFarm, farmMax), 5)
 	for i = 1, math.max(5, farmMax) do
 		local pet = onFarm[i]
 		local locked = i > farmMax
@@ -934,19 +960,20 @@ local function pageMine()
 		end)
 		if swapping and pet then
 			live[rim] = function(_, t)
-				rim.BackgroundColor3 = UiKit.GOLD:Lerp(WHITE, 0.5 + 0.5 * math.sin(t * 7))
+				rim.BackgroundColor3 = if math.sin(t * 7) > 0 then WHITE else UiKit.GOLD
 			end
 		end
 	end
 
 	-- the collection, by kind
 	local top = head + size + (if SMALL then 8 else 14)
-	local list = scroller(pageHolder, { Name = "Grid", Position = UDim2.fromOffset(0, top), Size = UDim2.fromOffset(left, h - top + 6), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 7 })
-	new("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 12), PaddingBottom = UDim.new(0, 12), PaddingTop = UDim.new(0, 4) }, list)
+	local list = scroller(pageHolder, { Name = "Grid", Position = UDim2.fromOffset(0, top), Size = UDim2.fromOffset(left, h - top + 6), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 8 })
+	new("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 14), PaddingBottom = UDim.new(0, 14), PaddingTop = UDim.new(0, 6) }, list)
 	new("UIListLayout", { Padding = UDim.new(0, if SMALL then 6 else 10), SortOrder = Enum.SortOrder.LayoutOrder }, list)
-	local gw = left - 18
-	local columns = math.max(3, math.floor(gw / (if SMALL then 104 else 150)))
-	local cs = math.floor((gw - (columns - 1) * 8) / columns)
+	local gw = left - 24
+	local space = if SMALL then 8 else 12
+	local columns = math.max(3, math.floor(gw / (if SMALL then 108 else 168)))
+	local cs = math.floor((gw - (columns - 1) * space) / columns)
 	local sections: { [string]: { frame: Frame, head: Frame, items: { any } } } = {}
 	for i, k in ipairs(KINDS) do
 		local items = {}
@@ -955,12 +982,12 @@ local function pageMine()
 			if def and def.role == k.id then
 				local icons = {}
 				if p.place then
-					table.insert(icons, if p.place == "with" then "fist" else "farm")
+					table.insert(icons, if p.place == "with" then "heart" else "farm")
 				end
 				if p.locked then
 					table.insert(icons, "lock")
 				end
-				table.insert(items, { key = p.id, species = p.species, variant = p.variant, name = if type(p.title) == "string" then p.title else p.name, tag = "Lv " .. (tonumber(p.level) or 1), icons = icons, color = ctx.rarityColor(def.rarity),
+				table.insert(items, { key = p.id, species = p.species, variant = p.variant, name = if type(p.title) == "string" then p.title else p.name, tag = "Lv " .. (tonumber(p.level) or 1), icons = icons, rarity = def.rarity, color = ctx.rarityColor(def.rarity),
 					words = string.lower(p.name .. " " .. def.name .. " " .. def.rarity .. " " .. def.crop),
 					sort = (if p.place then 1000 else 0) + (RANK[def.rarity] or 0) * 50 + (tonumber(p.level) or 1) + (tonumber(p.farmBoost) or 0) * 10 })
 			end
@@ -971,19 +998,18 @@ local function pageMine()
 			end
 			return tostring(x.key) < tostring(y.key)
 		end)
-		local title = new("Frame", { Name = "Head_" .. k.id, LayoutOrder = i * 2, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, if SMALL then 24 else 32) }, list)
-		local t = Text(title, k.name, if SMALL then 18 else 24, { Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X }, true)
-		new("UIPadding", { PaddingRight = UDim.new(0, 12) }, t)
-		Text(title, k.says, if SMALL then 14 else 18, { Position = UDim2.fromOffset(if SMALL then 112 else 146, 1), Size = UDim2.new(1, -150, 1, 0), TextColor3 = UiKit.SOFT })
+		local title = new("Frame", { Name = "Head_" .. k.id, LayoutOrder = i * 2, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, if SMALL then 24 else 36) }, list)
+		Icons.Make(title, ROLE_ICON[k.id], { Size = UDim2.fromOffset(if SMALL then 24 else 36, if SMALL then 24 else 36) })
+		Text(title, k.name, if SMALL then 18 else 27, { Position = UDim2.fromOffset(if SMALL then 30 else 44, 0), Size = UDim2.new(1, -50, 1, 0) }, true)
 		local f = new("Frame", { Name = "Kind_" .. k.id, LayoutOrder = i * 2 + 1, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y }, list)
-		new("UIGridLayout", { CellSize = UDim2.fromOffset(cs, cs), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }, f)
+		new("UIGridLayout", { CellSize = UDim2.fromOffset(cs, cs), CellPadding = UDim2.fromOffset(space, space), SortOrder = Enum.SortOrder.LayoutOrder }, f)
 		for n, item in ipairs(items) do
 			cells[item.key] = cell(list, item, n, cs, function()
 				choose(item.key)
 			end, f)
 		end
 		if #items == 0 then
-			local e = Button(f, "Get one", UiKit.GREY, { Name = "None" }, function()
+			local e = Button(f, "Get one", UiKit.GREEN, { Name = "None", Size = UDim2.fromOffset(cs, 0) }, function()
 				if k.id == "Harvester" then
 					M.Toggle("Harvesters", true)
 				else
@@ -1014,42 +1040,43 @@ local function pageMine()
 			s.frame.Visible, s.head.Visible = on, on
 		end
 		for id, face in pairs(chips) do
-			face.BackgroundColor3 = if id == only then UiKit.BLUE else UiKit.GREY
+			face.BackgroundColor3 = if id == only then UiKit.GOLD else UiKit.GREY
 		end
 	end
 
 	-- the bottom line: show one kind, find, the index, and the one big button
 	local x = 0
-	for _, c in ipairs({ { "all", "All", 76 }, { "Guardian", "Guardians", 142 }, { "Worker", "Workers", 126 }, { "Harvester", "Harvesters", 148 }, { "Raider", "Raiders", 118 } }) do
-		local chip = Button(foot, c[2], UiKit.GREY, { Name = "Only_" .. c[1], Position = UDim2.fromOffset(x, 8), Size = UDim2.fromOffset(c[3], 54) }, function()
+	for _, c in ipairs({ { "all", "paw" }, { "Guardian", "shield" }, { "Worker", "leaf" }, { "Harvester", "basket" }, { "Raider", "sword" } }) do
+		local chip = Button(foot, "", UiKit.GREY, { Name = "Only_" .. c[1], Position = UDim2.fromOffset(x, 3), Size = UDim2.fromOffset(70, 66) }, function()
 			only = c[1]
 			list.CanvasPosition = Vector2.zero
 			apply()
-		end)
+		end, c[2])
 		chips[c[1]] = chip:FindFirstChild("Face")
-		x += c[3] + 8
+		x += 80
 	end
 	local wide = foot.Size.X.Offset
-	Button(foot, "Equip best", UiKit.GREEN, { Name = "Best", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 4), Size = UDim2.fromOffset(200, 62) }, function()
+	Button(foot, "Equip best", UiKit.GREEN, { Name = "Best", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, -2), Size = UDim2.fromOffset(276, 76) }, function()
 		swapping = nil
 		PetAction:FireServer("best", "fight")
 		task.delay(0.35, function()
 			PetAction:FireServer("best", "farm")
 		end)
 	end)
-	Button(foot, "Index", UiKit.PURPLE, { Name = "Index", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -208, 0, 8), Size = UDim2.fromOffset(104, 54) }, function()
+	Button(foot, "Index", UiKit.PURPLE, { Name = "Index", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -288, 0, 3), Size = UDim2.fromOffset(158, 66) }, function()
 		view, picked = Config.EggOrder[1], nil
 		M.Render(true)
-	end)
-	local free = wide - x - 208 - 112
+	end, "guide")
+	local free = wide - x - 288 - 176
 	if state.fighterOffer and free >= 150 then
-		Button(foot, "Free fighter!", UiKit.GOLD, { Name = "FreeFighter", Position = UDim2.fromOffset(x, 8), Size = UDim2.fromOffset(math.min(free, 190), 54) }, function()
+		Button(foot, if SMALL then "Free pet!" else "Free fighter!", UiKit.GOLD, { Name = "FreeFighter", Position = UDim2.fromOffset(x + 6, 3), Size = UDim2.fromOffset(math.min(free, 230), 66) }, function()
 			ctx.togglePanel(nil)
 			ctx.openFighterChoice()
-		end)
+		end, "daily")
 	elseif free >= 150 and #pets >= 8 then
-		local back = new("Frame", { Position = UDim2.fromOffset(x, 10), Size = UDim2.fromOffset(math.min(free, 230), 50), BackgroundColor3 = INK }, foot)
-		UiKit.Round(back, 11)
+		local back = new("Frame", { Position = UDim2.fromOffset(x + 6, 9), Size = UDim2.fromOffset(math.min(free, 240), 54), BackgroundColor3 = INK }, foot)
+		UiKit.Round(back, 16)
+		new("UIStroke", { Color = UiKit.CARD, Thickness = 3 }, back)
 		local find = new("TextBox", { Name = "Find", BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -24, 1, 0), Text = findText, PlaceholderText = "Find a pet", PlaceholderColor3 = UiKit.SOFT, TextColor3 = WHITE, TextSize = 19, FontFace = UiKit.HEAVY, TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, ClipsDescendants = true }, back)
 		find:GetPropertyChangedSignal("Text"):Connect(function()
 			findText = string.sub(find.Text, 1, 30)
@@ -1090,8 +1117,8 @@ local function pagePets()
 	local h = pageHolder.Size.Y.Offset
 	local lw = if SMALL then 176 else 236
 	local list = scroller(pageHolder, { Name = "Groups", Position = UDim2.fromOffset(-6, -8), Size = UDim2.fromOffset(lw, h + 8), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 8 })
-	new("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingLeft = UDim.new(0, 6), PaddingBottom = UDim.new(0, 8) }, list)
-	new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, list)
+	new("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingLeft = UDim.new(0, 8), PaddingBottom = UDim.new(0, 12) }, list)
+	new("UIListLayout", { Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }, list)
 	list.CanvasPosition = Vector2.new(0, petScroll)
 	list:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 		petScroll = list.CanvasPosition.Y
@@ -1099,10 +1126,9 @@ local function pagePets()
 	local pets = state.pets or {}
 	local function group(id: string, name: string, under: string, order: number, color: Color3)
 		local on = view == id
-		local b, inside = Card(list, if on then rgb(255, 214, 70) else color, { Name = "Group_" .. id, LayoutOrder = order, Size = UDim2.fromOffset(lw - 22, if SMALL then 104 else 132) })
-		inside.BackgroundColor3 = color:Lerp(INK, 0.4)
+		local b, inside = Card(list, color, { Name = "Group_" .. id, LayoutOrder = order, Size = UDim2.fromOffset(lw - 22, if SMALL then 104 else 132) })
+		UiKit.Choose(b, on)
 		local pic = UiKit.Picture(inside, { Position = UDim2.fromScale(0.36, 0), Size = UDim2.new(0.7, 0, 1, 10), ZIndex = 2 })
-		pic.Aim(0.4, 1.08)
 		local first = pets[1]
 		whenSeen(b, list, function()
 			if Config.Eggs[id] then
@@ -1135,7 +1161,7 @@ local function pagePets()
 		for _, o in ipairs(Config.EggOddsWithLuck(Config.Eggs[view], now)) do
 			local def = Config.GetPet(o.pet)
 			local has = found(o.pet)
-			table.insert(items, { key = o.pet, species = o.pet, black = not has, name = if has then def.name else "???", tag = percent(o.chance * 100), color = ctx.rarityColor(def.rarity) })
+			table.insert(items, { key = o.pet, species = o.pet, black = not has, name = if has then def.name else "???", tag = percent(o.chance * 100), rarity = def.rarity, color = if has then ctx.rarityColor(def.rarity) else UiKit.GREY })
 		end
 		gridAndCard(lw + 6, items, picked, function(item)
 			local def = Config.GetPet(item.species)
@@ -1149,7 +1175,7 @@ local function pagePets()
 			end
 			return {
 				key = item.species, species = item.species, black = item.black, title = item.name, tag = item.tag,
-				lines = if item.black then { { def.rarity, ctx.rarityColor(def.rarity) }, { "Not found yet. It hatches from the " .. Config.Eggs[view].name .. "." } } else about(def),
+				lines = if item.black then { { "Not found yet. It hatches from the " .. Config.Eggs[view].name .. "." } } else about(def),
 				buttons = { { text = "See the egg", color = UiKit.GREEN, fn = function()
 					M.Go("Eggs")
 				end } },
@@ -1197,19 +1223,19 @@ local function turner(parent: Instance, key: string, title: string, order: numbe
 	local color = ctx.rarityColor(rarity)
 	local list = groups[key] or {}
 	local b, inside = Card(parent, color, { Name = key, LayoutOrder = order, Size = UDim2.fromOffset(w, h) })
-	inside.BackgroundColor3 = color:Lerp(INK, 0.5)
-	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, rgb(120, 120, 140)) }, inside)
-	local rays = new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), Size = UDim2.fromOffset(h * 1.3, h * 1.3), BackgroundTransparency = 1, Image = UiKit.RAYS, ImageColor3 = color:Lerp(WHITE, 0.4), ImageTransparency = 0.7 }, inside)
+	local rays = new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), Size = UDim2.fromOffset(h * 1.3, h * 1.3), BackgroundTransparency = 1, Image = UiKit.RAYS, ImageTransparency = 0.76 }, inside)
+	new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromOffset(w, w), BackgroundTransparency = 1, Image = UiKit.GLOW, ImageTransparency = 0.35 }, inside)
+	UiKit.Sparkles(inside, { { 0.1, 0.3, 26 }, { 0.9, 0.5, 30 } })
 	local a = UiKit.Picture(inside, { Position = UDim2.fromOffset(0, 40), Size = UDim2.new(1, 0, 1, -138), ZIndex = 2 })
 	local c = UiKit.Picture(inside, { Position = UDim2.new(1, 0, 0, 40), Size = UDim2.new(1, 0, 1, -138), ZIndex = 2 })
-	Text(inside, title, 25, { Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -16, 0, 30), ZIndex = 4, TextScaled = true }, true)
-	local name = Text(inside, "", 19, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -74), Size = UDim2.new(1, 0, 0, 24), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 4 })
+	Text(inside, title, 25, { Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -24, 0, 34), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 4, TextScaled = true }, true)
+	local name = Text(inside, "", 21, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -72), Size = UDim2.new(1, 0, 0, 24), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 4 })
 	local pips = Text(inside, "", 16, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 40), Size = UDim2.fromOffset(80, 20), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 4 })
 	local at = 1
 	local over = false
 	local nextTurn = os.clock() + 2 + order * 0.35
 	local function show(pic: any, i: number)
-		pic.Show("pet", list[i], { level = 1, angle = 0.55 })
+		pic.Show("pet", list[i])
 		name.Text = petName(list[i])
 		pips.Text = string.format("%d/%d", i, #list)
 	end
@@ -1240,7 +1266,7 @@ local function turner(parent: Instance, key: string, title: string, order: numbe
 		over = on
 		b.ZIndex = if on then 4 else 1
 		nextTurn = os.clock() + (if on then 0.9 else 3)
-		rays.ImageTransparency = if on then 0.4 else 0.7
+		rays.ImageTransparency = if on then 0.5 else 0.76
 	end)
 	local tick = 0
 	live[b] = function(dt, t)
@@ -1257,7 +1283,7 @@ local function turner(parent: Instance, key: string, title: string, order: numbe
 		tick += dt
 		if over or (tick > 0.07 and not low()) then -- calm ones move less often: cheaper
 			tick = 0
-			a.Pose(t + order, if over then 1 else 0.1, CFrame.Angles(0, math.sin(t * 1.4 + order) * 0.3, 0))
+			a.Pose(t + order, if over then 1 else 0.3)
 			if over then
 				rays.Rotation = t * 26 % 360
 			end
@@ -1321,7 +1347,7 @@ local function pagePick(key: string)
 	local items = {}
 	for _, id in ipairs(groups[key] or {}) do
 		local def = Config.GetPet(id)
-		table.insert(items, { key = id, species = id, name = def.name, mark = if owned(id) then "✓" else nil, color = ctx.rarityColor(def.rarity) })
+		table.insert(items, { key = id, species = id, name = def.name, mark = owned(id), rarity = def.rarity, color = ctx.rarityColor(def.rarity) })
 	end
 	local sureAt = 0
 	gridAndCard(0, items, picked, function(item)
@@ -1375,7 +1401,7 @@ end
 
 -- the Pets part of the shop, inside the list of ShopPage
 local function petShop(list: ScrollingFrame, w: number)
-	Text(list, "Pick your fighter", 34, { LayoutOrder = 2 }, true)
+	Text(list, "Pick your fighter", 40, { LayoutOrder = 2 }, true)
 	Text(list, "You choose the pet. No luck needed. Every one can also be hatched with Coins.", 21, { LayoutOrder = 3, TextColor3 = rgb(200, 255, 170) })
 	local columns = if w < 1000 then 3 else 4
 	local cw = math.floor((w - (columns - 1) * 12) / columns)
@@ -1395,7 +1421,6 @@ local function petShop(list: ScrollingFrame, w: number)
 	-- the fifth pet slot, in the same row
 	local slot = Config.Shop.passes.FifthPetSlot
 	local five, fin = Card(fighters, UiKit.GOLD, { Name = "FifthPet", LayoutOrder = 20, Size = UDim2.fromOffset(cw, 340), Selectable = false })
-	fin.BackgroundColor3 = rgb(140, 84, 20)
 	Text(fin, "Fifth pet", 27, { Position = UDim2.fromOffset(12, 8), ZIndex = 3 }, true)
 	Text(fin, "+1", 100, { Position = UDim2.new(0, 0, 0, 60), Size = UDim2.new(1, 0, 0, 110), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = rgb(255, 226, 90), ZIndex = 3 }, true)
 	Text(fin, "One more pet on your farm. Forever.", 21, { Position = UDim2.new(0, 10, 0, 176), Size = UDim2.new(1, -20, 0, 54), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3 })
@@ -1406,7 +1431,7 @@ local function petShop(list: ScrollingFrame, w: number)
 		end
 	end, if has then nil else "robux")
 
-	Text(list, "Harvesters pull your crops", 34, { LayoutOrder = 5, Name = "HarvesterTitle" }, true)
+	Text(list, "Harvesters pull your crops", 40, { LayoutOrder = 5, Name = "HarvesterTitle" }, true)
 	local harvesters = gridRow(6)
 	for i, r in ipairs(Config.PetRarities) do
 		local key = "Harvester" .. r.id
@@ -1485,6 +1510,10 @@ function M.Render(force: boolean?)
 		return
 	end
 	purse.Text = ctx.commas(coins())
+	local many = #(state.pets or {})
+	local room = tonumber(state.petCap) or tonumber(state.maxPets)
+	countChip.Text = if tab == "Pets" and view == "mine" then (if room then string.format("%d / %d", many, room) else tostring(many)) else ""
+	countChip.Parent.Visible = countChip.Text ~= ""
 	local sign = signature()
 	if not force and sign == built then
 		for _, f in pairs(refresh) do
@@ -1497,11 +1526,20 @@ function M.Render(force: boolean?)
 	local keep = grid and not force and (grid :: ScrollingFrame).CanvasPosition
 	wipe()
 	foot.Visible = true
-	for _, t in ipairs(TABS) do
+	-- the open page has its name and picture on the strip; the others stand on top of it like folders
+	local x = W - (if SMALL then 96 else 130)
+	for i = #TABS, 1, -1 do
+		local t = TABS[i]
 		local b = tabs[t.id]
 		local on = t.id == tab
-		UiKit.Tween(b, 0.15, { BackgroundTransparency = if on then 0.35 else 1 });
-		(b:FindFirstChild("Label") :: TextLabel).TextTransparency = if on then 0 else 0.12
+		b.Visible = not on
+		if on then
+			heading.Text = if t.id == "Pets" and view ~= "mine" then eggName(view) else t.title
+			Icons.Set(badge, t.icon)
+		else
+			x -= b.Size.X.Offset + 10
+			b.Position = UDim2.fromOffset(x, if SMALL then -42 else -56)
+		end
 	end
 	if tab == "Eggs" then
 		flood(TABS[1].floor)
@@ -1544,27 +1582,24 @@ end
 local function fit()
 	local size = gui.AbsoluteSize
 	SMALL = size.Y < 560
-	local base = if SMALL then 530 else 1010
+	local base = if SMALL then 505 else 1010 -- (505: a button is still 40 px on a phone of 338 px)
 	local s = math.min(size.Y / base, size.X / (if SMALL then 960 else 1480))
 	scale.Scale = s
 	W = math.floor(math.clamp(size.X / s - (if SMALL then 90 else 90), 820, 1360))
-	H = math.floor(math.clamp(size.Y / s - (if SMALL then 24 else 130), 420, 860))
+	H = math.floor(math.clamp(size.Y / s - (if SMALL then 56 else 150), 420, 860))
 	window.Size = UDim2.fromOffset(W, H)
-	pageHolder.Position = UDim2.fromOffset(24, HEAD + 16)
-	pageHolder.Size = UDim2.fromOffset(W - 48, H - HEAD - 16 - (if SMALL then 80 else 96))
-	foot.Position = UDim2.new(0, 24, 1, if SMALL then -68 else -82)
-	-- the pages are words on the coloured strip; the open one stands on a dark plate
-	local x = 14
+	pageHolder.Position = UDim2.fromOffset(28, HEAD + 26)
+	pageHolder.Size = UDim2.fromOffset(W - 56, H - HEAD - 26 - (if SMALL then 80 else 104))
+	foot.Position = UDim2.new(0, 28, 1, if SMALL then -70 else -92)
 	for _, t in ipairs(TABS) do
-		local b = tabs[t.id]
-		b.Size = UDim2.fromOffset(if SMALL then 122 else 150, 54)
-		b.Position = UDim2.fromOffset(x, 11)
-		x += if SMALL then 128 else 158
+		-- (on a phone taller than what you see: the strip covers the foot of it, a thumb still finds it)
+		tabs[t.id].Size = UDim2.fromOffset(if SMALL then 142 else 172, if SMALL then 62 else 74);
+		(tabs[t.id]:FindFirstChild("Row") :: Frame).Size = UDim2.new(1, 0, 1, if SMALL then -22 else -16)
 	end
 	purseScale.Scale = if SMALL then 0.86 else 1;
-	(window.Parent :: Frame).Position = UDim2.new(0.5, 0, 0.5, if SMALL then 2 else 14)
-	footScale.Scale = if SMALL then 0.84 else 1
-	foot.Size = UDim2.new(0, (W - 48) / footScale.Scale, 0, 70)
+	(window.Parent :: Frame).Position = UDim2.new(0.5, 0, 0.5, if SMALL then 16 else 32)
+	footScale.Scale = if SMALL then 0.92 else 1
+	foot.Size = UDim2.new(0, (W - 56) / footScale.Scale, 0, 70)
 	if root.Visible then
 		M.Render(true)
 	end
@@ -1674,28 +1709,46 @@ function M.Init(c: any)
 	foot = new("Frame", { Name = "Foot", BackgroundTransparency = 1, ZIndex = 2 }, window)
 	footScale = new("UIScale", {}, foot)
 	for _, t in ipairs(TABS) do
-		local b = new("TextButton", { Name = "Tab_" .. t.id, BackgroundColor3 = INK, BackgroundTransparency = 1, Text = "", AutoButtonColor = false, Size = UDim2.fromOffset(150, 54), ZIndex = 5 }, window)
-		UiKit.Round(b, 12)
-		Text(b, t.id, 28, { Name = "Label", Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 6 }, true)
+		local b = new("TextButton", { Name = "Tab_" .. t.id, Text = "", BackgroundColor3 = INK, AutoButtonColor = false, Size = UDim2.fromOffset(172, 74), ZIndex = 0 }, window)
+		UiKit.Round(b, 22)
+		local face = new("Frame", { Name = "Face", Position = UDim2.fromOffset(5, 5), Size = UDim2.new(1, -10, 1, 0), ZIndex = 0 }, b)
+		UiKit.Plate(face, t.color, 18)
+		local row = new("Frame", { Name = "Row", Size = UDim2.new(1, 0, 1, -16), BackgroundTransparency = 1, ZIndex = 1 }, b)
+		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }, row)
+		Icons.Make(row, t.icon, { Size = UDim2.fromScale(0.9, 0.9), SizeConstraint = Enum.SizeConstraint.RelativeYY, LayoutOrder = 1 })
+		local l = Text(row, string.upper(t.id), 25, { Name = "Label", Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2 }, true)
+		l.TextScaled = false
 		UiKit.Lively(b, 1.05)
 		b.Activated:Connect(function()
 			Sounds.Play("click")
 			M.Go(t.id)
 		end)
 		if t.id == "Season" then -- a season gift waits (the Shop button has the same dot)
-			local dot = new("Frame", { Name = "Dot", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -2, 0, 4), Size = UDim2.fromOffset(16, 16), BackgroundColor3 = UiKit.RED, Visible = false, ZIndex = 7 }, b)
-			UiKit.Round(dot, 8)
-			new("UIStroke", { Color = INK, Thickness = 2 }, dot)
+			UiKit.Dot(b, { Name = "Dot", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -6, 0, 6), Visible = false, ZIndex = 7 })
 		end
 		tabs[t.id] = b
 	end
-	local bag = new("Frame", { Name = "Purse", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -92, 0, 10), Size = UDim2.fromOffset(0, 56), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, ZIndex = 5 }, window)
+	badge = Icons.Make(window, "paw", { Name = "Badge", Position = UDim2.fromOffset(-32, -48), Size = UDim2.fromOffset(176, 176), Rotation = -9, ZIndex = 6 })
+	heading = Text(window, "", 66, { Name = "Heading", Position = UDim2.fromOffset(152, 10), Size = UDim2.new(0, 0, 0, HEAD - 12), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 5 }, true)
+	local function chip(props: any): Frame
+		local f = new("Frame", { BackgroundColor3 = INK, BackgroundTransparency = 0.25, Size = UDim2.fromOffset(0, 56), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 5 }, window)
+		for k, v in pairs(props) do
+			f[k] = v
+		end
+		UiKit.Round(f, 28)
+		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, f)
+		return f
+	end
+	local counter = chip({ Name = "Count", Position = UDim2.fromOffset(452, 24), Size = UDim2.fromOffset(0, 52) })
+	new("UIPadding", { PaddingLeft = UDim.new(0, 20), PaddingRight = UDim.new(0, 20) }, counter)
+	countChip = Text(counter, "", 30, { Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X }, true)
+	local bag = chip({ Name = "Purse", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -92, 0, 23) })
+	new("UIPadding", { PaddingRight = UDim.new(0, 22) }, bag)
 	purseScale = new("UIScale", {}, bag)
-	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }, bag)
-	UiKit.Coin(bag, 34)
-	purse = Text(bag, "0", 32, { Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2 }, true)
+	UiKit.Coin(bag, 62)
+	purse = Text(bag, "0", 36, { Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, TextColor3 = rgb(255, 232, 92) }, true)
 	-- "Close" sits on the outer frame: the controller code of the panels looks for it there
-	local close = Button(window, "X", UiKit.RED, { Name = "CloseButton", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 10), Size = UDim2.fromOffset(58, 56), ZIndex = 6 }, function()
+	local close = Button(window, "X", UiKit.RED, { Name = "CloseButton", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -28, 0, 26), Size = UDim2.fromOffset(92, 98), ZIndex = 8 }, function()
 		ctx.togglePanel(nil)
 	end)
 	M.Close = close

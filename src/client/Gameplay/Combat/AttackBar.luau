@@ -296,13 +296,20 @@ local function ring(parent: GuiObject, thick: number, corner: UDim): any
 end
 
 local function makeSlot(i: number): any
-	local b = new("TextButton", { Name = if i == 4 then "Ultimate" else "Attack" .. i, Text = "", AutoButtonColor = false, Active = true, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(M.SLOT, M.SLOT), BackgroundColor3 = UiKit.INK, BackgroundTransparency = 0.1 }, bar)
+	local b = new("TextButton", { Name = if i == 4 then "Ultimate" else "Attack" .. i, Text = "", AutoButtonColor = false, Active = true, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(M.SLOT, M.SLOT), BackgroundColor3 = UiKit.INK }, bar)
 	local s = { button = b, total = 0, last = 0 }
 	s.corners = { new("UICorner", { CornerRadius = UDim.new(0, 12) }, b) }
 	s.scale = new("UIScale", { Scale = 1 }, b)
-	s.face = new("Frame", { Name = "Face", Position = UDim2.fromOffset(2, 2), Size = UDim2.new(1, -4, 1, -4), BackgroundColor3 = UiKit.CARD, BackgroundTransparency = 0.1, ClipsDescendants = true }, b)
-	table.insert(s.corners, new("UICorner", { CornerRadius = UDim.new(0, 10) }, s.face))
-	s.edge = new("UIStroke", { Name = "Ring", Color = UiKit.LINE, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+	s.face = new("Frame", { Name = "Face", Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 1, -8), ClipsDescendants = true }, b)
+	UiKit.Plate(s.face, UiKit.CARD, 10)
+	for _, c in s.face:GetDescendants() do
+		if c:IsA("UICorner") then
+			table.insert(s.corners, c)
+		end
+	end
+	s.glow = new("Frame", { Name = "Glow", Size = UDim2.fromScale(1, 1), BackgroundColor3 = UiKit.WHITE, BackgroundTransparency = 1, BorderSizePixel = 0 }, s.face)
+	table.insert(s.corners, new("UICorner", { CornerRadius = UDim.new(0, 10) }, s.glow))
+	s.edge = new("UIStroke", { Name = "Ring", Color = UiKit.INK, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
 	if i == 4 then
 		s.pic = UiKit.Picture(s.face, { Position = UDim2.fromOffset(4, 6), Size = UDim2.new(1, -8, 1, -8) })
 		s.ring = ring(b, 3, UDim.new(0, 12))
@@ -312,8 +319,8 @@ local function makeSlot(i: number): any
 	s.cover = new("Frame", { Name = "Cover", Size = UDim2.fromScale(1, 0), BackgroundColor3 = UiKit.INK, BackgroundTransparency = 0.28, BorderSizePixel = 0, Visible = false, ZIndex = 5 }, s.face)
 	s.coverCorner = new("UICorner", { CornerRadius = UDim.new(0, 10) }, s.cover)
 	s.secs = Text(b, "", 22, { Name = "Seconds", Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, Visible = false, ZIndex = 6 }, true)
-	s.key = Text(b, tostring(i), 14, { Name = "Key", Position = UDim2.fromOffset(7, 3), Size = UDim2.fromOffset(44, 16), ZIndex = 7 })
-	s.name = Text(b, "", 12, { Name = "Title", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 2), Size = UDim2.fromOffset(M.SLOT + M.GAP - 2, M.FOOT), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Top, LineHeight = 0.86, TextColor3 = UiKit.SOFT })
+	s.key = Text(b, tostring(i), 18, { Name = "Key", Position = UDim2.fromOffset(6, 2), Size = UDim2.fromOffset(44, 18), ZIndex = 7 }, true)
+	s.name = Text(b, "", 13, { Name = "Title", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 2), Size = UDim2.fromOffset(M.SLOT + M.GAP - 2, M.FOOT), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Top, LineHeight = 0.86 })
 	return s
 end
 
@@ -349,7 +356,9 @@ function M.Place(touch: boolean, scale: number, spots: { Vector2 }?)
 			s.button.Size = UDim2.fromOffset(size, size)
 			local round = if touch then UDim.new(1, 0) else UDim.new(0, 12)
 			s.corners[1].CornerRadius = round
-			s.corners[2].CornerRadius = if touch then round else UDim.new(0, 10)
+			for k = 2, #s.corners do
+				s.corners[k].CornerRadius = if touch then round else UDim.new(0, 10)
+			end
 			s.coverCorner.CornerRadius = if touch then round else UDim.new(0, 10)
 			if s.ring then
 				for _, corner in s.ring.corners do
@@ -374,11 +383,13 @@ local function breathe(on: boolean)
 		breath = nil
 		s.ring.strokes[1].Transparency, s.ring.strokes[2].Transparency = 0, 0
 		s.face.BackgroundColor3 = UiKit.CARD
+		s.glow.BackgroundTransparency = 1
 	end
 	if on then
 		UiKit.Tween(s.scale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
 		s.scale.Scale = 1.12
-		breath = TweenService:Create(s.face, TweenInfo.new(1.1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { BackgroundColor3 = UiKit.CARD:Lerp(s.color, 0.6) });
+		s.face.BackgroundColor3 = UiKit.GOLD
+		breath = TweenService:Create(s.glow, TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { BackgroundTransparency = 0.6 });
 		(breath :: Tween):Play()
 	end
 end
@@ -452,7 +463,7 @@ function M.Render(v: any)
 	end
 	local s = slots[4]
 	s.ring.Set(math.clamp(v.charge, 0, 1))
-	s.face.BackgroundTransparency = if v.blocked then 0.5 else 0.1
+	s.face.BackgroundTransparency = if v.blocked then 0.5 else 0
 	breathe(v.ready and not v.blocked)
 end
 
