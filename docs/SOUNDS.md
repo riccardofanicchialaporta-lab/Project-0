@@ -45,3 +45,6 @@ click: only a real press, very soft. pop: a window or a notice. Nothing on hover
 None. The user chooses it himself.
 
 Both volumes are in Settings.
+
+## Still wanted (2026-12-25, fix plan)
+Free of charge once somebody makes or picks them; the game is complete without them. A waterfall loop for the plaza, a click when an Arena circle turns green, a match horn, a rope creak, seeds rustling in the hand, a heartbeat and a long breath in while the egg builds up, glass breaking, a heavy landing, an air whoosh, pet attacks (bite, claw, dig, dive, roar), a chime when the ultimate is full, and a small tick when an attack is ready again.
