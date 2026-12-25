@@ -1,5 +1,5 @@
 -- MAP: 0_kit
--- datamodel: Edit. World v4 (user, 2026-12-24): small helpers for the map scripts. Run it first, then 1 to 8 in order.
+-- datamodel: Edit. World v4 (user, 2026-12-24): small helpers for the map scripts. Run it first, then 1 to 9 in order (9_smooth always last).
 local K = {}
 local rgb, V, CF, A = Color3.fromRGB, Vector3.new, CFrame.new, CFrame.Angles
 local M, CS = Enum.Material, game:GetService("CollectionService")

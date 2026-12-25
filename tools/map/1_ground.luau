@@ -1,6 +1,6 @@
 -- MAP: 1_ground
 -- datamodel: Edit. World v4 (user, 2026-12-24), step 1: keeps every part the scripts need, lays the ground, the roads and the safe zones.
--- Run 0 to 8 in order. The farms (step 5) are only laid again when they are missing: nothing on them changes.
+-- Run 0 to 9 in order (9_smooth again after 2, 4, 4b or 5). The farms (step 5) are only laid again when they are missing: nothing on them changes.
 local map = workspace.NightgardenMap
 local rgb, V, CF, A = Color3.fromRGB, Vector3.new, CFrame.new, CFrame.Angles
 local M = Enum.Material

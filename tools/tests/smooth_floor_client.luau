@@ -3,7 +3,7 @@
 --   2. CLIENT: the rest. Starts in the background; read _G.smooth after about 150 seconds ("running" until then).
 -- It walks (14) and runs (the usual speed) over every area with stones and measures, for each frame, how far the body
 -- is from its own smoothed path (0.3 s): "bump". A slope moves the smooth path too, so only jolts count.
--- LIMIT 0.05 studs: the old stones gave 0.1 to 0.2, flat grass 0.00; 0.05 is a hundredth of the body, under what the walk
+-- LIMIT 0.05 studs: the old stones gave 0.06 to 0.46, a flat road 0.00; 0.05 is a hundredth of the body, under what the walk
 -- animation itself moves, and not seen on film. "stop" = frames slower than half of the wanted speed: something blocks.
 --[[SERVER
 local f = Instance.new("RemoteFunction") f.Name = "SmoothFloorGo" f.Parent = game.ReplicatedStorage

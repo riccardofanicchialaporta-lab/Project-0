@@ -1470,6 +1470,15 @@ function M.Play(info: any, options: any): any
 		if not skipping then
 			Sounds.Play("burst")
 			Sounds.Play("boom", 0.7, 0.6)
+			-- Common is a light grey, which looks like a white flash: it breaks in the egg's own colour.
+			-- "Fewer flashes": much darker, and nothing in it is white
+			local rare = if rank == 1 then seam else rare
+			if noFlash then
+				rare = rare:Lerp(BLACK, 0.5)
+				for _, p in ipairs(cracks) do
+					p.Color = rare
+				end
+			end
 			swell, tremble = 0.42 + rank * 0.06, 0
 			for _, p in ipairs(seams) do
 				p.Color = rare
@@ -1477,7 +1486,7 @@ function M.Play(info: any, options: any): any
 			core.Color = if noFlash then rare else WHITE
 			steps.egg(0)
 			sun.Brightness, sun.Ambient, sun.OutdoorAmbient = 0.6, rare:Lerp(BLACK, 0.45), rare:Lerp(BLACK, 0.4)
-			light.Color, light.Brightness = rare, 5
+			light.Color, light.Brightness = rare, if noFlash then 1.5 else 5
 			paint(rare:Lerp(BLACK, 0.25), rare:Lerp(WHITE, 0.25), 0.05)
 			shine_(#shafts, rare)
 			cam.fov, cam.k = 56 + rank * 2, 10
@@ -1495,7 +1504,7 @@ function M.Play(info: any, options: any): any
 			end
 			pause(held / speed)
 			flash(rare, 0.35 + rank * 0.07, 0.3)
-			halo(middle, Vector3.zAxis, 34 + rank * 8, WHITE, 0.55, 40)
+			halo(middle, Vector3.zAxis, 34 + rank * 8, if noFlash then rare else WHITE, 0.55, 40)
 			halo(middle, V(0.5, 1, 0.3).Unit, 30 + rank * 6, rare, 0.6, 26)
 			ring(0.4, 40 + rank * 8, rare, 0.7)
 			lift = 0
