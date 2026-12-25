@@ -285,3 +285,9 @@ Task: movement and fighting as shown in the user's videos. Branch main, this wor
 ## 2026-12-24T14:17:02+0100 [Europe/Rome] START: the user's fix plan (S29-fix-plan)
 - **Scope:** `docs/FIX_PLAN.md` (the user's words). Two Opus helpers allowed by the user: PETS (places, 180 attacks, keys 1 to 4), MAP (plaza with waterfall, Arena further away, 3 courts, circles, 2v2). Main chat: farm, one seller, the whole UI, hatching, punches, tutorial.
 - **Note:** the session began at 02:00 but stood still until 14:14, waiting on a permission window the main chat had opened after the user went to sleep. Nothing was built in that time.
+
+## 2026-12-25T11:48:25+0100 [Europe/Rome] CHECKPOINT: tests with two and three real players, single tests (S29-fix-plan)
+- **Tests really run in Studio (test store):** two players: combat timer 32/32, Arena 21/21, raid duel 59/59. Three players: Arena 28/29 (the one miss was the test's own limit, corrected), friends 70/72 (a giant crop needed three pulls, the test now does that; the corrected part is not run again yet).
+- **One player:** arena_circles 32/32, arena_bots 26/26, tutorial 67/67, shop_season 174/175 (it expected the old save version, corrected), stage9c_11 66/66, worker_powers 20/20, stage24_settings 16/16, hatch_boosts 9/9, pet_attacks_rules 28/28, stage24_ui 98/98 at 797x568, movement: only the 4 known misses of the scripted jump key.
+- **Changed:** in the tutorial a punch turns toward Rusty by itself; small hints wait until the 15 seconds of combat are over.
+- **Next:** numbers and film of the smooth floor, playing as a new and as an experienced player, one full run of all tests, clean up, save.
