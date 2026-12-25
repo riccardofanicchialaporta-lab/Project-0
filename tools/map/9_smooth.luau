@@ -62,8 +62,8 @@ end
 for k = 0, 3 do
 	local q = A(0, k * math.pi / 2, 0)
 	sheet(plaza, q * CF(0, 0, 153.7), 21.6, 131.4, WAY)
-	for _, s in { -1, 1 } do ramp(plaza, q * CF(s * 10.8, 0, 156.2) * A(0, -s * math.pi / 2, 0), 126.4, 2, WAY, GRASS) end
-	ramp(plaza, q * CF(0, 0, 219.4) * A(0, math.pi, 0), 21.6, 2, WAY, 0.32)
+	for _, s in { -1, 1 } do ramp(plaza, q * CF(s * 10.8, 0, 156.2) * A(0, -s * math.pi / 2, 0), 126.4, 4, WAY, GRASS) end
+	ramp(plaza, q * CF(0, 0, 219.4) * A(0, math.pi, 0), 21.6, 4, WAY, 0.32)
 end
 
 -- the way to the Arena, and the place before its gate
@@ -78,8 +78,8 @@ for _, p in way:GetChildren() do
 	end
 end
 sheet(way, AF(138.2), 27.4, 100.4, WAY)
-for _, s in { -1, 1 } do ramp(way, AF(140.7, s * 13.7) * A(0, -s * math.pi / 2, 0), 95.4, 2, WAY, GRASS) end
-ramp(way, AF(188.4), 27.4, 2, WAY, ROAD)
+for _, s in { -1, 1 } do ramp(way, AF(140.7, s * 13.7) * A(0, -s * math.pi / 2, 0), 95.4, 4, WAY, GRASS) end
+ramp(way, AF(188.4), 27.4, 4, WAY, ROAD)
 
 local arena = art.Arena
 clean(arena)
@@ -94,13 +94,13 @@ for _, p in arena:GetChildren() do
 	end
 end
 sheet(arena, AF(238.4), 172, 53, WAY)
-ramp(arena, AF(211.9) * BACK, 172, 2, WAY, ROAD)
-for _, s in { -1, 1 } do ramp(arena, AF(238.4, s * 86) * A(0, -s * math.pi / 2, 0), 53, 2, WAY, GRASS) end
-ramp(arena, AF(266.8), 28, 2.4, 0.6, WAY).CFrame = (AF(265.6) + V(0, (0.6 + WAY) / 2, 0)) * BACK -- up to the sand
+ramp(arena, AF(211.9) * BACK, 172, 4, WAY, ROAD)
+for _, s in { -1, 1 } do ramp(arena, AF(238.4, s * 86) * A(0, -s * math.pi / 2, 0), 53, 4, WAY, GRASS) end
+ramp(arena, AF(267), 28, 5, 0.6, WAY).CFrame = (AF(264.5) + V(0, (0.6 + WAY) / 2, 0)) * BACK -- up to the sand
 -- the courts: an even slope over the white frame
 for i = 1, 3 do
 	local c = courts["Court_" .. i]
-	local top, half, run, sand = c.Position.Y + c.Size.Y / 2, c.Size.X / 2, 5, 0.6
+	local top, half, run, sand = c.Position.Y + c.Size.Y / 2, c.Size.X / 2, 6.5, 0.6
 	local mid = CF(c.Position.X, 0, c.Position.Z)
 	for k = 0, 3 do
 		local q = mid * A(0, k * math.pi / 2, 0)
@@ -128,7 +128,7 @@ for id = 1, 16 do
 	clean(a)
 	for _, p in a:GetChildren() do if p:IsA("BasePart") and p.Material == M.Slate and near(p.Size.Y, 0.4) and near(p.Size.Z, 7.4) then stone(p, T) end end
 	sheet(a, o * CF(0, 0, 49), 10.4, 175.4, T)
-	for _, s in { -1, 1 } do ramp(a, o * CF(s * 5.2, 0, 49) * A(0, -s * math.pi / 2, 0), 175.4, 1.5, T, GRASS) end
-	ramp(a, o * CF(0, 0, -38.7), 10.4, 1.5, T, GRASS)
+	for _, s in { -1, 1 } do ramp(a, o * CF(s * 5.2, 0, 49) * A(0, -s * math.pi / 2, 0), 175.4, 3, T, GRASS) end
+	ramp(a, o * CF(0, 0, -38.7), 10.4, 3, T, GRASS)
 end
 return "ok stones " .. seen .. " unseen parts " .. count
