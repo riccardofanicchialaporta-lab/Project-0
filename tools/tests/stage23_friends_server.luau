@@ -102,9 +102,13 @@ check("helper plants with the owner's seeds", r.ok and (data(a).farming.seeds.Em
 check("the crop is on the owner's farm data", data(a).farming.tiles[tostring(T)] ~= nil)
 call("SetTileReadyNow", a, T)
 local bagA = bag(a)
-call("PullStart", b, plot, T)
-task.wait(0.3)
-r = call("PullRelease", b, plot, T)
+for _ = 1, 4 do -- (a giant crop needs three pulls: "tug")
+	call("PullStart", b, plot, T)
+	task.wait(0.3)
+	r = call("PullRelease", b, plot, T)
+	if not is(r, "tug") then break end
+	task.wait(0.6)
+end
 check("helper pulls: the crop goes to the owner's bag", type(r) == "table" and r.ok and bag(a) > bagA and data(a).farming.tiles[tostring(T)] == nil, code(r))
 check("helper gains nothing of the owner's (Coins, bag, seeds)", data(b).economy.coins == coinsB and bag(b) == bagB and (data(b).farming.seeds.Emberroot or 0) == seedsB)
 call("RoleTick", a)
