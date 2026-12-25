@@ -1,7 +1,7 @@
 -- User, 2026-12-24 (FIX_PLAN 11): walking over the paving must be smooth. Two parts, one player, tutorial skipped:
 --   1. SERVER, once: the block between the marks SERVER and /SERVER (a test-only door: it puts the player at the start of a leg).
 --   2. CLIENT: the rest. Starts in the background; read _G.smooth after about 150 seconds ("running" until then).
--- It walks (half speed) and runs (full speed) over every area with stones and measures, for each frame, how far the body
+-- It walks (14) and runs (the usual speed) over every area with stones and measures, for each frame, how far the body
 -- is from its own smoothed path (0.3 s): "bump". A slope moves the smooth path too, so only jolts count.
 -- LIMIT 0.05 studs: the old stones gave 0.1 to 0.2, flat grass 0.00; 0.05 is a hundredth of the body, under what the walk
 -- animation itself moves, and not seen on film. "stop" = frames slower than half of the wanted speed: something blocks.
@@ -9,7 +9,7 @@
 local f = Instance.new("RemoteFunction") f.Name = "SmoothFloorGo" f.Parent = game.ReplicatedStorage
 f.OnServerInvoke = function(p, cf) p.Character:PivotTo(cf) return true end
 /SERVER]]
-local LIMIT = 0.05
+local LIMIT, WALK = 0.05, 14
 local RS = game:GetService("RunService")
 local player = game.Players.LocalPlayer
 local V = Vector3.new
@@ -42,36 +42,43 @@ local LEGS = {
 _G.smooth = "running"
 task.spawn(function()
 	local go = game.ReplicatedStorage:WaitForChild("SmoothFloorGo", 10)
-	local want, share = nil, 1
+	local want, slowly = nil, false
 	RS:BindToRenderStep("SmoothFloor", Enum.RenderPriority.Character.Value + 5, function()
-		if want then player:Move(want * share, false) end
+		local h = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if want and h then
+			if slowly then h.WalkSpeed = WALK end
+			h:MoveTo(h.RootPart.Position + want * 20)
+		end
 	end)
 	local out, bad = {}, 0
 	local ok, err = pcall(function()
 		for _, leg in _G.smoothLegs or LEGS do
 			local a, b = leg[2], leg[3]
 			local way = ((b - a) * V(1, 0, 1)).Unit
-			for _, pace in { 0.5, 1 } do
+			for pace = 1, 2 do -- walk, run
 				local char = player.Character
 				local root, hum = char.HumanoidRootPart, char.Humanoid
-				want = nil
+				want, slowly = nil, pace == 1
+				local usual = hum.WalkSpeed
 				go:InvokeServer(CFrame.lookAt(V(a.X, 4.4, a.Z), V(a.X, 4.4, a.Z) + way))
 				task.wait(0.9)
 				local long = ((b - a) * V(1, 0, 1)).Magnitude
-				if pace < 1 then long = math.min(long, 60) end -- (walking: a piece is enough, the stones repeat)
-				share, want = pace, way
+				if slowly then long = math.min(long, 45) end -- (walking: a piece is enough, the stones repeat)
+				want = way
 				local ys, ts, slow, t0 = {}, {}, 0, os.clock()
 				while true do
 					RS.PostSimulation:Wait()
 					local now = os.clock() - t0
 					local done = ((root.Position - a) * V(1, 0, 1)):Dot(way)
-					if done >= long or now > long / (hum.WalkSpeed * pace) + 3 then break end
+					if done >= long or now > long / hum.WalkSpeed + 2 then break end
 					if now > 0.35 then
 						table.insert(ys, root.Position.Y) table.insert(ts, now)
-						if (root.AssemblyLinearVelocity * V(1, 0, 1)).Magnitude < hum.WalkSpeed * pace * 0.5 then slow += 1 end
+						if (root.AssemblyLinearVelocity * V(1, 0, 1)).Magnitude < hum.WalkSpeed * 0.5 then slow += 1 end
 					end
 				end
 				want = nil
+				if slowly then hum.WalkSpeed = usual end
+				hum:MoveTo(root.Position)
 				local bump, step, low, high = 0, 0, math.huge, -math.huge
 				local first, last = 1, 1
 				for i = 1, #ys do
@@ -88,7 +95,7 @@ task.spawn(function()
 				local reached = ((root.Position - a) * V(1, 0, 1)):Dot(way) >= long - 1
 				local good = bump <= LIMIT and slow <= 2 and reached
 				if not good then bad += 1 end
-				table.insert(out, string.format("%s %s, %s: bump %.3f, step %.3f, height %.2f to %.2f, stop %d%s", if good then "PASS" else "FAIL", leg[1], if pace == 1 then "run" else "walk", bump, step, low, high, slow, if reached then "" else ", NOT REACHED"))
+				table.insert(out, string.format("%s %s, %s: bump %.3f, step %.3f, height %.2f to %.2f, stop %d%s", if good then "PASS" else "FAIL", leg[1], if pace == 2 then "run" else "walk", bump, step, low, high, slow, if reached then "" else ", NOT REACHED"))
 			end
 		end
 	end)

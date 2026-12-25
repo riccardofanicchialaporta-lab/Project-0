@@ -12,7 +12,7 @@ local function data() for _ = 1, 60 do local ok, d = pcall(function() return H:J
 local function shop(what, a, b) return h:Invoke("Shop", p, what, a, b) end
 local function crops() local n = 0 for _, s in data().economy.inventory do n += s.count end return n end
 local function lot() return workspace.NightgardenMap.CropFarmDistrict[string.format("CropPlot_%02d", p:GetAttribute("CropPlotId"))] end
-local function atFarm() p.Character:PivotTo(Land.World(lot(), -43, -5, 4)) task.wait(0.4) end
+local function atFarm() local x, z = Land.Spot(1) p.Character:PivotTo(Land.World(lot(), x + 4, z + 4, 4)) task.wait(0.4) end
 local market = workspace.NightgardenMap.MarketSquare
 local pad = (market:FindFirstChild("SellingMarket_West") or market.SellingMarket_East).ServicePoint_Reserved
 local function atStall() p.Character:PivotTo(CFrame.new(pad.Position + Vector3.new(0, 4, 0))) task.wait(0.4) end

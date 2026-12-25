@@ -533,7 +533,7 @@ function Shop.Buy(player: Player, key: any, species: any): Result
 		end
 		local id = ids[key] or 0
 		if id == 0 then
-			return fail("not_available", "This is not on sale yet.")
+			return fail("not_available", "Not available yet.")
 		end
 		local ok, err = pcall(MarketplaceService.PromptGamePassPurchase, MarketplaceService, player, id)
 		if not ok then
