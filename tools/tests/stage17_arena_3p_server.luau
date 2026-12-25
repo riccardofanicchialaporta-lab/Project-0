@@ -95,7 +95,7 @@ local function main()
 	check("prizes " .. A.prizes.win.coins .. " and " .. A.prizes.lose.coins, da.economy.coins - coinsA == A.prizes.win.coins and db.economy.coins - coinsB == A.prizes.lose.coins, (da.economy.coins - coinsA) .. " and " .. (db.economy.coins - coinsB))
 	check("one win saved, no rating", da.social.arena.wins == 1 and db.social.arena.wins == 0 and da.social.arena.rating == nil)
 	check("both are back beside their circles", untilTrue(function() return arena(a).phase == nil and arena(b).phase == nil end, A.resultSeconds + 4) and (root(a).Position - circle(1, 1)).Magnitude < 16 and (root(b).Position - circle(1, 2)).Magnitude < 16 and not root(a).Anchored)
-	check("never a free heal", call("CombatState", a).health <= 76, call("CombatState", a).health)
+	check("never a free heal (70 plus the 4 seconds of the countdown)", call("CombatState", a).health <= 95, call("CombatState", a).health)
 
 	-- 2. at once again: no waiting, no second prize. Both fall together: a tie
 	to(a, circle(1, 1)) to(b, circle(1, 2))

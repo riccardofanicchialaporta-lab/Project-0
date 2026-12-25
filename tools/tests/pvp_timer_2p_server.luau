@@ -154,6 +154,7 @@ local function main()
 	end
 	check("knocked out: no timer", untilTrue(function() return b:GetAttribute("Downed") == true end, 2) and left(b) == 0 and b:GetAttribute("CombatUntil") == nil)
 	check("... and home again after it", untilTrue(function() return b:GetAttribute("Downed") ~= true end, 8) ~= nil)
+	untilTrue(function() return left(a) == 0 end, 17) -- (the winner is still held in the Wilds)
 
 	-- 6. a chase for a crop: the thief gets home, never into the hub
 	call("StealReset", a) call("StealReset", b)
