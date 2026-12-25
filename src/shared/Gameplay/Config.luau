@@ -1176,7 +1176,7 @@ Config.ArenaBots = {
 	},
 }
 -- Number 0 is the rival of the tutorial: nobody can pick him, and he pays nothing (Tutorial/RivalLesson).
-Config.ArenaBots.list[0] = { id = 0, name = Config.Rival.name, level = "Cheeky", rankCost = 0, prize = "MeadowEgg", xp = 0, luck = 0, health = 42, power = 0.3, speed = 20, react = 0.6, rest = { 1.6, 2.8 }, combo = { 1, 2 }, block = 0.08, dodge = 0, slam = 0, dash = 0, scale = 1,
+Config.ArenaBots.list[0] = { id = 0, name = Config.Rival.name, level = "Cheeky", rankCost = 0, prize = "MeadowEgg", xp = 0, luck = 0, calm = true, health = 42, power = 0.3, speed = 16, react = 0.6, rest = { 1.6, 2.8 }, combo = { 1, 2 }, block = 0.08, dodge = 0, slam = 0, dash = 0, scale = 1,
 	color = rgb(214, 84, 48), skin = rgb(244, 200, 160), cloth = rgb(196, 62, 48), dark = rgb(64, 92, 150), glow = rgb(244, 206, 110) }
 -- The pets of the Arena bots (Sprout has none: it is for learning). share: times the damage of the pet's attacks,
 -- because a bot hits more often than a new player. every: seconds between two attacks. PROVISIONAL.

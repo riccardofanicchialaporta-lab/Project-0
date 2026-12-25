@@ -550,7 +550,7 @@ local function think(core: any, match: Match, now: number)
 		if dist > reach + 3 then
 			bot.comboLeft = 0
 		end
-		walk(match, if now < bot.nextAttackAt and dist < CHASE * 0.6 then across else dir, now)
+		walk(match, if now < bot.nextAttackAt and dist < CHASE * 0.6 and not def.calm then across else dir, now)
 		return
 	end
 	if bot.comboLeft <= 0 and now >= bot.nextAttackAt then
@@ -570,7 +570,8 @@ local function think(core: any, match: Match, now: number)
 			bot.sideUntil = now + 0.8 + math.random() * 1.4
 			bot.side = if math.random() < 0.5 then 1 else -1
 		end
-		walk(match, across - dir * (if dist < 6.5 then 0.8 else 0), now)
+		-- (calm: Rusty in the tutorial stands before a beginner, so that every punch can land)
+		walk(match, if def.calm then (if dist > 5.5 then dir else Vector3.zero) else across - dir * (if dist < 6.5 then 0.8 else 0), now)
 	end
 end
 

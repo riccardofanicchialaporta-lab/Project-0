@@ -352,6 +352,11 @@ local function finish(r: any)
 	againButton.Visible = r.arena == true and r.rematch == true
 	againButton.BackgroundColor3 = GREEN
 	leaveButton.Visible = r.bot ~= nil -- (a match between players ends by itself: the circles are the rematch)
+	-- alone it is the one thing to press: green, in the middle
+	local alone = not againButton.Visible
+	leaveButton.Position = if alone then UDim2.new(0.25, 0, 1, -72) else UDim2.new(0.58, 2, 1, -72)
+	leaveButton.Size = if alone then UDim2.new(0.5, 0, 0, 58) else UDim2.new(0.42, -16, 0, 58)
+	leaveButton.BackgroundColor3 = if alone then GREEN else GREY
 	resultCard.Size = UDim2.fromOffset(480, if r.bot then 268 else 232)
 	resultText.Size = UDim2.new(1, -32, 1, if r.bot then -152 else -84)
 	if r.arena then

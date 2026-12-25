@@ -25,6 +25,8 @@ local FLAGS = { rgb(255, 92, 92), rgb(255, 206, 64), rgb(84, 186, 255), rgb(120,
 type Fan = { parts: { BasePart }, homes: { CFrame }, phase: number, speed: number }
 local fans: { Fan } = {}
 local court: Model? = nil
+-- each side's seats, fans and tower: gone while the camera stands among them (or they fill the picture)
+local sides: { { out: Vector3, at: Vector3, edge: number, parts: { BasePart }, hidden: boolean } } = {}
 local cheerUntil = 0
 local beat: RBXScriptConnection? = nil
 
@@ -62,6 +64,16 @@ end
 
 local function hop()
 	local now = os.clock()
+	local camera = Workspace.CurrentCamera
+	for _, s in ipairs(sides) do
+		local hide = camera ~= nil and (camera.CFrame.Position - s.at):Dot(s.out) > s.edge
+		if hide ~= s.hidden then
+			s.hidden = hide
+			for _, p in ipairs(s.parts) do
+				p.LocalTransparencyModifier = if hide then 1 else 0
+			end
+		end
+	end
 	local loud = now < cheerUntil
 	local parts, frames = {}, {}
 	for _, f in ipairs(fans) do
@@ -77,6 +89,7 @@ end
 
 local function clear()
 	table.clear(fans)
+	table.clear(sides)
 	court = nil
 	if beat then
 		beat:Disconnect()
@@ -105,6 +118,7 @@ local function build(model: Model)
 	local low = ClientSettings.Get("lowEffects") == true
 	for side = 0, 3 do
 		local face = top * CFrame.Angles(0, side * math.pi / 2, 0)
+		local before = #folder:GetChildren()
 		for row = 1, 2 do
 			local high = wall - 0.5 + (row - 1) * 3.6
 			local z = edge + 3.6 + (row - 1) * 5
@@ -132,6 +146,7 @@ local function build(model: Model)
 			local sag = -4.5 * math.sin(t * math.pi)
 			part(folder, Vector3.new(1.9, 2.2, 0.15), face * CFrame.new((t - 0.5) * 2 * (edge + 5), tall - 3 + sag, edge + 5) * CFrame.Angles(0, 0, (t - 0.5) * 0.7), FLAGS[(i + side) % #FLAGS + 1])
 		end
+		table.insert(sides, { out = face.ZVector, at = top.Position, edge = edge - 1, parts = table.move(folder:GetChildren(), before + 1, #folder:GetChildren(), 1, {}) :: any, hidden = false })
 	end
 	for i = 1, 14 do
 		local a = (i + 0.5) / 14 * 2 * math.pi
@@ -145,9 +160,7 @@ local function build(model: Model)
 		part(folder, Vector3.one * 6.5, at * CFrame.new(-3, tall, -2), crown, Enum.PartType.Ball)
 	end
 	folder.Parent = model
-	if #fans > 0 then
-		beat = RunService.Heartbeat:Connect(hop)
-	end
+	beat = RunService.Heartbeat:Connect(hop)
 end
 
 -- Somebody was hit or knocked out: the crowd jumps.

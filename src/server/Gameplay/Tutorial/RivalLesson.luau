@@ -83,7 +83,7 @@ local function plant(parent: Instance, cf: CFrame, crop: string, mutation: strin
 end
 local function glow(p: BasePart)
 	local light = Instance.new("PointLight")
-	light.Color, light.Brightness, light.Range = Color3.fromRGB(255, 206, 70), 3, 16
+	light.Color, light.Brightness, light.Range = Color3.fromRGB(255, 206, 70), 1, 10 -- (more turned him white)
 	light.Parent = p
 	local spark = Instance.new("ParticleEmitter")
 	spark.Color = ColorSequence.new(Color3.fromRGB(255, 226, 120))

@@ -90,7 +90,7 @@ local SYNC_WAIT = 0.35 -- after my own punch the server's combo step is still th
 local AIM = {
 	assisted = { range = 10, degrees = 35, turn = 1 },
 	pc = { range = 10, degrees = 18, turn = 0.5 },
-	lesson = { range = 14, degrees = 80, turn = 1 }, -- the tutorial's fight: a beginner's punches find Rusty
+	lesson = { range = 16, degrees = 180, turn = 1 }, -- the tutorial's fight: every attack turns to Rusty, he runs circles round a beginner
 }
 
 local DASH_DEGREES = 32 -- a dash forward goes to somebody this close to its way
