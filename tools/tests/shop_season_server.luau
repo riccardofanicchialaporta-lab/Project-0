@@ -164,7 +164,7 @@ check("Level gifts come by themselves", d.looks.owned.LeafTrail and d.looks.owne
 rec = record() rec.schemaVersion = 13 rec.data.looks = nil rec.data.season = nil
 d = reset(H:JSONEncode(rec))
 check("a version 13 save opens", d.looks.boost == 0 and d.season.points == 0 and d.progression.level == 10)
-check("... and is saved as 14", record().schemaVersion == 14)
+check("... and is saved with the newest version", record().schemaVersion == require(game.ServerScriptService:FindFirstChild("Schema", true)).Version)
 rec = record()
 rec.data.looks = { owned = { SunTrail = true, FromTheFuture = true, BowTie = "yes" }, worn = { trail = "SunTrail", pet = "BowTie", fence = "SunTrail" }, boost = -5 }
 rec.data.season = { id = "x", points = 1e99, pass = 1, free = { ["1"] = true, ["99"] = true, ["01"] = true }, today = { harvest = 1e9, bad = 5 } }

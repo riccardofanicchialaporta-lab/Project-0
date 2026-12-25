@@ -90,6 +90,7 @@ local SYNC_WAIT = 0.35 -- after my own punch the server's combo step is still th
 local AIM = {
 	assisted = { range = 10, degrees = 35, turn = 1 },
 	pc = { range = 10, degrees = 18, turn = 0.5 },
+	lesson = { range = 14, degrees = 80, turn = 1 }, -- the tutorial's fight: a beginner's punches find Rusty
 }
 
 local DASH_DEGREES = 32 -- a dash forward goes to somebody this close to its way
@@ -264,8 +265,9 @@ local function aimDirection(range: number, way: Vector3?): (Vector3?, BasePart?)
 	-- walking backward with shift lock still hits forward
 	local dir = way or (if facingLocked() then look else flatUnit(steering) or look)
 	local pc = options.preferredInput() == "KeyboardAndMouse"
-	local help = if pc then AIM.pc else AIM.assisted
-	local degrees = if way then DASH_DEGREES elseif pc then help.degrees else options.aimDegrees
+	local lesson = player:GetAttribute("InTutorial") == true
+	local help = if lesson then AIM.lesson elseif pc then AIM.pc else AIM.assisted
+	local degrees = if way then DASH_DEGREES elseif pc or lesson then help.degrees else options.aimDegrees
 	local best: Vector3? = nil
 	local bestPart: BasePart? = nil
 	local bestScore = math.huge

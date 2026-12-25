@@ -1129,8 +1129,8 @@ local function quietFor(w: Waiting): boolean
 	if (ctx.menuOpen and ctx.menuOpen()) or SeedShop.IsOpen() then
 		return false -- Stage 24A: never on top of an open menu panel
 	end
-	if not FightScreen.Calm() then
-		return false
+	if not FightScreen.Calm() or (player:GetAttribute("CombatUntil") or 0) > workspace:GetServerTimeNow() then
+		return false -- (nor while the 15 seconds of the combat timer run)
 	end
 	if w.level then
 		return true
