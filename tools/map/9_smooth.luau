@@ -26,7 +26,8 @@ end
 -- edge: the middle of the high edge, -Z looks outward and down. From `high` to `low` over `run` studs.
 local function ramp(parent, edge, long, run, high, low)
 	local p = Instance.new("WedgePart")
-	p.Size, p.CFrame = V(long, high - low, run), (edge + V(0, (high + low) / 2 - edge.Y, 0)) * CF(0, 0, -run / 2)
+	-- (0.1 over the next part on three sides: through an exact seam a foot found the old ground now and then)
+	p.Size, p.CFrame = V(long + 0.2, high - low, run), (edge + V(0, (high + low) / 2 - edge.Y, 0)) * CF(0, 0, 0.1 - run / 2)
 	return unseen(p, "SmoothEdge", parent)
 end
 local function clean(parent)
@@ -38,7 +39,7 @@ local function stone(p, top) -- only to look at
 	p.CanCollide, p.CanTouch, p.CanQuery = false, false, false
 	p.Position = V(p.Position.X, top - p.Size.Y / 2 + (seen % 3 - 1) * 0.01, p.Position.Z)
 end
-local GRASS, ROAD, WAY = 0.3, 0.33, 0.46
+local GRASS, ROAD, WAY = 0.3, 0.31, 0.46 -- (the wedges end a hair under the ground, 0.32)
 
 -- the plaza and its four ways
 local plaza = art.Plaza
@@ -62,8 +63,8 @@ end
 for k = 0, 3 do
 	local q = A(0, k * math.pi / 2, 0)
 	sheet(plaza, q * CF(0, 0, 153.7), 21.6, 131.4, WAY)
-	for _, s in { -1, 1 } do ramp(plaza, q * CF(s * 10.8, 0, 156.2) * A(0, -s * math.pi / 2, 0), 126.4, 4, WAY, GRASS) end
-	ramp(plaza, q * CF(0, 0, 219.4) * A(0, math.pi, 0), 21.6, 4, WAY, 0.32)
+	for _, s in { -1, 1 } do ramp(plaza, q * CF(s * 10.8, 0, 156.2) * A(0, -s * math.pi / 2, 0), 126.4, 5, WAY, GRASS) end
+	ramp(plaza, q * CF(0, 0, 219.4) * A(0, math.pi, 0), 21.6, 6, WAY, ROAD)
 end
 
 -- the way to the Arena, and the place before its gate
@@ -78,8 +79,8 @@ for _, p in way:GetChildren() do
 	end
 end
 sheet(way, AF(138.2), 27.4, 100.4, WAY)
-for _, s in { -1, 1 } do ramp(way, AF(140.7, s * 13.7) * A(0, -s * math.pi / 2, 0), 95.4, 4, WAY, GRASS) end
-ramp(way, AF(188.4), 27.4, 4, WAY, ROAD)
+for _, s in { -1, 1 } do ramp(way, AF(140.7, s * 13.7) * A(0, -s * math.pi / 2, 0), 95.4, 5, WAY, GRASS) end
+ramp(way, AF(188.4), 27.4, 6, WAY, ROAD)
 
 local arena = art.Arena
 clean(arena)
@@ -94,13 +95,13 @@ for _, p in arena:GetChildren() do
 	end
 end
 sheet(arena, AF(238.4), 172, 53, WAY)
-ramp(arena, AF(211.9) * BACK, 172, 4, WAY, ROAD)
-for _, s in { -1, 1 } do ramp(arena, AF(238.4, s * 86) * A(0, -s * math.pi / 2, 0), 53, 4, WAY, GRASS) end
+ramp(arena, AF(211.9) * BACK, 172, 5, WAY, ROAD)
+for _, s in { -1, 1 } do ramp(arena, AF(238.4, s * 86) * A(0, -s * math.pi / 2, 0), 53, 5, WAY, GRASS) end
 ramp(arena, AF(267), 28, 5, 0.6, WAY).CFrame = (AF(264.5) + V(0, (0.6 + WAY) / 2, 0)) * BACK -- up to the sand
 -- the courts: an even slope over the white frame
 for i = 1, 3 do
 	local c = courts["Court_" .. i]
-	local top, half, run, sand = c.Position.Y + c.Size.Y / 2, c.Size.X / 2, 6.5, 0.6
+	local top, half, run, sand = c.Position.Y + c.Size.Y / 2, c.Size.X / 2, 10, 0.59
 	local mid = CF(c.Position.X, 0, c.Position.Z)
 	for k = 0, 3 do
 		local q = mid * A(0, k * math.pi / 2, 0)

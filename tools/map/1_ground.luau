@@ -36,21 +36,22 @@ local function lay(p, cf, sx, sz, top, color, mat)
 end
 local function slab(p, x, z, ...) lay(p, CF(x, 0, z), ...) end
 local function fresh(name, parent) local p = Instance.new("Part") p.Name = name p.Parent = parent return p end
-slab(map.CentralHub.HubGround, 0, 0, 440, 440, 0.3, GRASS, M.Grass)
+-- Every ground that you cross has the same top, 0.32: a lip of 0.02 already makes a runner hop now and then.
+slab(map.CentralHub.HubGround, 0, 0, 440, 440, 0.32, GRASS, M.Grass)
 slab(map.CentralPlaza.PlazaGround, 0, 0, 20, 20, 0.28, GRASS, M.Grass)
 -- the hub's grass goes on under the corner where the ring road cuts to the Arena
-slab(fresh("HubCorner_E", map.CentralHub), 232, -99.5, 24, 97, 0.3, GRASS, M.Grass)
-slab(fresh("HubCorner_N", map.CentralHub), 99.5, -232, 97, 24, 0.3, GRASS, M.Grass)
--- roads, all 24 wide: ring 220-244, outer 354-378 (the farms begin behind it), four cross roads.
+slab(fresh("HubCorner_E", map.CentralHub), 232, -99.5, 24, 97, 0.32, GRASS, M.Grass)
+slab(fresh("HubCorner_N", map.CentralHub), 99.5, -232, 97, 24, 0.32, GRASS, M.Grass)
+-- roads, 24 wide: ring 220-244, four cross roads; outer 354-380, up to the farms' grass (with 378 a ditch 2 wide was left there).
 -- In the north east the ring runs straight across, in front of the Arena.
 local R = map.Roads
 for _, d in { { "N", 0, -1 }, { "S", 0, 1 }, { "E", 1, 0 }, { "W", -1, 0 } } do
 	local n, x, z = d[1], d[2], d[3]
 	local along = x == 0
 	slab(R["RingRoad_" .. n], x * 232, z * 232, if along then 488 else 24, if along then 24 else 440, 0.32, ROAD, M.Ground)
-	slab(R["OuterRoad_" .. n], x * 366, z * 366, if along then 756 else 24, if along then 24 else 708, 0.32, ROAD, M.Ground)
+	slab(R["OuterRoad_" .. n], x * 367, z * 367, if along then 760 else 26, if along then 26 else 708, 0.32, ROAD, M.Ground)
 	slab(R["CrossRoad_" .. n], x * 299, z * 299, if along then 24 else 110, if along then 110 else 24, 0.34, ROAD, M.Ground)
-	slab(map.FarmToMarketRoute["PvPField_" .. n], x * 299, z * 299, if along then 708 else 110, if along then 110 else 488, 0.3, FIELD, M.Grass)
+	slab(map.FarmToMarketRoute["PvPField_" .. n], x * 299, z * 299, if along then 708 else 110, if along then 110 else 488, 0.32, FIELD, M.Grass)
 	local c = map.FarmToMarketRoute["ContestedTravel_PvP_" .. n]
 	c.Size, c.CFrame, c.Transparency, c.CanCollide, c.CanQuery = V(if along then 708 else 110, 1, if along then 110 else 488), CF(x * 299, 1, z * 299), 1, false, false
 end
@@ -59,13 +60,19 @@ slab(R.RingRoad_E, 232, 84.5, 24, 271, 0.32, ROAD, M.Ground)
 -- in the east the training yard stands at the end of the way: the cross road passes it on both sides
 slab(R.CrossRoad_E, 299, -54, 110, 12, 0.34, ROAD, M.Ground)
 slab(fresh("CrossRoad_E2", R), 299, 54, 110, 12, 0.34, ROAD, M.Ground)
-lay(fresh("RingRoad_NE", R), A(0, -math.pi / 4, 0) * CF(0, 0, -200), 276, 24, 0.33, ROAD, M.Ground)
+lay(fresh("RingRoad_NE", R), A(0, -math.pi / 4, 0) * CF(0, 0, -200), 276, 24, 0.34, ROAD, M.Ground)
+-- these lie on the grass: only to look at
+for _, n in { "CrossRoad_N", "CrossRoad_S", "CrossRoad_E", "CrossRoad_W", "CrossRoad_E2", "RingRoad_NE" } do R[n].CanCollide = false end
+-- the lanes between the farms
+for side = 0, 3 do for i, u in { -365, -180, 0, 180, 365 } do
+	lay(fresh("FarmLane_" .. side .. "_" .. i, R), A(0, side * math.pi / 2, 0) * CF(u, 0, 471), if i == 1 or i == 5 then 30 else 20, 182, 0.32, GRASS, M.Grass)
+end end
 for _, c in { { "NE", 1, -1 }, { "NW", -1, -1 }, { "SE", 1, 1 }, { "SW", -1, 1 } } do
-	slab(map.FarmToMarketRoute["Clearing_" .. c[1]], c[2] * 469, c[3] * 469, 182, 182, 0.3, FIELD, M.Grass)
+	slab(map.FarmToMarketRoute["Clearing_" .. c[1]], c[2] * 470, c[3] * 470, 180, 180, 0.32, FIELD, M.Grass)
 end
 for _, p in map.WildsCombatBelt:GetChildren() do
 	if p.Name:sub(1, 7) == "Ground_" then
-		p.Size, p.CFrame, p.Color, p.Material = V(p.Size.X, 2, p.Size.Z), CF(p.Position.X, 0.29 - 1, p.Position.Z), WILD, M.Grass
+		p.Size, p.CFrame, p.Color, p.Material = V(p.Size.X, 2, p.Size.Z), CF(p.Position.X, 0.315 - 1, p.Position.Z), WILD, M.Grass
 		p.CastShadow, p.TopSurface = false, Enum.SurfaceType.Smooth
 	elseif p.Name:sub(1, 11) == "CombatZone_" or p.Name:sub(1, 9) == "BoundaryW" then
 		p.Transparency = 1
@@ -80,6 +87,7 @@ second.Name, second.Size, second.CFrame = "Safe_Arena", V(202, 0.05, 202), CF(24
 for _, p in safe:GetChildren() do p.Transparency, p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.Locked = 1, true, false, false, false, true end
 local b = workspace.Baseplate
 b.Color, b.Material = rgb(74, 138, 62), M.Grass
+b.Position = V(b.Position.X, 0.24 - b.Size.Y / 2, b.Position.Z) -- just under the other grounds: no step between the farms
 for _, d in b:GetChildren() do if d:IsA("Texture") or d:IsA("Decal") then d:Destroy() end end
 map:SetAttribute("GeneratorVersion", "4.0") map:SetAttribute("Stage", "4-art")
 
@@ -100,7 +108,7 @@ for id = 1, 16 do
 	s.Size, s.CFrame = V(60, 0.35, 60), cf + V(0, 0.13, 0) -- hidden: the art lies over it
 	s.Transparency, s.CanCollide, s.CanQuery, s.CastShadow = 1, false, false, false
 	local g = fresh("Yard", lot)
-	lay(g, cf * CF(0, 0, 51), 160, 182, 0.3, rgb(96, 160, 64), M.Grass)
+	lay(g, cf * CF(0, 0, 51), 160, 182, 0.32, rgb(96, 160, 64), M.Grass)
 	lot.PrimaryPart = s
 	lot.WorldPivot = cf
 	for _, a in { "ExpansionTiers", "StarterSize" } do lot:SetAttribute(a, nil) end

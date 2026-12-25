@@ -33,7 +33,7 @@
 | 1 | "Steal the golden crop!" | The same hold as a real steal. His two Guardians wake up |
 | 2 | "Run home! Hit him!" | Guardians bite lightly, Rusty comes out and chases. Slower with the crop. Inside the own fence it is safe. Beaten: back to his farm, and everybody hits less |
 | 3 | "Rusty wants it back!" | He walks in and takes it. "Fight 1v1!" appears like in a real raid. "No" only makes him ask again |
-| 4 | "Beat Rusty!" | A real 1v1 on a court: "Punch him!", "Use your pet!", "Hold to block!". Lost: "Again" (easier each time) or "Go on". **The crop stays the player's either way** |
+| 4 | "Beat Rusty!" | A real 1v1 on a court: "Punch him!", "Use your pet!", "Hold to block!". Rusty walks up and stands still between his punches, and every punch and pet attack turns to him by itself. Lost: "Again" (easier each time) or "Go on". **The crop stays the player's either way** |
 
 - **Prize:** the golden Duskgrain, once ever. These fights give no XP, Luck or Coins.
 - At the end one card: grow and sell, open land, hatch, Arena.

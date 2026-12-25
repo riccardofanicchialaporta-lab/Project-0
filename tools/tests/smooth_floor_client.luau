@@ -1,15 +1,15 @@
 -- User, 2026-12-24 (FIX_PLAN 11): walking over the paving must be smooth. Two parts, one player, tutorial skipped:
 --   1. SERVER, once: the block between the marks SERVER and /SERVER (a test-only door: it puts the player at the start of a leg).
---   2. CLIENT: the rest. Starts in the background; read _G.smooth after about 150 seconds ("running" until then).
+--   2. CLIENT: the rest. Starts in the background; read _G.smooth after about 230 seconds ("running" until then).
 -- It walks (14) and runs (the usual speed) over every area with stones and measures, for each frame, how far the body
 -- is from its own smoothed path (0.3 s): "bump". A slope moves the smooth path too, so only jolts count.
--- LIMIT 0.05 studs: the old stones gave 0.06 to 0.46, a flat road 0.00; 0.05 is a hundredth of the body, under what the walk
--- animation itself moves, and not seen on film. "stop" = frames slower than half of the wanted speed: something blocks.
+-- LIMIT 0.06 studs: the old stones gave 0.06 to 0.46, a flat road 0.00. Running (32) down a perfect wedge of 0.04 already
+-- measures 0.05, because the smoothed path cuts the corner; less than that is not a jolt. "stop" = frames slower than half of the wanted speed: something blocks.
 --[[SERVER
 local f = Instance.new("RemoteFunction") f.Name = "SmoothFloorGo" f.Parent = game.ReplicatedStorage
 f.OnServerInvoke = function(p, cf) p.Character:PivotTo(cf) return true end
 /SERVER]]
-local LIMIT, WALK = 0.05, 14
+local LIMIT, WALK = 0.06, 14
 local RS = game:GetService("RunService")
 local player = game.Players.LocalPlayer
 local V = Vector3.new
@@ -24,6 +24,7 @@ local LEGS = {
 	{ "way south", V(0, 0, 70), V(0, 0, 236) },
 	{ "way south, back", V(6, 0, 236), V(6, 0, 70) },
 	{ "way south, across", V(-30, 0, 160), V(30, 0, 160) },
+	{ "way south, slanted", V(-24, 0, 148), V(24, 0, 202) },
 	{ "way west", V(-70, 0, 4), V(-236, 0, 4) },
 	{ "way north", V(-4, 0, -70), V(-4, 0, -236) },
 	{ "way east", V(70, 0, 0), V(236, 0, 0) },
@@ -36,6 +37,8 @@ local LEGS = {
 	{ "farm path 1", farm(1, 0, -52), farm(1, 0, 120) },
 	{ "farm path 7, back", farm(7, 3, 120), farm(7, 3, -52) },
 	{ "farm path 10, across", farm(10, -30, -31), farm(10, 30, -31) },
+	{ "road edge, slanted", V(-8, 0, 226), V(16, 0, 262) },
+	{ "between farms", V(180, 0, 350), V(180, 0, 425) },
 	{ "roads, crossing", V(0, 0, 205), V(0, 0, 372) },
 	{ "roads, ring", V(-150, 0, 232), V(150, 0, 232) },
 }
