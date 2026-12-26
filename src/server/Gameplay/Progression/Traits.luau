@@ -120,7 +120,7 @@ function Traits.Ensure(player: Player): boolean
 	p.traitOffer = { level = level, choices = choices }
 	Bridge.MarkDirty(player)
 	Net.MarkStateDirty(player)
-	Net.Tell(player, string.format("Level %d: pick a trait card! Open the Level panel (K).", level))
+	Net.Tell(player, string.format("Level %d: pick a trait card in the Level menu!", level))
 	return true
 end
 

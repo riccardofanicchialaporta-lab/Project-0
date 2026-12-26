@@ -103,20 +103,30 @@ local toasts: { Frame } = {}
 function M.Toast(text: string, color: Color3?)
 	toastGui = toastGui or new("ScreenGui", { Name = "NG_Toasts", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 12, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, me:WaitForChild("PlayerGui"))
 	local gui = toastGui :: ScreenGui
+	-- a phone: small words under the big tiles, two at most, and never over an open window
+	local camera = workspace.CurrentCamera -- (a new ScreenGui has no size yet)
+	local low = camera ~= nil and camera.ViewportSize.Y < 480
+	if low then
+		local from = os.clock()
+		while me:GetAttribute("PopupOpen") == true and os.clock() - from < 12 do
+			task.wait(0.25)
+		end
+	end
 	local f = new("Frame", { Name = "Toast", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -90), Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY }, gui)
-	UiKit.Plate(f, color or UiKit.PURPLE, 18, 4)
-	local l = Text(f, text, 23, { Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY, TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true }, true)
-	new("UISizeConstraint", { MaxSize = Vector2.new(math.min(640, gui.AbsoluteSize.X - 60), 200) }, l)
-	new("UIPadding", { PaddingLeft = UDim.new(0, 24), PaddingRight = UDim.new(0, 24), PaddingTop = UDim.new(0, 12), PaddingBottom = UDim.new(0, 12) }, l)
+	UiKit.Plate(f, color or UiKit.PURPLE, if low then 13 else 18, 4)
+	local l = Text(f, text, if low then 16 else 23, { Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY, TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true }, true)
+	new("UISizeConstraint", { MaxSize = Vector2.new(if low then 330 else math.min(640, gui.AbsoluteSize.X - 60), 200) }, l)
+	local side, over = UDim.new(0, if low then 14 else 24), UDim.new(0, if low then 6 else 12)
+	new("UIPadding", { PaddingLeft = side, PaddingRight = side, PaddingTop = over, PaddingBottom = over }, l)
 	table.insert(toasts, 1, f)
-	if #toasts > 3 then
+	if #toasts > (if low then 2 else 3) then
 		(table.remove(toasts) :: Frame):Destroy()
 	end
 	local function place()
-		local y = 74
+		local y = if low then 126 else 74
 		for _, t in ipairs(toasts) do
 			UiKit.Tween(t, 0.3, { Position = UDim2.new(0.5, 0, 0, y) }, Enum.EasingStyle.Back)
-			y += t.AbsoluteSize.Y + 12
+			y += t.AbsoluteSize.Y + (if low then 6 else 12)
 		end
 	end
 	place()

@@ -34,6 +34,8 @@ local boost: any
 local shownCoins: number? = nil
 local coinRun = 0
 local purse: Frame
+local meters: Frame -- Level and Luck: under each other, on a phone side by side
+local isLow = false
 
 local function pop(scale: UIScale, big: number)
 	scale.Scale = big
@@ -56,7 +58,7 @@ local function drawLuck()
 	local full = Config.FightLuck.full
 	local c = tonumber(player:GetAttribute("FightLuck")) or 0
 	local lv = tonumber(player:GetAttribute("Level")) or 1
-	luck.words.Text = if c >= full then "Open an egg!" else string.format("Luck x%.1f", Config.LuckOf(lv, c))
+	luck.words.Text = if c >= full then (if isLow then "Open egg!" else "Open an egg!") else string.format("Luck x%.1f", Config.LuckOf(lv, c))
 	local before = lastCharge
 	lastCharge = c
 	UiKit.Tween(luck.fill, if before == nil then 0 else 0.9, { Size = UDim2.fromScale(math.clamp(c / full, 0, 1), 1) })
@@ -150,12 +152,14 @@ function M.Build(frame: Frame, c: any)
 	coinScale = new("UIScale", {}, coin)
 	coinText = Text(purse, "0", 40, { Position = UDim2.fromOffset(48, 0), Size = UDim2.new(1, 60, 1, 0), TextColor3 = rgb(255, 224, 72) }, true)
 
-	level = meter(panel, "Level", 2, "star", UiKit.BLUE)
+	meters = new("Frame", { Name = "Meters", LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, panel)
+	new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, meters)
+	level = meter(meters, "Level", 2, "star", UiKit.BLUE)
 	level.row.Activated:Connect(function()
 		Sounds.Play("click")
 		ctx.openLevel()
 	end)
-	luck = meter(panel, "Luck", 3, "luck", UiKit.GREEN)
+	luck = meter(meters, "Luck", 3, "luck", UiKit.GREEN)
 	luck.row.Activated:Connect(function()
 		Sounds.Play("click")
 		ctx.openEggs()
@@ -190,9 +194,33 @@ function M.Build(frame: Frame, c: any)
 	drawLuck()
 end
 
+local xp: any = nil
+local function drawLevel()
+	if not xp then
+		return
+	elseif xp.max then
+		level.words.Text = "MAX"
+	elseif isLow then
+		level.words.Text = string.format("%d%%", math.floor(math.clamp(xp.now / math.max(1, xp.need), 0, 1) * 100))
+	else
+		level.words.Text = string.format("%s / %s", ctx.commas(xp.now), ctx.commas(xp.need))
+	end
+end
+
 -- low = a phone on its side: the corner stands at the top, so the Coins come first
 function M.Place(low: boolean)
+	isLow = low
 	purse.LayoutOrder = if low then 0 else 9
+	local list = meters:FindFirstChildOfClass("UIListLayout") :: UIListLayout
+	list.FillDirection = if low then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical
+	list.Padding = UDim.new(0, if low then 14 else 6)
+	for _, m in ipairs({ level, luck }) do -- on a phone short, but high enough for a thumb
+		m.row.Size = if low then UDim2.new(0.5, -7, 0, 46) else UDim2.new(1, 0, 0, 34)
+		local pad = m.row:FindFirstChildOfClass("UIPadding") or new("UIPadding", {}, m.row)
+		pad.PaddingTop = UDim.new(0, if low then 6 else 0)
+	end
+	drawLuck()
+	drawLevel()
 	goal.LayoutOrder = if low then 5 else 0
 end
 
@@ -214,11 +242,11 @@ function M.State(s: any, view: any)
 
 	local lv = tonumber(s.level) or 1
 	level.mark.Text = tostring(lv)
+	xp = { now = s.xp or 0, need = s.xpToNext or 0, max = s.maxLevel }
+	drawLevel()
 	if s.maxLevel then
-		level.words.Text = "MAX"
 		level.fill.Size = UDim2.fromScale(1, 1)
 	else
-		level.words.Text = string.format("%s / %s", ctx.commas(s.xp or 0), ctx.commas(s.xpToNext or 0))
 		UiKit.Tween(level.fill, 0.5, { Size = UDim2.fromScale(math.clamp((s.xp or 0) / math.max(1, s.xpToNext or 1), 0, 1), 1) })
 	end
 	if lastLevel and lv > lastLevel then

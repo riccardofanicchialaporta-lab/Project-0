@@ -1335,9 +1335,10 @@ function M.OnState(s: any)
 	if type(s.settings) ~= "table" then
 		return
 	end
-	local changed = (s.settings.lowEffects == true) ~= settings.lowEffects
+	local low = ClientSettings.Get("lowEffects") == true
+	local changed = low ~= settings.lowEffects
 	settings.easyPull = s.settings.easyPull == true
-	settings.lowEffects = s.settings.lowEffects == true
+	settings.lowEffects = low
 	settings.duelOffers = s.settings.duelOffers ~= false
 	settings.seenReveal = settings.seenReveal or s.settings.seenReveal == true
 	if type(s.settings.lessons) == "table" then

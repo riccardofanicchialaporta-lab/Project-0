@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 
 local Here = script.Parent
 local ClientSettings = require(Here:WaitForChild("ClientSettings"))
+local FarmLand = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Gameplay"):WaitForChild("FarmLand")) :: any
 local PetKit = require(Here:WaitForChild("Looks"):WaitForChild("PetKit"))
 local PetLooks = require(Here.Looks:WaitForChild("PetLooks"))
 local Remotes = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gameplay"):WaitForChild("Remotes")
@@ -228,7 +229,7 @@ local function look() -- twice a second: which plants near you shine
 	local seen = {}
 	local n = 0
 	for _, lot in ipairs(if farms and camera then farms:GetChildren() else {}) do
-		local tiles = lot:FindFirstChild("PlantingTiles")
+		local tiles = FarmLand.Outside(lot, camera.CFrame.Position) < 90 and lot:FindFirstChild("PlantingTiles") -- (up to 120 plants on each of 16 farms)
 		for _, soil in ipairs(if tiles then tiles:GetChildren() else {}) do
 			if n < 12 and soil:GetAttribute("Prism") and soil:IsA("BasePart") and (soil.Position - camera.CFrame.Position).Magnitude < 90 then
 				n += 1

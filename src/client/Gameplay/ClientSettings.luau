@@ -79,7 +79,25 @@ local function valid(name: string, value: any): boolean
 	return true
 end
 
+-- A phone or tablet (the player's fingers are the controls).
+function M.Phone(): boolean
+	return (game:GetService("UserInputService") :: any).PreferredInput == (Enum :: any).PreferredInput.Touch
+end
+
+-- D-155: PhoneMode turns "low effects" on by itself on a device that can't keep up. It is not saved, and
+-- a player who switches it off in Settings keeps it off.
+local auto, refused = false, false
+function M.Auto()
+	if not auto and not refused and values.lowEffects ~= true then
+		auto = true
+		changed:Fire("lowEffects", true)
+	end
+end
+
 function M.Get(name: string): any
+	if auto and name == "lowEffects" then
+		return true
+	end
 	local v = values[name]
 	if v == nil then
 		return M.Defaults[name]
@@ -99,6 +117,13 @@ end
 function M.Set(name: string, value: any)
 	if not valid(name, value) then
 		return
+	end
+	if name == "lowEffects" and value == false then
+		refused = true
+		if auto then
+			auto = false
+			changed:Fire(name, false)
+		end
 	end
 	put(name, value)
 	SetSetting:FireServer(name, value)

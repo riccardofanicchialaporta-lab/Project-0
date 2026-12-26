@@ -1750,6 +1750,7 @@ end
 -- Ward button (SUCCESS_PLAN A6): the owner's shield. Times come from the snapshot `ward`.
 ------------------------------------------------------------------------------------------
 local wardButton: TextButton
+local wardIcon: any, wardPad: any = nil, nil
 local longShield: TextButton
 
 -- Same rule as the server (Steal.RaiseWard): a managed farm I stand on comes first; with no
@@ -1801,6 +1802,19 @@ local function refreshWard()
 		readyIn, protected = 0, 0
 	end
 	local key = input() == "KeyboardAndMouse" and " [V]" or ""
+	-- on a phone a small tile beside Pets, so the middle of the screen stays free (D-155)
+	local gui = wardButton:FindFirstAncestorWhichIsA("ScreenGui")
+	local small = gui ~= nil and gui.AbsoluteSize.Y < 480
+	if wardButton:GetAttribute("Small") ~= small then
+		wardButton:SetAttribute("Small", small)
+		wardButton.Size = if small then UDim2.fromOffset(62, 64) else UDim2.new(1, 0, 0, BUTTON_H + 4)
+		wardButton.TextYAlignment = if small then Enum.TextYAlignment.Bottom else Enum.TextYAlignment.Center
+		wardPad.PaddingLeft, wardPad.PaddingRight, wardPad.PaddingBottom = UDim.new(0, if small then 0 else 44), UDim.new(0, if small then 0 else 6), UDim.new(0, if small then 5 else 0)
+		wardIcon.AnchorPoint = Vector2.new(if small then 0.5 else 0, if small then 0 else 0.5)
+		wardIcon.Position = if small then UDim2.new(0.5, 0, 0, -3) else UDim2.new(0, -40, 0.5, 0)
+		wardIcon.Size = if small then UDim2.fromOffset(46, 46) else UDim2.fromOffset(36, 36)
+		longShield.Size = if small then UDim2.fromOffset(120, BUTTON_H) else UDim2.new(1, 0, 0, BUTTON_H)
+	end
 	local text: string
 	if up > 0 then
 		text = "Shield is up  " .. mmss(up)
@@ -1814,6 +1828,9 @@ local function refreshWard()
 	end
 	if protected > 0 then
 		text = "Safe from thieves  " .. mmss(protected)
+	end
+	if small then
+		text = if protected > 0 then mmss(protected) elseif up > 0 then mmss(up) elseif readyIn > 0 then mmss(readyIn) else "Shield"
 	end
 	wardButton.Text = text
 	-- the long one (D-147), once it is on sale: for my own farm, while no bought one is up
@@ -1842,8 +1859,8 @@ local function buildWard()
 		Visible = false,
 	}, ctx.menu)
 	ctx.corner(wardButton, 8)
-	Icons.Make(wardButton, "shield", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, -40, 0.5, 0), Size = UDim2.fromOffset(36, 36) })
-	make("UIPadding", { PaddingLeft = UDim.new(0, 44), PaddingRight = UDim.new(0, 6) }, wardButton)
+	wardIcon = Icons.Make(wardButton, "shield", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, -40, 0.5, 0), Size = UDim2.fromOffset(36, 36) })
+	wardPad = make("UIPadding", { PaddingLeft = UDim.new(0, 44), PaddingRight = UDim.new(0, 6) }, wardButton)
 	wardButton.Activated:Connect(function()
 		M.Ward()
 	end)

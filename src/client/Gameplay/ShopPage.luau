@@ -224,11 +224,11 @@ local function packCard(list: ScrollingFrame, parent: Instance, order: number, w
 	local rays = new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(w, w), BackgroundTransparency = 1, Image = UiKit.RAYS, ImageTransparency = 0.78 }, inside)
 	local small = E.small
 	Text(inside, spec.title, if small then 27 else 34, { Position = UDim2.fromOffset(14, if small then 4 else 8), Size = UDim2.new(1, -28, 0, 38), ZIndex = 4 }, true)
-	Text(inside, spec.says, if small then 16 else 19, { Position = UDim2.fromOffset(15, if small then 38 else 48), Size = UDim2.new(1, -30, 0, 22), ZIndex = 4 })
+	Text(inside, spec.says, if small then 18 else 19, { Position = UDim2.fromOffset(15, if small then 38 else 48), Size = UDim2.new(1, -30, 0, 22), ZIndex = 4 })
 	local top = if small then 60 else 74
 	local bottom = if small then 64 else 72
 	local wake = trio(b, list, inside, spec.looks, w - 24, top, h - 38 - top - bottom)
-	Text(inside, spec.note or "", if small then 15 else 18, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 15, 1, -6), Size = UDim2.new(1, if small then -215 else -250, 0, bottom - 8), TextWrapped = true, TextColor3 = rgb(255, 236, 150), ZIndex = 4 })
+	Text(inside, spec.note or "", if small then 17 else 18, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 15, 1, -6), Size = UDim2.new(1, if small then -215 else -250, 0, bottom - 8), TextWrapped = true, TextColor3 = rgb(255, 236, 150), ZIndex = 4 })
 	local act = spec.action
 	Button(inside, act.text, act.color, { Name = "Buy", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -8, 1, -4), Size = UDim2.fromOffset(if small then 180 else 220, if small then 60 else 64), ZIndex = 5 }, act.fn, act.icon)
 	UiKit.Lively(b, 1.02, function(on)
@@ -284,14 +284,14 @@ local function smallCard(parent: Instance, w: number, h: number, c: any)
 	Icons.Make(inside, c.icon, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(h * 0.36, h * 0.42), Size = UDim2.fromOffset(h * 0.62, h * 0.62), ZIndex = 3 })
 	local x = math.floor(h * 0.72)
 	Text(inside, c.name, if small then 22 else 28, { Position = UDim2.fromOffset(x, if small then 8 else 12), Size = UDim2.new(1, -x - 8, 0, 32), TextScaled = true, ZIndex = 4 }, true)
-	Text(inside, c.says, if small then 15 else 18, { Position = UDim2.fromOffset(x, if small then 38 else 48), Size = UDim2.new(1, -x - 10, 0, if small then 40 else 46), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 4 })
+	Text(inside, c.says, 18, { Position = UDim2.fromOffset(x, if small then 38 else 48), Size = UDim2.new(1, -x - 10, 0, if small then 40 else 46), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 4 })
 	Button(inside, if mine then "Yours" else tostring(Config.Shop[c.where][c.key].robux), if sells and not mine then UiKit.GREEN else UiKit.GREY, { Name = "Buy", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -8, 1, if mine or sells then -6 else -24), Size = UDim2.fromOffset(if small then 140 else 170, if small then 56 else 54), ZIndex = 5 }, function()
 		if not mine then
 			StoreRemote:FireServer("buy", c.key)
 		end
 	end, if mine then nil else "robux")
 	if not mine and not sells then
-		Text(inside, "Not available yet", 15, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -8, 1, -4), Size = UDim2.fromOffset(if small then 140 else 170, 18), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = rgb(255, 236, 150), ZIndex = 5 })
+		Text(inside, "Not available yet", 17, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -8, 1, -4), Size = UDim2.fromOffset(if small then 140 else 170, 18), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = rgb(255, 236, 150), ZIndex = 5 })
 	end
 end
 

@@ -290,10 +290,22 @@ function M.Start(may: (Instance) -> boolean)
 			clicking = false
 		end
 	end)
-	-- a finger on free soil plants right there
-	UserInputService.TouchTapInWorld:Connect(function(at: Vector2, taken: boolean)
+	-- a finger on free soil plants right there: a short touch that does not move (a drag turns the camera)
+	local fingers: { [InputObject]: { at: Vector3, from: number } } = {}
+	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+		if input.UserInputType == Enum.UserInputType.Touch and not processed and place then
+			fingers[input] = { at = input.Position, from = os.clock() }
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input: InputObject)
+		local f = fingers[input]
+		fingers[input] = nil
+		if not f or os.clock() - f.from > 0.5 or (input.Position - f.at).Magnitude > 14 then
+			return
+		end
+		local at = Vector2.new(f.at.X, f.at.Y) + (game:GetService("GuiService"):GetGuiInset())
 		local r = root()
-		if taken or not r or not place or os.clock() - lastSeed < AGAIN then
+		if not r or not place or os.clock() - lastSeed < AGAIN then
 			return
 		end
 		local lot = place.lot

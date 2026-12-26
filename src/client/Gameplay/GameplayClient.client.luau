@@ -408,7 +408,7 @@ local function placeMenu()
 	corner3.AnchorPoint = Vector2.new(0, if low then 0 else 1)
 	corner3.Position = if low then UDim2.fromOffset(14, 6) else UDim2.new(0, 16, 1, -14)
 	menuCorner.AnchorPoint = Vector2.new(if low then 0 else 1, 0)
-	menuCorner.Position = if low then UDim2.fromOffset(262, 98) else UDim2.new(1, -12, 0, 50)
+	menuCorner.Position = if low then UDim2.fromOffset(508, 18) else UDim2.new(1, -12, 0, 50)
 end
 placeMenu()
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeMenu)
@@ -912,7 +912,7 @@ do
 	end
 	PetBodies.Init()
 	-- D-129, D-130: the farms (plants, fields, planting, the sign at the next field) and the moving map
-	for _, name in ipairs({ "CosmeticsWorld", "FarmView", "FieldSign", "WorldMotion", "FarmPlanting", "FarmHands", "HeldSeed", "RecordCrop", "WorkerPowers", "SkyMoment", "WatchStrip" }) do
+	for _, name in ipairs({ "PhoneMode", "CosmeticsWorld", "FarmView", "FieldSign", "WorldMotion", "FarmPlanting", "FarmHands", "HeldSeed", "RecordCrop", "WorkerPowers", "SkyMoment", "WatchStrip" }) do
 		task.spawn(function()
 			local ok, err = pcall(function()
 				local module = require(script.Parent:WaitForChild(name)) :: any

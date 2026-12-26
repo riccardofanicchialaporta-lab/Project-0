@@ -13,6 +13,7 @@ local UiKit = require(script.Parent:WaitForChild("UiKit")) :: any
 local Icons = require(script.Parent:WaitForChild("Icons")) :: any
 local SeedShop = require(script.Parent:WaitForChild("SeedShop")) :: any
 local SeedBar = require(script.Parent:WaitForChild("SeedBar")) :: any
+local ClientSettings = require(script.Parent:WaitForChild("ClientSettings")) :: any
 
 local M = {}
 local ctx: any = nil
@@ -141,7 +142,7 @@ local function glow(on: boolean)
 		motePart = p
 	end
 	if motes then
-		motes.Rate = if state.settings and state.settings.lowEffects then 8 else 32
+		motes.Rate = if ClientSettings.Get("lowEffects") then 8 elseif ClientSettings.Phone() then 18 else 32
 		motes.Enabled = on
 	end
 end
@@ -166,7 +167,7 @@ local function applyLook()
 	end
 	TweenService:Create(colorFx, info, { TintColor = tint, Saturation = if night then 0.2 else 0.14, Contrast = 0.05 }):Play()
 	-- rain or snow that follows the camera (none with Low effects)
-	local low = state.settings and state.settings.lowEffects
+	local low = ClientSettings.Get("lowEffects") == true
 	local wantRain = w and (w.id == "Storm" or w.id == "SoftRain" or w.id == "Frost") and not low
 	if wantRain then
 		if not rainPart then
@@ -177,7 +178,7 @@ local function applyLook()
 			p.Size = Vector3.new(80, 1, 80)
 			local e = Instance.new("ParticleEmitter")
 			e.EmissionDirection = Enum.NormalId.Bottom
-			e.Rate = 120
+			e.Rate = if ClientSettings.Phone() then 60 else 120
 			e.Lifetime = NumberRange.new(1.5, 2)
 			e.LightInfluence = 0
 			e.Parent = p
@@ -313,12 +314,13 @@ function M.Init(c: any)
 end
 
 function M.OnState(s: any)
-	local lowBefore = state.settings and state.settings.lowEffects
 	state = s
 	SeedShop.OnState(s)
-	if (s.settings and s.settings.lowEffects) ~= lowBefore then
+end
+ClientSettings.Changed:Connect(function(name)
+	if name == "lowEffects" and colorFx then
 		applyLook()
 	end
-end
+end)
 
 return M

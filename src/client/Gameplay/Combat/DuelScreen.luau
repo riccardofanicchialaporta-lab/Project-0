@@ -432,8 +432,8 @@ local function fitClock(long: boolean)
 	end
 	clockLook = look
 	clock.AnchorPoint = Vector2.new(if low then 1 else 0.5, 0)
-	clock.Position = if low then UDim2.new(0.5, 70, 0, 116) else UDim2.new(0.5, 0, 0, 122)
-	clock.Size = if low then UDim2.fromOffset(if long then 290 else 140, 36) else UDim2.fromOffset(if long then 440 else 250, 44)
+	clock.Position = if low then UDim2.new(0.5, 60, 0, 57) else UDim2.new(0.5, 0, 0, 122)
+	clock.Size = if low then UDim2.fromOffset(if long then 290 else 120, 34) else UDim2.fromOffset(if long then 440 else 250, 44)
 	clock.TextSize = if low then (if long then 16 else 22) elseif long then 23 else 28
 end
 

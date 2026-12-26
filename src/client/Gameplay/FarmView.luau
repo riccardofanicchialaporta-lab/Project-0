@@ -21,12 +21,17 @@ local M = {}
 local player = Players.LocalPlayer
 local rgb, new = Color3.fromRGB, UiKit.New
 local SOIL, WILD, ROPE, POST = rgb(156, 102, 62), rgb(76, 132, 52), rgb(226, 194, 140), rgb(126, 84, 52)
-local SEE, SEE_LOW, LABEL = 250, 130, 17 -- studs: a plant is drawn, on low effects, its words are shown
+local SEE, SEE_PHONE, SEE_LOW, SEE_LEAST, LABEL = 250, 180, 120, 75, 17 -- studs: a plant is drawn, on a phone, on low effects, on a very slow device, its words are shown
+local ROUND = 0.25 -- seconds: every plant is looked at once in this time, a few in each frame
+local MOVE, MOVE_PHONE = 60, 20 -- plants that sway in the wind at once: the nearest ones before the camera
 local SPROUT_UNTIL = 0.28 -- share of the growing time shown as a young plant
 
 local art: Folder
 type Item = { tile: BasePart, crop: string, model: Model?, kind: string?, scale: number, home: CFrame, pop: number?, ripe: boolean, seed: number, label: BillboardGui?, seen: boolean }
 local items: { [BasePart]: any } = {}
+local order: { any } = {} -- the same items in a row, so each frame can take the next few
+local see = SEE
+local popping: { [any]: boolean } = {} -- plants with a jump going on (they or a fruit of theirs)
 local flying: { any } = {}
 local carried: { [BasePart]: Model } = {}
 local wilds: { [Instance]: { [number]: Model } } = {}
@@ -191,7 +196,7 @@ local function fruits(item: any, now: number, far: number)
 				f.ripe, f.size, f.look = true, size, look
 				dropFruit(f)
 				if fresh and far < 120 then
-					f.pop = os.clock()
+					f.pop, popping[item] = os.clock(), true
 					local def = Config.GetMutation(look)
 					M.Burst(fruitFrame(item, s).Position, if def then def.tint else rgb(255, 236, 120), "light", if def then 30 else 10)
 					if item.mine and far < 80 and os.clock() - lastChime > 0.4 then
@@ -235,6 +240,13 @@ local function fruits(item: any, now: number, far: number)
 			if look then
 				dress(model, look)
 			end
+			if ClientSettings.Phone() then
+				for _, p in ipairs(model:GetChildren()) do
+					if p:IsA("BasePart") then
+						p.CastShadow = false
+					end
+				end
+			end
 			model.Parent = Workspace.CurrentCamera
 		end
 		local size = f.ripe and Config.GetSize(f.size)
@@ -269,7 +281,7 @@ end
 local function refresh(item: any, now: number, at: Vector3)
 	local tile = item.tile
 	local far = (tile.Position - at).Magnitude
-	if far > (if low() then SEE_LOW else SEE) then
+	if far > see then
 		if item.model then
 			strip(item)
 			item.seen = true
@@ -293,6 +305,13 @@ local function refresh(item: any, now: number, at: Vector3)
 			dress(model, tile:GetAttribute("Mutation"))
 		end
 		item.scale = -1
+		if ClientSettings.Phone() then
+			for _, p in ipairs(model:GetChildren()) do
+				if p:IsA("BasePart") then
+					p.CastShadow = false
+				end
+			end
+		end
 		model.Parent = Workspace.CurrentCamera
 	end
 	if math.abs(item.scale - scale) > 0.025 then
@@ -301,12 +320,12 @@ local function refresh(item: any, now: number, at: Vector3)
 	end
 	-- the small shows: a seed goes in, a plant turns ripe
 	if fresh and not item.seen and not ripe and now - (tile:GetAttribute("PlantedAt") or 0) < 3 then
-		item.pop = os.clock()
+		item.pop, popping[item] = os.clock(), true
 		if far < 120 then
 			M.Burst(tile.Position + Vector3.new(0, 0.5, 0), rgb(122, 80, 48), "dirt", 14)
 		end
 	elseif ripe and not item.ripe and not fresh then
-		item.pop = os.clock()
+		item.pop, popping[item] = os.clock(), true
 		if far < 120 then
 			local def = Config.GetMutation(tile:GetAttribute("Mutation"))
 			M.Burst(tile.Position + Vector3.new(0, 4 * scale, 0), if def then def.tint else rgb(255, 236, 120), "light", if def then 34 else 14)
@@ -347,6 +366,8 @@ local function add(tile: Instance)
 	local seed = ((tile:GetAttribute("X") or 0) * 7.3 + (tile:GetAttribute("Z") or 0) * 3.1) % 6.28
 	local item = { tile = tile, crop = crop, scale = -1, home = tile.CFrame * CFrame.Angles(0, seed, 0), ripe = false, seed = seed, seen = false, base = 1, mine = mine(lot), lot = lot, fruits = {}, fruity = Config.Crops[crop] ~= nil and Config.Crops[crop].fruits ~= nil }
 	items[tile] = item
+	table.insert(order, item)
+	item.at_order = #order
 	if item.fruity then -- a picked fruit leaves at once, not at the next slow step
 		tile:GetAttributeChangedSignal("Fruits"):Connect(function()
 			if items[tile] == item and item.model then
@@ -363,6 +384,9 @@ local function remove(tile: Instance)
 		return
 	end
 	items[tile :: BasePart] = nil
+	local last = order[#order] -- the last one takes its place in the row
+	order[item.at_order], last.at_order = last, item.at_order
+	order[#order] = nil
 	if item.label then
 		item.label:Destroy()
 	end
@@ -407,7 +431,7 @@ local function words(item: any, now: number, me: Vector3?)
 	end
 	local label = item.label
 	if not label then
-		label = new("BillboardGui", { Name = "PlantWords", Adornee = tile, Size = UDim2.fromScale(9, 2.5), LightInfluence = 0, MaxDistance = 60 }, tile)
+		label = new("BillboardGui", { Name = "PlantWords", Adornee = tile, Size = UDim2.fromScale(9, 2.5), LightInfluence = 0, MaxDistance = 60, DistanceLowerLimit = 26 }, tile) -- (never bigger than seen from 26 studs)
 		local top = UiKit.Text(label, "", 20, { Name = "Top", Size = UDim2.fromScale(1, 0.5), TextScaled = true, TextXAlignment = Enum.TextXAlignment.Center }, true)
 		local under = UiKit.Text(label, "", 20, { Name = "Under", Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromScale(1, 0.46), TextScaled = true, TextXAlignment = Enum.TextXAlignment.Center })
 		local _ = top, under
@@ -667,15 +691,119 @@ local function popScale(t: number): number -- 0 to 1 with a bounce, over 0.5 s
 	return 1 + 2.7 * (x - 1) ^ 3 + 1.7 * (x - 1) ^ 2
 end
 
-local slow, wind, land = 0, 0, 0
+local wind, land = 0, 0
+local at_row, budget = 0, 0 -- the plant looked at last, and how many are due
+local closest, closestFar = nil, math.huge -- of this round
+local moving: { any } = {} -- the plants that sway now
+
+-- One plant a few times a second: does it grow, is it near, is it before the camera?
+local function look(item: any, now: number, at: Vector3, me: Vector3?)
+	if not item.tile.Parent then
+		return
+	end
+	refresh(item, now, at)
+	words(item, now, me)
+	if me then
+		local far = (item.tile.Position - me).Magnitude
+		if far < closestFar then
+			closest, closestFar = item.tile, far
+		end
+	end
+end
+
+-- Which plants sway: the nearest ones the camera looks at.
+local function chooseMoving(at: Vector3)
+	table.clear(moving)
+	local cam = Workspace.CurrentCamera
+	if not cam or player:GetAttribute("VeryLow") == true then
+		return
+	end
+	local ahead, reach = cam.CFrame.LookVector, if low() then 30 elseif ClientSettings.Phone() then 50 else 70
+	for _, item in ipairs(order) do
+		if item.model then
+			local to = item.home.Position - at
+			local far = to.Magnitude
+			if far < reach and (far < 14 or to:Dot(ahead) > 0) then
+				item.far = far
+				table.insert(moving, item)
+			end
+		end
+	end
+	local most = if ClientSettings.Phone() or low() then MOVE_PHONE else MOVE
+	if #moving > most then
+		table.sort(moving, function(a, b)
+			return a.far < b.far
+		end)
+		for i = #moving, most + 1, -1 do
+			moving[i] = nil
+		end
+	end
+end
+
+local function swayOne(item: any, clockNow: number)
+	local model = item.model
+	local s = math.sin(clockNow * 1.7 + item.seed * 3)
+	local up = 0
+	if item.ripe then -- a ripe one hops now and then: "pull me!"
+		local beat = (clockNow * 0.33 + item.seed) % 1
+		if beat < 0.12 then
+			up = math.sin(beat / 0.12 * math.pi) * 0.7
+		end
+	end
+	local shake = if item.shake and clockNow - item.shake < 0.4 then math.sin((clockNow - item.shake) * 40) * 0.12 * (1 - (clockNow - item.shake) / 0.4) else 0
+	item.at = item.home * CFrame.new(0, up, 0) * CFrame.Angles(s * 0.035 + shake, 0, math.cos(clockNow * 1.3 + item.seed) * 0.03)
+	model:PivotTo(item.at)
+	for slot, f in pairs(item.fruits) do
+		if f.model then
+			local bob = 0
+			if f.ripe then -- a ripe fruit hops now and then: "pick me!"
+				local beat = (clockNow * 0.4 + item.seed + slot * 0.31) % 1
+				bob = if beat < 0.14 then math.sin(beat / 0.14 * math.pi) * 0.45 else 0
+			end
+			f.model:PivotTo(fruitFrame(item, slot) * CFrame.new(0, bob, 0) * CFrame.Angles(s * 0.09, 0, shake * 2))
+		end
+	end
+end
+
+-- A plant or a fruit that just came or turned ripe jumps up, also far away.
+local function popOne(item: any, clockNow: number)
+	local busy = false
+	if item.model and item.pop then
+		local t = clockNow - item.pop
+		local from = if item.ripe then 0.7 else 0
+		resize(item, item.scale * (from + (1 - from) * popScale(t)))
+		if t >= 0.5 then
+			item.pop = nil
+		else
+			busy = true
+		end
+	end
+	for slot, f in pairs(item.fruits) do
+		if f.model and f.pop then
+			local t = clockNow - f.pop
+			f.drawn = f.scale * (0.5 + 0.5 * popScale(t))
+			f.model:ScaleTo(f.base * f.drawn)
+			f.model:PivotTo(fruitFrame(item, slot))
+			if t >= 0.5 then
+				f.pop = nil
+			else
+				busy = true
+			end
+		end
+	end
+	if not busy then
+		popping[item] = nil
+	end
+end
+
 local function step(dt: number)
 	local clockNow = os.clock()
-	slow += dt
 	wind += dt
 	local at = eye()
 	land += dt
 	if land >= 0.8 then
 		land = 0
+		see = if player:GetAttribute("VeryLow") == true then SEE_LEAST elseif low() then SEE_LOW elseif ClientSettings.Phone() then SEE_PHONE else SEE
 		for lot in pairs(wilds) do
 			if opening[lot] then
 				fields(lot)
@@ -683,70 +811,38 @@ local function step(dt: number)
 			border(lot, at)
 		end
 	end
-	if slow >= 0.25 then
-		slow = 0
+	-- a few plants in every frame, all of them in one round
+	budget = math.min(budget + #order * dt / ROUND, #order)
+	if budget >= 1 then
 		local now = clock()
 		local root = body()
 		local me = root and player:GetAttribute("InFight") ~= true and root.Position or nil
-		local best = math.huge
-		nearest = nil
-		for tile in pairs(items) do
-			local far = if me then (tile.Position - me).Magnitude else math.huge
-			if far < best then
-				nearest, best = tile, far
+		for _ = 1, math.floor(budget) do
+			budget -= 1
+			at_row += 1
+			if at_row > #order then
+				at_row = 1
+				nearest, closest, closestFar = closest, nil, math.huge
+				chooseMoving(at)
 			end
-		end
-		for tile, item in pairs(items) do
-			if tile.Parent then
-				refresh(item, now, at)
-				words(item, now, me)
+			local item = order[at_row]
+			if item then
+				look(item, now, at, me)
 			end
 		end
 	end
-	local sway = wind >= (if low() then 0.12 else 0.03)
-	if sway then
+	for item in pairs(popping) do
+		if items[item.tile] == item then
+			popOne(item, clockNow)
+		else
+			popping[item] = nil
+		end
+	end
+	if wind >= (if low() then 0.1 elseif ClientSettings.Phone() then 0.045 else 0.03) then
 		wind = 0
-	end
-	for _, item in pairs(items) do
-		local model = item.model
-		if model then
-			if item.pop then
-				local t = clockNow - item.pop
-				local from = if item.ripe then 0.7 else 0
-				resize(item, item.scale * (from + (1 - from) * popScale(t)))
-				if t >= 0.5 then
-					item.pop = nil
-				end
-			elseif sway and (item.home.Position - at).Magnitude < 70 then
-				local s = math.sin(clockNow * 1.7 + item.seed * 3)
-				local up = 0
-				if item.ripe then -- a ripe one hops now and then: "pull me!"
-					local beat = (clockNow * 0.33 + item.seed) % 1
-					if beat < 0.12 then
-						up = math.sin(beat / 0.12 * math.pi) * 0.7
-					end
-				end
-				local shake = if item.shake and clockNow - item.shake < 0.4 then math.sin((clockNow - item.shake) * 40) * 0.12 * (1 - (clockNow - item.shake) / 0.4) else 0
-				item.at = item.home * CFrame.new(0, up, 0) * CFrame.Angles(s * 0.035 + shake, 0, math.cos(clockNow * 1.3 + item.seed) * 0.03)
-				model:PivotTo(item.at)
-				for slot, f in pairs(item.fruits) do
-					if f.model then
-						if f.pop then
-							local t = clockNow - f.pop
-							f.drawn = f.scale * (0.5 + 0.5 * popScale(t))
-							f.model:ScaleTo(f.base * f.drawn)
-							if t >= 0.5 then
-								f.pop = nil
-							end
-						end
-						local bob = 0
-						if f.ripe then -- a ripe fruit hops now and then: "pick me!"
-							local beat = (clockNow * 0.4 + item.seed + slot * 0.31) % 1
-							bob = if beat < 0.14 then math.sin(beat / 0.14 * math.pi) * 0.45 else 0
-						end
-						f.model:PivotTo(fruitFrame(item, slot) * CFrame.new(0, bob, 0) * CFrame.Angles(s * 0.09, 0, shake * 2))
-					end
-				end
+		for _, item in ipairs(moving) do
+			if item.model and not item.pop and items[item.tile] == item then
+				swayOne(item, clockNow)
 			end
 		end
 	end

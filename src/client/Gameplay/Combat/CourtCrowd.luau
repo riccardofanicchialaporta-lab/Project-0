@@ -62,6 +62,7 @@ local function fan(parent: Instance, at: CFrame, kind: number, rng: Random)
 	table.insert(fans, { parts = parts, homes = homes, phase = rng:NextNumber(0, 6), speed = rng:NextNumber(5, 7.5) })
 end
 
+local lastHop = 0
 local function hop()
 	local now = os.clock()
 	local camera = Workspace.CurrentCamera
@@ -75,8 +76,17 @@ local function hop()
 		end
 	end
 	local loud = now < cheerUntil
+	-- the crowd needs no 60 pictures a second: 20 on a phone (30 while it cheers), nobody moves behind the camera
+	if now - lastHop < (if ClientSettings.Phone() then (if loud then 0.032 else 0.048) else 0.015) then
+		return
+	end
+	lastHop = now
 	local parts, frames = {}, {}
 	for _, f in ipairs(fans) do
+		local s = f.side
+		if s and (s.hidden or (camera and (s.at + s.out * s.edge - camera.CFrame.Position):Dot(camera.CFrame.LookVector) < -s.edge)) then
+			continue
+		end
 		local wave = math.abs(math.sin(now * f.speed * (if loud then 1.5 else 0.6) + f.phase))
 		local up = Vector3.new(0, wave * (if loud then 2.2 else 0.45), 0)
 		for i, p in ipairs(f.parts) do
@@ -119,6 +129,7 @@ local function build(model: Model)
 	for side = 0, 3 do
 		local face = top * CFrame.Angles(0, side * math.pi / 2, 0)
 		local before = #folder:GetChildren()
+		local firstFan = #fans + 1
 		for row = 1, 2 do
 			local high = wall - 0.5 + (row - 1) * 3.6
 			local z = edge + 3.6 + (row - 1) * 5
@@ -147,6 +158,9 @@ local function build(model: Model)
 			part(folder, Vector3.new(1.9, 2.2, 0.15), face * CFrame.new((t - 0.5) * 2 * (edge + 5), tall - 3 + sag, edge + 5) * CFrame.Angles(0, 0, (t - 0.5) * 0.7), FLAGS[(i + side) % #FLAGS + 1])
 		end
 		table.insert(sides, { out = face.ZVector, at = top.Position, edge = edge - 1, parts = table.move(folder:GetChildren(), before + 1, #folder:GetChildren(), 1, {}) :: any, hidden = false })
+		for i = firstFan, #fans do
+			(fans[i] :: any).side = sides[#sides]
+		end
 	end
 	for i = 1, 14 do
 		local a = (i + 0.5) / 14 * 2 * math.pi

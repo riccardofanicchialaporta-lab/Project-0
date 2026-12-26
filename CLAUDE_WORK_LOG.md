@@ -342,3 +342,12 @@ Task: movement and fighting as shown in the user's videos. Branch main, this wor
 - **Done (D-154):** growing times, a rarity for every crop (in the Config only), XP for a harvest kept, old saves shortened on load, the shop card says seconds.
 - **Tests really run (Studio, in-memory store):** 23/23: the four crops timed in real seconds without a boost (60, 64.7, 65.4, 70.8 with the 1-second tick), a new fruit in 70, old saves with long times, Voidbloom and Wyrmvine unchanged, a broken time cleaned.
 - **Not tested:** the saved `fruit_plants` with its corrected number.
+
+## 2026-12-26T10:51:01+0100 [Europe/Rome] COMPLETE: phones first (S31, follow-up)
+- **Asked:** "make sure that the game is especially optimized for mobile".
+- **Done (D-155):** `FarmView` spread over the frames and limited, new `PhoneMode`, lighter crowd and menu blur, phone layout of the HUD, fight buttons, messages and shield, tap to plant without Roblox's tap event, screen locked sideways.
+- **Measured (Studio, simulated Galaxy A06, 16 farms with 120 plants each):** farm script 1.63 to 0.53 ms a frame, moving parts 1.03 to 0.24 ms, triangles 247k to 159k at the player's farm; the small stop every half second (3 ms, Worker powers) is gone; 60 fps while 1,900 plants turn ripe in 25 seconds (5 of 1,679 frames over 25 ms). A fight with attacks and ultimates: about 1 ms of our scripts a frame, 60 fps. The Mac draws these pictures, so a real phone will be slower.
+- **Tests really run:** a device made slow on purpose went to low effects and then to fewer plants within 13 seconds; all 11 menus and the HUD: no button too small, off the screen or under another (one 12-pixel overlap in the Shop is only cards scrolling under the bottom row); by touch: take a seed, plant where the finger was, pull a crop, a drag plants nothing; tutorial start, fight, farm and shop looked at on Galaxy A06 and iPhone 13, pop-ups on iPhone 7; no error in the output.
+- **Not tested:** a real phone; two real players on phones; the saved server tests were not run again (on the server only one line of text changed).
+- **Pitfall:** Studio's screen picture leaves out labels that are always on top (the Pull button): they are there for players.
+- **Studio:** saved as version 395, not published, test store off, digest 150 803973626 = repo. ForgeGUI credits 0.

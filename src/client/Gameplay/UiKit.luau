@@ -8,6 +8,7 @@ local TweenService = game:GetService("TweenService")
 
 local Here = script.Parent
 local Sounds = require(Here:WaitForChild("Sounds"))
+local ClientSettings = require(Here:WaitForChild("ClientSettings")) :: any
 local Art = require(Here:WaitForChild("Art")) :: any
 
 local M = {}
@@ -586,9 +587,16 @@ local blurs: { [string]: boolean } = {}
 local blur: BlurEffect? = nil
 function M.Blur(who: string, on: boolean)
 	blurs[who] = on or nil
-	local soft = blur or new("BlurEffect", { Name = "NG_MenuBlur", Size = 0 }, game:GetService("Lighting"))
-	blur = soft
-	M.Tween(soft, 0.2, { Size = if next(blurs) then 18 else 0 })
+	local soft = blur
+	if not soft then
+		soft = new("BlurEffect", { Name = "NG_MenuBlur", Size = 0, Enabled = false }, game:GetService("Lighting"))
+		blur = soft
+		soft:GetPropertyChangedSignal("Size"):Connect(function() -- costs nothing while no window is open
+			soft.Enabled = soft.Size > 0.5
+		end)
+	end
+	-- a blurred screen is heavy work for a weak phone: none with low effects (D-155)
+	M.Tween(soft, 0.2, { Size = if next(blurs) and ClientSettings.Get("lowEffects") ~= true then 18 else 0 })
 end
 
 -- The whole screen, also behind a phone's notch: for dark backgrounds and flashes. The screen it is on

@@ -589,6 +589,7 @@ local function placeContainer(home: UDim2)
 	end
 end
 
+local placeHint: () -> () = function() end
 local function layoutTouch()
 	local screen = gui
 	if not screen then
@@ -596,9 +597,10 @@ local function layoutTouch()
 	end
 	local jx, jy, jw, jh = jumpRect(screen)
 	local right = jx + jw
-	local blockY = jy - GAP - SMALL
+	-- HIT, pressed the most, is right above Jump where the thumb rests; BLOCK above it (D-155)
 	local strikeX = right - BIG
-	local strikeY = blockY - GAP - BIG
+	local strikeY = jy - GAP - BIG
+	local blockY = strikeY - GAP - SMALL
 	buttons.block.Position = UDim2.fromOffset(right - SMALL, blockY)
 	buttons.strike.Position = if calmStrike then UDim2.fromOffset(right - CALM, jy - GAP - CALM) else UDim2.fromOffset(strikeX, strikeY)
 	-- the pet's attacks: 1 2 over 3 4, left of HIT
@@ -608,6 +610,16 @@ local function layoutTouch()
 	local y1 = jy + jh - SMALL - 12 - size - apart - size / 2 -- close above Dash, under the enemy's bar
 	local y2 = y1 + size + apart
 	AttackBar.Place(true, 1, { Vector2.new(x1, y1), Vector2.new(x2, y1), Vector2.new(x1, y2), Vector2.new(x2, y2) })
+	placeHint = function()
+		if FightScreen.Fighting() then -- at the top, left of the attacks: never over the fighters
+			hint.AnchorPoint = Vector2.new(1, 0)
+			hint.Position = UDim2.fromOffset(math.floor(x1 - size / 2 - 10), if player:GetAttribute("InDuel") == true then 42 else 4)
+		else
+			hint.AnchorPoint = Vector2.new(0.5, 1)
+			hint.Position = UDim2.new(0.5, 0, 1, -66)
+		end
+	end
+	placeHint()
 	-- the combo number stands on the left, above the thumbstick: the middle belongs to the fighters
 	comboBox.Position = UDim2.fromScale(0.14, 0.3)
 	bloomWord.Position = UDim2.new(0.14, 40, 0.3, 66)
@@ -640,8 +652,6 @@ function Hud.Layout()
 	bloomWord.TextSize = if touch then 24 else 34
 	hintText.TextSize = if touch then 18 else 22
 	if touch then
-		hint.AnchorPoint = Vector2.new(0.5, 1)
-		hint.Position = UDim2.new(0.5, 0, 1, -66)
 		buttons.breakout.Position = UDim2.fromScale(0.5, 0.5)
 		setText(buttons.breakout, "ROLL UP!")
 		layoutTouch()
@@ -706,6 +716,8 @@ local function showHint(text: string, action: string?, seconds: number)
 	hintText.Text = text
 	if kind ~= "Touch" then -- a match has its clock right under the enemy's bar: the hint goes below it
 		hint.Position = UDim2.new(0.5, 0, 0, if player:GetAttribute("InDuel") == true then 118 else 66)
+	else
+		placeHint()
 	end
 	hint.Visible = true
 	hintBusyUntil = os.clock() + seconds
@@ -1016,7 +1028,8 @@ local function renderTarget(t: Target?)
 		targetStamp += 1
 		targetBox.Visible = true
 		targetBox.Position = UDim2.new(0.5, 0, 0, -160)
-		tween(targetBox, 0.2, { Position = UDim2.new(0.5, 0, 0, 6) })
+		-- on a phone in Roblox's empty top row: the attack buttons need the room below
+		tween(targetBox, 0.2, { Position = UDim2.new(0.5, 0, 0, if lastKind == "Touch" then -50 else 6) })
 	end
 	local petName, color = petOf(t.pet)
 	setText(targetName, t.name)
