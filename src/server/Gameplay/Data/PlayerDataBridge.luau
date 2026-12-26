@@ -12,7 +12,26 @@ local ProfileStore = require(Gameplay.Data.ProfileStore)
 
 -- nightRoll / weatherRoll: the night or weather window whose extra mutation roll this crop
 -- already had (Stage 9B), so it gets at most one each. fav: a Worker loves this crop.
+-- D-152: a plant that stays (Config fruits) bears several fruits. The one that is ripe first is described by
+-- the tile's own fields (readyAt, size, mutation ...), the others stand in `more`. left: fruits this plant
+-- still gives, the ones on it included. born / adultAt: when the plant went in and when it is full-grown.
+export type Fruit = {
+	slot: number,
+	plantedAt: number,
+	readyAt: number,
+	size: string,
+	mutation: string,
+	nightRoll: number?,
+	weatherRoll: number?,
+	moonRoll: number?,
+	retried: boolean?,
+}
 export type Tile = {
+	slot: number?,
+	left: number?,
+	born: number?,
+	adultAt: number?,
+	more: { Fruit }?,
 	crop: string,
 	plantedAt: number,
 	readyAt: number,
@@ -186,6 +205,44 @@ local function place(v: any): number?
 end
 
 -- Never trust stored data: rebuild clean sections from known fields only.
+-- The other fruits of a plant that stays (D-152). A plant saved before that gets all its fruits.
+local function normalizeFruits(tile: Tile, t: any, crop: any)
+	local most, picks = crop.fruits, crop.picks
+	tile.born = int(t.born, 0, 2 ^ 40, tile.plantedAt)
+	tile.adultAt = int(t.adultAt, 0, 2 ^ 40, tile.readyAt)
+	tile.slot = int(t.slot, 1, most, 1)
+	tile.more = {}
+	local more = tile.more :: { Fruit }
+	if type(t.left) ~= "number" then
+		tile.left = picks
+		for slot = 2, most do
+			local later = tile.readyAt + math.floor(crop.growSeconds * 0.15 * (slot - 1))
+			table.insert(more, { slot = slot, plantedAt = tile.plantedAt, readyAt = later, size = "Normal", mutation = "None" })
+		end
+		return
+	end
+	tile.left = int(t.left, 1, picks, 1)
+	local used = { [tile.slot :: number] = true }
+	for _, f in ipairs(if type(t.more) == "table" then t.more else {}) do
+		local slot = if type(f) == "table" then int(f.slot, 0, most, 0) else 0
+		if slot >= 1 and not used[slot] and #more + 1 < math.min(most, tile.left :: number) then
+			used[slot] = true
+			local plantedAt = int(f.plantedAt, 0, 2 ^ 40, tile.plantedAt)
+			table.insert(more, {
+				slot = slot,
+				plantedAt = plantedAt,
+				readyAt = int(f.readyAt, plantedAt, 2 ^ 40, plantedAt + crop.growSeconds),
+				size = Config.GetSize(f.size) and f.size or "Normal",
+				mutation = Config.GetMutation(f.mutation) and f.mutation or "None",
+				nightRoll = type(f.nightRoll) == "number" and int(f.nightRoll, 0, 2 ^ 40, 0) or nil,
+				weatherRoll = type(f.weatherRoll) == "number" and int(f.weatherRoll, 0, 2 ^ 40, 0) or nil,
+				moonRoll = type(f.moonRoll) == "number" and int(f.moonRoll, 0, 2 ^ 40, 0) or nil,
+				retried = f.retried == true or nil,
+			})
+		end
+	end
+end
+
 local function normalizeFarming(raw: any): FarmingData
 	local d: FarmingData = {
 		version = 2,
@@ -264,7 +321,7 @@ local function normalizeFarming(raw: any): FarmingData
 					local plantedAt = int(t.plantedAt, 0, 2 ^ 40, 0)
 					-- v1 tiles (Stage 3) had no readyAt/size/mutation: migrate to defaults
 					local readyAt = int(t.readyAt, plantedAt, 2 ^ 40, plantedAt + crop.growSeconds)
-					d.tiles[tostring(i)] = {
+					local tile: Tile = {
 						crop = crop.id,
 						plantedAt = plantedAt,
 						readyAt = readyAt,
@@ -278,11 +335,24 @@ local function normalizeFarming(raw: any): FarmingData
 						x = place(t.x),
 						z = place(t.z),
 					}
+					if crop.fruits and crop.picks then
+						normalizeFruits(tile, t, crop)
+					end
+					d.tiles[tostring(i)] = tile
 				end
 			end
 		end
 	end
 	return d
+end
+
+-- All fruits of a plant, the first one to ripen in front (for a normal crop: the crop itself).
+function Bridge.Fruits(tile: any): { any }
+	local out = { tile }
+	for _, f in ipairs(tile.more or {}) do
+		table.insert(out, f)
+	end
+	return out
 end
 
 local function normalizeEconomy(raw: any): EconomyData

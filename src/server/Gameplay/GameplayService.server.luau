@@ -734,7 +734,9 @@ local function plantAsked(player: Player, plotId: any, x: any, z: any)
 			code = "no_seeds",
 			message = if owner == player then "Pick a seed in your bag first." else owner.DisplayName .. " has no seeds to plant.",
 		}
-	report(player, r)
+	if not r.ok or string.find(r.message, "Your pet", 1, true) then
+		report(player, r) -- a normal planting needs no words: you see it, and its time stands over it
+	end
 	if r.ok then
 		if owner == player then
 			Economy.HeldSeed(player) -- was it the last one? Then the hand is empty
@@ -769,6 +771,26 @@ Net.PullRelease.OnServerEvent:Connect(function(player, plotId, tileIndex)
 				Tutorial.OnHarvested(owner)
 			end
 		end
+	end
+end)
+
+Net.Pick.OnServerEvent:Connect(function(player, plotId, tileIndex)
+	if not joined[player] or not tileArgsOk(plotId, tileIndex) then
+		return
+	end
+	local r = Pull.Pick(player, plotId, tileIndex)
+	if r and r.code ~= "rate_limited" and r.code ~= "not_ready_crop" then -- (holding the key asks a little early)
+		report(player, r)
+		local owner = r.ok and FarmPlots.OwnerOf(plotId)
+		if owner then
+			Tutorial.OnHarvested(owner)
+		end
+	end
+end)
+
+Net.Dig.OnServerEvent:Connect(function(player, plotId, tileIndex)
+	if joined[player] and tileArgsOk(plotId, tileIndex) then
+		report(player, Crops.DigUp(player, plotId, tileIndex))
 	end
 end)
 
@@ -1621,6 +1643,12 @@ if RunService:IsStudio() then
 			local t = profile and profile.farming.tiles[tostring(a)]
 			if t then
 				t.readyAt = Clock.Now()
+				if t.more then -- a plant that stays: all its fruits
+					t.adultAt = Clock.Now()
+					for _, f in ipairs(t.more) do
+						f.readyAt = Clock.Now()
+					end
+				end
 				Crops.RenderFarm(player)
 				return true
 			end
@@ -1706,6 +1734,16 @@ if RunService:IsStudio() then
 				(tile :: any)[k] = if v == "nil" then nil else v
 			end
 			return tile
+		elseif action == "DigUp" then
+			return Crops.DigUp(player, a, b)
+		elseif action == "TakeFruit" then -- (tileIndex): what a thief does; gives { fruit, plant stays }
+			local fruit, stays = Crops.TakeFruit(player, tostring(a), Clock.Now())
+			Crops.RenderFarm(player)
+			return { fruit = fruit, stays = stays }
+		elseif action == "GiveBack" then -- (tileIndex, fruit): the stolen fruit comes home
+			local ok = Crops.GiveBack(player, a, b.crop, b, Clock.Now())
+			Crops.RenderFarm(player)
+			return ok
 		elseif action == "SellPrice" then -- (crop, size, mutation): Coins for one, with this player's pets
 			return Economy.PriceForTests(player, a, b, c)
 		elseif action == "Surprise" then -- what the last Legendary or Mythic surprise told the screens

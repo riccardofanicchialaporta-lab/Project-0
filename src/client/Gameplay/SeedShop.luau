@@ -149,9 +149,15 @@ local function buildCard(cropId: string, order: number)
 	Icons.Make(facts, "clock", { Position = UDim2.fromOffset(4, 1), Size = UDim2.fromOffset(28, 28), ZIndex = 5 })
 	Text(facts, M.GrowText(crop.growSeconds), 17, { Position = UDim2.fromOffset(34, 0), Size = UDim2.new(0.5, -34, 1, 0), ZIndex = 5 })
 	Icons.Make(facts, "coin", { Position = UDim2.new(0.5, 2, 0, 1), Size = UDim2.fromOffset(28, 28), ZIndex = 5 })
-	local sale = Text(facts, ctx.commas(crop.sellPrice * crop.harvestQuantity), 17, { Position = UDim2.new(0.5, 33, 0, 0), Size = UDim2.new(0.5, -36, 1, 0), TextColor3 = rgb(255, 226, 96), ZIndex = 5 })
+	local sale = Text(facts, ctx.commas(crop.sellPrice * Config.PlantUnits(crop)), 17, { Position = UDim2.new(0.5, 33, 0, 0), Size = UDim2.new(0.5, -36, 1, 0), TextColor3 = rgb(255, 226, 96), ZIndex = 5 })
 	sale.TextScaled = true
 	new("UITextSizeConstraint", { MaxTextSize = 17 }, sale)
+	if crop.picks then -- D-152: a plant that stays
+		local tag = new("Frame", { Name = "Stays", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -106), Size = UDim2.fromOffset(CARD_W - 40, 24), BackgroundColor3 = UiKit.GREEN, ZIndex = 5 }, inside)
+		UiKit.Round(tag, 12)
+		new("UIStroke", { Thickness = 2.5, Color = INK }, tag)
+		Text(tag, "Grows back! " .. crop.picks .. " fruits", 16, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 6 }, true)
+	end
 	card.have = Text(inside, "", 20, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 42), Size = UDim2.fromOffset(90, 26), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 5 }, true)
 	card.heart = Icons.Make(inside, "heart", { Position = UDim2.fromOffset(8, 40), Size = UDim2.fromOffset(34, 34), ZIndex = 5, Visible = false })
 	card.one = priceButton(card, "Buy1", 6, 88, -68)

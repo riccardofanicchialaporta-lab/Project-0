@@ -302,8 +302,8 @@ local function refreshPrompts()
 				local tug = tile:GetAttribute("Tug") == true
 				local helping = not mine and not helper and tug
 				if harvest then
-					harvest.Enabled = unlocked and ready and (mine or helper or helping)
-					harvest.ActionText = helping and "Help pull!"
+					harvest.Enabled = unlocked and ready and (mine or helper or helping) and player:GetAttribute("Shovel") ~= true
+					harvest.ActionText = tile:GetAttribute("Fruits") and "Pick" or helping and "Help pull!"
 						or (tug and string.format("Pull %d/%d", (tile:GetAttribute("TugCount") or 0) + 1, Config.Pull.tugPulls) or "Pull")
 				end
 				if stealPrompt then
@@ -912,11 +912,11 @@ do
 	end
 	PetBodies.Init()
 	-- D-129, D-130: the farms (plants, fields, planting, the sign at the next field) and the moving map
-	for _, name in ipairs({ "CosmeticsWorld", "FarmView", "FieldSign", "WorldMotion", "FarmPlanting", "HeldSeed", "RecordCrop", "WorkerPowers", "SkyMoment", "WatchStrip" }) do
+	for _, name in ipairs({ "CosmeticsWorld", "FarmView", "FieldSign", "WorldMotion", "FarmPlanting", "FarmHands", "HeldSeed", "RecordCrop", "WorkerPowers", "SkyMoment", "WatchStrip" }) do
 		task.spawn(function()
 			local ok, err = pcall(function()
 				local module = require(script.Parent:WaitForChild(name)) :: any
-				module.Start(function(lot: Instance): boolean -- (only FarmPlanting asks) may I plant on this farm?
+				module.Start(function(lot: Instance): boolean -- (FarmPlanting and FarmHands ask) may I plant and pick on this farm?
 					local id = lot:GetAttribute("PlotId")
 					local role = id and Panels.RolesByPlot()[id]
 					return id ~= nil and (id == player:GetAttribute("CropPlotId") or role == "Helper" or role == "Manager")

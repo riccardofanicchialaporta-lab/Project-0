@@ -20,7 +20,8 @@ local function plant(crop) -- the key of the new plant
 	local before = K.data().farming.tiles
 	h:Invoke("GiveSeeds", p, crop, 1) task.wait(0.3)
 	local r = h:Invoke("PlantAt", p, plot, spots[at][1], spots[at][2], crop)
-	for k in K.data().farming.tiles do if not before[k] then return k end end
+	-- D-152: these checks are about whole crops, so a plant that stays keeps only one fruit here (its fruits: fruit_plants_server)
+	for k in K.data().farming.tiles do if not before[k] then if Config.Crops[crop].fruits then h:Invoke("Tile", p, k, { more = {}, left = 1 }) end return k end end
 	error("not planted: " .. tostring(r.message))
 end
 local function tile(k, change) return h:Invoke("Tile", p, k, change) end

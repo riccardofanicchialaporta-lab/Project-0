@@ -26,6 +26,8 @@ local hint: TextLabel
 local slots: { any } = {}
 local state: any = {}
 local held: string? = nil
+local digging = false -- the shovel is in the hand (D-152)
+local shovel: any = nil
 local pressedAt = -99 -- a state sent before the last press must not undo it
 local atFarm = false
 local listeners: { () -> () } = {}
@@ -45,6 +47,10 @@ end
 -- The seed in your hand and how many of it you have.
 function M.Held(): (string?, number)
 	return held, M.Count(held)
+end
+
+function M.Shovel(): boolean
+	return digging and bar ~= nil and bar.Visible
 end
 
 function M.Seeds(): { [string]: number }
@@ -80,8 +86,14 @@ local function draw()
 			UiKit.Tween(s.lift, 0.12, { PaddingBottom = UDim.new(0, if on then 6 else 0) })
 		end
 	end
-	hint.Visible = held == nil
-	bar.Visible = #list > 0 and atFarm and player:GetAttribute("PanelOpen") ~= true and player:GetAttribute("CarryingFrom") == nil and player:GetAttribute("AttackBar") ~= true -- (the pet's attacks have this place in a fight)
+	hint.Visible = held == nil and not digging and #list > 0
+	-- the shovel comes a little later, so a new player sees only seeds
+	shovel.button.Visible = (state.level or 1) >= 3
+	shovel.face.BackgroundColor3 = if digging then UiKit.RED else UiKit.CARD
+	UiKit.Choose(shovel.b, digging)
+	shovel.key.Visible = keys
+	UiKit.Tween(shovel.lift, 0.12, { PaddingBottom = UDim.new(0, if digging then 6 else 0) })
+	bar.Visible = (#list > 0 or shovel.button.Visible) and atFarm and player:GetAttribute("PanelOpen") ~= true and player:GetAttribute("CarryingFrom") == nil and player:GetAttribute("AttackBar") ~= true -- (the pet's attacks have this place in a fight)
 end
 
 -- Takes this seed in the hand; nil or the one you hold: puts it away.
@@ -93,12 +105,27 @@ function M.Take(cropId: string?)
 		return
 	end
 	held, pressedAt = cropId, os.clock()
+	if cropId then
+		digging = false
+		player:SetAttribute("Shovel", nil)
+	end
 	Sounds.Play("pop", if cropId then 1.2 else 0.9, 0.3)
 	SettingRemote:FireServer("plantSeed", cropId or "")
 	draw()
 	for _, f in ipairs(listeners) do
 		f()
 	end
+end
+
+-- Takes the shovel, or puts it away.
+function M.TakeShovel()
+	if not digging and held then
+		M.Take(nil) -- one thing in the hand at a time
+	end
+	digging = not digging
+	player:SetAttribute("Shovel", if digging then true else nil) -- only this screen: the other prompts wait
+	Sounds.Play("pop", if digging then 0.8 else 0.7, 0.3)
+	draw()
 end
 
 local function step(by: number)
@@ -153,6 +180,20 @@ function M.Init(c: any)
 	for i = 1, PLACES do
 		slots[i] = place(i)
 	end
+	shovel = place(PLACES + 1)
+	shovel.button.Name = "ShovelPlace"
+	shovel.key.Text, shovel.count.Text = "0", ""
+	local turned = new("Frame", { Name = "Drawing", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(20, 44), Rotation = 38, BackgroundTransparency = 1 }, shovel.face)
+	for _, d in ipairs({ -- { colour, x, y, width, height, corner }: grip, stick, blade
+		{ Color3.fromRGB(255, 92, 84), 4, 0, 12, 6, 3 },
+		{ Color3.fromRGB(196, 128, 72), 7.5, 5, 5, 20, 2 },
+		{ Color3.fromRGB(214, 224, 240), 2, 23, 16, 18, 6 },
+	}) do
+		local f = new("Frame", { Position = UDim2.fromOffset(d[2], d[3]), Size = UDim2.fromOffset(d[4], d[5]), BackgroundColor3 = d[1], BorderSizePixel = 0 }, turned)
+		UiKit.Round(f, d[6])
+		new("UIStroke", { Thickness = 2, Color = UiKit.INK }, f)
+	end
+	shovel.b.Activated:Connect(M.TakeShovel)
 	-- over the first place, so the places do not move when it goes
 	hint = Text(slots[1].button, "Pick a seed", 17, { Name = "Hint", Position = UDim2.fromOffset(2, -20), Size = UDim2.fromOffset(0, 22), AutomaticSize = Enum.AutomaticSize.X, TextColor3 = UiKit.SOFT, Visible = false }, true)
 	player:GetAttributeChangedSignal("PanelOpen"):Connect(draw)
@@ -164,7 +205,9 @@ function M.Init(c: any)
 			return
 		end
 		local i = table.find(KEYS, input.KeyCode)
-		if i then
+		if input.KeyCode == Enum.KeyCode.Zero and shovel.button.Visible then
+			M.TakeShovel()
+		elseif i then
 			local id = (state.seedBar or {})[i]
 			if id then
 				M.Take(id)

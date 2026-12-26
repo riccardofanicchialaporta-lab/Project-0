@@ -11,7 +11,7 @@ L.startBeds = 2
 L.perBed = 8 -- plants that fit on each bed you own
 L.half = Vector2.new(31, 13) -- half a bed
 L.edge = 2.6 -- studs a plant keeps from the edge of its bed
-L.gap = 6.2 -- studs between two plants
+L.gap = 5 -- studs between two plants
 L.top = 1.22 -- the top of the soil above the middle of Starter_60x60
 L.lot = { x0 = -80, x1 = 80, z0 = -40, z1 = 140 } -- the fence
 L.reach = 17 -- studs from your body to the soil you plant

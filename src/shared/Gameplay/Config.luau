@@ -14,6 +14,11 @@ export type CropDef = {
 	growSeconds: number, -- real seconds from planting to mature (before boosts)
 	sellPrice: number, -- Coins per harvested unit at Normal size, no mutation
 	harvestQuantity: number, -- units per harvest (before boosts)
+	-- D-152: a plant that stays. `fruits` hang on it at once, each is picked on its own and grows again in
+	-- `regrow` x growSeconds; after `picks` fruits in all the plant is used up. nil: one harvest, plant gone.
+	fruits: number?,
+	picks: number?,
+	regrow: number?,
 	sproutColor: Color3,
 	matureColor: Color3,
 	nightOnly: boolean?, -- Stage 22: ripens only at night (Voidbloom); a crop due by day waits for dark
@@ -50,10 +55,13 @@ Config.Crops = {
 		displayName = "Thornberry",
 		category = "Basic",
 		level = 6,
-		seedPrice = 150,
+		seedPrice = 675,
 		growSeconds = 480,
 		sellPrice = 255,
-		harvestQuantity = 2,
+		harvestQuantity = 1,
+		fruits = 3,
+		picks = 9,
+		regrow = 1.6,
 		sproutColor = Color3.fromRGB(70, 120, 60),
 		matureColor = Color3.fromRGB(200, 40, 90),
 	} :: CropDef,
@@ -75,10 +83,13 @@ Config.Crops = {
 		displayName = "Moonpepper",
 		category = "Basic",
 		level = 15,
-		seedPrice = 2000,
+		seedPrice = 9000,
 		growSeconds = 1500,
 		sellPrice = 2375,
-		harvestQuantity = 2,
+		harvestQuantity = 1,
+		fruits = 3,
+		picks = 9,
+		regrow = 1.6,
 		sproutColor = Color3.fromRGB(90, 110, 90),
 		matureColor = Color3.fromRGB(235, 235, 255),
 	} :: CropDef,
@@ -87,10 +98,13 @@ Config.Crops = {
 		displayName = "Glassmelon",
 		category = "Basic",
 		level = 20,
-		seedPrice = 6000,
+		seedPrice = 27000,
 		growSeconds = 2400,
 		sellPrice = 6600,
-		harvestQuantity = 2,
+		harvestQuantity = 1,
+		fruits = 3,
+		picks = 9,
+		regrow = 1.6,
 		sproutColor = Color3.fromRGB(90, 140, 130),
 		matureColor = Color3.fromRGB(150, 235, 220),
 	} :: CropDef,
@@ -99,10 +113,13 @@ Config.Crops = {
 		displayName = "Wyrmvine",
 		category = "Basic",
 		level = 28,
-		seedPrice = 20000,
+		seedPrice = 90000,
 		growSeconds = 3600,
 		sellPrice = 19000,
-		harvestQuantity = 2,
+		harvestQuantity = 1,
+		fruits = 3,
+		picks = 9,
+		regrow = 1.6,
 		sproutColor = Color3.fromRGB(70, 100, 60),
 		matureColor = Color3.fromRGB(60, 190, 110),
 	} :: CropDef,
@@ -131,12 +148,12 @@ Config.ShopStock = {
 	items = {
 		Emberroot = { chance = 1 },
 		Duskgrain = { chance = 0.8, min = 6, max = 12 },
-		Thornberry = { chance = 0.5, min = 3, max = 6 },
+		Thornberry = { chance = 0.4, min = 2, max = 4 }, -- a plant that stays gives 9 fruits (D-152)
 		Stormgourd = { chance = 0.25, min = 1, max = 3 },
 		-- Stage 22, PROVISIONAL (D-110): the big crops are often in stock, but only a few seeds.
-		Moonpepper = { chance = 0.3, min = 1, max = 3 },
-		Glassmelon = { chance = 0.25, min = 1, max = 2 },
-		Wyrmvine = { chance = 0.2, min = 1, max = 2 },
+		Moonpepper = { chance = 0.25, min = 1, max = 2 },
+		Glassmelon = { chance = 0.2, min = 1, max = 2 },
+		Wyrmvine = { chance = 0.17, min = 1, max = 1 },
 		Voidbloom = { chance = 0.15, min = 1, max = 2 },
 	},
 }
@@ -819,6 +836,8 @@ Config.RateLimits = {
 	plant = 0.2,
 	plantAsk = 0.1, -- every request, also the ones that are refused
 	harvest = 0.25,
+	pick = 0.15, -- a fruit of a plant that stays (D-152)
+	dig = 0.4, -- the shovel
 	buy = 0.3,
 	sell = 1,
 	favorite = 0.2,
@@ -1788,6 +1807,11 @@ function Config.GetCrop(id: any): CropDef?
 		return nil
 	end
 	return Config.Crops[id]
+end
+
+-- How many units one seed gives in all, before boosts.
+function Config.PlantUnits(crop: CropDef): number
+	return (crop.picks or 1) * crop.harvestQuantity
 end
 
 function Config.GetSize(id: any): SizeDef?

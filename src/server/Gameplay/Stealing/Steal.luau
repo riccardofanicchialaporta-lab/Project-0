@@ -60,6 +60,8 @@ type Carry = {
 	readyAt: number,
 	x: number?, -- where it stood (D-130)
 	z: number?,
+	slot: number?, -- D-152: its place on a plant that stays
+	stays: boolean?, -- that plant still stands
 	part: BasePart?,
 	speed: number,
 	pace: number, -- speed while carrying it, as a share of the normal speed (walking and running)
@@ -407,10 +409,15 @@ local function returnCrop(c: Carry): boolean
 		return false
 	end
 	Bridge.MarkDirty(c.owner)
+	if c.slot and Crops.GiveBack(c.owner, c.tileIndex, c.crop, c, Clock.Now()) then
+		Crops.RenderFarm(c.owner) -- the fruit hangs on its plant again
+		Net.MarkStateDirty(c.owner)
+		return true
+	end
 	-- back to its own place; with a new plant there, to the nearest free soil (else into the bag)
 	local x, z = Crops.RoomFor(c.owner, c.tileIndex, c.x, c.z)
 	local index = if profile.farming.tiles[tostring(c.tileIndex)] then Crops.FreeIndex(c.owner) else c.tileIndex
-	if index and x and z then
+	if index and x and z and not c.stays then
 		local now = Clock.Now()
 		profile.farming.tiles[tostring(index)] = {
 			crop = c.crop,
@@ -420,6 +427,12 @@ local function returnCrop(c: Carry): boolean
 			mutation = c.mutation,
 			x = x,
 			z = z,
+			-- the last fruit of a plant that stays: the plant comes back with only this one
+			slot = c.slot,
+			left = if c.slot then 1 else nil,
+			born = if c.slot then c.plantedAt else nil,
+			adultAt = if c.slot then math.min(c.readyAt, now) else nil,
+			more = if c.slot then {} else nil,
 		}
 		Bridge.MarkDirty(c.owner)
 		Crops.RenderFarm(c.owner)
@@ -537,7 +550,8 @@ function Steal.Try(thief: Player, plotId: any, tileIndex: any): Result
 	if levelOf(o) * 2 < levelOf(thief) then
 		quantity = math.max(1, quantity // 2) -- stealing from someone under half your level: half
 	end
-	profile.farming.tiles[key] = nil
+	local stays
+	tile, stays = Crops.TakeFruit(o, key, Clock.Now()) -- the whole crop, or one fruit of a plant that stays
 	Bridge.MarkDirty(o)
 	Net.MarkStateDirty(o)
 	Crops.RenderFarm(o)
@@ -553,6 +567,8 @@ function Steal.Try(thief: Player, plotId: any, tileIndex: any): Result
 		readyAt = tile.readyAt,
 		x = tile.x,
 		z = tile.z,
+		slot = tile.slot,
+		stays = stays,
 		part = nil,
 		speed = 0,
 		pace = paceOf(thief),
@@ -812,7 +828,7 @@ local function deliver(thief: Player, c: Carry): boolean
 	Social.AddStat(thief, "stolen", 1)
 	Badges.Give(thief, "FirstSteal")
 	local ownerProfile = Bridge.GetWritable(c.owner)
-	if ownerProfile then
+	if ownerProfile and not c.slot then -- (a plant that stays goes on growing fruit: no seed for one fruit)
 		ownerProfile.farming.seeds[c.crop] = math.min((ownerProfile.farming.seeds[c.crop] or 0) + 1, Config.MaxSeeds)
 		Bridge.MarkDirty(c.owner)
 		Net.MarkStateDirty(c.owner)

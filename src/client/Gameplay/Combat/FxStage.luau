@@ -136,7 +136,12 @@ function Act:Prop(list: { any })
 		if p then
 			local alpha = d[5] or 1
 			p.Shape = d[6] or Enum.PartType.Block
-			p.Size, p.Color, p.Material, p.Transparency = d[1], d[3], d[4] or Enum.Material.SmoothPlastic, 1 - alpha
+			local color = d[3]
+			if d[4] == Enum.Material.Neon then -- full bright neon burns out to white on our pale grounds: a little deeper keeps its colour
+				local h, s, v = color:ToHSV()
+				color = Color3.fromHSV(h, if s < 0.06 then s else math.clamp(s * 1.15, 0.48, 1), math.min(v, if s < 0.06 then 0.9 else 0.84))
+			end
+			p.Size, p.Color, p.Material, p.Transparency = d[1], color, d[4] or Enum.Material.SmoothPlastic, 1 - alpha
 			if calm and p.Material == Enum.Material.Neon then
 				p.Material = Enum.Material.SmoothPlastic
 			end

@@ -15,6 +15,7 @@ local FarmLand = require(Shared:WaitForChild("FarmLand")) :: any
 local UiKit = require(script.Parent:WaitForChild("UiKit")) :: any
 local Sounds = require(script.Parent:WaitForChild("Sounds")) :: any
 local ClientSettings = require(script.Parent:WaitForChild("ClientSettings")) :: any
+local FruitPlants = require(script.Parent:WaitForChild("FruitPlants")) :: any
 
 local M = {}
 local player = Players.LocalPlayer
@@ -112,6 +113,14 @@ end
 -- The plant that is shown: which model and how big, for this moment.
 local function wanted(item: any, now: number): (string, number)
 	local tile = item.tile
+	if item.fruity then -- a plant that stays: it grows once and then keeps its size
+		local from, to = tile:GetAttribute("Born") or now, tile:GetAttribute("Grown") or now
+		local p = math.clamp((now - from) / math.max(1, to - from), 0, 1)
+		if p < SPROUT_UNTIL then
+			return "Sprout", 0.6 + p / SPROUT_UNTIL * 0.7
+		end
+		return item.crop, 0.4 + (p - SPROUT_UNTIL) / (1 - SPROUT_UNTIL) * 0.6
+	end
 	if tile:GetAttribute("Ready") == true then
 		local size = Config.GetSize(tile:GetAttribute("SizeId"))
 		return item.crop, size and size.scale or 1
@@ -124,7 +133,124 @@ local function wanted(item: any, now: number): (string, number)
 	return item.crop, 0.3 + (p - SPROUT_UNTIL) / (1 - SPROUT_UNTIL) * 0.5
 end
 
+-- The fruits of a plant that stays: { [place] = { from, to, ripe, size, look, model, scale, pop } }.
+local lastChime = 0
+local pickedAt, pickRow = 0, 0
+local function fruitFrame(item: any, slot: number): CFrame
+	local at = FruitPlants.Places(item.crop)[slot] or CFrame.new(0, 4, 0)
+	return (item.at or item.home) * CFrame.new(at.Position * math.max(item.scale, 0.1)) * at.Rotation
+end
+local function dropFruit(f: any)
+	if f.model then
+		f.model:Destroy()
+		f.model = nil
+	end
+end
+-- picked: off the branch and to the farmer; quick picks in a row sound higher and higher
+local function pickFruit(item: any, slot: number, f: any)
+	local model = f.model
+	f.model = nil
+	if not model then
+		return
+	end
+	local at = fruitFrame(item, slot)
+	if (at.Position - eye()).Magnitude > 130 then
+		model:Destroy()
+		return
+	end
+	local crop = Config.Crops[item.crop]
+	M.Burst(at.Position, crop.matureColor, "leaf", 10)
+	M.Burst(at.Position, rgb(96, 170, 70), "leaf", 6)
+	table.insert(flying, { model = model, from = at, t0 = os.clock(), base = model:GetScale(), mine = item.mine })
+	item.shake = os.clock()
+	if item.mine then
+		pickRow = if os.clock() - pickedAt < 1.2 then math.min(pickRow + 1, 9) else 0
+		pickedAt = os.clock()
+		Sounds.Play("pop", 1 + pickRow * 0.07, 0.5)
+	end
+end
+local function fruits(item: any, now: number, far: number)
+	local text = item.tile:GetAttribute("Fruits") or ""
+	if text ~= item.fruitText then
+		item.fruitText = text
+		local seen = {}
+		for slot, from, to, size, look in string.gmatch(text, "(%d+),(%d+),(%d+),(%a*),(%a*)") do
+			local s = tonumber(slot) :: number
+			local ripe = size ~= ""
+			local old = item.fruits[s]
+			seen[s] = true
+			if old and old.ripe and not ripe then
+				pickFruit(item, s, old)
+				old = nil
+			end
+			local f = old or { ripe = false }
+			item.fruits[s] = f
+			f.from, f.to = tonumber(from), tonumber(to)
+			if ripe and (not f.ripe or f.size ~= size or f.look ~= look) then
+				local fresh = old ~= nil and not f.ripe
+				f.ripe, f.size, f.look = true, size, look
+				dropFruit(f)
+				if fresh and far < 120 then
+					f.pop = os.clock()
+					local def = Config.GetMutation(look)
+					M.Burst(fruitFrame(item, s).Position, if def then def.tint else rgb(255, 236, 120), "light", if def then 30 else 10)
+					if item.mine and far < 80 and os.clock() - lastChime > 0.4 then
+						lastChime = os.clock()
+						Sounds.Play("pop", 1.2 + item.seed * 0.03, 0.35)
+					end
+				end
+			end
+		end
+		for s, f in pairs(item.fruits) do
+			if not seen[s] then
+				item.fruits[s] = nil
+				if f.ripe then
+					pickFruit(item, s, f)
+				else
+					dropFruit(f)
+				end
+			end
+		end
+	end
+	local shown = item.kind == item.crop and item.scale > 0.72
+	for s, f in pairs(item.fruits) do
+		if not shown then
+			dropFruit(f)
+			continue
+		end
+		local g = math.clamp((now - f.from) / math.max(1, f.to - f.from), 0, 1)
+		local step = if f.ripe then 3 elseif g > 0.66 then 2 elseif g > 0.33 then 1 else 0 -- its colour, in steps
+		if f.step ~= step then
+			f.step = step
+			dropFruit(f)
+		end
+		if not f.model then
+			local look = if f.ripe and f.look ~= "" then f.look else nil
+			local def = look and Config.GetMutation(look)
+			local model = FruitPlants.Fruit(item.crop, look, def and def.tint, if f.ripe then 0 else 1 - step * 0.3, art)
+			if not model then
+				continue
+			end
+			f.model, f.base, f.drawn = model, model:GetAttribute("Base") or 1, nil
+			if look then
+				dress(model, look)
+			end
+			model.Parent = Workspace.CurrentCamera
+		end
+		local size = f.ripe and Config.GetSize(f.size)
+		f.scale = if f.ripe then (size and size.scale or 1) else 0.32 + 0.42 * g
+		if not f.pop and (not f.drawn or math.abs(f.drawn - f.scale) > 0.03) then
+			f.drawn = f.scale
+			f.model:ScaleTo(f.base * f.scale)
+			f.model:PivotTo(fruitFrame(item, s))
+		end
+	end
+end
+
 local function strip(item: any)
+	for _, f in pairs(item.fruits) do
+		dropFruit(f)
+	end
 	if item.model then
 		item.model:Destroy()
 		item.model, item.kind = nil, nil
@@ -140,7 +266,6 @@ local function resize(item: any, scale: number)
 	item.model:PivotTo(item.home)
 end
 
-local lastChime = 0
 local function refresh(item: any, now: number, at: Vector3)
 	local tile = item.tile
 	local far = (tile.Position - at).Magnitude
@@ -152,13 +277,13 @@ local function refresh(item: any, now: number, at: Vector3)
 		return
 	end
 	local kind, scale = wanted(item, now)
-	local ripe = tile:GetAttribute("Ready") == true
+	local ripe = not item.fruity and tile:GetAttribute("Ready") == true
 	local fresh = item.model == nil
 	if item.kind ~= kind or (ripe and not item.ripe) then
 		if item.model then
 			item.model:Destroy()
 		end
-		local model = make(kind, if ripe then tile:GetAttribute("Mutation") else nil)
+		local model = if item.fruity and kind == item.crop then FruitPlants.Body(kind, art) else make(kind, if ripe then tile:GetAttribute("Mutation") else nil)
 		if not model then
 			item.model = nil
 			return
@@ -193,6 +318,9 @@ local function refresh(item: any, now: number, at: Vector3)
 	end
 	item.seen = true
 	item.ripe = ripe
+	if item.fruity then
+		fruits(item, now, far)
+	end
 end
 
 local function add(tile: Instance)
@@ -217,8 +345,15 @@ local function add(tile: Instance)
 	end
 	local lot = tile.Parent and tile.Parent.Parent
 	local seed = ((tile:GetAttribute("X") or 0) * 7.3 + (tile:GetAttribute("Z") or 0) * 3.1) % 6.28
-	local item = { tile = tile, crop = crop, scale = -1, home = tile.CFrame * CFrame.Angles(0, seed, 0), ripe = false, seed = seed, seen = false, base = 1, mine = mine(lot), lot = lot }
+	local item = { tile = tile, crop = crop, scale = -1, home = tile.CFrame * CFrame.Angles(0, seed, 0), ripe = false, seed = seed, seen = false, base = 1, mine = mine(lot), lot = lot, fruits = {}, fruity = Config.Crops[crop] ~= nil and Config.Crops[crop].fruits ~= nil }
 	items[tile] = item
+	if item.fruity then -- a picked fruit leaves at once, not at the next slow step
+		tile:GetAttributeChangedSignal("Fruits"):Connect(function()
+			if items[tile] == item and item.model then
+				fruits(item, clock(), (tile.Position - eye()).Magnitude)
+			end
+		end)
+	end
 	refresh(item, clock(), eye())
 end
 
@@ -232,10 +367,20 @@ local function remove(tile: Instance)
 		item.label:Destroy()
 	end
 	local model = item.model
+	local at = item.home.Position
+	for slot, f in pairs(item.fruits) do -- the last fruit of a plant that stays
+		if f.ripe and item.lot and item.lot:GetAttribute("OwnerUserId") ~= nil then
+			pickFruit(item, slot, f)
+		end
+		dropFruit(f)
+	end
 	if not model then
 		return
 	end
-	local at = item.home.Position
+	if not item.ripe and (at - eye()).Magnitude < 90 and item.lot and item.lot:GetAttribute("OwnerUserId") ~= nil then
+		M.Burst(at + Vector3.new(0, 0.6, 0), rgb(122, 80, 48), "dirt", 14) -- dug up, or used up
+		M.Burst(at + Vector3.new(0, 2.5, 0), rgb(96, 170, 70), "leaf", 14)
+	end
 	if item.ripe and (at - eye()).Magnitude < 130 and item.lot and item.lot:GetAttribute("OwnerUserId") ~= nil then
 		-- pulled: up out of the soil and to the farmer
 		local crop = Config.Crops[item.crop]
@@ -273,7 +418,30 @@ local function words(item: any, now: number, me: Vector3?)
 	local crop = Config.Crops[item.crop]
 	local name = (if tile:GetAttribute("Fav") then "♥ " else "") .. crop.displayName
 	local color, line = Color3.new(1, 1, 1), ""
-	if item.ripe then
+	if item.fruity then
+		local ready = 0
+		for _, f in pairs(item.fruits) do
+			if f.ripe then
+				ready += 1
+				local def = Config.GetMutation(f.look)
+				if def then
+					name = f.look .. " " .. crop.displayName
+					color = def.tint:Lerp(Color3.new(1, 1, 1), 0.25)
+				end
+			end
+		end
+		if tile == nearest then
+			name ..= string.format("  %d left", tile:GetAttribute("Left") or 0)
+		end
+		if ready > 0 then
+			line = string.format("%d READY!", ready)
+			label.Under.TextColor3 = rgb(150, 255, 110)
+		else
+			local left = math.max(0, math.ceil((tile:GetAttribute("ReadyAt") or now) - now))
+			line = string.format("%d:%02d", left // 60, left % 60)
+			label.Under.TextColor3 = rgb(255, 226, 120)
+		end
+	elseif item.ripe then
 		local size, mutation = tile:GetAttribute("SizeId"), tile:GetAttribute("Mutation")
 		local def = mutation and Config.GetMutation(mutation)
 		if size and size ~= "Normal" then
@@ -558,7 +726,27 @@ local function step(dt: number)
 						up = math.sin(beat / 0.12 * math.pi) * 0.7
 					end
 				end
-				model:PivotTo(item.home * CFrame.new(0, up, 0) * CFrame.Angles(s * 0.035, 0, math.cos(clockNow * 1.3 + item.seed) * 0.03))
+				local shake = if item.shake and clockNow - item.shake < 0.4 then math.sin((clockNow - item.shake) * 40) * 0.12 * (1 - (clockNow - item.shake) / 0.4) else 0
+				item.at = item.home * CFrame.new(0, up, 0) * CFrame.Angles(s * 0.035 + shake, 0, math.cos(clockNow * 1.3 + item.seed) * 0.03)
+				model:PivotTo(item.at)
+				for slot, f in pairs(item.fruits) do
+					if f.model then
+						if f.pop then
+							local t = clockNow - f.pop
+							f.drawn = f.scale * (0.5 + 0.5 * popScale(t))
+							f.model:ScaleTo(f.base * f.drawn)
+							if t >= 0.5 then
+								f.pop = nil
+							end
+						end
+						local bob = 0
+						if f.ripe then -- a ripe fruit hops now and then: "pick me!"
+							local beat = (clockNow * 0.4 + item.seed + slot * 0.31) % 1
+							bob = if beat < 0.14 then math.sin(beat / 0.14 * math.pi) * 0.45 else 0
+						end
+						f.model:PivotTo(fruitFrame(item, slot) * CFrame.new(0, bob, 0) * CFrame.Angles(s * 0.09, 0, shake * 2))
+					end
+				end
 			end
 		end
 	end

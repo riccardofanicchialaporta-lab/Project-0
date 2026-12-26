@@ -20,6 +20,7 @@ local Shapes = require(Combat:WaitForChild("FxShapes"))
 local Debris = require(Combat:WaitForChild("FxDebris"))
 local World = require(Combat:WaitForChild("FxWorld"))
 local Vfx = require(Combat:WaitForChild("Vfx"))
+local Signs = require(Combat:WaitForChild("Signs"))
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Gameplay"):WaitForChild("Config"))
 
 local M = {}
@@ -147,12 +148,16 @@ function M.Vfx(id: string): any
 	if cool and hue > 0.06 and hue < 0.2 then
 		c.g, c.l = c.m, c.l -- water, ice and wind are never yellow, even with a yellow light on the pet
 	end
-	return Vfx.Look(if PLANTS[look[5]] then "Leaf" else string.sub(ELEMENT[look[5]] or "elStone", 3), c, M.Tier(pet.rarity))
+	return Signs.Dress(Vfx.Look(if PLANTS[look[5]] then "Leaf" else string.sub(ELEMENT[look[5]] or "elStone", 3), c, M.Tier(pet.rarity)), pet.id, 4)
 end
 local TIER = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Mythic = 6 }
 local petOf = {}
 for _, pet in Config.Combat.pets do
 	petOf[pet.ultimate] = pet
+	local row, look = Signs.Rows[pet.id], LOOKS[pet.ultimate]
+	if row and look then -- every pet has colours of its own (SignRows); the ones above are the older ones
+		look[1], look[2], look[3], look[4] = row[1], row[2], row[3], row[4]
+	end
 end
 function M.PetOf(id: string): any
 	return petOf[id]
@@ -1698,7 +1703,7 @@ function DRESS.run(L, x)
 	local u = x.ult
 	local cf = CFrame.lookAlong(x.at, x.dir)
 	for _, lane in u.lanes do
-		Vfx.Travel(L, cf * CF(lane, 0, 0), u.distance, u.speed, x.wait, u.laneHalfWidth, { quiet = x.fake })
+		Vfx.Travel(L, cf * CF(lane, 0, 0), u.distance, u.speed, x.wait, u.laneHalfWidth, { quiet = x.fake, side = lane ~= 0 or (x.beat ~= nil and x.beat < (u.beats or 1)) })
 	end
 	if not x.later then
 		Vfx.After(x.wait, function()
@@ -1741,9 +1746,11 @@ function DRESS.quake(L, x)
 end
 function DRESS.whirl(L, x)
 	local R, long = x.ult.radius, x.wait + x.ult.show
-	Vfx.Mark(Vfx.SWIRL, x.at, R, { color = L.g, seconds = long, grow = 0.3, rise = x.wait, spin = -1.3, bright = 1.3 })
-	Vfx.Emit("swirl", CF(x.at + V(0, 2.4, 0)), { n = 3, size = { R * 1.6, R * 0.5 }, life = long, flat = true, spin = 540, color = L.l, light = 0.5, fade = "come" })
-	Vfx.Emit(L.e.bit, CF(x.at + V(0, 2, 0)), { rate = 40, seconds = long, size = { 1.2, 0.3 }, life = 0.5, box = V(1, 1, 1) * R * 1.8, ball = true, inward = true, speed = R * 1.7, spin = 400, color = L.g, light = 0.5 })
+	if L.sig then
+		Signs.G.inward(L.C, function()
+			return x.at
+		end, long, R * 0.75, { item = L.sig.item, n = 22 })
+	end
 	DRESS.lands(L, x)
 end
 function DRESS.slash(L, x)

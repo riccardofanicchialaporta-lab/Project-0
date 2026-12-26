@@ -376,9 +376,11 @@ function Social.FarmWorth(player: Player): number
 	end
 	local now, total = Clock.Now(), 0
 	for _, tile in pairs(profile.farming.tiles) do
-		if now >= tile.readyAt then
-			local crop = Config.GetCrop(tile.crop)
-			total += Config.UnitValue(tile.crop, tile.size, tile.mutation) * (crop and crop.harvestQuantity or 1)
+		local crop = Config.GetCrop(tile.crop)
+		for _, f in ipairs(Bridge.Fruits(tile)) do
+			if now >= f.readyAt then
+				total += Config.UnitValue(tile.crop, f.size, f.mutation) * (crop and crop.harvestQuantity or 1)
+			end
 		end
 	end
 	return total
@@ -439,12 +441,14 @@ function Social.ReturnCard(player: Player, awaySeconds: number): { [string]: any
 	local now = Clock.Now()
 	local ready, best, bestName = 0, 0, nil
 	for _, tile in pairs(profile.farming.tiles) do
-		if now >= tile.readyAt then
-			ready += 1
-			local v = Config.UnitValue(tile.crop, tile.size, tile.mutation)
-			if v > best then
-				best = v
-				bestName = (tile.size ~= "Normal" and (tile.size .. " ") or "") .. (tile.mutation ~= "None" and (tile.mutation .. " ") or "") .. tile.crop
+		for _, f in ipairs(Bridge.Fruits(tile)) do
+			if now >= f.readyAt then
+				ready += 1
+				local v = Config.UnitValue(tile.crop, f.size, f.mutation)
+				if v > best then
+					best = v
+					bestName = (f.size ~= "Normal" and (f.size .. " ") or "") .. (f.mutation ~= "None" and (f.mutation .. " ") or "") .. tile.crop
+				end
 			end
 		end
 	end

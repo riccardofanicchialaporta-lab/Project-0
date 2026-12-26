@@ -431,18 +431,33 @@ local function rise(L, at: Vector3, r: number, n: number, k: number)
 	end
 end
 
-M.Rise = rise
+M.Rise = function(L: any, at: Vector3, r: number, n: number, k: number)
+	if L.sig then
+		M.Signs.Rise(L, at, r, n)
+	else
+		rise(L, at, r, n, k)
+	end
+end
 
 ----------------------------------------------------------------------------------------------
 -- The big calls
 ----------------------------------------------------------------------------------------------
 -- Something lands at `at` (on the ground) with this radius.
+-- (A look with a signature is drawn by Signs: every pet its own way. The rest here: hatching and whatever has no pet.)
+M.Signs = nil :: any
+function M.Calm(): boolean
+	return Settings.Get("reduceFlashing") == true
+end
 function M.Impact(L: any, at: Vector3, radius: number, o: any?)
 	local camera = workspace.CurrentCamera
 	if not camera or (camera.CFrame.Position - at).Magnitude > 190 then
 		return
 	end
 	o = o or {}
+	if L.sig then
+		M.Signs.Impact(L, at, radius, o)
+		return
+	end
 	local tier, k = L.tier, L.power
 	local r = clamp(radius, 2.5, 26) * (0.85 + 0.15 * k)
 	local s = min(r, if M.Mine(at) then 5 else 13) * (0.8 + tier * 0.05) * k -- how big the flash is
@@ -513,6 +528,10 @@ end
 
 -- Power gathers around a fighter until it goes off.
 function M.Charge(L: any, root: BasePart?, position: Vector3, seconds: number)
+	if L.sig then
+		M.Signs.Charge(L, root, position, math.max(seconds, 0.2))
+		return
+	end
 	local tier = L.tier
 	local feet = position - V(0, 2.8, 0)
 	local r = 4.5 + tier * 0.9
@@ -533,6 +552,10 @@ end
 local movers: { any } = {}
 function M.Travel(L: any, cf: CFrame, distance: number, speed: number, wait: number, half: number, o: any?)
 	o = o or {}
+	if L.sig then
+		M.Signs.Travel(L, cf, distance, speed, wait, half, o)
+		return
+	end
 	local tier = L.tier
 	local seconds = distance / max(speed, 1)
 	M.After(wait, function()
@@ -584,6 +607,10 @@ end
 
 -- One cut through the air: cf looks at it, `turn` leans it.
 function M.Slash(L: any, cf: CFrame, size: number, turn: number?)
+	if L.sig then
+		M.Signs.Slash(L, cf, size, turn)
+		return
+	end
 	local plane = cf * A(0, 0, turn or 0) * A(-pi / 2, 0, 0)
 	M.Emit("slash", plane, { n = 1, size = size, life = 0.24, flat = true, turn = 0, color = L.g, light = 0.6, fade = "none" })
 	M.Emit("slash", plane * CF(0, 0.15, 0), { n = 1, size = size * 0.78, life = 0.2, flat = true, turn = 0, color = L.l, light = 1, fade = "none" })
@@ -592,6 +619,10 @@ function M.Slash(L: any, cf: CFrame, size: number, turn: number?)
 	end
 end
 function M.Hit(L: any, at: Vector3, size: number) -- a small hit on a body
+	if L.sig then
+		M.Signs.Hit(L, at, size)
+		return
+	end
 	M.Emit("burst", CF(at), { n = 1, size = { size * 0.6, size * 1.4 }, life = 0.28, color = L.g, light = 0.8, fade = "none", near = 2 })
 	M.Emit("burst", CF(at), { n = 1, size = { size * 0.4, size * 0.85 }, life = 0.2, color = WHITE, light = 1, fade = "none", near = 3 })
 	M.Emit(L.e.bit, CF(at), { n = 5 + L.tier, size = { 0.9, 0.2 }, life = { 0.3, 0.55 }, speed = { 14, 30 }, spread = 180, pull = -40, spin = 400, color = if L.e.glow then L.g else L.m, light = if L.e.glow then 0.8 else 0.15 })
@@ -599,6 +630,10 @@ end
 
 -- A roar or a breath: everything flies forward. cf looks along it, half = half its width in radians.
 function M.Cone(L: any, cf: CFrame, reach: number, half: number)
+	if L.sig then
+		M.Signs.Cone(L, cf, reach, half)
+		return
+	end
 	local tier, deg = L.tier, math.deg(half)
 	local out = cf * A(-pi / 2, 0, 0)
 	for i = 1, 3 + tier // 2 do

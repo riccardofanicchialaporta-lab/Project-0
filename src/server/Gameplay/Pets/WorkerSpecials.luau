@@ -23,11 +23,16 @@ local WorkerSpecials = {}
 local LEAST = 10 -- seconds: a crop that is ripe sooner than this is not worth the power
 
 -- The growing plant of this crop that would take longest.
-local function longest(profile: Bridge.Profile, crop: string, now: number): (number?, Bridge.Tile?)
-	local index: number?, best: Bridge.Tile? = nil, nil
+-- (On a plant that stays: the fruit that would take longest.)
+local function longest(profile: Bridge.Profile, crop: string, now: number): (number?, any)
+	local index: number?, best: any = nil, nil
 	for key, tile in pairs(profile.farming.tiles) do
-		if tile.crop == crop and tile.readyAt - now > LEAST and (not best or tile.readyAt > best.readyAt) then
-			index, best = tonumber(key), tile
+		if tile.crop == crop then
+			for _, f in ipairs(Bridge.Fruits(tile)) do
+				if f.readyAt - now > LEAST and (not best or f.readyAt > best.readyAt) then
+					index, best = tonumber(key), f
+				end
+			end
 		end
 	end
 	return index, best
@@ -63,6 +68,11 @@ function WorkerSpecials.Step(player: Player, world: World.State)
 				used[id] = now
 				tile.readyAt = now
 				tile.plantedAt = math.min(tile.plantedAt, now)
+				local plant = profile.farming.tiles[tostring(index)]
+				if plant.adultAt then
+					plant.adultAt = math.min(plant.adultAt, now)
+				end
+				Crops.Settle(plant)
 				changed = true
 				show(player, plotId, index, id, string.format("%s ripened your %s at once!", pet.name, crop))
 			end
@@ -82,12 +92,14 @@ function WorkerSpecials.Step(player: Player, world: World.State)
 			end
 		elseif id == "GlowcapOpossum" then
 			for key, tile in pairs(profile.farming.tiles) do
-				if tile.crop == crop and now >= tile.readyAt and tile.mutation == "None" and not tile.retried then
-					tile.retried = true
-					changed = true
-					tile.mutation = Crops.RollMutation(WorkerEffects.For(player, crop).mutation)
-					if tile.mutation ~= "None" then
-						show(player, plotId, tonumber(key) :: number, id, "Glowcap Opossum's second try worked: " .. tile.mutation .. "!")
+				for _, f in ipairs(if tile.crop == crop then Bridge.Fruits(tile) else {}) do
+					if now >= f.readyAt and f.mutation == "None" and not f.retried then
+						f.retried = true
+						changed = true
+						f.mutation = Crops.RollMutation(WorkerEffects.For(player, crop).mutation)
+						if f.mutation ~= "None" then
+							show(player, plotId, tonumber(key) :: number, id, "Glowcap Opossum's second try worked: " .. f.mutation .. "!")
+						end
 					end
 				end
 			end

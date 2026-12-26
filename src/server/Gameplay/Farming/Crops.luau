@@ -122,6 +122,96 @@ function Crops.GrowSeconds(crop: Config.CropDef, boosted: boolean, growthBonus: 
 	return math.max(1, math.floor(seconds / (1 + growthBonus) / (1 + (traitBonus or 0))))
 end
 
+-- Plants that stay (D-152). -----------------------------------------------------------------------------
+local FRUIT_FIELDS = { "slot", "plantedAt", "readyAt", "size", "mutation", "nightRoll", "weatherRoll", "moonRoll", "retried" }
+
+-- Puts the fruit that is ripe first in front again (after times changed).
+local function settle(tile: any)
+	for _, f in ipairs(tile.more or {}) do
+		if f.readyAt < tile.readyAt then
+			for _, name in ipairs(FRUIT_FIELDS) do
+				tile[name], f[name] = f[name], tile[name]
+			end
+		end
+	end
+end
+Crops.Settle = settle
+
+-- Growing time of this crop for this farmer right now, with every boost that is on.
+local function growFor(player: Player, crop: Config.CropDef, effects: any): number
+	local seconds = Crops.GrowSeconds(crop, Progression.IsBoostActive(player), effects.growth, Traits.Value(player, "GreenHands"))
+	return math.max(1, math.floor(seconds / Cosmetics.GrowSpeed(player))) -- the growth boost (season, Farmer Pack)
+end
+
+-- A new fruit starts to grow on place `slot` of the plant.
+local function newFruit(owner: Player, crop: Config.CropDef, slot: number, now: number): any
+	local effects = WorkerEffects.For(owner, crop.id)
+	local seconds = math.max(1, math.floor(growFor(owner, crop, effects) * (crop.regrow or 1)))
+	return { slot = slot, plantedAt = now, readyAt = now + seconds, size = rollSize(effects.size, WorkerEffects.Perks(owner)), mutation = rollMutation(effects.mutation) }
+end
+
+-- Takes the crop, or the fruit that is ripe first, off plant `key`. Gives back what was taken and
+-- whether the plant stays. The caller has checked everything. One step, no yields.
+function Crops.TakeFruit(owner: Player, key: string, now: number): (any, boolean)
+	local tiles = (Bridge.GetWritable(owner) :: Bridge.Profile).farming.tiles
+	local tile = tiles[key] :: any
+	local crop = Config.GetCrop(tile.crop) :: Config.CropDef
+	local taken = table.clone(tile)
+	taken.more = nil
+	if not crop.fruits or (tile.left or 1) <= 1 then
+		tiles[key] = nil
+		return taken, false
+	end
+	tile.left -= 1
+	local rest, used = tile.more or {}, {}
+	for _, f in ipairs(rest) do
+		used[f.slot] = true
+	end
+	for slot = 1, crop.fruits do
+		if not used[slot] and #rest < math.min(crop.fruits, tile.left) then
+			table.insert(rest, newFruit(owner, crop, slot, now))
+		end
+	end
+	local first = table.remove(rest, 1)
+	for _, name in ipairs(FRUIT_FIELDS) do
+		tile[name] = first[name]
+	end
+	tile.more = rest
+	settle(tile)
+	return taken, true
+end
+
+-- A stolen fruit comes home: back on its own plant when that still stands and its place holds nothing
+-- ripe. False: the caller must keep it somewhere else.
+function Crops.GiveBack(owner: Player, index: number, crop: string, fruit: any, now: number): boolean
+	local profile = Bridge.GetWritable(owner)
+	local tile = profile and profile.farming.tiles[tostring(index)] :: any
+	local def = Config.GetCrop(crop)
+	if not tile or not def or not def.fruits or not def.picks or tile.crop ~= crop or tile.x ~= fruit.x or tile.z ~= fruit.z or (tile.left or 1) >= def.picks then
+		return false
+	end
+	local all, here = Bridge.Fruits(tile), nil
+	for _, f in ipairs(all) do
+		if f.slot == fruit.slot then
+			here = f
+		end
+	end
+	if here and now >= here.readyAt then
+		return false
+	end
+	if not here then
+		here = {}
+		tile.more = tile.more or {}
+		table.insert(tile.more, here)
+	end
+	here.slot, here.size, here.mutation = fruit.slot, fruit.size, fruit.mutation
+	here.plantedAt, here.readyAt = math.min(fruit.plantedAt, now - 1), math.min(fruit.readyAt, now)
+	here.nightRoll, here.weatherRoll, here.moonRoll, here.retried = nil, nil, nil, true
+	tile.left = (tile.left or 1) + 1
+	settle(tile)
+	return true
+end
+
 -- Growth state of a saved tile at server time `now`.
 function Crops.StateOf(tile: Bridge.Tile, now: number): (string, number)
 	local total = math.max(1, tile.readyAt - tile.plantedAt)
@@ -186,7 +276,25 @@ local function render(plotId: number, index: number, tile: Bridge.Tile?, now: nu
 	end
 	local crop = Config.GetCrop(tile.crop) :: Config.CropDef
 	local stage = Crops.StateOf(tile, now)
-	local mutation = Config.GetMutation(tile.mutation)
+	local fruits: string? = nil
+	local star: any = tile -- the ripe crop or fruit that is worth a light in the sky
+	if crop.fruits then
+		-- "place,from,to,size,look;..." for every fruit; size and look only of the ripe ones
+		local words = {}
+		local all = Bridge.Fruits(tile)
+		table.sort(all, function(a, b)
+			return a.slot < b.slot
+		end)
+		for _, f in ipairs(all) do
+			local ripe = now >= f.readyAt
+			table.insert(words, string.format("%d,%d,%d,%s,%s", f.slot, f.plantedAt, f.readyAt, if ripe then f.size else "", if ripe and f.mutation ~= "None" then f.mutation else ""))
+			if ripe and (Config.Reveal.lightpillarSizes[f.size] or Config.Reveal.lightpillarMutations[f.mutation]) then
+				star = f
+			end
+		end
+		fruits = table.concat(words, ";")
+	end
+	local mutation = Config.GetMutation(star.mutation)
 	-- Reveals (Stage 9A): size and mutation are only made public when the crop is ripe, so clients
 	-- can burst it open then; a Colossal or Rainbow crop raises a Lightpillar for everyone.
 	local mature = stage == "Mature"
@@ -198,14 +306,22 @@ local function render(plotId: number, index: number, tile: Bridge.Tile?, now: nu
 		size = if mature then tile.size else nil,
 		mutation = if mature and tile.mutation ~= "None" then tile.mutation else nil,
 		fav = tile.fav,
+		fruits = fruits,
+		born = tile.born,
+		grown = tile.adultAt,
+		left = tile.left,
 	})
-	local pillar = mature and (Config.Reveal.lightpillarSizes[tile.size] or Config.Reveal.lightpillarMutations[tile.mutation])
-	if pillar and not part:FindFirstChild("Lightpillar") then
+	local pillar = mature and (Config.Reveal.lightpillarSizes[star.size] or Config.Reveal.lightpillarMutations[star.mutation])
+	local light = part:FindFirstChild("Lightpillar")
+	if light and not pillar then
+		light:Destroy() -- that fruit was picked, the plant stays
+		part:SetAttribute("PillarAnnounced", nil)
+	elseif pillar and not light then
 		FarmPlots.ShowLightpillar(part, mutation and mutation.tint or crop.matureColor)
 		local owner = FarmPlots.OwnerOf(plotId)
 		if owner and not part:GetAttribute("PillarAnnounced") then
 			part:SetAttribute("PillarAnnounced", true)
-			local what = (tile.size ~= "Normal" and (tile.size .. " ") or "") .. (tile.mutation ~= "None" and (tile.mutation .. " ") or "") .. crop.displayName
+			local what = (star.size ~= "Normal" and (star.size .. " ") or "") .. (star.mutation ~= "None" and (star.mutation .. " ") or "") .. crop.displayName
 			Net.Announce(string.format("%s grew a %s! Look for the light.", owner.DisplayName, what))
 		end
 	end
@@ -272,11 +388,18 @@ function Crops.ApplyOfflineCap(player: Player)
 	end
 	local changed = false
 	for _, tile in pairs(farming.tiles) do
-		if tile.readyAt > farming.lastSeenAt then -- was still growing when they left
-			tile.readyAt += excess
-			tile.plantedAt += excess
-			changed = true
+		if tile.adultAt and tile.adultAt > farming.lastSeenAt then
+			tile.adultAt += excess
+			tile.born = (tile.born or tile.plantedAt) + excess
 		end
+		for _, f in ipairs(Bridge.Fruits(tile)) do
+			if f.readyAt > farming.lastSeenAt then -- was still growing when they left
+				f.readyAt += excess
+				f.plantedAt += excess
+				changed = true
+			end
+		end
+		settle(tile)
 	end
 	if changed then
 		Bridge.MarkDirty(player)
@@ -384,8 +507,7 @@ function Crops.TryPlant(player: Player, plotId: any, tileIndex: any, cropId: any
 	-- apply (no yields above, so this cannot interleave with another request)
 	local now = Clock.Now()
 	local effects = WorkerEffects.For(player, crop.id) -- decided now and saved with the crop
-	local growSeconds = Crops.GrowSeconds(crop, Progression.IsBoostActive(player), effects.growth, Traits.Value(player, "GreenHands"))
-	growSeconds = math.max(1, math.floor(growSeconds / Cosmetics.GrowSpeed(player))) -- the growth boost (season, Farmer Pack)
+	local growSeconds = growFor(player, crop, effects)
 	local override = Crops.PlantSecondsOverride and Crops.PlantSecondsOverride(player)
 	if override then
 		growSeconds = math.min(growSeconds, override)
@@ -412,7 +534,7 @@ function Crops.TryPlant(player: Player, plotId: any, tileIndex: any, cropId: any
 		mutation = pickMutation()
 	end
 	profile.farming.seeds[crop.id] = have - 1
-	profile.farming.tiles[key] = {
+	local tile: any = {
 		crop = crop.id,
 		plantedAt = now,
 		readyAt = now + growSeconds,
@@ -422,6 +544,14 @@ function Crops.TryPlant(player: Player, plotId: any, tileIndex: any, cropId: any
 		x = math.round(x * 10) / 10,
 		z = math.round(z * 10) / 10,
 	}
+	if crop.fruits then -- a plant that stays: its fruits turn ripe one after the other
+		tile.slot, tile.left, tile.born, tile.adultAt, tile.more = 1, crop.picks, now, now + growSeconds, {}
+		for slot = 2, crop.fruits do
+			local seconds = math.floor(growSeconds * (1 + 0.15 * (slot - 1)))
+			table.insert(tile.more, { slot = slot, plantedAt = now, readyAt = now + seconds, size = rollSize(effects.size, perks), mutation = rollMutation(effects.mutation) })
+		end
+	end
+	profile.farming.tiles[key] = tile
 	Bridge.MarkDirty(player)
 	Net.MarkStateDirty(player)
 	render(plotId, tileIndex, profile.farming.tiles[key], now)
@@ -472,45 +602,57 @@ function Crops.ApplyWorld(player: Player, world: World.State, dt: number)
 	local nightChance = Config.World.nightMutationChance + (perks.mutation2 and 0.01 or 0)
 	local weatherMult = perks.mutation1 and 1.25 or 1
 	local changed = false
-	for _, tile in pairs(profile.farming.tiles) do
-		if now < tile.readyAt then
-			if rainSeconds > 0 then
-				tile.readyAt = math.max(now, tile.readyAt - rainSeconds)
-				changed = true
-			end
-			-- Stage 22: Voidbloom ripens only at night. One due by day waits for the dark.
-			local def = Config.Crops[tile.crop]
-			if def and def.nightOnly and not world.night and tile.readyAt - now <= NIGHT_WAIT_LEAD and world.phaseEnds > tile.readyAt then
-				tile.readyAt = world.phaseEnds
-				changed = true
-			end
-			local bonus = 1 + WorkerEffects.For(player, tile.crop).mutation
-			if world.night and tile.nightRoll ~= world.nightIndex then
-				tile.nightRoll = world.nightIndex
-				changed = true
-				if tile.mutation == "None" and rng:NextNumber() < nightChance * bonus then
-					tile.mutation = pickMutation()
-				end
-			end
-			-- Stage 24B (D-114): the Harvest Moon gives each growing crop one bigger roll, and half
-			-- of the hits are the Moonlit look, found only then. It only adds chances.
-			if world.moon and tile.moonRoll ~= world.moonIndex then
-				tile.moonRoll = world.moonIndex
-				changed = true
-				local H = Config.HarvestMoon
-				if tile.mutation == "None" and rng:NextNumber() < H.mutationChance * bonus then
-					tile.mutation = if rng:NextNumber() < H.moonlitShare then H.mutation else pickMutation()
-				end
-			end
-			if weather and weather.mutation and tile.weatherRoll ~= world.weatherIndex then
-				tile.weatherRoll = world.weatherIndex
-				changed = true
-				local m = Config.GetMutation(weather.mutation)
-				if m and tile.mutation == "None" and rng:NextNumber() < m.chance * (weather.mult or 1) * weatherMult * bonus then
-					tile.mutation = m.id
-				end
+	local function grow(tile: any, f: any) -- one crop, or one fruit of a plant that stays
+		if rainSeconds > 0 then
+			f.readyAt = math.max(now, f.readyAt - rainSeconds)
+			changed = true
+		end
+		-- Stage 22: Voidbloom ripens only at night. One due by day waits for the dark.
+		local def = Config.Crops[tile.crop]
+		if def and def.nightOnly and not world.night and f.readyAt - now <= NIGHT_WAIT_LEAD and world.phaseEnds > f.readyAt then
+			f.readyAt = world.phaseEnds
+			changed = true
+		end
+		local bonus = 1 + WorkerEffects.For(player, tile.crop).mutation
+		if world.night and f.nightRoll ~= world.nightIndex then
+			f.nightRoll = world.nightIndex
+			changed = true
+			if f.mutation == "None" and rng:NextNumber() < nightChance * bonus then
+				f.mutation = pickMutation()
 			end
 		end
+		-- Stage 24B (D-114): the Harvest Moon gives each growing crop one bigger roll, and half
+		-- of the hits are the Moonlit look, found only then. It only adds chances.
+		if world.moon and f.moonRoll ~= world.moonIndex then
+			f.moonRoll = world.moonIndex
+			changed = true
+			local H = Config.HarvestMoon
+			if f.mutation == "None" and rng:NextNumber() < H.mutationChance * bonus then
+				f.mutation = if rng:NextNumber() < H.moonlitShare then H.mutation else pickMutation()
+			end
+		end
+		if weather and weather.mutation and f.weatherRoll ~= world.weatherIndex then
+			f.weatherRoll = world.weatherIndex
+			changed = true
+			local m = Config.GetMutation(weather.mutation)
+			if m and f.mutation == "None" and rng:NextNumber() < m.chance * (weather.mult or 1) * weatherMult * bonus then
+				f.mutation = m.id
+			end
+		end
+	end
+	for _, tile in pairs(profile.farming.tiles) do
+		if tile.adultAt and rainSeconds > 0 and now < tile.adultAt then
+			tile.adultAt = math.max(now, tile.adultAt - rainSeconds)
+		end
+		if now < tile.readyAt then
+			grow(tile, tile)
+		end
+		for _, f in ipairs(tile.more or {}) do
+			if now < f.readyAt then
+				grow(tile, f)
+			end
+		end
+		settle(tile)
 	end
 	if changed then
 		Bridge.MarkDirty(player)
@@ -527,7 +669,7 @@ function Crops.IsTug(plotId: number, tileIndex: number): boolean
 	local owner = FarmPlots.OwnerOf(plotId)
 	local profile = owner and Bridge.Get(owner)
 	local tile = profile and profile.farming.tiles[tostring(tileIndex)]
-	return tile ~= nil and (tile.size == "Giant" or tile.size == "Colossal")
+	return tile ~= nil and tile.more == nil and (tile.size == "Giant" or tile.size == "Colossal")
 end
 
 -- The best crop pulled on this server today stands on the plaza with its farmer's name (D-129).
@@ -585,11 +727,17 @@ function Crops.TryHarvest(player: Player, plotId: any, tileIndex: any, opts: { b
 	end
 	local crop = Config.GetCrop(tile.crop) :: Config.CropDef
 	local quantity = crop.harvestQuantity
+	local last = not crop.fruits or (tile.left or 1) <= 1 -- the plant goes with this pick
 	if Progression.IsBoostActive(player) then
-		quantity = math.floor(quantity * Config.WelcomeBoost.harvestQuantity)
+		local more = quantity * Config.WelcomeBoost.harvestQuantity
+		quantity = math.floor(more)
+		if crop.fruits and rng:NextNumber() < more - quantity then
+			quantity += 1 -- one fruit and a half: every second fruit counts double
+		end
 	end
 	local perks = WorkerEffects.Perks(player)
-	local bonusCrop = rng:NextNumber() < WorkerEffects.For(player, crop.id).yield + (perks.yield1 and 0.05 or 0)
+	-- a fruit is half of what a whole crop gives, so its extra is half as likely
+	local bonusCrop = rng:NextNumber() < (WorkerEffects.For(player, crop.id).yield + (perks.yield1 and 0.05 or 0)) * (if crop.fruits then 0.5 else 1)
 	-- Lagoon Koi: the extra crop is Large when the harvested one is smaller than that
 	local extraSize: string? = nil
 	if bonusCrop then
@@ -604,13 +752,13 @@ function Crops.TryHarvest(player: Player, plotId: any, tileIndex: any, opts: { b
 	if perks.yield3 and pullBonus > 0 and rng:NextNumber() < 0.10 then
 		quantity += 1 -- a Perfect Pull found one more
 	end
-	local seedBack = (perks.yield2 and rng:NextNumber() < 0.10) or (auto ~= nil and auto.seedBack ~= nil and rng:NextNumber() < auto.seedBack)
+	local seedBack = last and ((perks.yield2 and rng:NextNumber() < 0.10) or (auto ~= nil and auto.seedBack ~= nil and rng:NextNumber() < auto.seedBack))
 	if auto and auto.golden and tile.mutation == "None" and rng:NextNumber() < auto.golden then
 		tile.mutation = "Golden" -- the Harvester's own power; the tile is removed in the next step
 	end
 
 	-- apply: remove the crop first, then add it to the inventory (no yields in between)
-	profile.farming.tiles[key] = nil
+	tile = Crops.TakeFruit(player, key, now)
 	Economy.AddCrop(player, tile.crop, tile.size, tile.mutation, quantity)
 	if extraSize then
 		Economy.AddCrop(player, tile.crop, extraSize, tile.mutation, 1)
@@ -624,9 +772,10 @@ function Crops.TryHarvest(player: Player, plotId: any, tileIndex: any, opts: { b
 		profile.economy.coins = math.min(profile.economy.coins + bonusCoins, Config.MaxCoins)
 	end
 	Bridge.MarkDirty(player)
-	render(plotId, tileIndex, nil, now)
+	render(plotId, tileIndex, profile.farming.tiles[key], now)
 	if not auto or Config.Harvester.givesXp then
-		Progression.AddXp(player, Config.HarvestXp(tile.crop) + (tile.mutation ~= "None" and Config.Xp.mutationBonus or 0), "harvest")
+		local xp = Config.HarvestXp(tile.crop) + (tile.mutation ~= "None" and Config.Xp.mutationBonus or 0)
+		Progression.AddXp(player, if crop.fruits then math.max(1, xp // 2) else xp, "harvest")
 		Social.Task(player, "harvest", 1)
 	end
 	Analytics.Count(player, "CropsHarvested", "Crop - " .. tile.crop) -- Stage 24B: crop loop, sent in batches
@@ -640,13 +789,47 @@ function Crops.TryHarvest(player: Player, plotId: any, tileIndex: any, opts: { b
 	return {
 		ok = true,
 		code = "harvested",
-		message = string.format("+%d %s%s%s", quantity, desc, if extraSize then " and 1 " .. extraSize else "", if seedBack then " and a seed!" else ""),
+		message = string.format("+%d %s%s%s%s", quantity, desc, if extraSize then " and 1 " .. extraSize else "", if seedBack then " and a seed!" else "", if crop.fruits and last then " (last one!)" else ""),
 		bonusCoins = bonusCoins,
 		crop = tile.crop,
 		size = tile.size,
 		mutation = tile.mutation,
 		quantity = quantity,
 	}
+end
+
+-- D-152, the shovel: takes one of your own plants out of the soil. Nothing comes back. Never while there
+-- is something ripe on it, so nobody digs up a prize by mistake.
+function Crops.DigUp(player: Player, plotId: any, tileIndex: any): Result
+	if type(plotId) ~= "number" or not tileIndexOk(tileIndex) then
+		return fail("bad_request", "There is no plant.")
+	end
+	if not Net.Allow(player, "dig") then
+		return fail("rate_limited", "Slow down a little.")
+	end
+	if FarmPlots.OwnerOf(plotId) ~= player then
+		return fail("not_owner", "This isn't your farm.")
+	end
+	local profile = Bridge.GetWritable(player)
+	if not profile then
+		return fail("not_ready", "Your farm data isn't loaded.")
+	end
+	local part, key = FarmPlots.GetTile(plotId, tileIndex), tostring(tileIndex)
+	local tile = profile.farming.tiles[key]
+	if not part or not tile then
+		return fail("empty", "There is no plant.")
+	end
+	if not Net.IsNear(player, part.Position, MAX_DISTANCE) then
+		return fail("too_far", "Move closer to the plant.")
+	end
+	if Clock.Now() >= tile.readyAt then
+		return fail("ripe", "Take the ripe crop first!")
+	end
+	profile.farming.tiles[key] = nil
+	Bridge.MarkDirty(player)
+	Net.MarkStateDirty(player)
+	render(plotId, tileIndex, nil, Clock.Now())
+	return { ok = true, code = "dug", message = "Dug up the " .. (Config.GetCrop(tile.crop) :: Config.CropDef).displayName .. "." }
 end
 
 return Crops

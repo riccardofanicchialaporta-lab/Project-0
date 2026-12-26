@@ -266,7 +266,7 @@ end
 
 -- The public facts of one plant. Its size and look stay a secret until it is ripe. Only writes what
 -- changed, so it is cheap to call every tick.
-function FarmPlots.ShowCrop(tile: BasePart, facts: { crop: string, plantedAt: number, readyAt: number, stage: string, size: string?, mutation: string?, fav: boolean? })
+function FarmPlots.ShowCrop(tile: BasePart, facts: { crop: string, plantedAt: number, readyAt: number, stage: string, size: string?, mutation: string?, fav: boolean?, fruits: string?, born: number?, grown: number?, left: number? })
 	set(tile, "Crop", facts.crop)
 	set(tile, "PlantedAt", facts.plantedAt)
 	set(tile, "ReadyAt", facts.readyAt)
@@ -275,6 +275,16 @@ function FarmPlots.ShowCrop(tile: BasePart, facts: { crop: string, plantedAt: nu
 	set(tile, "Mutation", facts.mutation)
 	set(tile, "Stage", facts.stage)
 	set(tile, "Ready", facts.stage == "Mature")
+	if facts.fruits then -- a plant that stays (D-152): each fruit is picked with one press
+		set(tile, "Born", facts.born)
+		set(tile, "Grown", facts.grown)
+		set(tile, "Left", facts.left)
+		set(tile, "Fruits", facts.fruits)
+		local prompt = tile:FindFirstChild("HarvestPrompt")
+		if prompt and prompt:IsA("ProximityPrompt") and prompt.HoldDuration ~= 0 then
+			prompt.HoldDuration, prompt.ActionText, prompt.ObjectText = 0, "Pick", "Ripe fruit"
+		end
+	end
 end
 
 return FarmPlots

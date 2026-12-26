@@ -29,7 +29,8 @@ local ghostKind = ""
 local ring: Part? = nil
 local spot: Part? = nil
 local prompt: ProximityPrompt? = nil
-local place: { lot: Instance, x: number, z: number }? = nil
+local place: { lot: Instance, x: number, z: number, click: boolean? }? = nil -- click: under the mouse pointer
+local clicking = false -- the mouse button is down since a click on the soil
 local shownAt: CFrame? = nil
 local sent: { { x: number, z: number, t: number, lot: Instance } } = {} -- seeds on their way to the server
 local lastSeed = 0
@@ -186,11 +187,13 @@ local function find(): { lot: Instance, x: number, z: number }?
 	end
 	local mx, mz = FarmLand.Local(lot, r.Position)
 	local x, z = nil, nil
+	local click = false
 	if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse and UserInputService.MouseBehavior == Enum.MouseBehavior.Default then
 		local m = UserInputService:GetMouseLocation()
 		local px, pz = pointed(lot, m)
 		if px and FarmLand.BedAt(px, pz, beds, 0) and (px - mx) ^ 2 + (pz - mz) ^ 2 <= (FarmLand.reach - 2) ^ 2 then
 			x, z = px, pz
+			click = true
 		end
 	end
 	if not x then
@@ -204,7 +207,7 @@ local function find(): { lot: Instance, x: number, z: number }?
 	if not fx or (fx - mx) ^ 2 + (fz - mz) ^ 2 > FarmLand.reach ^ 2 then
 		return nil
 	end
-	return { lot = lot, x = fx, z = fz }
+	return { lot = lot, x = fx, z = fz, click = click }
 end
 
 local function send(p: { lot: Instance, x: number, z: number })
@@ -241,6 +244,14 @@ function M.Start(may: (Instance) -> boolean)
 			if not place then
 				hide()
 			end
+			-- a click on your soil with a seed in the hand plants (D-152); Combat/CombatInput asks this, so it is no punch
+			local click = if place and place.click then true else nil
+			if player:GetAttribute("PlantClick") ~= click then
+				player:SetAttribute("PlantClick", click)
+			end
+		end
+		if clicking and place and place.click and os.clock() - lastSeed >= AGAIN then
+			M.PlantHere() -- keep the button down and sweep over the soil
 		end
 		if not place or not ghost or not ring or not spot or not prompt then
 			return
@@ -266,6 +277,17 @@ function M.Start(may: (Instance) -> boolean)
 		-- keep the button down to plant one after the other
 		if now - lastSeed >= AGAIN and now - lastSeed < 0.6 and (UserInputService:IsKeyDown(prompt.KeyboardKeyCode) or UserInputService:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, prompt.GamepadKeyCode)) and not UserInputService:GetFocusedTextBox() then
 			M.PlantHere()
+		end
+	end)
+	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 and not processed and place and place.click then
+			clicking = true
+			M.PlantHere()
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			clicking = false
 		end
 	end)
 	-- a finger on free soil plants right there

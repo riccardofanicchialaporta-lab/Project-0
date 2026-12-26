@@ -87,8 +87,8 @@ function Pull.Start(player: Player, plotId: any, tileIndex: any)
 		return
 	end
 	local part = FarmPlots.GetTile(plotId, tileIndex)
-	if not part or part:GetAttribute("Ready") ~= true or not Net.IsNear(player, part.Position, MAX_DISTANCE) then
-		return
+	if not part or part:GetAttribute("Ready") ~= true or part:GetAttribute("Fruits") ~= nil or not Net.IsNear(player, part.Position, MAX_DISTANCE) then
+		return -- (a fruit is picked, not pulled: Pull.Pick)
 	end
 	local owner = FarmPlots.OwnerOf(plotId)
 	if owner ~= player and not liveTug(plotId, tileIndex) and not FarmRoles.Can(owner, player, "harvest") then
@@ -169,6 +169,26 @@ function Pull.Release(player: Player, plotId: any, tileIndex: any): Result?
 		if player ~= owner then
 			FarmRoles.Note(owner, player, "pulled")
 		end
+	end
+	return result
+end
+
+-- One press takes one ripe fruit of a plant that stays (D-152): your own, or a friend's when you are a
+-- Helper or Manager there. The fruit always goes to the farm's owner.
+function Pull.Pick(player: Player, plotId: any, tileIndex: any): Result?
+	if not tileOk(plotId, tileIndex) or not Net.Allow(player, "pick") then
+		return nil
+	end
+	local part, owner = FarmPlots.GetTile(plotId, tileIndex), FarmPlots.OwnerOf(plotId)
+	if not part or not owner or part:GetAttribute("Fruits") == nil or not Net.IsNear(player, part.Position, MAX_DISTANCE) then
+		return nil
+	end
+	if owner ~= player and not FarmRoles.Can(owner, player, "harvest") then
+		return nil
+	end
+	local result = Crops.TryHarvest(owner, plotId, tileIndex, { skipNear = player ~= owner })
+	if result.ok and player ~= owner then
+		FarmRoles.Note(owner, player, "pulled")
 	end
 	return result
 end

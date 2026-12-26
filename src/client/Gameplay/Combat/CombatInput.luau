@@ -622,7 +622,11 @@ local function build()
 	mouseBinding.KeyCode = Enum.KeyCode.MouseLeftButton
 	mouseBinding.Parent = mouseAction
 	mouseAction.Enabled = options.preferredInput() ~= "Touch"
-	mouseAction.Pressed:Connect(onStrikePressed)
+	mouseAction.Pressed:Connect(function()
+		if player:GetAttribute("PlantClick") ~= true then -- (that click plants a seed: FarmPlanting)
+			onStrikePressed()
+		end
+	end)
 	mouseAction.Released:Connect(onStrikeReleased)
 	mouseAction.Parent = strikeContext
 

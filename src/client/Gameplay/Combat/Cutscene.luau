@@ -169,7 +169,6 @@ local function play(id: string, variant: string?, seconds: number)
 	ground.Size = V(2, 34, 34)
 	ground.CFrame = CF(STAGE - V(0, 1.05, 0)) * A(0, 0, pi / 2)
 	ground.Color, ground.Material, ground.Transparency = deep:Lerp(L.g, 0.3), Enum.Material.SmoothPlastic, 0
-	Vfx.Mark(Vfx.CIRCLES, STAGE, 13, { cell = Vfx.EMBLEM[L.e.mark], color = L.l, seconds = seconds + 0.3, grow = 0.3, rise = 0.4, spin = 0.15, bright = 1.4 })
 	-- light: warm from the front, its own colour from behind
 	for i, spot in { { V(-7, 9, -13), WHITE, 1.6 }, { V(9, 6, 9), L.g, 7 }, { V(-9, 5, 9), L.g, 7 } } do
 		local p = World.Part("Light" .. i, folder)
@@ -192,7 +191,7 @@ local function play(id: string, variant: string?, seconds: number)
 	local cues = {
 		{ 0, function()
 			Assets.Sound("ultCharge", nil)
-			Vfx.Emit("glint", CF(STAGE + V(0, 4, 0)), { rate = 40, seconds = seconds - 0.2, size = { 0.2, 1.3, 0.2 }, life = 0.5, box = V(1, 1, 1) * 26, ball = true, inward = true, speed = 20, spin = 260, color = L.l, fade = "come" })
+			Vfx.Charge(L, nil, STAGE + V(0, 2.8, 0), roar)
 			Vfx.Emit(L.e.bit, CF(STAGE), { rate = 30, seconds = seconds - 0.2, size = { 0.3, 1.4, 0.2 }, life = { 0.5, 0.9 }, box = V(26, 0.3, 26), disc = true, speed = { 12, 26 }, spin = 240, color = L.g })
 		end },
 		{ if eyes > 0 then 0.24 else math.huge, function() -- a spark in its eye
