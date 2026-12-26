@@ -12,8 +12,8 @@ export type CropDef = {
 	level: number, -- Player Level needed to buy its seeds (Stage 9B)
 	seedPrice: number, -- Coins per seed
 	growSeconds: number, -- real seconds from planting to mature (before boosts)
-	-- D-154: how rare it is. Up to Rare nothing may take more than 70 seconds, the last fruit and a fruit
-	-- that grows again included.
+	-- D-156: how rare it is. Common grows in at most 30 seconds, Uncommon in 45, Rare in 60, the last fruit
+	-- and a fruit that grows again included. The rarer ones take long and grow while you are offline.
 	rarity: string,
 	harvestXp: number?, -- XP for one harvest; nil: from the growing time (Config.HarvestXp)
 	sellPrice: number, -- Coins per harvested unit at Normal size, no mutation
@@ -35,7 +35,7 @@ Config.Crops = {
 		category = "Basic",
 		level = 1,
 		seedPrice = 10,
-		growSeconds = 60,
+		growSeconds = 25,
 		rarity = "Common",
 		harvestXp = 10,
 		sellPrice = 25,
@@ -50,7 +50,7 @@ Config.Crops = {
 		category = "Basic",
 		level = 3,
 		seedPrice = 40,
-		growSeconds = 65,
+		growSeconds = 30,
 		rarity = "Common",
 		harvestXp = 15,
 		sellPrice = 80,
@@ -64,14 +64,14 @@ Config.Crops = {
 		category = "Basic",
 		level = 6,
 		seedPrice = 675,
-		growSeconds = 50, -- its last fruit after 65, a new one after 70
+		growSeconds = 30, -- its last fruit after 39, a new one after 45
 		rarity = "Uncommon",
 		harvestXp = 25,
 		sellPrice = 255,
 		harvestQuantity = 1,
 		fruits = 3,
 		picks = 9,
-		regrow = 1.4,
+		regrow = 1.5,
 		sproutColor = Color3.fromRGB(70, 120, 60),
 		matureColor = Color3.fromRGB(200, 40, 90),
 	} :: CropDef,
@@ -81,7 +81,7 @@ Config.Crops = {
 		category = "Basic",
 		level = 10,
 		seedPrice = 600,
-		growSeconds = 70,
+		growSeconds = 60,
 		rarity = "Rare",
 		harvestXp = 42,
 		sellPrice = 825,

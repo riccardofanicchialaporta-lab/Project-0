@@ -174,7 +174,7 @@ These answer `GAME_DESIGN.md` section 18. All are starting values.
 
 ## B1. Crops
 
-**Changed by D-152 (2026-12-26):** Thornberry, Moonpepper, Glassmelon and Wyrmvine are plants that stay: 9 fruits each, one unit a fruit, seed price 675 / 9,000 / 27,000 / 90,000. The table below shows the old numbers for these four; `Config.Crops` is right. **D-154:** Emberroot 60 s, Duskgrain 65 s, Thornberry 50 s, Stormgourd 70 s.
+**Changed by D-152 (2026-12-26):** Thornberry, Moonpepper, Glassmelon and Wyrmvine are plants that stay: 9 fruits each, one unit a fruit, seed price 675 / 9,000 / 27,000 / 90,000. The table below shows the old numbers for these four; `Config.Crops` is right. **D-156:** Emberroot 25 s, Duskgrain 30 s, Thornberry 30 s, Stormgourd 60 s.
 
 | Crop | Level | Seed | Growth | Sale per tile | Profit per minute |
 |---|---|---|---|---|---|

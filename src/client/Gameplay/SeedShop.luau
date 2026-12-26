@@ -160,6 +160,12 @@ local function buildCard(cropId: string, order: number)
 		new("UIStroke", { Thickness = 2.5, Color = INK }, tag)
 		Text(tag, "Grows back! " .. crop.picks .. " fruits", 16, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 6 }, true)
 	end
+	if crop.growSeconds >= 600 then -- D-156: a long one: you need not stay for it
+		local tag = new("Frame", { Name = "Offline", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, if crop.picks then -134 else -106), Size = UDim2.fromOffset(CARD_W - 40, 24), BackgroundColor3 = UiKit.BLUE, ZIndex = 5 }, inside)
+		UiKit.Round(tag, 12)
+		new("UIStroke", { Thickness = 2.5, Color = INK }, tag)
+		Text(tag, "Grows offline too!", 16, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 6 }, true)
+	end
 	card.have = Text(inside, "", 20, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 42), Size = UDim2.fromOffset(90, 26), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 5 }, true)
 	card.heart = Icons.Make(inside, "heart", { Position = UDim2.fromOffset(8, 40), Size = UDim2.fromOffset(34, 34), ZIndex = 5, Visible = false })
 	card.one = priceButton(card, "Buy1", 6, 88, -68)

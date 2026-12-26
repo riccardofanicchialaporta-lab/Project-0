@@ -351,3 +351,10 @@ Task: movement and fighting as shown in the user's videos. Branch main, this wor
 - **Not tested:** a real phone; two real players on phones; the saved server tests were not run again (on the server only one line of text changed).
 - **Pitfall:** Studio's screen picture leaves out labels that are always on top (the Pull button): they are there for players.
 - **Studio:** saved as version 395, not published, test store off, digest 150 803973626 = repo. ForgeGUI credits 0.
+
+## 2026-12-26T11:31:51+0100 [Europe/Rome] COMPLETE: faster crops, growing offline shown (S31, follow-up)
+- **Asked:** Common at most 30 seconds, Rare about 60, plants (also Epic to Mythic) grow offline.
+- **Done (D-156):** new times in `Config.Crops`; offline growing was already there and complete, now the Seed Shop says it on the four long crops.
+- **Tests really run (Studio, in-memory store):** 27/27: the four short crops timed in real seconds without a boost (24.2, 30.0, 29.4, 59.7), every limit including fruits that grow again; Moonpepper, Glassmelon, Wyrmvine and Voidbloom planted, half an hour away (only Moonpepper ripe), then two hours more (all ripe with all their fruits), Voidbloom harvested by day. Seed Shop looked at on a Galaxy A06 screen. No error in the output.
+- **Not tested:** the saved tests were not run again; how fast a real new player now earns.
+- **Studio:** saved as version 397, not published, test store off, digest 150 1711765113 = repo. ForgeGUI credits 0.
