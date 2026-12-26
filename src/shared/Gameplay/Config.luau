@@ -263,20 +263,21 @@ Config.WelcomeBoost = {
 }
 
 -- Free planting and farm land (D-130; prices are placeholders, D-076). A farm has ten fields (FarmLand).
--- You start with two (16 plants); each step opens one more field for a Level and Coins (+8 plants).
+-- You start with two (24 plants); each step opens one more field for a Level and Coins (+12 plants).
+-- D-153: from the second step on 1.5 times the old price, because a field holds 1.5 times the plants. Eggs too.
 -- One Emberroot: a 10-Coin seed, 2 crops x 25 Coins = 50 Coins every 120 s (60 s with the Welcome Boost).
 local FarmLand = require(script.Parent:WaitForChild("FarmLand")) :: any
 export type ExpansionTier = { tier: number, name: string, level: number, coins: number, bed: number, adds: number }
 Config.Expansion = {} :: { ExpansionTier }
 for tier, step in ipairs({
 	{ 3, 1500 },
-	{ 5, 4000 },
-	{ 8, 10000 },
-	{ 12, 25000 },
-	{ 17, 70000 },
-	{ 23, 180000 },
-	{ 30, 450000 },
-	{ 38, 1000000 },
+	{ 5, 6000 },
+	{ 8, 15000 },
+	{ 12, 37500 },
+	{ 17, 105000 },
+	{ 23, 270000 },
+	{ 30, 675000 },
+	{ 38, 1500000 },
 }) do
 	local bed = FarmLand.startBeds + tier
 	table.insert(Config.Expansion, { tier = tier, name = "Field " .. bed, level = step[1], coins = step[2], bed = bed, adds = FarmLand.perBed })
@@ -544,10 +545,10 @@ Config.HarvesterOrder = {
 -- Price and Player Level per rarity. The Level is needed for Robux too. Robux buying is in the
 -- Shop (Stage 24B, Config.Shop.products), once the product ids exist.
 Config.HarvesterPrices = {
-	Rare = { level = 30, coins = 250000, robux = 399 },
-	Epic = { level = 35, coins = 1000000, robux = 699 },
-	Legendary = { level = 42, coins = 4000000, robux = 1199 },
-	Mythic = { level = 50, coins = 15000000, robux = 1999 },
+	Rare = { level = 30, coins = 375000, robux = 399 },
+	Epic = { level = 35, coins = 1500000, robux = 699 },
+	Legendary = { level = 42, coins = 6000000, robux = 1199 },
+	Mythic = { level = 50, coins = 22500000, robux = 1999 },
 } :: { [string]: { level: number, coins: number, robux: number } }
 Config.Harvester = {
 	robuxOnSale = true, -- Stage 24B: in the Shop (More list), once the product ids exist
@@ -607,18 +608,18 @@ local function egg(id: string, name: string, price: number, level: number, pets:
 	end
 	Config.Eggs[id] = { id = id, name = name, price = price, level = level, odds = odds }
 end
-egg("DuskEgg", "Dusk Egg", 2500, 8, { "TwilightToad", "BurrHedgehog", "SootWeasel", "CandleCat", "ShadeFerret", "CopperGoat", "ThornbackBoar", "NightHeron", "EmbercrestRooster" })
-egg("ThicketEgg", "Thicket Egg", 5000, 12, { "TwigSquirrel", "BarkBadger", "FernFawn", "BriarViper", "MushroomHog", "RootbackTortoise", "HollowWoodpecker", "NightwatchOwl", "WildcrownLynx" })
-egg("TideEgg", "Tide Egg", 9000, 15, { "DewFrog", "BrookOtter", "PearlSwan", "ShellguardCrab", "MistNewt", "RiptideEel", "HarborSeal", "StormtideGull", "LagoonKoi" })
+egg("DuskEgg", "Dusk Egg", 3750, 8, { "TwilightToad", "BurrHedgehog", "SootWeasel", "CandleCat", "ShadeFerret", "CopperGoat", "ThornbackBoar", "NightHeron", "EmbercrestRooster" })
+egg("ThicketEgg", "Thicket Egg", 7500, 12, { "TwigSquirrel", "BarkBadger", "FernFawn", "BriarViper", "MushroomHog", "RootbackTortoise", "HollowWoodpecker", "NightwatchOwl", "WildcrownLynx" })
+egg("TideEgg", "Tide Egg", 13500, 15, { "DewFrog", "BrookOtter", "PearlSwan", "ShellguardCrab", "MistNewt", "RiptideEel", "HarborSeal", "StormtideGull", "LagoonKoi" })
 -- Stage 22: Storm to Moonfall, with the odds of PET_CATALOGUE.md section 1.
-egg("StormEgg", "Storm Egg", 15000, 18, { "StaticLamb", "HailHound", "ThunderDonkey", "SquallJackal", "CloudYak", "RainCrane", "VoltclawBear", "StormhornRam", "PhantomFox" }, { 22, 18, 15, 13, 11, 9, 7, 4, 1 })
-egg("FrostEgg", "Frost Egg", 25000, 21, { "SnowdriftHare", "FrostjawWolf", "RimeGoose", "GlacierWalrus", "SleetMarten", "HoarfrostOx", "SnowveilLeopard", "AuroraReindeer", "PermafrostMammoth" }, { 22, 18, 15, 13, 11, 9, 7, 4, 1 })
-egg("CinderEgg", "Cinder Egg", 40000, 24, { "CoalPiglet", "FlameStoat", "SunflareQuail", "SlagbackArmadillo", "BrandBull", "KilnBeetle", "SmokePanther", "FurnaceLion", "AshbornPhoenix" }, { 22, 18, 15, 13, 11, 9, 7, 4, 1 })
-egg("HollowEgg", "Hollow Egg", 65000, 27, { "EchoBat", "GloomSalamander", "BonehornElk", "TombScarab", "GraveRaven", "StalagmiteLizard", "SilkwingMantis", "GlowcapOpossum", "NightmareStallion" }, { 22, 18, 15, 13, 11, 9, 7, 4, 1 })
-egg("CrystalEgg", "Crystal Egg", 100000, 30, { "OpalChameleon", "GeodePangolin", "SapphirePeacock", "ShardhornRhino", "GlimmerFirefly", "MirrorwingFalcon", "DiamondbackCobra", "PrismUnicorn" }, { 24, 20, 17, 14, 11, 8, 5, 1 })
-egg("RuinEgg", "Ruin Egg", 160000, 33, { "RelicIbis", "DuneFennec", "IdolBaboon", "RuneBuffalo", "ObeliskCrocodile", "OracleCat", "DuneScorpion", "SphinxLioness" }, { 24, 20, 17, 14, 11, 8, 5, 1 })
-egg("EclipseEgg", "Eclipse Egg", 250000, 36, { "UmbraGoose", "SunspotCheetah", "CoronaHawk", "PenumbraDeer", "DarksideGorilla", "StarfallDove", "DawnshieldElephant", "EclipseWolf" }, { 24, 20, 17, 14, 11, 8, 5, 1 })
-egg("MoonfallEgg", "Moonfall Egg", 400000, 40, { "MoonwatchMastiff", "CometJackrabbit", "CrescentStork", "MoonbeamCow", "NebulaAlpaca", "MoonshadeTiger", "StarhideBear", "MoonmotherMoth" }, { 25, 21, 18, 14, 11, 9, 1, 1 })
+egg("StormEgg", "Storm Egg", 22500, 18, { "StaticLamb", "HailHound", "ThunderDonkey", "SquallJackal", "CloudYak", "RainCrane", "VoltclawBear", "StormhornRam", "PhantomFox" }, { 22, 18, 15, 13, 11, 9, 7, 4, 1 })
+egg("FrostEgg", "Frost Egg", 37500, 21, { "SnowdriftHare", "FrostjawWolf", "RimeGoose", "GlacierWalrus", "SleetMarten", "HoarfrostOx", "SnowveilLeopard", "AuroraReindeer", "PermafrostMammoth" }, { 22, 18, 15, 13, 11, 9, 7, 4, 1 })
+egg("CinderEgg", "Cinder Egg", 60000, 24, { "CoalPiglet", "FlameStoat", "SunflareQuail", "SlagbackArmadillo", "BrandBull", "KilnBeetle", "SmokePanther", "FurnaceLion", "AshbornPhoenix" }, { 22, 18, 15, 13, 11, 9, 7, 4, 1 })
+egg("HollowEgg", "Hollow Egg", 97500, 27, { "EchoBat", "GloomSalamander", "BonehornElk", "TombScarab", "GraveRaven", "StalagmiteLizard", "SilkwingMantis", "GlowcapOpossum", "NightmareStallion" }, { 22, 18, 15, 13, 11, 9, 7, 4, 1 })
+egg("CrystalEgg", "Crystal Egg", 150000, 30, { "OpalChameleon", "GeodePangolin", "SapphirePeacock", "ShardhornRhino", "GlimmerFirefly", "MirrorwingFalcon", "DiamondbackCobra", "PrismUnicorn" }, { 24, 20, 17, 14, 11, 8, 5, 1 })
+egg("RuinEgg", "Ruin Egg", 240000, 33, { "RelicIbis", "DuneFennec", "IdolBaboon", "RuneBuffalo", "ObeliskCrocodile", "OracleCat", "DuneScorpion", "SphinxLioness" }, { 24, 20, 17, 14, 11, 8, 5, 1 })
+egg("EclipseEgg", "Eclipse Egg", 375000, 36, { "UmbraGoose", "SunspotCheetah", "CoronaHawk", "PenumbraDeer", "DarksideGorilla", "StarfallDove", "DawnshieldElephant", "EclipseWolf" }, { 24, 20, 17, 14, 11, 8, 5, 1 })
+egg("MoonfallEgg", "Moonfall Egg", 600000, 40, { "MoonwatchMastiff", "CometJackrabbit", "CrescentStork", "MoonbeamCow", "NebulaAlpaca", "MoonshadeTiger", "StarhideBear", "MoonmotherMoth" }, { 25, 21, 18, 14, 11, 9, 1, 1 })
 Config.EggOrder = { "MeadowEgg", "DuskEgg", "ThicketEgg", "TideEgg", "StormEgg", "FrostEgg", "CinderEgg", "HollowEgg", "CrystalEgg", "RuinEgg", "EclipseEgg", "MoonfallEgg" }
 Config.FirstEgg = "MeadowEgg"
 

@@ -34,13 +34,13 @@ local x = plant(-60, -5) check("refused: too far away", not x.ok and x.code == "
 task.wait(0.3) h:Invoke("PlantAt", p, plot, 40, -5, "Emberroot") local fast = h:Invoke("PlantAt", p, plot, 50, -5, "Emberroot") check("refused: too fast", not fast.ok and fast.code == "rate_limited", fast.code)
 -- fill the farm
 h:Invoke("SetCoins", p, 100000)
-for _ = 1, 4 do task.wait(1.1) h:Invoke("BuySeeds", p, "Emberroot", 5) end
+for _ = 1, 6 do task.wait(1.1) h:Invoke("BuySeeds", p, "Emberroot", 5) end
 local seeds = data().farming.seeds.Emberroot
 local taken = function() local out = {} for k, t in data().farming.tiles do local tx, tz = t.x, t.z if not tx then tx, tz = Land.Spot(tonumber(k)) end table.insert(out, { x = tx, z = tz }) end return out end
 local n = 0
-for bed = 1, 2 do local cx, cz = Land.BedCentre(bed) for i = -1, 1 do stand(cx + i * 18, cz) for _ = 1, 6 do local t = taken() if #t >= 16 or (data().farming.seeds.Emberroot or 0) < 1 then break end local fx, fz = Land.Nearest(cx + i * 18, cz, 2, t, 12) if fx then plant(fx, fz) n += 1 end end end end
+for bed = 1, 2 do local cx, cz = Land.BedCentre(bed) for i = -1, 1 do stand(cx + i * 18, cz) for _ = 1, 9 do local t = taken() if #t >= 24 or (data().farming.seeds.Emberroot or 0) < 1 then break end local fx, fz = Land.Nearest(cx + i * 18, cz, 2, t, 12) if fx then plant(fx, fz) n += 1 end end end end
 local count = #taken()
-check("16 plants fit on 2 fields (seeds " .. seeds .. ")", count == 16, count)
+check("24 plants fit on 2 fields (seeds " .. seeds .. ")", count == 24, count)
 stand(-43, -5) local full = plant(-50, 3) check("refused: the land is full", not full.ok and (full.code == "full" or full.code == "no_seeds"), full.code)
 -- land
 h:Invoke("SetLevel", p, 1) h:Invoke("SetCoins", p, 5000)

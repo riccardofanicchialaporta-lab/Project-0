@@ -18,17 +18,17 @@ Rules:
 | Egg | Opens at Level | Price in Coins | Pets | Rarities inside | Odds in percent, in listed order |
 |---|---|---|---|---|---|
 | Meadow Egg | 1 | 300 | 10 | 4 Common, 3 Uncommon, 2 Rare, 1 Epic | 20 / 16 / 14 / 12 / 11 / 9 / 7 / 5 / 4 / 2 |
-| Dusk Egg | 8 | 2,500 | 9 | 3 Common, 3 Uncommon, 2 Rare, 1 Epic | 22 / 18 / 15 / 13 / 11 / 9 / 6 / 4 / 2 |
-| Thicket Egg | 12 | 5,000 | 9 | 2 Common, 3 Uncommon, 3 Rare, 1 Epic | 22 / 18 / 15 / 13 / 11 / 9 / 6 / 4 / 2 |
-| Tide Egg | 15 | 9,000 | 9 | 3 Uncommon, 3 Rare, 2 Epic, 1 Legendary | 22 / 18 / 15 / 13 / 11 / 9 / 6 / 4 / 2 |
-| Storm Egg | 18 | 15,000 | 9 | 2 Uncommon, 3 Rare, 2 Epic, 1 Legendary, 1 Mythic | 22 / 18 / 15 / 13 / 11 / 9 / 7 / 4 / 1 |
-| Frost Egg | 21 | 25,000 | 9 | 2 Uncommon, 3 Rare, 2 Epic, 1 Legendary, 1 Mythic | 22 / 18 / 15 / 13 / 11 / 9 / 7 / 4 / 1 |
-| Cinder Egg | 24 | 40,000 | 9 | 2 Uncommon, 3 Rare, 2 Epic, 1 Legendary, 1 Mythic | 22 / 18 / 15 / 13 / 11 / 9 / 7 / 4 / 1 |
-| Hollow Egg | 27 | 65,000 | 9 | 2 Uncommon, 3 Rare, 2 Epic, 1 Legendary, 1 Mythic | 22 / 18 / 15 / 13 / 11 / 9 / 7 / 4 / 1 |
-| Crystal Egg | 30 | 100,000 | 8 | 3 Rare, 3 Epic, 1 Legendary, 1 Mythic | 24 / 20 / 17 / 14 / 11 / 8 / 5 / 1 |
-| Ruin Egg | 33 | 160,000 | 8 | 3 Rare, 3 Epic, 1 Legendary, 1 Mythic | 24 / 20 / 17 / 14 / 11 / 8 / 5 / 1 |
-| Eclipse Egg | 36 | 250,000 | 8 | 3 Rare, 3 Epic, 1 Legendary, 1 Mythic | 24 / 20 / 17 / 14 / 11 / 8 / 5 / 1 |
-| Moonfall Egg | 40 | 400,000 | 8 | 3 Rare, 2 Epic, 1 Legendary, 2 Mythic | 25 / 21 / 18 / 14 / 11 / 9 / 1 / 1 |
+| Dusk Egg | 8 | 3,750 | 9 | 3 Common, 3 Uncommon, 2 Rare, 1 Epic | 22 / 18 / 15 / 13 / 11 / 9 / 6 / 4 / 2 |
+| Thicket Egg | 12 | 7,500 | 9 | 2 Common, 3 Uncommon, 3 Rare, 1 Epic | 22 / 18 / 15 / 13 / 11 / 9 / 6 / 4 / 2 |
+| Tide Egg | 15 | 13,500 | 9 | 3 Uncommon, 3 Rare, 2 Epic, 1 Legendary | 22 / 18 / 15 / 13 / 11 / 9 / 6 / 4 / 2 |
+| Storm Egg | 18 | 22,500 | 9 | 2 Uncommon, 3 Rare, 2 Epic, 1 Legendary, 1 Mythic | 22 / 18 / 15 / 13 / 11 / 9 / 7 / 4 / 1 |
+| Frost Egg | 21 | 37,500 | 9 | 2 Uncommon, 3 Rare, 2 Epic, 1 Legendary, 1 Mythic | 22 / 18 / 15 / 13 / 11 / 9 / 7 / 4 / 1 |
+| Cinder Egg | 24 | 60,000 | 9 | 2 Uncommon, 3 Rare, 2 Epic, 1 Legendary, 1 Mythic | 22 / 18 / 15 / 13 / 11 / 9 / 7 / 4 / 1 |
+| Hollow Egg | 27 | 97,500 | 9 | 2 Uncommon, 3 Rare, 2 Epic, 1 Legendary, 1 Mythic | 22 / 18 / 15 / 13 / 11 / 9 / 7 / 4 / 1 |
+| Crystal Egg | 30 | 150,000 | 8 | 3 Rare, 3 Epic, 1 Legendary, 1 Mythic | 24 / 20 / 17 / 14 / 11 / 8 / 5 / 1 |
+| Ruin Egg | 33 | 240,000 | 8 | 3 Rare, 3 Epic, 1 Legendary, 1 Mythic | 24 / 20 / 17 / 14 / 11 / 8 / 5 / 1 |
+| Eclipse Egg | 36 | 375,000 | 8 | 3 Rare, 3 Epic, 1 Legendary, 1 Mythic | 24 / 20 / 17 / 14 / 11 / 8 / 5 / 1 |
+| Moonfall Egg | 40 | 600,000 | 8 | 3 Rare, 2 Epic, 1 Legendary, 2 Mythic | 25 / 21 / 18 / 14 / 11 / 9 / 1 / 1 |
 
 Odds are always shown before buying, with a picture of each pet. Eggs cost Coins only. The last pet in each list is the hardest to get.
 
@@ -135,10 +135,10 @@ Harvesters pull ripe crops for you. They are **never in an egg**. You buy the ex
 
 | Rarity | Opens at Level | Price in Coins | Price in Robux |
 |---|---|---|---|
-| Rare | 30 | 250,000 | 399 |
-| Epic | 35 | 1,000,000 | 699 |
-| Legendary | 42 | 4,000,000 | 1,199 |
-| Mythic | 50 | 15,000,000 | 1,999 |
+| Rare | 30 | 375,000 | 399 |
+| Epic | 35 | 1,500,000 | 699 |
+| Legendary | 42 | 6,000,000 | 1,199 |
+| Mythic | 50 | 22,500,000 | 1,999 |
 
 | # | Harvester | Rarity | How it picks | Special |
 |---|---|---|---|---|
@@ -158,7 +158,7 @@ Harvesters pull ripe crops for you. They are **never in an egg**. You buy the ex
 | 119 | Worldroot Elk | Mythic | the whole farm at once | Replants everything, with a 15% chance to bring each seed back |
 | 120 | Cometmane Horse | Mythic | the whole farm at once | Replants in a trail of stars, and those crops grow 10% faster |
 
-- A farm holds 16 plants at first and 80 with all ten fields (D-130). The Coin prices were set for the old farm of 18 plants: about 45 minutes, 2 hours, 7 hours and 28 hours of perfect farming with the best crop of that level, before pets and bonuses. With 80 plants it goes faster. Real players need longer. Check this in testing.
+- A farm holds 24 plants at first and 120 with all ten fields (D-153; the prices here are 1.5 times the old ones for it). The Coin prices were set for the old farm of 18 plants: about 45 minutes, 2 hours, 7 hours and 28 hours of perfect farming with the best crop of that level, before pets and bonuses. With 120 plants it goes faster. Real players need longer. Check this in testing.
 - The Level is needed for Robux too, so nobody skips learning the game.
 - One of each per player, and only one Harvester works at a time. It uses a normal pet slot. It works only while the owner is online, on the Crop Farm only.
 - It stops when the bag is full, and never touches locked crops.
@@ -182,7 +182,7 @@ Harvesters pull ripe crops for you. They are **never in an egg**. You buy the ex
 | 9 | Moonwool Sheep | Worker | Rare | 4% | size +24% | Duskgrain |
 | 10 | Lantern Fox | Worker | Epic | 2% | sell +10% | Emberroot |
 
-### Dusk Egg (Level 8, 2,500 Coins)
+### Dusk Egg (Level 8, 3,750 Coins)
 
 | # | Pet | Type | Rarity | Odds | Power, or class and move | Its only crop, or ultimate (kind) |
 |---|---|---|---|---|---|---|
@@ -196,7 +196,7 @@ Harvesters pull ripe crops for you. They are **never in an egg**. You buy the ex
 | 18 | Night Heron | Raider | Rare | 4% | Reach · Lash | **Moonspear** (Line) |
 | 19 | Embercrest Rooster | Worker | Epic | 2% | growth +17% | Thornberry |
 
-### Thicket Egg (Level 12, 5,000 Coins)
+### Thicket Egg (Level 12, 7,500 Coins)
 
 | # | Pet | Type | Rarity | Odds | Power, or class and move | Its only crop, or ultimate (kind) |
 |---|---|---|---|---|---|---|
@@ -210,7 +210,7 @@ Harvesters pull ripe crops for you. They are **never in an egg**. You buy the ex
 | 27 | Nightwatch Owl | Guardian | Rare | 4% | Fast · Screech | **Silent Dive** (Dive) |
 | 28 | Wildcrown Lynx | Raider | Epic | 2% | Fast · Flare | **Thicket Flurry** (Flurry) |
 
-### Tide Egg (Level 15, 9,000 Coins)
+### Tide Egg (Level 15, 13,500 Coins)
 
 | # | Pet | Type | Rarity | Odds | Power, or class and move | Its only crop, or ultimate (kind) |
 |---|---|---|---|---|---|---|
@@ -224,7 +224,7 @@ Harvesters pull ripe crops for you. They are **never in an egg**. You buy the ex
 | 36 | Stormtide Gull | Raider | Epic | 4% | Fast · Flare | **Skybreaker Dive** (Dive) |
 | 37 | Lagoon Koi | Worker | Legendary | 2% | yield +40% | Moonpepper |
 
-### Storm Egg (Level 18, 15,000 Coins)
+### Storm Egg (Level 18, 22,500 Coins)
 
 | # | Pet | Type | Rarity | Odds | Power, or class and move | Its only crop, or ultimate (kind) |
 |---|---|---|---|---|---|---|
@@ -238,7 +238,7 @@ Harvesters pull ripe crops for you. They are **never in an egg**. You buy the ex
 | 45 | Stormhorn Ram | Guardian | Legendary | 4% | Reach · Ram | **Thunder Charge** (Charge) |
 | 46 | Phantom Fox | Raider | Mythic | 1% | Reach · Fade | **Spirit Hunt** (Passes) |
 
-### Frost Egg (Level 21, 25,000 Coins)
+### Frost Egg (Level 21, 37,500 Coins)
 
 | # | Pet | Type | Rarity | Odds | Power, or class and move | Its only crop, or ultimate (kind) |
 |---|---|---|---|---|---|---|
@@ -252,7 +252,7 @@ Harvesters pull ripe crops for you. They are **never in an egg**. You buy the ex
 | 54 | Aurora Reindeer | Worker | Legendary | 4% | growth +20% | Glassmelon |
 | 55 | Permafrost Mammoth | Guardian | Mythic | 1% | Reach · Ram | **Age of Ice** (Line) |
 
-### Cinder Egg (Level 24, 40,000 Coins)
+### Cinder Egg (Level 24, 60,000 Coins)
 
 | # | Pet | Type | Rarity | Odds | Power, or class and move | Its only crop, or ultimate (kind) |
 |---|---|---|---|---|---|---|
@@ -266,7 +266,7 @@ Harvesters pull ripe crops for you. They are **never in an egg**. You buy the ex
 | 63 | Furnace Lion | Guardian | Legendary | 4% | Balanced · Screech | **King's Blaze** (Howl) |
 | 64 | Ashborn Phoenix | Worker | Mythic | 1% | growth +24% | Wyrmvine |
 
-### Hollow Egg (Level 27, 65,000 Coins)
+### Hollow Egg (Level 27, 97,500 Coins)
 
 | # | Pet | Type | Rarity | Odds | Power, or class and move | Its only crop, or ultimate (kind) |
 |---|---|---|---|---|---|---|
@@ -280,7 +280,7 @@ Harvesters pull ripe crops for you. They are **never in an egg**. You buy the ex
 | 72 | Glowcap Opossum | Worker | Legendary | 4% | mutation +70% | Voidbloom |
 | 73 | Nightmare Stallion | Raider | Mythic | 1% | Heavy · Mark | **Ride of Shadows** (Wave) |
 
-### Crystal Egg (Level 30, 100,000 Coins)
+### Crystal Egg (Level 30, 150,000 Coins)
 
 | # | Pet | Type | Rarity | Odds | Power, or class and move | Its only crop, or ultimate (kind) |
 |---|---|---|---|---|---|---|
@@ -293,7 +293,7 @@ Harvesters pull ripe crops for you. They are **never in an egg**. You buy the ex
 | 80 | Diamondback Cobra | Raider | Legendary | 5% | Reach · Lash | **Diamond Coil** (Cage) |
 | 81 | Prism Unicorn | Worker | Mythic | 1% | sell +15% | Voidbloom |
 
-### Ruin Egg (Level 33, 160,000 Coins)
+### Ruin Egg (Level 33, 240,000 Coins)
 
 | # | Pet | Type | Rarity | Odds | Power, or class and move | Its only crop, or ultimate (kind) |
 |---|---|---|---|---|---|---|
@@ -306,7 +306,7 @@ Harvesters pull ripe crops for you. They are **never in an egg**. You buy the ex
 | 88 | Dune Scorpion | Raider | Legendary | 5% | Reach · Lash | **Desert Sting** (Eruption) |
 | 89 | Sphinx Lioness | Guardian | Mythic | 1% | Balanced · Grip | **Riddle of Light** (Beam) |
 
-### Eclipse Egg (Level 36, 250,000 Coins)
+### Eclipse Egg (Level 36, 375,000 Coins)
 
 | # | Pet | Type | Rarity | Odds | Power, or class and move | Its only crop, or ultimate (kind) |
 |---|---|---|---|---|---|---|
@@ -319,7 +319,7 @@ Harvesters pull ripe crops for you. They are **never in an egg**. You buy the ex
 | 96 | Dawnshield Elephant | Guardian | Legendary | 5% | Heavy · Shelter | **First Light** (Eclipse) |
 | 97 | Eclipse Wolf | Raider | Mythic | 1% | Balanced · Mark | **Total Eclipse** (Eclipse) |
 
-### Moonfall Egg (Level 40, 400,000 Coins)
+### Moonfall Egg (Level 40, 600,000 Coins)
 
 | # | Pet | Type | Rarity | Odds | Power, or class and move | Its only crop, or ultimate (kind) |
 |---|---|---|---|---|---|---|

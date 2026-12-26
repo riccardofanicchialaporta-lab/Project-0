@@ -2,7 +2,7 @@
 
 ## START HERE — where we are and what is next (2026-12-26, 02:45)
 
-> **Newest work, waiting for the user (S31, D-151 and D-152):** every attack and ultimate of the 60 fighting pets has its own look; planting works like the garden games: click the soil, four crops are plants that stay and grow fruit again, a shovel. Built, tested and seen in the game. **Open for the user:** the numbers of D-152 (9 fruits, seed prices, how rare), and whether more plants should fit on a field. **Not run again:** the saved fight, Harvester, social and season tests (their server code did not change, except the harvest path, which has its own new checks).
+> **Newest work, waiting for the user (S31, D-151 and D-152):** every attack and ultimate of the 60 fighting pets has its own look; planting works like the garden games: click the soil, four crops are plants that stay and grow fruit again, a shovel. Built, tested and seen in the game. **Open for the user:** the numbers of D-152 (9 fruits, seed prices, how rare). A field now holds 12 plants (D-153); fields, eggs and Harvesters cost 1.5 times as much for it. **Not run again:** the saved fight, Harvester, social and season tests (their server code did not change, except the harvest path, which has its own new checks).
 
 > **Before that, also waiting (S30, D-147 to D-150):** new attacks, ultimates with cutscenes, fight bar, hatching, lucky punch; paid Farm Shield and Teleport Pass. Built, tested and seen in the game (numbers in the work log). **Open:** the user creates the two new shop items (rows 21 and 22 of `docs/CREATE_SHOP_PRODUCTS_TASK.md`) and may change their prices; one full run of all saved tests; duels and 2v2 with real players and the cutscenes. Studio: saved as version 376, equal to the repo, not published.
 
@@ -23,7 +23,7 @@
 | **Waiting for the user's approval** | Stages 2, 8, 9, 9A, 9B, 9C, 9D, 10–17, 22, 23, 24, map v2.1, D-111 |
 | **Next in the build order** | Stages 25 and 26 (full testing, Core Complete). Do not start before the user says so |
 | **Not before launch** | Stages 18–21 |
-| **Studio** | Saved, equal to the repo, **not published**. Save version 387 |
+| **Studio** | Saved, equal to the repo, **not published**. Save version 388 |
 | **ForgeGUI credits spent** | 6,400 (4 images). Account 1 has 1,106 left until 2027-01-13; one image costs 1,600 |
 | **Finish plan** | Everything in `docs/FINISH_PLAN.md` that Claude can do is built and tested (`docs/MISSING_LIST.md`). What is left needs the user, see below |
 

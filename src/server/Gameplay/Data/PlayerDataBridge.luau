@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local Gameplay = script:FindFirstAncestor("Gameplay") :: Instance
 local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Config)
 local Cosmetics = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Cosmetics)
+local FarmLand = require(game:GetService("ReplicatedStorage").Shared.Gameplay.FarmLand)
 local Clock = require(Gameplay.Data.Clock)
 local ProfileStore = require(Gameplay.Data.ProfileStore)
 
@@ -335,6 +336,9 @@ local function normalizeFarming(raw: any): FarmingData
 						x = place(t.x),
 						z = place(t.z),
 					}
+					if (not tile.x or not tile.z) and i <= 80 then
+						tile.x, tile.z = FarmLand.OldSpot(i) -- from before D-130: it stays where it stood
+					end
 					if crop.fruits and crop.picks then
 						normalizeFruits(tile, t, crop)
 					end

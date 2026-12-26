@@ -264,7 +264,7 @@ local function refreshPrompts()
 	local body = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	for _, lot in ipairs(d:GetChildren()) do
 		if body and FarmLand.Outside(lot, (body :: BasePart).Position) > 40 then
-			continue -- nothing here is in reach (up to 80 plants on each of 16 farms)
+			continue -- nothing here is in reach (up to 120 plants on each of 16 farms)
 		end
 		local plotId = lot:GetAttribute("PlotId")
 		local mine = myPlot ~= nil and plotId == myPlot

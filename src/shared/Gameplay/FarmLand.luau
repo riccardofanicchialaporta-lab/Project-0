@@ -8,7 +8,7 @@ local L = {}
 
 L.beds = 10
 L.startBeds = 2
-L.perBed = 8 -- plants that fit on each bed you own
+L.perBed = 12 -- plants that fit on each bed you own (D-153; 8 before)
 L.half = Vector2.new(31, 13) -- half a bed
 L.edge = 2.6 -- studs a plant keeps from the edge of its bed
 L.gap = 5 -- studs between two plants
@@ -32,12 +32,19 @@ function L.BedAt(x: number, z: number, beds: number, edge: number?): number?
 	return nil
 end
 
--- The usual place of plant number `index` (four by two on each bed), for a plant without its own place.
+-- Where plant number `index` stood when a bed held 8: for saved plants without a place of their own.
+function L.OldSpot(index: number): (number, number)
+	local cx, cz = L.BedCentre((index - 1) // 8 + 1)
+	local k = (index - 1) % 8
+	return cx + (k % 4 - 1.5) * 15, cz + (k // 4 - 0.5) * 13
+end
+
+-- The usual place of plant number `index` (four by three on each bed), for a plant without its own place.
 function L.Spot(index: number): (number, number)
 	local bed = (index - 1) // L.perBed + 1
 	local k = (index - 1) % L.perBed
 	local cx, cz = L.BedCentre(bed)
-	return cx + (k % 4 - 1.5) * 15, cz + (k // 4 - 0.5) * 13
+	return cx + (k % 4 - 1.5) * 15, cz + (k // 4 - 1) * 9
 end
 
 export type Place = { x: number, z: number }
