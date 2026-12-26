@@ -12,6 +12,10 @@ export type CropDef = {
 	level: number, -- Player Level needed to buy its seeds (Stage 9B)
 	seedPrice: number, -- Coins per seed
 	growSeconds: number, -- real seconds from planting to mature (before boosts)
+	-- D-154: how rare it is. Up to Rare nothing may take more than 70 seconds, the last fruit and a fruit
+	-- that grows again included.
+	rarity: string,
+	harvestXp: number?, -- XP for one harvest; nil: from the growing time (Config.HarvestXp)
 	sellPrice: number, -- Coins per harvested unit at Normal size, no mutation
 	harvestQuantity: number, -- units per harvest (before boosts)
 	-- D-152: a plant that stays. `fruits` hang on it at once, each is picked on its own and grows again in
@@ -31,7 +35,9 @@ Config.Crops = {
 		category = "Basic",
 		level = 1,
 		seedPrice = 10,
-		growSeconds = 120,
+		growSeconds = 60,
+		rarity = "Common",
+		harvestXp = 10,
 		sellPrice = 25,
 		harvestQuantity = 2,
 		sproutColor = Color3.fromRGB(110, 150, 60),
@@ -44,7 +50,9 @@ Config.Crops = {
 		category = "Basic",
 		level = 3,
 		seedPrice = 40,
-		growSeconds = 240,
+		growSeconds = 65,
+		rarity = "Common",
+		harvestXp = 15,
 		sellPrice = 80,
 		harvestQuantity = 2,
 		sproutColor = Color3.fromRGB(120, 130, 70),
@@ -56,12 +64,14 @@ Config.Crops = {
 		category = "Basic",
 		level = 6,
 		seedPrice = 675,
-		growSeconds = 480,
+		growSeconds = 50, -- its last fruit after 65, a new one after 70
+		rarity = "Uncommon",
+		harvestXp = 25,
 		sellPrice = 255,
 		harvestQuantity = 1,
 		fruits = 3,
 		picks = 9,
-		regrow = 1.6,
+		regrow = 1.4,
 		sproutColor = Color3.fromRGB(70, 120, 60),
 		matureColor = Color3.fromRGB(200, 40, 90),
 	} :: CropDef,
@@ -71,7 +81,9 @@ Config.Crops = {
 		category = "Basic",
 		level = 10,
 		seedPrice = 600,
-		growSeconds = 900,
+		growSeconds = 70,
+		rarity = "Rare",
+		harvestXp = 42,
 		sellPrice = 825,
 		harvestQuantity = 2,
 		sproutColor = Color3.fromRGB(80, 110, 110),
@@ -85,6 +97,7 @@ Config.Crops = {
 		level = 15,
 		seedPrice = 9000,
 		growSeconds = 1500,
+		rarity = "Epic",
 		sellPrice = 2375,
 		harvestQuantity = 1,
 		fruits = 3,
@@ -100,6 +113,7 @@ Config.Crops = {
 		level = 20,
 		seedPrice = 27000,
 		growSeconds = 2400,
+		rarity = "Epic",
 		sellPrice = 6600,
 		harvestQuantity = 1,
 		fruits = 3,
@@ -115,6 +129,7 @@ Config.Crops = {
 		level = 28,
 		seedPrice = 90000,
 		growSeconds = 3600,
+		rarity = "Legendary",
 		sellPrice = 19000,
 		harvestQuantity = 1,
 		fruits = 3,
@@ -130,6 +145,7 @@ Config.Crops = {
 		level = 35,
 		seedPrice = 60000,
 		growSeconds = 5400,
+		rarity = "Mythic",
 		sellPrice = 52500,
 		harvestQuantity = 2,
 		sproutColor = Color3.fromRGB(60, 50, 90),
@@ -230,6 +246,9 @@ Config.Xp = {
 }
 function Config.HarvestXp(cropId: string): number
 	local crop = Config.Crops[cropId]
+	if crop and crop.harvestXp then
+		return crop.harvestXp
+	end
 	local minutes = crop and crop.growSeconds / 60 or 2
 	return math.floor(Config.Xp.harvestBase + Config.Xp.harvestPerMinute * minutes)
 end
@@ -265,7 +284,7 @@ Config.WelcomeBoost = {
 -- Free planting and farm land (D-130; prices are placeholders, D-076). A farm has ten fields (FarmLand).
 -- You start with two (24 plants); each step opens one more field for a Level and Coins (+12 plants).
 -- D-153: from the second step on 1.5 times the old price, because a field holds 1.5 times the plants. Eggs too.
--- One Emberroot: a 10-Coin seed, 2 crops x 25 Coins = 50 Coins every 120 s (60 s with the Welcome Boost).
+-- One Emberroot: a 10-Coin seed, 2 crops x 25 Coins = 50 Coins every 60 s (30 s with the Welcome Boost).
 local FarmLand = require(script.Parent:WaitForChild("FarmLand")) :: any
 export type ExpansionTier = { tier: number, name: string, level: number, coins: number, bed: number, adds: number }
 Config.Expansion = {} :: { ExpansionTier }

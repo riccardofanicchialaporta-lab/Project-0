@@ -28,7 +28,9 @@ local function mmss(seconds: number): string
 	return string.format("%d:%02d", seconds // 60, seconds % 60)
 end
 function M.GrowText(seconds: number): string
-	if seconds < 3600 then
+	if seconds < 100 then
+		return string.format("%d sec", seconds)
+	elseif seconds < 3600 then
 		return string.format("%d min", math.floor(seconds / 60 + 0.5))
 	end
 	return (string.gsub(string.format("%.1f h", seconds / 3600), "%.0 h", " h"))

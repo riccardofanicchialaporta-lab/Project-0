@@ -244,6 +244,14 @@ local function normalizeFruits(tile: Tile, t: any, crop: any)
 	end
 end
 
+-- D-154: growing times got shorter. A plant from before never waits longer than a new one would.
+local function shorten(f: any, crop: any)
+	if not crop.nightOnly then
+		local most = math.floor(crop.growSeconds * (if crop.fruits then math.max(crop.regrow or 1, 1.3) else 1))
+		f.readyAt = math.min(f.readyAt, f.plantedAt + most)
+	end
+end
+
 local function normalizeFarming(raw: any): FarmingData
 	local d: FarmingData = {
 		version = 2,
@@ -341,6 +349,12 @@ local function normalizeFarming(raw: any): FarmingData
 					end
 					if crop.fruits and crop.picks then
 						normalizeFruits(tile, t, crop)
+					end
+					for _, f in ipairs(Bridge.Fruits(tile)) do
+						shorten(f, crop)
+					end
+					if tile.adultAt then
+						tile.adultAt = math.min(tile.adultAt, (tile.born or tile.plantedAt) + crop.growSeconds)
 					end
 					d.tiles[tostring(i)] = tile
 				end

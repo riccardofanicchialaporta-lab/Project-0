@@ -337,3 +337,8 @@ Task: movement and fighting as shown in the user's videos. Branch main, this wor
 - **Tests really run (Studio, in-memory store):** 8/8: 120 places on their fields and apart, 24 plants by hand and the 25th refused, all eight field steps bought for their prices, an old farm of 80 at its old places, a farm of 120 loads and survives a rejoin; the farming part of the tutorial 8/8; 120 ripe plants on one farm: about 56 frames a second on this Mac.
 - **Not tested:** the saved `free_planting` in its corrected form (only its count of plants was checked above); many full farms at once; a weak phone.
 - **Studio:** saved as version 388, not published, test store off, digest 149 961251500 = repo. ForgeGUI credits 0.
+
+## 2026-12-26T10:26:40+0100 [Europe/Rome] COMPLETE: crops up to Rare grow in at most 70 seconds (S31, follow-up)
+- **Done (D-154):** growing times, a rarity for every crop (in the Config only), XP for a harvest kept, old saves shortened on load, the shop card says seconds.
+- **Tests really run (Studio, in-memory store):** 23/23: the four crops timed in real seconds without a boost (60, 64.7, 65.4, 70.8 with the 1-second tick), a new fruit in 70, old saves with long times, Voidbloom and Wyrmvine unchanged, a broken time cleaned.
+- **Not tested:** the saved `fruit_plants` with its corrected number.

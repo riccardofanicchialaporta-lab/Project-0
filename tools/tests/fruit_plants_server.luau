@@ -42,7 +42,7 @@ local after = data()
 check("one Golden fruit in the bag", r.ok and r.quantity == 1 and bag("Thornberry") == 1 and after.economy.inventory["Thornberry|Large|Golden"] ~= nil, r.message)
 check("the plant stays, 8 left", t ~= nil and t.left == 8 and #t.more == 2, t and t.left)
 local new for _, f in { t, t.more[1], t.more[2] } do if f.slot == 1 then new = f end end
-check("a new fruit grows there, 1.6 times the growing time", new and math.abs(new.readyAt - new.plantedAt - 768) <= 1, new and new.readyAt - new.plantedAt)
+check("a new fruit grows there, `regrow` times the growing time", new and math.abs(new.readyAt - new.plantedAt - Config.Crops.Thornberry.growSeconds * Config.Crops.Thornberry.regrow) <= 1, new and new.readyAt - new.plantedAt)
 check("the first to ripen is in front", t.readyAt <= t.more[1].readyAt and t.readyAt <= t.more[2].readyAt)
 local gained = (after.progression.level - before.progression.level) * 1e6 + after.progression.xp - before.progression.xp
 check("a fruit gives half a harvest's XP", gained == (Config.HarvestXp("Thornberry") + Config.Xp.mutationBonus) // 2, gained)
