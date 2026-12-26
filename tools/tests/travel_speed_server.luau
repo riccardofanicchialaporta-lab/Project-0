@@ -9,6 +9,7 @@ local hook = ServerStorage.GameplayTestHook
 local moveHook = ServerStorage:FindFirstChild("MovementTestHook")
 local Config = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Config)
 local p = Players:GetPlayers()[1]
+hook:Invoke("Shop", p, "Teleport", true) -- D-148: with the Teleport Pass (without it: paid_shield_teleport)
 local out, pass, fail = {}, 0, 0
 local function check(name, ok, info)
 	if ok then pass += 1 else fail += 1 end

@@ -677,6 +677,9 @@ function Input.SetMode(strike: boolean, fight: boolean, downed: boolean)
 	if not built then
 		return
 	end
+	if game:GetService("Players").LocalPlayer:GetAttribute("Cutscene") then -- a cutscene: no key does anything
+		strike, fight, downed = false, false, false
+	end
 	if strikeContext.Enabled ~= strike then
 		strikeContext.Enabled = strike
 		if not strike then

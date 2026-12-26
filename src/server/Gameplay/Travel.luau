@@ -2,6 +2,7 @@
 -- Teleport buttons (user, 2026-12-19, D-097): your own farm, the spawn plaza, the market.
 -- The client sends only the place name. The server checks the rest:
 --   (i) a living character, (ii) the wait between teleports, (iii) not carrying a stolen crop,
+--   (0) your own farm is free, everywhere else needs the Teleport Pass (D-148),
 --   (iv) not knocked down, stunned or in a fight (Combat.TravelBlock).
 -- Movement sees the server move the character and starts measuring again from there.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,6 +11,7 @@ local Gameplay = script.Parent
 local Config = require(ReplicatedStorage.Shared.Gameplay.Config)
 local FarmPlots = require(Gameplay.Farming.FarmPlots)
 local Combat = require(Gameplay.Combat.Combat)
+local Shop = require(Gameplay.Economy.Shop)
 local Log = require(Gameplay.Log)
 
 local Travel = {}
@@ -95,6 +97,9 @@ function Travel.Go(player: Player, where: string): Result
 	local hum = character and character:FindFirstChildOfClass("Humanoid")
 	if not character or not root or not root:IsA("BasePart") or not hum or hum.Health <= 0 then
 		return fail("no_character", "")
+	end
+	if where ~= "farm" and not Shop.CanTeleport(player) then
+		return fail("pass", "Walk there, or get the Teleport Pass in the Shop.")
 	end
 	local now = os.clock()
 	local wait = Config.Travel.cooldownSeconds - (now - (lastAt[player] or -math.huge))

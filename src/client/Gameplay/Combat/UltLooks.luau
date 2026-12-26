@@ -19,6 +19,7 @@ local Props = require(Combat:WaitForChild("FxProps"))
 local Shapes = require(Combat:WaitForChild("FxShapes"))
 local Debris = require(Combat:WaitForChild("FxDebris"))
 local World = require(Combat:WaitForChild("FxWorld"))
+local Vfx = require(Combat:WaitForChild("Vfx"))
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Gameplay"):WaitForChild("Config"))
 
 local M = {}
@@ -133,10 +134,31 @@ function M.Element(id: string): string?
 	local look = LOOKS[id]
 	return look and ELEMENT[look[5]]
 end
+-- the same for the drawn effects (Vfx): plants have their own
+local PLANTS = { briar = true, thicket = true, vines = true, roots = true, log = true }
+function M.Vfx(id: string): any
+	local look, pet = LOOKS[id], M.PetOf(id)
+	if not look or not pet then
+		return nil
+	end
+	local c = { m = Color3.fromHex(look[1]), l = Color3.fromHex(look[2]), d = Color3.fromHex(look[3]), g = Color3.fromHex(look[4]) }
+	local hue = c.g:ToHSV()
+	local cool = string.find("elWater elIce elWind", ELEMENT[look[5]] or "-", 1, true) ~= nil
+	if cool and hue > 0.06 and hue < 0.2 then
+		c.g, c.l = c.m, c.l -- water, ice and wind are never yellow, even with a yellow light on the pet
+	end
+	return Vfx.Look(if PLANTS[look[5]] then "Leaf" else string.sub(ELEMENT[look[5]] or "elStone", 3), c, M.Tier(pet.rarity))
+end
 local TIER = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Mythic = 6 }
 local petOf = {}
 for _, pet in Config.Combat.pets do
 	petOf[pet.ultimate] = pet
+end
+function M.PetOf(id: string): any
+	return petOf[id]
+end
+function M.Tier(rarity: string): number
+	return TIER[rarity] or 1
 end
 
 -- Everything an animator needs to know about one ultimate.
@@ -1670,6 +1692,102 @@ end
 ----------------------------------------------------------------------------------------------
 -- Messages
 ----------------------------------------------------------------------------------------------
+-- The drawn effects that go with each part (Vfx): the blocks show where, these show how hard.
+local DRESS = {}
+function DRESS.run(L, x)
+	local u = x.ult
+	local cf = CFrame.lookAlong(x.at, x.dir)
+	for _, lane in u.lanes do
+		Vfx.Travel(L, cf * CF(lane, 0, 0), u.distance, u.speed, x.wait, u.laneHalfWidth, { quiet = x.fake })
+	end
+	if not x.later then
+		Vfx.After(x.wait, function()
+			Vfx.Impact(L, x.at + x.dir * 2, 6, { small = true })
+		end)
+	end
+end
+function DRESS.lands(L, x)
+	Vfx.After(x.wait, function()
+		Vfx.Impact(L, x.at, x.ult.radius)
+	end)
+end
+DRESS.fall, DRESS.lock, DRESS.cage = DRESS.lands, DRESS.lands, DRESS.lands
+function DRESS.drop(L, x)
+	Vfx.After(x.wait, function()
+		Vfx.Impact(L, x.at, x.ult.radius, { small = L.tier < 5 })
+	end)
+end
+function DRESS.ring(L, x)
+	local R, need = x.ult.distance, x.ult.distance / x.ult.speed
+	Vfx.After(x.wait, function()
+		Vfx.Impact(L, x.at, 8)
+		for q = 1, 3 do -- and out along the ring, as far as it runs
+			Vfx.After(need * q / 3, function()
+				local n = Stage.Few(5 + q * 2)
+				for i = 1, n do
+					local w = i / n * 2 * pi + q
+					Vfx.Rise(L, x.at + V(cos(w), 0, sin(w)) * R * q / 3, 3.4 + q * 0.8, 2, 1)
+				end
+			end)
+		end
+	end)
+end
+function DRESS.quake(L, x)
+	for b = 0, (x.ult.beats or 3) - 1 do
+		Vfx.After(x.wait + b * (x.ult.gap or 0.7), function()
+			Vfx.Impact(L, x.at, x.ult.radius * (0.7 + b * 0.15))
+		end)
+	end
+end
+function DRESS.whirl(L, x)
+	local R, long = x.ult.radius, x.wait + x.ult.show
+	Vfx.Mark(Vfx.SWIRL, x.at, R, { color = L.g, seconds = long, grow = 0.3, rise = x.wait, spin = -1.3, bright = 1.3 })
+	Vfx.Emit("swirl", CF(x.at + V(0, 2.4, 0)), { n = 3, size = { R * 1.6, R * 0.5 }, life = long, flat = true, spin = 540, color = L.l, light = 0.5, fade = "come" })
+	Vfx.Emit(L.e.bit, CF(x.at + V(0, 2, 0)), { rate = 40, seconds = long, size = { 1.2, 0.3 }, life = 0.5, box = V(1, 1, 1) * R * 1.8, ball = true, inward = true, speed = R * 1.7, spin = 400, color = L.g, light = 0.5 })
+	DRESS.lands(L, x)
+end
+function DRESS.slash(L, x)
+	local root = x.root
+	local n = 5 + L.tier
+	for i = 0, n - 1 do
+		Vfx.After(x.wait + i * x.ult.show / n, function()
+			if root and root.Parent then
+				local cf = CFrame.lookAlong(root.Position, x.dir)
+				Vfx.Slash(L, cf * CF(sin(i * 2.4) * 1.5, 0.4, -4.5), 9 + L.tier, i * 2.1)
+				if i % 2 == 0 then
+					Vfx.Hit(L, (cf * CF(sin(i * 3) * 2, 0.5, -6)).Position, 4 + L.tier * 0.4)
+				end
+			end
+		end)
+	end
+	Vfx.After(x.wait + x.ult.show, function()
+		if root and root.Parent then
+			Vfx.Impact(L, root.Position - V(0, 2.8, 0) + x.dir * 6, 6)
+		end
+	end)
+end
+function DRESS.howl(L, x)
+	Vfx.After(x.wait, function()
+		Vfx.Cone(L, CFrame.lookAlong(x.at + V(0, 3, 0), x.dir), x.ult.radius, math.rad(x.ult.coneDegrees or 45))
+		Vfx.Impact(L, x.at + x.dir * 3, 7)
+	end)
+end
+function DRESS.dark(L, x)
+	local R, safe = x.ult.radius, x.safe or x.at
+	Vfx.After(x.wait, function()
+		Vfx.Impact(L, x.at, math.min(R * 0.6, 20))
+		for i = 1, Stage.Few(9) do
+			local w, far = i * 2.4, R * math.sqrt(i / 10)
+			local spot = x.at + V(cos(w) * far, 0, sin(w) * far)
+			if (spot - safe).Magnitude > x.ult.safeRadius + 5 then
+				Vfx.After(i * 0.025, function()
+					Vfx.Rise(L, spot, 5, 4, 1.2)
+				end)
+			end
+		end
+	end)
+end
+
 -- The server's "look" message for an ultimate. true: drawn here.
 function M.On(fx: any): boolean
 	local id = if type(fx.move) == "string" then string.match(fx.move, "^ult:(.+)$") else nil
@@ -1690,11 +1808,19 @@ function M.On(fx: any): boolean
 	end
 	x.later, x.fake, x.beat, x.safe, x.target = fx.later == true, fx.fake == true, tonumber(fx.beat), fx.safe, fx.target
 	kind(x)
+	local dress, L = DRESS[fx.what], M.Vfx(id)
+	if dress and L then
+		dress(L, x)
+	end
 	return true
 end
 -- When an ultimate begins to charge.
 function M.Windup(id: string, who: any, position: Vector3, dir: Vector3?)
 	local x = M.Context(id, who, position, dir, 0.5)
+	local L = M.Vfx(id)
+	if x and L then
+		Vfx.Charge(L, x.root, position, x.ult.windup)
+	end
 	if x and not x.ult.surprise then
 		return M.Caster(x)
 	end

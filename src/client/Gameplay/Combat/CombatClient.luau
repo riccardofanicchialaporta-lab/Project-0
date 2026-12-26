@@ -592,7 +592,12 @@ local function refresh()
 		readDummies(nowClock)
 	end
 
-	local fighting = player:GetAttribute("InCombat") == true or state.inCombat or nowClock < recentUntil
+	-- (the attribute is always up to date; the last state message can be from the middle of the fight)
+	local inCombat = player:GetAttribute("InCombat")
+	if type(inCombat) ~= "boolean" then
+		inCombat = state.inCombat
+	end
+	local fighting = inCombat or nowClock < recentUntil
 	local downed = isDowned()
 	local carrying = player:GetAttribute("CarryingFrom") ~= nil
 	local near = false

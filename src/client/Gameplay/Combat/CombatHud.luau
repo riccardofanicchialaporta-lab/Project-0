@@ -648,7 +648,7 @@ function Hud.Layout()
 	else
 		local foot = AttackBar.FOOT
 		if withPet then
-			container.Size = UDim2.fromOffset(AttackBar.WIDTH, 22 + 10 + AttackBar.SLOT + foot)
+			container.Size = UDim2.fromOffset(AttackBar.WIDTH, 22 + 16 + AttackBar.BIG + foot)
 			chipRow.Position = UDim2.new(0, -ROW_WIDTH - 16, 1, -foot - (AttackBar.SLOT + SLOT) / 2)
 		else
 			container.Size = UDim2.fromOffset(AttackBar.WIDTH, 22 + 8 + SLOT + foot)

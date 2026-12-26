@@ -176,10 +176,23 @@ if not LAYOUT_ONLY then
 	end
 	check("dots: More has a dot when a tile inside has one", row.Btn_more.Dot.Visible == hiddenHot, "daily " .. tostring(dailyHot))
 
-	-- 7. teleport tiles (the server moves the player; 10 s apart)
+	-- 7. teleport tiles (the server moves the player; 10 s apart). D-148: Plaza and Arena need the Teleport Pass.
+	-- With it (first, on the Server: hook:Invoke("Shop", player, "Teleport", true)) all three are tried, without it the locks.
 	local function pos() return p.Character and p.Character:GetPivot().Position end
 	local spots = {}
-	for i, id in ipairs({ "spawn", "arena", "farm" }) do
+	local lock = row.Btn_spawn:FindFirstChild("Lock", true)
+	local pass_ = not (lock and lock.Visible)
+	table.insert(out, "NOTE teleport tried " .. (if pass_ then "with" else "without") .. " the Teleport Pass")
+	if not pass_ then
+		for _, id in ipairs({ "spawn", "arena" }) do
+			local before = pos()
+			press(id)
+			task.wait(1.2)
+			check("teleport: " .. id .. " is locked without the pass", (pos() - before).Magnitude < 3 and row["Btn_" .. id]:FindFirstChild("Lock", true).Visible)
+		end
+		check("teleport: your own farm has no lock", row.Btn_farm:FindFirstChild("Lock", true) == nil)
+	end
+	for i, id in ipairs(if pass_ then { "spawn", "arena", "farm" } else {}) do
 		if i > 1 then task.wait(Config.Travel.cooldownSeconds + 0.5) end
 		local before = pos()
 		press(id)
@@ -196,7 +209,7 @@ if not LAYOUT_ONLY then
 		end
 	end
 	local spot = workspace.NightgardenMap.ArenaDistrict:FindFirstChild("ArrivalSpot")
-	check("teleport: Arena lands on the way to the gate (within 10 studs)", spot and (spots.arena - spot.Position).Magnitude < 10, spot and math.floor((spots.arena - spot.Position).Magnitude))
+	check("teleport: Arena lands on the way to the gate (within 10 studs)", not pass_ or spot and (spots.arena - spot.Position).Magnitude < 10, pass_ and spot and math.floor((spots.arena - spot.Position).Magnitude))
 
 	-- 8. settings: sent to the server, saved, and shown again from the state
 	local S = Remotes.SetSetting

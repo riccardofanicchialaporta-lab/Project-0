@@ -1,12 +1,13 @@
--- datamodel: Server (during a playtest, one player). Stage 9D stealing: what ONE player can check.
--- A real steal needs a second online player who owns a farm, and the test hook has no fake
--- owner. So this checks the refusals (nothing is taken, copied or lost), bad requests, the
+-- datamodel: Server (during a playtest, one player). Stage 9D stealing, what ONE player can check:
+-- own farm, a farm with no owner, a farm nobody owns, bad requests, no hold, too short a hold, the
 -- rate limit and the Ward. NOT covered here: steal, carry, deliver, seed back, drop on a hit,
 -- thief or owner leaving, Ward blocking a thief, protection after 2 steals (need 2 players).
+-- The bought shield: paid_shield_teleport_server.luau.
 -- Uses the Studio-only test hook and the in-memory store (ResetProfile). Never real data.
 local Land = require(game:GetService("ReplicatedStorage").Shared.Gameplay.FarmLand) local function soil(l, i) local cf = Land.World(l, Land.Spot(i)) return { CFrame = cf, Position = cf.Position } end -- D-130: the usual place of plant i
 local H = game:GetService("HttpService")
 local hook = game:GetService("ServerStorage").GameplayTestHook
+local REST = require(game:GetService("ReplicatedStorage").Shared.Gameplay.Config).Steal.wardRechargeSeconds
 local p = game:GetService("Players"):GetPlayers()[1]
 local out, pass, fail = {}, 0, 0
 local function check(name, ok, info)
@@ -104,12 +105,12 @@ r = hook:Invoke("Ward", p)
 check("Ward: raising it works", r and r.ok and r.code == "ward", code(r))
 local i1 = info()
 check("Ward: up for 60 s", i1.wardLeft > 58 and i1.wardLeft <= 60, i1.wardLeft)
-check("Ward: ready again 120 s after it ends", i1.wardReadyIn > 178 and i1.wardReadyIn <= 180, i1.wardReadyIn)
+check("Ward: ready again " .. REST .. " s after it ends", i1.wardReadyIn > REST + 58 and i1.wardReadyIn <= REST + 60, i1.wardReadyIn)
 local wu = lot:GetAttribute("WardUntil")
 check("Ward: the farm shows it to every device (WardUntil)", type(wu) == "number" and math.abs(wu - workspace:GetServerTimeNow() - 60) < 2, wu and wu - workspace:GetServerTimeNow())
 local before = p.Character:GetPivot().Position
 hook:Invoke("StealTick", p)
-task.wait(0.3)
+task.wait(0.4)
 local dome = lot:FindFirstChild("WardDome")
 check("Ward: the dome is shown over the farm", dome ~= nil and dome.Size.X == 164, dome and dome.Size.X)
 check("Ward: the owner is not pushed out of their own farm", (p.Character:GetPivot().Position - before).Magnitude < 3, (p.Character:GetPivot().Position - before).Magnitude)
@@ -134,7 +135,7 @@ hook:Invoke("Rejoin", p, 2)
 data()
 local after = info()
 check("rejoin: the Ward is still up", after.wardLeft > 40 and after.wardLeft <= beforeRejoin.wardLeft, after.wardLeft)
-check("rejoin: the recharge is not reset", after.wardReadyIn > 160 and after.wardReadyIn <= beforeRejoin.wardReadyIn, after.wardReadyIn)
+check("rejoin: the recharge is not reset", after.wardReadyIn > REST + 40 and after.wardReadyIn <= beforeRejoin.wardReadyIn, after.wardReadyIn)
 task.wait(1.1) -- past the Ward button's rate limit
 r = hook:Invoke("Ward", p)
 check("rejoin: raising the Ward again is still refused", refused(r, "up"), code(r))

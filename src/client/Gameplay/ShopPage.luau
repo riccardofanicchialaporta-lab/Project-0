@@ -275,11 +275,36 @@ local function sellCard(list: ScrollingFrame, w: number)
 	end
 end
 
+-- The Teleport Pass and the Farm Shield: two cards side by side under the packs.
+local function smallCard(parent: Instance, w: number, h: number, c: any)
+	local small = E.small
+	local mine, sells = c.mine, E.available(c.key)
+	local _, inside = Card(parent, c.color, { Name = c.key, LayoutOrder = c.order, Size = UDim2.fromOffset(w, h), Selectable = false, Active = false })
+	new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(h * 0.36, h * 0.42), Size = UDim2.fromOffset(h * 1.5, h * 1.5), BackgroundTransparency = 1, Image = UiKit.RAYS, ImageTransparency = 0.78 }, inside)
+	Icons.Make(inside, c.icon, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(h * 0.36, h * 0.42), Size = UDim2.fromOffset(h * 0.62, h * 0.62), ZIndex = 3 })
+	local x = math.floor(h * 0.72)
+	Text(inside, c.name, if small then 22 else 28, { Position = UDim2.fromOffset(x, if small then 8 else 12), Size = UDim2.new(1, -x - 8, 0, 32), TextScaled = true, ZIndex = 4 }, true)
+	Text(inside, c.says, if small then 15 else 18, { Position = UDim2.fromOffset(x, if small then 38 else 48), Size = UDim2.new(1, -x - 10, 0, if small then 40 else 46), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 4 })
+	Button(inside, if mine then "Yours" else tostring(Config.Shop[c.where][c.key].robux), if sells and not mine then UiKit.GREEN else UiKit.GREY, { Name = "Buy", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -8, 1, if mine or sells then -6 else -24), Size = UDim2.fromOffset(if small then 140 else 170, if small then 56 else 54), ZIndex = 5 }, function()
+		if not mine then
+			StoreRemote:FireServer("buy", c.key)
+		end
+	end, if mine then nil else "robux")
+	if not mine and not sells then
+		Text(inside, "Not available yet", 15, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -8, 1, -4), Size = UDim2.fromOffset(if small then 140 else 170, 18), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = rgb(255, 236, 150), ZIndex = 5 })
+	end
+end
+
 local function pagePacks()
 	local list, w = scroller("Packs")
 	picksLine(list)
 	sellCard(list, w)
-	local grid = new("Frame", { LayoutOrder = 2, BackgroundTransparency = 1, Size = UDim2.fromOffset(w, 0), AutomaticSize = Enum.AutomaticSize.Y }, list)
+	local pair = new("Frame", { Name = "Extras", LayoutOrder = 2, BackgroundTransparency = 1, Size = UDim2.fromOffset(w, if E.small then 160 else 172) }, list)
+	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }, pair)
+	local each, tall = math.floor((w - 12) / 2), if E.small then 160 else 172
+	smallCard(pair, each, tall, { key = "TeleportPass", where = "passes", order = 1, icon = "plaza", color = rgb(86, 132, 246), name = "Teleport Pass", says = "Jump to the Plaza and the Arena. Forever.", mine = E.store().teleport == true })
+	smallCard(pair, each, tall, { key = "FarmShield", where = "products", order = 2, icon = "shield", color = rgb(240, 158, 40), name = "Farm Shield", says = "30 minutes. Nobody gets in. Runs only while you play.", mine = false })
+	local grid = new("Frame", { LayoutOrder = 3, BackgroundTransparency = 1, Size = UDim2.fromOffset(w, 0), AutomaticSize = Enum.AutomaticSize.Y }, list)
 	local cw, ch = math.floor((w - 12) / 2), if E.small then 256 else 344
 	new("UIGridLayout", { CellSize = UDim2.fromOffset(cw, ch), CellPadding = UDim2.fromOffset(12, 12), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
 	for i, bundle in ipairs(Facts.Bundles) do

@@ -136,6 +136,8 @@ export type StoreData = {
 	pending: { key: string, species: string, at: number }?,
 	slotPass: boolean,
 	sellAnywhere: boolean,
+	teleportPass: boolean, -- the Teleport Pass was seen as owned (the same rule)
+	shield: number, -- seconds left of a bought Farm Shield; they run only while the player is in the game
 }
 -- Finish plan part 7. owned: look id -> true (an id this server does not know is kept: it may be paid for).
 -- worn: slot -> look id. boost: seconds of faster growth left, they run while the player is here.
@@ -600,7 +602,7 @@ local function normalizeSocial(raw: any): SocialData
 end
 
 local function normalizeStore(raw: any): StoreData
-	local d: StoreData = { version = 1, codes = {}, receipts = {}, fighters = {}, credits = {}, pending = nil, slotPass = false, sellAnywhere = false }
+	local d: StoreData = { version = 1, codes = {}, receipts = {}, fighters = {}, credits = {}, pending = nil, slotPass = false, sellAnywhere = false, teleportPass = false, shield = 0 }
 	if type(raw) ~= "table" then
 		return d
 	end
@@ -641,6 +643,9 @@ local function normalizeStore(raw: any): StoreData
 	end
 	d.slotPass = raw.slotPass == true
 	d.sellAnywhere = raw.sellAnywhere == true
+	d.teleportPass = raw.teleportPass == true
+	local shield = tonumber(raw.shield)
+	d.shield = if shield and shield == shield then math.clamp(shield, 0, 1e6) else 0
 	return d
 end
 

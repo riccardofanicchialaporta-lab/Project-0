@@ -31,6 +31,7 @@ local EggLooks = require(Looks:WaitForChild("EggLooks"))
 local BodyPose = require(Here:WaitForChild("BodyPose"))
 local Combat = Here:WaitForChild("Combat")
 require(Combat:WaitForChild("FightMoves")) -- the punches "Hit2" and "Hit3"
+local HatchFx = require(Here:WaitForChild("HatchFx"))
 local Shapes = require(Combat:WaitForChild("FxShapes"))
 local Debris = require(Combat:WaitForChild("FxDebris"))
 
@@ -303,6 +304,7 @@ function M.Play(info: any, options: any): any
 		end
 		return l
 	end
+	local fx = HatchFx.New({ O = O, gui = gui, ui = ui, low = low, noFlash = noFlash })
 	local function pop(l: GuiObject, from: number)
 		local s = l:FindFirstChildOfClass("UIScale") :: UIScale
 		s.Scale = from
@@ -350,6 +352,7 @@ function M.Play(info: any, options: any): any
 			wide = 1 + (wide - 1) * 0.35
 		end
 		local pos = camNow.look + (camNow.pos - camNow.look) * wide
+		pos = V(pos.X, math.max(pos.Y, math.min(camNow.pos.Y, 1.2)), pos.Z) -- looking up from further back must not go under the floor
 		camera.CFrame = CFrame.lookAt((O * CF(pos)).Position, (O * CF(camNow.look)).Position) * CF((math.noise(wind * 23, 1) * s), (math.noise(wind * 23, 9) * s), 0) * A(0, 0, math.noise(wind * 19, 5) * s * 0.03)
 		camera.FieldOfView = math.clamp(camNow.fov - (if noFlash then kick * 0.5 else kick), 15, 100)
 	end
@@ -943,6 +946,7 @@ function M.Play(info: any, options: any): any
 		end)
 		petAt = CF()
 		thump(1.4 + rank * 0.45, rare)
+		fx.Land(rank, rare)
 		stop(0.05 + rank * 0.01)
 		flash(rare, 0.45 + rank * 0.05, 0.3)
 		if rank >= 3 then
@@ -1211,14 +1215,28 @@ function M.Play(info: any, options: any): any
 		Sounds.Play("eggFall")
 		cam.pos, cam.k = V(5, 4.4, 20), 30
 		camNow.pos, camNow.look = cam.pos, V(0, 90, 0)
+		-- we see it from below: two lamps fall with it, so its plates shine, and it burns through the air
+		local lamps = {}
+		for i, at in { V(7, -9, 13), V(-8, -7, 10) } do
+			local p = part(V(0.2, 0.2, 0.2), O, WHITE, N, world, { Transparency = 1, CastShadow = false })
+			new("PointLight", { Color = if i == 1 then WHITE else seam:Lerp(WHITE, 0.25), Brightness = if i == 1 then 2.2 else 5, Range = 38, Shadows = false }, p)
+			lamps[p] = at
+		end
+		fx.Lines(seam:Lerp(WHITE, 0.6), 0.3, 1)
 		during(1.05, function(t)
 			eggY = 105 * (1 - t * t)
 			spin = (1 - t) * 9
 			spark.CFrame = O * CF(0, eggY + 9, 0)
+			for p, at in lamps do
+				p.CFrame = O * CF(at + V(0, eggY + 4, 0))
+			end
 			cam.look = V(0, math.max(4.5, eggY * 0.86), 0)
 			cam.fov = 78 - t * 12
 		end)
 		tail.Enabled = false
+		for p in lamps do
+			p:Destroy()
+		end
 		eggY, spin = 0, 0
 		cam.look = V(-1.4, 4.4, 0)
 		------------------------------------------------------------------ the slam
@@ -1229,6 +1247,7 @@ function M.Play(info: any, options: any): any
 			ring(0.4, 50, seam, 0.6)
 			bits(V(0, 1, 0), 34, { theme[3], theme[4], theme[4]:Lerp(BLACK, 0.3) }, 30, 1.3)
 			tiltV, squashV = 3, 6
+			fx.Slam(seam)
 			stop(0.06)
 			cam.pos, cam.k, cam.fov = V(-2.4, 6, 20), 7, 58
 			pause(0.55)
@@ -1257,7 +1276,8 @@ function M.Play(info: any, options: any): any
 				break
 			end
 			local last = i == hits
-			local windup = if last then 0.62 else 0.27
+			local isLucky = table.find(luckyOnes, i) ~= nil
+			local windup = if isLucky then 0.8 elseif last then 0.62 else 0.27
 			-- back on the hind foot, then the whole body goes in
 			act(if last then "HatchMega" elseif i % 2 == 1 then "Hit2" else "Hit3", windup * speed / pace)
 			heroGoal, heroEase = touch - (if last then 3 else 2.2), 14
@@ -1265,10 +1285,16 @@ function M.Play(info: any, options: any): any
 				cam.pos, cam.look, cam.fov, cam.k = V(-9.5, 2.8, 14), V(-2.8, 4.4, 0), 46, 5
 				Sounds.Play("breath", 1.7)
 			end
-			pause(windup * (if last then 0.72 else 0.5))
+			if isLucky then -- gold runs into the fist: this one is different
+				cam.pos, cam.look, cam.fov, cam.k = V(-10.5, 3.2, 9.5), V(touch - 1.4, 4, 0), 40, 6
+				Sounds.Play("breath", 1.4)
+				Sounds.Play("note", 1.5)
+				fx.LuckyCharge(V(touch - 2.6, 4.6, 0.6), windup * 0.72 * speed)
+			end
+			pause(windup * (if last or isLucky then 0.72 else 0.5))
 			Sounds.Play("punchAir", 0.88 + i * 0.05)
 			heroGoal, heroEase = touch, 40
-			pause(windup * (if last then 0.28 else 0.5))
+			pause(windup * (if last or isLucky then 0.28 else 0.5))
 			if skipping then
 				break
 			end
@@ -1279,7 +1305,10 @@ function M.Play(info: any, options: any): any
 			pushV += 16 * power
 			squashV -= 5 * power -- pressed in from the side: tall and thin for a moment
 			shake, kick = 0.9 + power * 0.7, 5 + power * 4
-			stop(if last then 0.13 else 0.07)
+			stop(if isLucky then 0.3 elseif last then 0.13 else 0.07)
+			if not isLucky then
+				fx.Punch(contact, power, punch.color, last)
+			end
 			Shapes.Star(at, punch.color, 4.5 + 2 * power, 0.16)
 			Shapes.Ring(at, Vector3.xAxis, WHITE, 1, 5 + 4 * power, 0.26, 34)
 			Debris.Needles(at, V(-1, 0.5, 0.5), seam, 6 + math.floor(4 * power), 60, 3, 60)
@@ -1308,7 +1337,6 @@ function M.Play(info: any, options: any): any
 					fling(p, out * rng:NextNumber(14, 30) + V(0, rng:NextNumber(8, 22), 0), 1.2)
 				end
 			end
-			local isLucky = table.find(luckyOnes, i) ~= nil
 			if isLucky then
 				extra += Config.Punches.luckyLuck
 			end
@@ -1326,21 +1354,25 @@ function M.Play(info: any, options: any): any
 			end
 			if isLucky then -- everything stops for a moment: this one was lucky
 				local gold = rgb(255, 214, 60)
-				local word = label({ Position = UDim2.new(0.5, rng:NextInteger(-60, 60), 0, 236), TextSize = 62, Rotation = -4, TextColor3 = gold, Text = string.format("LUCKY PUNCH! +%.1f", Config.Punches.luckyLuck) })
-				pop(word, 2.6)
-				shake, kick = 2.4, 14
+				cut(V(-13, 1.2, 10), V(-3.4, 4.6, 0), 66) -- from below, from the other side, close
+				cam.pos, cam.fov, cam.k = V(-9, 1.6, 13), 56, 2.2
+				shake, kick = 4.2, 22
+				fx.LuckyHit(contact, Config.Punches.luckyLuck)
+				local full = text.Text
+				text.Text = string.format("LUCK x%.1f", (if last then luck else now) - Config.Punches.luckyLuck)
 				ring(5, 44, gold, 0.6)
-				wave(2)
+				wave(2.6)
 				sparks.Color = ColorSequence.new(gold)
 				sparks:Emit(if low then 14 else 46)
-				bits(V(-3, 5, 2), if low then 8 else 20, { gold, WHITE, punch.color }, 26, 0.9)
+				bits(V(-3, 5, 2), if low then 8 else 26, { gold, WHITE, punch.color }, 30, 0.9)
+				Sounds.Play("punchMega", 0.85)
 				Sounds.Play("lucky")
-				pause(0.62)
-				tween(word, 0.2, { TextTransparency = 1 })
-				local edge = word:FindFirstChildOfClass("UIStroke")
-				if edge then
-					tween(edge, 0.2, { Transparency = 1 })
-				end
+				pause(1.22)
+				text.Text = full
+				pop(text, 2.6) -- the luck arrives in the number
+				Sounds.Play("step", 1.3)
+				pause(0.2)
+				cam.pos, cam.look, cam.fov, cam.k = V(-4.6, 4.2, 15.5), V(-2.7, 4.3, 0), 52, 7
 				sparks.Color = ColorSequence.new(seam)
 			end
 			pause(if last then 0.32 else 0.17)
@@ -1368,6 +1400,7 @@ function M.Play(info: any, options: any): any
 			sun.Brightness, sun.Ambient, sun.OutdoorAmbient = 0.35, rgb(44, 40, 62), rgb(50, 46, 70)
 			color.Contrast, color.Saturation = 0.12, 0.15
 			local long = of("build")
+			fx.Vortex(3, seam:Lerp(WHITE, 0.2), long * speed + 0.3) -- (its colour never tells the rarity)
 			local beats = of("beats")
 			Sounds.Play("tension", 2 / ((long + of("breath")) * speed)) -- ends with the break
 			local shown = 0
@@ -1400,6 +1433,7 @@ function M.Play(info: any, options: any): any
 				shown = g
 				lean = share
 				local strong = 0.5 + share
+				fx.Beat(share, g, c, new_ and g > 1, middle)
 				-- lub
 				Sounds.Play("boom", 0.6 + share * 0.25, 0.3 + 0.35 * share)
 				Sounds.Play("crack", 0.8 + share * 0.6, 0.25 + share * 0.35)
@@ -1444,7 +1478,8 @@ function M.Play(info: any, options: any): any
 			------------------------------------------------------------ the held breath
 			steps.shape = nil
 			if not skipping then
-				gather.Enabled = false
+					gather.Enabled = false
+				fx.Breath(rare, middle, of("breath") * speed)
 				shine_(0, rare)
 				Sounds.Play("breath", 0.95 / math.max(of("breath") * speed, 0.3))
 				sun.Brightness, sun.Ambient, sun.OutdoorAmbient = 0.05, rgb(16, 14, 24), rgb(18, 16, 26)
@@ -1497,6 +1532,7 @@ function M.Play(info: any, options: any): any
 			end)
 			-- a few frames of nothing but plates hanging in the light
 			local held = 0.07 + rank * 0.012
+			fx.Break(rank, rare, middle)
 			stop(held)
 			if hero then
 				heroGoal, heroEase = -30, 5
@@ -1661,7 +1697,7 @@ function M.Play(info: any, options: any): any
 			self.Close()
 		end
 	end)
-	self.Seconds = (if plain then 2 else 5 + SHOW.build[rank] + SHOW.breath[rank] + SHOW.count[rank] + SHOW.calm[rank]) * speed + (if changed then 1.2 else 0) + (if info.huge == true then 1.2 else 0)
+	self.Seconds = (if plain then 2 else 5 + 2.2 * (if type(info.lucky) == "table" then #info.lucky else 0) + SHOW.build[rank] + SHOW.breath[rank] + SHOW.count[rank] + SHOW.calm[rank]) * speed + (if changed then 1.2 else 0) + (if info.huge == true then 1.2 else 0)
 	return self
 end
 

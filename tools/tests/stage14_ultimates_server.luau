@@ -1,6 +1,7 @@
--- datamodel: Server (during a playtest, one player). Stage 14: all 18 ultimates: about 25 damage, a warning of 0.7 s or more, over in 2.5 s,
+-- datamodel: Server (during a playtest, one player). Stage 14: all ultimates: damage by rarity (D-150: 25 Common to 38 Mythic), a warning of
+-- 0.7 s or more, over in 2.5 s after the cutscene (D-149: Epic and up), nobody hurt during the cutscene,
 -- Start the playtest with ServerStorage.UseTestStore = true (it stops on a real save).
--- and no damage when avoided as the pet list says. About 3 minutes. Not covered: the three that are
+-- and no damage when avoided as the pet list says. About 4 minutes. Not covered: the three that are
 -- jumped over (Pack by jumping, Ring, Quake), because a dummy cannot jump.
 local Players = game:GetService("Players")
 local hook = game:GetService("ServerStorage"):WaitForChild("GameplayTestHook", 20)
@@ -64,9 +65,25 @@ local dodge = {
 	Pack = "side", Charge = "side", Line = "side", Wave = "block", Passes = "block", Flurry = "block",
 	Rebound = "move", Copies = "move", Crash = "move", Dive = "move", Rain = "move", Pull = "move",
 }
-local function fire(ult)
+-- presses the key; returns when the cutscene is over (nobody may lose health in it)
+local function fire(ult, d)
 	set("bond", 1)
-	return act("ultimate")
+	local was = hp(d)
+	local ok = act("ultimate")
+	local scene = C.scenes[C.pets[state().pet].rarity] or 0
+	if ok and scene > 0 then
+		local t, held, safe = os.clock(), true, true
+		repeat
+			task.wait()
+			local left = scene - (os.clock() - t)
+			if left > 0.1 and os.clock() - t > 0.1 and not p.Character.HumanoidRootPart.Anchored then held = false end
+			if hp(d) < was then safe = false end
+		until left <= 0
+		task.wait(0.05)
+		check(ult.name .. ": the fight stands still in its cutscene, then goes on", held and safe and not p.Character.HumanoidRootPart.Anchored, f2(scene))
+		return ok, 0.05
+	end
+	return ok, 0
 end
 for i, petId in ipairs(C.allPets) do
 	if _G.ULT_PART and (_G.ULT_PART == 1) ~= (i <= #C.allPets / 2) then continue end -- 48 ultimates now: about 3 minutes each half
@@ -77,16 +94,15 @@ for i, petId in ipairs(C.allPets) do
 	local dist = ult.kind == "Flurry" and 6 or 10
 	-- 1. it lands
 	set("pet", petId) set("cooldowns", true) quiet(stand) place(stand, dist)
-	local started = nil
 	local rec = watch(stand)
-	started = fire(ult)
-	rec.t0 = os.clock()
+	local started, late = fire(ult, stand)
+	rec.t0 = os.clock() - late
 	local total = ult.windup + ult.show
 	task.wait(total + 0.35)
 	rec.stop()
-	local want = ult.damage * (1 + C.rarityBonus[pet.rarity])
+	local want = C.ultimateDamage[pet.rarity]
 	local first, last = rec.drops[1], rec.drops[#rec.drops]
-	check(ult.name .. " (" .. ult.kind .. ") hits for about 25", started and math.abs(rec.sum - want) <= 2, rec.list())
+	check(ult.name .. " (" .. ult.kind .. ", " .. pet.rarity .. ") hits for about " .. want, started and math.abs(rec.sum - want) <= 1.6, rec.list())
 	check(ult.name .. " warns first and is over in time", first ~= nil and ult.windup >= 0.7 and first.t >= ult.windup - 0.05 and last.t <= 2.65 and total <= 2.5, first and f2(first.t) .. " to " .. f2(last.t))
 	-- 2. it can be avoided
 	local way = dodge[ult.kind]
@@ -100,8 +116,8 @@ for i, petId in ipairs(C.allPets) do
 		local known = {}
 		for _, x in ipairs(unseen:GetDescendants()) do if x.Name == "Marker" then known[x] = true end end
 		local r = watch(target)
-		local ok = fire(ult)
-		local t0 = os.clock()
+		local ok, after = fire(ult, target)
+		local t0 = os.clock() - after
 		if way == "move" then
 			local home = homes[stand]
 			local function at(offset) stand.Root.CFrame = home + offset end

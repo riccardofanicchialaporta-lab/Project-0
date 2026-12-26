@@ -8,7 +8,9 @@
 --     visible content, and the Season Pass (Shared/Gameplay/Cosmetics says what is inside).
 -- A paid pick stays saved until it is used: for the same price or anything cheaper, also a second copy (D-119).
 -- A bundle part the player already owns becomes a pick of that price, so nothing paid is ever lost.
--- Never sold: Coins, random eggs, luck, theft, protection, Bond speed, rating, trait cards.
+--   * the Teleport Pass (a game pass, D-148): the Plaza and Arena buttons;
+--   * the Farm Shield (D-147): 30 minutes, only while you play; the free 60-second one stays.
+-- Never sold: Coins, random eggs, luck, theft, Bond speed, rating, trait cards.
 -- Bought pets are always Normal (D-111).
 --
 -- How a pet purchase works. Products are per rarity, so the server first records the exact pet
@@ -279,6 +281,15 @@ local function processReceipt(info: { [string]: any }): (boolean, string)
 		moment = { kind = "bought", key = key, looks = new, picks = picks, boost = bundle.boost }
 	elseif product.kind == "season" then
 		moment = { kind = "bought", key = key, season = true, saved = not Season.GivePass(player, profile) }
+	elseif product.kind == "shield" then
+		store.shield += product.seconds :: number
+		moment = { kind = "bought", key = key, shield = product.seconds }
+		if Shop.OnShield then
+			local ok, err = pcall(Shop.OnShield, player) -- (no yields; the seconds are saved whatever happens here)
+			if not ok then
+				Log.Warn("Shop", "u%d: shield saved but not up yet: %s", player.UserId, tostring(err))
+			end
+		end
 	else
 		local pending = store.pending
 		store.pending = nil
@@ -396,13 +407,38 @@ function Shop.SellsAnywhere(player: Player): boolean
 	return profile ~= nil and profile.store.sellAnywhere == true
 end
 
-local SELL_KEY = "SellAnywhere"
-local GRANT: { [string]: (Player) -> boolean } = { [SLOT_KEY] = grantSlot, [SELL_KEY] = grantSellAnywhere }
+local function grantTeleport(player: Player): boolean
+	local profile = Bridge.GetWritable(player)
+	if not profile then
+		return false
+	end
+	if profile.store.teleportPass then
+		return true
+	end
+	profile.store.teleportPass = true
+	Bridge.MarkDirty(player)
+	Net.MarkStateDirty(player)
+	task.spawn(save, player)
+	Net.Tell(player, "Thank you! You can now teleport to the Plaza and the Arena.", "success")
+	Log.Info("Shop", "u%d: Teleport Pass granted", player.UserId)
+	return true
+end
+-- May this player use the Plaza and Arena teleports?
+function Shop.CanTeleport(player: Player): boolean
+	local profile = Bridge.Get(player)
+	return profile ~= nil and profile.store.teleportPass == true
+end
+
+-- GameplayService puts Steal's start in here: a bought shield goes up at once.
+Shop.OnShield = nil :: ((Player) -> ())?
+
+local SELL_KEY, TELEPORT_KEY = "SellAnywhere", "TeleportPass"
+local GRANT: { [string]: (Player) -> boolean } = { [SLOT_KEY] = grantSlot, [SELL_KEY] = grantSellAnywhere, [TELEPORT_KEY] = grantTeleport }
 local function ownsPass(profile: Bridge.Profile, key: string): boolean
 	if key == SLOT_KEY then
 		return profile.pets.extraSlots >= Config.PetSlotsMax - Config.PetSlots
 	end
-	return profile.store.sellAnywhere
+	return if key == TELEPORT_KEY then profile.store.teleportPass else profile.store.sellAnywhere
 end
 
 -- The "purchase finished" event of a game pass can be sent by a cheater's own device, so it is only a hint:
@@ -533,7 +569,7 @@ function Shop.Buy(player: Player, key: any, species: any): Result
 		end
 		local id = ids[key] or 0
 		if id == 0 then
-			return fail("not_available", "Not available yet.")
+			return fail("not_available", if key == TELEPORT_KEY then "Walk there! The Teleport Pass is not on sale yet." else "Not available yet.")
 		end
 		local ok, err = pcall(MarketplaceService.PromptGamePassPurchase, MarketplaceService, player, id)
 		if not ok then
@@ -555,6 +591,12 @@ function Shop.Buy(player: Player, key: any, species: any): Result
 		local can, why, message = Season.PassOffer(player, profile)
 		if not can then
 			return fail(why, message)
+		end
+	elseif p.kind == "shield" then
+		if profile.progression.level < Config.Steal.minLevel then
+			return fail("too_early", string.format("Nobody can steal from you before Level %d.", Config.Steal.minLevel))
+		elseif profile.store.shield > S.maxShieldSeconds then
+			return fail("owned", "Your shield is already up for hours.")
 		end
 	else
 		picksPet = true
@@ -606,6 +648,7 @@ function Shop.Snapshot(player: Player): { [string]: any }?
 		credits = table.clone(profile.store.credits),
 		slot = ownsPass(profile, SLOT_KEY),
 		sellAnywhere = ownsPass(profile, SELL_KEY),
+		teleport = ownsPass(profile, TELEPORT_KEY),
 	}
 end
 
@@ -685,6 +728,19 @@ function Shop.TestApi(what: string, player: Player?, a: any, b: any): any
 			Net.MarkStateDirty(player :: Player)
 		end
 		return true
+	elseif what == "Teleport" then -- (does the player own the Teleport Pass?) (tests only)
+		local profile = player and Bridge.GetWritable(player)
+		if profile then
+			profile.store.teleportPass = a == true
+			Net.MarkStateDirty(player :: Player)
+		end
+		return true
+	elseif what == "Shield" then -- (seconds?): sets or reads the bought seconds (tests only)
+		local profile = player and Bridge.GetWritable(player)
+		if profile and type(a) == "number" then
+			profile.store.shield = a
+		end
+		return profile and profile.store.shield
 	elseif what == "UsePick" then -- (pickKey, id): the real request path
 		return player and Shop.UsePick(player, a, b)
 	elseif what == "Credits" then -- (table): paid picks

@@ -41,7 +41,7 @@ function shoot(root,{yaw=-32,pitch=14,N=140,W=640,zoom=1,key=2.6,sky=0,neon=fals
 function pet(P){const g=new T.Group(),mm={},gg={};for(const a of P.p){if(a[17]>.6)continue;const[sx,sy,sz]=a,k=a[15]+a[16],q=[sx,sy,sz].map(n=>n.toFixed(2)).join();
   const m=mm[k]??=mat(a[15],a[16]),r=Math.min(sx,sy,sz)*.5,ge=gg[q]??=new RoundedBoxGeometry(sx,sy,sz,3,Math.min(r*.5,.13));
   const o=new T.Mesh(ge,m);o.castShadow=a[16]!=='Neon';o.receiveShadow=true;o.matrixAutoUpdate=false;o.matrix.set(a[6],a[7],a[8],a[3],a[9],a[10],a[11],a[4],a[12],a[13],a[14],a[5],0,0,0,1);g.add(o)}return g}
-function icon(L){const g=new T.Group();for(const[d,c,z=0,dep=12,bev=5,m='gloss']of L){const sh=new SVGLoader().parse(`<svg xmlns="http://www.w3.org/2000/svg"><path d="${d}"/></svg>`).paths.flatMap(p=>SVGLoader.createShapes(p));
-  const ge=new T.ExtrudeGeometry(sh,{depth:dep,bevelEnabled:true,bevelSize:bev*.75,bevelThickness:bev,bevelSegments:8,curveSegments:28,bevelOffset:-bev*.35});ge.translate(-50,-50,z);const o=new T.Mesh(ge,mat(c,m));o.scale.set(.1,-.1,.1);o.material.side=T.DoubleSide;o.castShadow=o.receiveShadow=true;g.add(o)}return g}
-window.go=(kind,data,opt)=>{const g=kind!=='icon'?pet(data):icon(data);if(opt.roll){g.rotation.z=opt.roll*Math.PI/180}return shoot(g,opt)};window.ready=1;
+function icon(L){const g=new T.Group();for(const[d,c,z=0,dep=12,bev=5,m='gloss',tr]of L){const sh=new SVGLoader().parse(`<svg xmlns="http://www.w3.org/2000/svg"><path d="${d}"/></svg>`).paths.flatMap(p=>SVGLoader.createShapes(p));
+  const ge=new T.ExtrudeGeometry(sh,{depth:dep,bevelEnabled:true,bevelSize:bev*.75,bevelThickness:bev,bevelSegments:8,curveSegments:28,bevelOffset:-bev*.35});ge.translate(-50,-50,z);const o=new T.Mesh(ge,mat(c,m));o.scale.set(.1,-.1,.1);tr&&(o.scale.multiplyScalar(tr[0]),o.rotation.z=-tr[1]*Math.PI/180,o.position.set((tr[2]-50)*.1,-(tr[3]-50)*.1,(tr[4]||0)*.1));o.material.side=T.DoubleSide;o.castShadow=o.receiveShadow=true;g.add(o)}return g}
+window.go=(kind,data,opt)=>{const g=(kind!=='icon'&&kind!=='atk')?pet(data):icon(data);if(opt.roll){g.rotation.z=opt.roll*Math.PI/180}return shoot(g,opt)};window.ready=1;
 </script>

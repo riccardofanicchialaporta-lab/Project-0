@@ -1750,6 +1750,7 @@ end
 -- Ward button (SUCCESS_PLAN A6): the owner's shield. Times come from the snapshot `ward`.
 ------------------------------------------------------------------------------------------
 local wardButton: TextButton
+local longShield: TextButton
 
 -- Same rule as the server (Steal.RaiseWard): a managed farm I stand on comes first; with no
 -- farm of my own, any managed farm.
@@ -1784,6 +1785,7 @@ local function refreshWard()
 	local show = S ~= nil and not ctx.tutorialActive() and ((own and level >= S.minLevel) or managed ~= nil)
 	wardButton.Visible = show
 	if not show then
+		longShield.Visible = false
 		return
 	end
 	local gone = os.clock() - stateAt
@@ -1814,6 +1816,10 @@ local function refreshWard()
 		text = "Safe from thieves  " .. mmss(protected)
 	end
 	wardButton.Text = text
+	-- the long one (D-147), once it is on sale: for my own farm, while no bought one is up
+	local store = type(state.store) == "table" and state.store or {}
+	local sells = type(store.available) == "table" and store.available.FarmShield == true
+	longShield.Visible = sells and own and managed == nil and w.paid ~= true
 end
 
 function M.Ward()
@@ -1840,6 +1846,14 @@ local function buildWard()
 	make("UIPadding", { PaddingLeft = UDim.new(0, 44), PaddingRight = UDim.new(0, 6) }, wardButton)
 	wardButton.Activated:Connect(function()
 		M.Ward()
+	end)
+	local product = Config.Shop.products.FarmShield
+	longShield = make("TextButton", { Name = "LongShield", LayoutOrder = 3, Size = UDim2.new(1, 0, 0, BUTTON_H), BackgroundColor3 = Color3.fromRGB(240, 158, 40), TextColor3 = WHITE, Font = Enum.Font.GothamBold, TextSize = 14, TextWrapped = true, Text = string.format("30 minutes: %d", product.robux), Visible = false }, ctx.menu)
+	ctx.corner(longShield, 8)
+	Icons.Make(longShield, "robux", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, -40, 0.5, 0), Size = UDim2.fromOffset(30, 30) })
+	make("UIPadding", { PaddingLeft = UDim.new(0, 44), PaddingRight = UDim.new(0, 6) }, longShield)
+	longShield.Activated:Connect(function()
+		fire("Store", "buy", "FarmShield")
 	end)
 end
 

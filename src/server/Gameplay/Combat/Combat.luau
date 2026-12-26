@@ -147,6 +147,7 @@ export type Fighter = {
 	down: boolean,
 	downUntil: number,
 	immuneUntil: number,
+	frozenUntil: number, -- the cutscene of an ultimate: stands still, cannot act, cannot be hit
 	helplessSince: number,
 	helplessUntil: number,
 	longestHelpless: number, -- measured, for the Stage 13 test
@@ -269,7 +270,7 @@ end
 
 -- Able to start something: standing, not stunned, not beaten.
 local function ready(f: Fighter, now: number): boolean
-	if f.lostUntil > 0 or f.down or now < f.stunUntil or (f.duel and not f.duel.live) then
+	if f.lostUntil > 0 or f.down or now < f.stunUntil or now < f.frozenUntil or (f.duel and not f.duel.live) then
 		return false
 	end
 	local player = f.player
@@ -972,6 +973,9 @@ function Combat.DealHit(attacker: Fighter?, target: Fighter, spec: HitSpec): str
 	local meteor = spec.meteor == true and attacker ~= nil and target.risenBy == attacker and now < target.risenUntil
 	if not root or target.lostUntil > 0 or (target.down and not C.hitDowned and not meteor) or (spec.meteor and not meteor) then
 		return "none"
+	end
+	if now < target.frozenUntil or (attacker and now < attacker.frozenUntil) then
+		return "none" -- a cutscene: nobody in it can be hit, and nothing of theirs hits
 	end
 	target.risenBy = nil -- once per rise
 	local aInst = attacker and attacker.inst or nil
@@ -1747,6 +1751,58 @@ local function tryAttack(f: Fighter, slot: number, aim: Vector3?, now: number, w
 	return true
 end
 
+-- The cutscene of an Epic, Legendary or Mythic ultimate (D-149): the owner and everybody who fights with them
+-- stand still. Returns how long. None while somebody else's ultimate is running: nobody escapes one that way.
+local function scene(f: Fighter, ult: any, rarity: string, aim: Vector3, now: number): number
+	local seconds = C.scenes[rarity]
+	local root = rootOf(f)
+	if not seconds or not root then
+		return 0
+	end
+	local cast: { Fighter } = { f }
+	local nearest, best = nil, C.sceneReach
+	for _, t in pairs(fighters) do
+		local tRoot = if t ~= f and t.lostUntil <= 0 then rootOf(t) else nil
+		local far = if tRoot then (tRoot.Position - root.Position).Magnitude else math.huge
+		if tRoot and far <= C.sceneReach and ((f.duel ~= nil and t.duel == f.duel) or canHit(f, t, now)) then
+			if now < t.moonbondUntil or now < t.frozenUntil then
+				return 0
+			end
+			local fights = f.duel ~= nil or now - (t.struck[f] or -math.huge) < 8 or now - (f.struck[t] or -math.huge) < 8
+			if fights then
+				table.insert(cast, t)
+			elseif far < best then
+				nearest, best = t, far
+			end
+		end
+	end
+	if #cast == 1 and nearest then
+		table.insert(cast, nearest)
+	end
+	local who = {}
+	for _, t in cast do
+		local tRoot = rootOf(t) :: BasePart
+		t.frozenUntil = now + seconds
+		if t ~= f then
+			interrupt(t)
+		end
+		t.busyUntil = math.max(t.busyUntil, now + seconds)
+		table.insert(who, t.inst)
+		if not tRoot.Anchored then
+			tRoot.Anchored = true
+			local duel = t.duel
+			after(seconds, function()
+				-- (a match that ended meanwhile takes care of its own bodies)
+				if tRoot.Parent and (t.player or t.duel == duel) then
+					tRoot.Anchored = false
+				end
+			end)
+		end
+	end
+	Combat.Fx({ kind = "scene", attacker = f.inst, position = root.Position, move = "ult:" .. ult.id, direction = aim, duration = seconds, cast = who, variant = f.petVariant })
+	return seconds
+end
+
 -- Key 4: the ultimate, when the Bond bar is full.
 local function tryUltimate(f: Fighter, aim: Vector3?, now: number, waited: boolean?): boolean
 	local pet = f.pet and C.pets[f.pet]
@@ -1779,6 +1835,9 @@ local function tryUltimate(f: Fighter, aim: Vector3?, now: number, waited: boole
 	f.bond = 0
 	dropBlock(f, now)
 	interrupt(f)
+	local way = facing(f, aim)
+	local wait = scene(f, ult, pet.rarity, way, now)
+	now += wait
 	f.busyUntil = now + ult.windup + (if ult.kind == "Flurry" then ult.show else 0)
 	f.moonbondUntil = now + show
 	f.petBusyUntil = now + show
@@ -1786,7 +1845,16 @@ local function tryUltimate(f: Fighter, aim: Vector3?, now: number, waited: boole
 		f.attackReadyAt[slot] = math.max(f.attackReadyAt[slot], now + show + C.moonbond.petRestSeconds)
 	end
 	f.dirty = true
-	PetMoves.Ultimate(Combat, f, ult, facing(f, aim))
+	if wait > 0 then
+		local duel, body = f.duel, rootOf(f)
+		after(wait + 0.03, function()
+			if fighters[f.inst] == f and f.lostUntil <= 0 and f.duel == duel and rootOf(f) == body then
+				PetMoves.Ultimate(Combat, f, ult, way)
+			end
+		end)
+	else
+		PetMoves.Ultimate(Combat, f, ult, way)
+	end
 	return true
 end
 
@@ -2361,6 +2429,7 @@ local function newFighter(inst: Instance, player: Player?, dummy: any?, maxHealt
 		down = false,
 		downUntil = 0,
 		immuneUntil = 0,
+		frozenUntil = 0,
 		helplessSince = -math.huge,
 		helplessUntil = -math.huge,
 		longestHelpless = 0,

@@ -1,6 +1,8 @@
 # Nightgarden — Project Status
 
-## START HERE — where we are and what is next (2026-12-25, 23:20)
+## START HERE — where we are and what is next (2026-12-26, 01:50)
+
+> **Newest work, waiting for the user (S30, D-147 to D-150):** new attacks, ultimates with cutscenes, fight bar, hatching, lucky punch; paid Farm Shield and Teleport Pass. Built, tested and seen in the game (numbers in the work log). **Open:** the user creates the two new shop items (rows 21 and 22 of `docs/CREATE_SHOP_PRODUCTS_TASK.md`) and may change their prices; one full run of all saved tests; duels and 2v2 with real players and the cutscenes. Studio: saved as version 376, equal to the repo, not published.
 
 > **Finished and waiting for the user: `docs/FIX_PLAN.md`** (sections 1 to 12) **and the new look (D-146).** Session S29. State:
 > - **Built, seen in the game and tested:** all 12 sections (decisions D-137 to D-145). Two and three real players: combat timer 32/32, Arena 21/21 and 28/29, raid 1v1 59/59, friends 70/72 (the two misses were a giant crop, the test is corrected). Smooth floor: 46 of 46 stretches, filmed from the side.
@@ -19,7 +21,7 @@
 | **Waiting for the user's approval** | Stages 2, 8, 9, 9A, 9B, 9C, 9D, 10–17, 22, 23, 24, map v2.1, D-111 |
 | **Next in the build order** | Stages 25 and 26 (full testing, Core Complete). Do not start before the user says so |
 | **Not before launch** | Stages 18–21 |
-| **Studio** | Saved, equal to the repo, **not published**. Save version 355 |
+| **Studio** | Saved, equal to the repo, **not published**. Save version 376 |
 | **ForgeGUI credits spent** | 6,400 (4 images). Account 1 has 1,106 left until 2027-01-13; one image costs 1,600 |
 | **Finish plan** | Everything in `docs/FINISH_PLAN.md` that Claude can do is built and tested (`docs/MISSING_LIST.md`). What is left needs the user, see below |
 

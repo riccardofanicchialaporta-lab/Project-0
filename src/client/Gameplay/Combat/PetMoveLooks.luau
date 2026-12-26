@@ -15,6 +15,8 @@ local Stage = require(Combat:WaitForChild("FxStage"))
 local Props = require(Combat:WaitForChild("FxProps"))
 local Shapes = require(Combat:WaitForChild("FxShapes"))
 local World = require(Combat:WaitForChild("FxWorld"))
+local Vfx = require(Combat:WaitForChild("Vfx"))
+local Ults = require(Combat:WaitForChild("UltLooks"))
 local PetBodies = require(Combat.Parent:WaitForChild("PetBodies"))
 local PetLooks = require(Combat.Parent:WaitForChild("Looks"):WaitForChild("PetLooks"))
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Gameplay"):WaitForChild("Config"))
@@ -172,6 +174,29 @@ end
 
 -- The one thing a rarer pet has more: 3, 5 or 7 small lights that rise and turn; Mythic also a thin ring.
 local LIGHTS = { 0, 3, 5, 7 }
+-- What an attack is made of, for its drawn effects (Vfx): by the thing it uses, or else like the pet's ultimate.
+local MADE_OF: { [string]: string } = {}
+for element, props in pairs({
+	Fire = "flame geyser", Ice = "ice crystal diamond", Thunder = "bolt", Water = "wave drop", Stone = "rock slab ore pebble spire drum pincer jaw",
+	Wind = "twist feather puff", Leaf = "thorn root quill rose antler", Moon = "moon star spear note glyph mirror",
+}) do
+	for prop in string.gmatch(props, "%a+") do
+		MADE_OF[prop] = element
+	end
+end
+local FULL = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Mythic = 6 }
+local function vfx(p, m): any
+	local def = Config.Combat.pets[p.id]
+	local tier = FULL[def and def.rarity] or 1
+	local element = MADE_OF[m.prop]
+	if not element or m.prop == "puff" then
+		local own = def and Ults.Vfx(def.ultimate)
+		element = own and own.name or element or "Stone"
+	end
+	-- the quick first attack is smaller; the full size belongs to the third and to the ultimate
+	return Vfx.Look(element, p.c, math.max(1, if m.slot == 3 then tier else tier - 1), if m.slot == 1 then 0.8 elseif m.slot == 2 then 0.9 else 1)
+end
+
 local function flourish(p, at: Vector3, r: number)
 	local n = LIGHTS[p.tier]
 	if n == 0 then
@@ -215,6 +240,7 @@ local function burst(p, m, at: Vector3, r: number, delay: number?, key: string?)
 			Shapes.Crack(at, UP, r * 1.8, 0.7, if p.rich then p.c.g else nil)
 		end
 		flourish(p, at, r)
+		Vfx.Impact(vfx(p, m), at, r, { small = m.slot < 3 })
 	end)
 	a.step = function(t)
 		local k = Pop(t, from, 0.09, 0.14, 0.32)
@@ -1316,6 +1342,10 @@ function LOOK.shot(p, fx, m)
 		end
 	end
 	local size = FLY[m.prop] * math.clamp(m.radius / 1.6, 0.85, 2.2)
+	local L = vfx(p, m)
+	for _, s in list do
+		s.vfx = Vfx.Tail(L, from, a.life - 0.3, 1.6 + size)
+	end
 	a.step = function(t)
 		for i, s in list do
 			local d = t * m.speed
@@ -1332,6 +1362,8 @@ function LOOK.shot(p, fx, m)
 			if over then
 				if not s.over then
 					s.over = true
+					s.vfx.Stop()
+					Vfx.Hit(L, at, 3.5)
 					if not m.back then
 						Shapes.Star(at, p.c.g, 3.4, 0.14)
 					end
@@ -1342,6 +1374,7 @@ function LOOK.shot(p, fx, m)
 				end
 			else
 				s.th:Set(thrown(CFrame.lookAlong(at, way), m.prop, t), size * (0.6 + 0.4 * K(t, 0, 0.08)))
+				s.vfx.Move(CF(at))
 				if s.tail then
 					s.tail:Set(CFrame.lookAlong(at - way * 2.4, way))
 				end
@@ -1448,7 +1481,7 @@ function LOOK.cloud(p, fx, m, seconds)
 	local mark = a:Circle(R, p.edge, p.c.m)
 	local hot = m.prop ~= "puff"
 	local list = {}
-	local n = Stage.Few(if hot then 7 else 13)
+	local n = if hot then Stage.Few(7) else 0 -- (fog is drawn smoke: DRESS_LOOK.cloud)
 	for i = 1, n do
 		local w, far = i * 2.39996, R * 0.8 * math.sqrt(i / n)
 		list[i] = { th = thing(a, p, m, i), at = V(cos(w) * far, if hot then 0 else 0.6 + (i * 7 % 3) * 0.7, sin(w) * far), late = i / n * 0.14, phase = i * 1.9 }
@@ -1459,12 +1492,8 @@ function LOOK.cloud(p, fx, m, seconds)
 		mark:Set(at, if hot then 1 else 0.01, 0.75 * K(t, 0, 0.15) * (1 - over))
 		for i, e in list do
 			local k = Out(K(t, e.late, 0.2)) * (1 - over)
-			if hot then -- small flames that breathe in the pool
-				e.th:Set(standing(at + e.at, m.prop, e.phase, k * (0.45 + 0.4 * math.max(0, sin(t * 4 + e.phase))), 0.8))
-			else -- low, so that whoever is inside stays in sight
-				e.th:Set(CF(at + e.at + V(sin(t + e.phase) * 0.5, 0, 0)) * A(0, i + t * 0.3, 0), math.max(0.02, 1.05 * k))
-				e.th:Show(0.8 * k)
-			end
+			-- small flames that breathe in the pool
+			e.th:Set(standing(at + e.at, m.prop, e.phase, k * (0.45 + 0.4 * math.max(0, sin(t * 4 + e.phase))), 0.8))
 		end
 	end
 	hop(p, 0.4, 1)
@@ -1495,6 +1524,157 @@ LOOK["end"] = function(p, _, m)
 end
 
 ----------------------------------------------------------------------------------------------
+-- The drawn effects that go with each kind (Vfx). (burst() and "shot" have theirs where they are made.)
+----------------------------------------------------------------------------------------------
+local function targetAt(fx): Vector3
+	local root = World.RootOf(World.ModelOf(fx.target))
+	return if root then root.Position else fx.position
+end
+local function wayOf(p, fx): Vector3
+	return flat(if typeof(fx.direction) == "Vector3" then fx.direction else lookOf(p), lookOf(p))
+end
+local DRESS = {}
+function DRESS.bite(L, p, fx, m)
+	Vfx.After(0.09, function()
+		local at = targetAt(fx)
+		Vfx.Hit(L, at, 5 + L.tier * 0.5)
+		if L.tier >= 3 then
+			Vfx.Impact(L, at - HIP, 3 + L.tier * 0.4, { small = true, clean = true })
+		end
+	end)
+end
+function DRESS.claw(L, p, fx, m)
+	local way = wayOf(p, fx)
+	for i = 0, m.beats - 1 do
+		Vfx.After(i * (m.gap or 0), function()
+			local at = if p.root and p.root.Parent then p.root.Position else fx.position
+			local cf = CFrame.lookAlong(at, way) * CF(0, 0.6, -m.range * 0.5)
+			local side = if i % 2 == 0 then 1 else -1
+			local n = if m.beats > 2 then 1 elseif L.tier >= 3 then 3 else 2
+			for q = 1, n do
+				Vfx.After((q - 1) * 0.04, function()
+					Vfx.Slash(L, cf * CF((q - (n + 1) / 2) * 1.4, 0, (q - 1) * 0.5), m.range * 0.95 + L.tier * 0.5, side * (0.6 + q * 0.15))
+				end)
+			end
+		end)
+	end
+	if L.tier >= 4 then
+		Vfx.After(0.1, function()
+			Vfx.Impact(L, fx.position - HIP + way * m.range * 0.65, 4, { small = true })
+		end)
+	end
+end
+function DRESS.peck(L, p, fx, m)
+	for i = 0, m.beats - 1 do
+		Vfx.After(i * (m.gap or 0.2) + 0.03, function()
+			local last = i == m.beats - 1
+			Vfx.Hit(L, targetAt(fx) + V((i % 2 - 0.5) * 1.2, (i % 3 - 1) * 0.7, 0), if last then 5 + L.tier * 0.4 else 3.4)
+		end)
+	end
+end
+function DRESS.around(L, p, fx, m)
+	Vfx.Impact(L, fx.position - HIP, m.radius * 0.8, { small = m.slot < 3 })
+end
+DRESS.shockwave = DRESS.around
+function DRESS.spin(L, p, fx, m)
+	DRESS.around(L, p, fx, m)
+	for i = 0, 2 do
+		Vfx.After(i * 0.09, function()
+			Vfx.Emit("slash", CF(fx.position + V(0, 0.4 + i * 0.5, 0)), { n = 2, size = m.radius * 2.3, life = 0.28, flat = true, spin = 500, color = if i == 1 then L.l else L.g, light = 0.7, fade = "none" })
+		end)
+	end
+end
+function DRESS.roar(L, p, fx, m)
+	local way = wayOf(p, fx)
+	Vfx.Cone(L, CFrame.lookAlong(fx.position + way * 2, way), m.range, math.rad(m.cone) * 0.8)
+end
+function DRESS.hold(L, p, fx, m)
+	local at = targetAt(fx)
+	Vfx.Hit(L, at, 5)
+	Vfx.Rise(L, at - HIP, 3.2, 3 + L.tier, 0.8)
+	Vfx.Mark(Vfx.SWIRL, at - HIP, 4, { color = L.g, seconds = m.hold or 1, spin = 0.8, bright = 1.3 })
+end
+function DRESS.pull(L, p, fx, m)
+	local at = targetAt(fx)
+	Vfx.Hit(L, at, 4.5)
+	Vfx.Emit("swirl", CF(at - HIP + V(0, 0.8, 0)), { n = 2, size = { 11, 3 }, life = 0.45, flat = true, spin = 700, color = L.g, light = 0.5, fade = "late" })
+end
+function DRESS.ram(L, p, fx, m)
+	local way, at = wayOf(p, fx), targetAt(fx)
+	Vfx.Hit(L, at, 7 + L.tier * 0.5)
+	Vfx.Impact(L, at - HIP, 5, { small = m.slot < 3 })
+	Vfx.Emit("streak", CFrame.lookAlong(at, way) * A(-pi / 2, 0, 0), { n = 10 + L.tier * 2, size = { 8, 1 }, life = { 0.2, 0.35 }, along = true, turn = 90, speed = { 40, 80 }, spread = 22, color = L.l, light = 1, squash = 0.9 })
+end
+function DRESS.interrupt(L, p, fx, m)
+	for i = 0, 2 do
+		Vfx.After(i * 0.08, function()
+			Vfx.Emit("ring", CF(fx.position - HIP + V(0, 0.6 + i, 0)), { n = 1, size = m.radius * (2.4 - i * 0.5), life = 0.4, flat = true, color = if i == 1 then L.l else L.g, light = 0.7, fade = "none" })
+		end)
+	end
+	Vfx.Hit(L, fx.position, 5 + L.tier * 0.5)
+	Vfx.Shake(fx.position, 0.2)
+end
+function DRESS.trap(L, p, fx, m)
+	if fx.target ~= nil then
+		Vfx.Impact(L, targetAt(fx) - HIP, m.radius, { small = true })
+	else
+		Vfx.Mark(Vfx.SWIRL, fx.position, m.radius, { color = L.g, seconds = 1, spin = 0.5 })
+	end
+end
+function DRESS.own(L, p, fx, m) -- something for its owner's body
+	Vfx.Charge(Vfx.Look(L.name, p.c, math.min(2, L.tier)), p.root, if p.root then p.root.Position else fx.position, 0.45)
+	if L.tier >= 3 then
+		Vfx.Emit("ring", CF(fx.position - HIP + V(0, 0.5, 0)), { n = 1, size = 13, life = 0.4, flat = true, color = L.g, light = 0.6, fade = "none" })
+	end
+end
+DRESS.guard, DRESS.barrier, DRESS.buff, DRESS.leap, DRESS.mark = DRESS.own, DRESS.own, DRESS.own, DRESS.own, DRESS.own
+function DRESS.away(L, p, fx, m) -- gone in a cloud
+	Vfx.Emit("smoke", CF(fx.position - V(0, 1, 0)), { n = 8 + L.tier, size = { 2, 5.5 }, life = { 0.4, 0.8 }, speed = { 5, 14 }, spread = 180, drag = 4, spin = 60, color = L.e.haze or L.l })
+	Vfx.Emit(L.e.bit, CF(fx.position), { n = 8 + L.tier * 2, size = { 1.1, 0.2 }, life = { 0.3, 0.6 }, speed = { 10, 26 }, spread = 180, spin = 400, color = L.g, light = 0.6 })
+end
+DRESS.retreat, DRESS.slip, DRESS.fade = DRESS.away, DRESS.away, DRESS.away
+
+local DRESS_LOOK = {}
+function DRESS_LOOK.run(L, p, fx, m, seconds)
+	local way = wayOf(p, fx)
+	for _, lane in m.lanes or { 0 } do
+		Vfx.Travel(L, CFrame.lookAlong(fx.position + way:Cross(UP) * lane, way), m.distance, m.speed, seconds, m.half)
+	end
+end
+function DRESS_LOOK.burst(L, p, fx, m)
+	Vfx.Hit(L, fx.position, 5.5 + L.tier * 0.5)
+end
+function DRESS_LOOK.ring(L, p, fx, m)
+	Vfx.Impact(L, fx.position, 5, { small = m.slot < 3 })
+	local need = m.distance / m.speed
+	for i = 1, 4 do -- it breaks out again on its way
+		Vfx.After(need * i / 4, function()
+			local n = Stage.Few(4 + i)
+			for q = 1, n do
+				local w = q / n * 2 * pi + i
+				Vfx.Emit(L.e.bit, CF(fx.position + V(sin(w), 0.1, cos(w)) * m.distance * i / 4), { n = 3, size = { 1.4, 0.2 }, life = { 0.3, 0.5 }, speed = { 12, 24 }, spread = 25, pull = -50, spin = 300, color = L.g, light = 0.4 })
+			end
+		end)
+	end
+end
+function DRESS_LOOK.orbit(L, p, fx, m, seconds)
+	Vfx.Emit("swirl", CF(fx.position - HIP + V(0, 0.7, 0)), { n = 2, size = m.radius * 2.2, life = math.min(seconds, 3), flat = true, spin = 420, color = L.g, light = 0.4, fade = "come" })
+	Vfx.Emit(L.e.bit, CF(fx.position - HIP), { rate = 26, seconds = seconds, size = { 1, 0.2 }, life = { 0.4, 0.7 }, box = V(m.radius * 2, 0.3, m.radius * 2), disc = true, speed = { 8, 16 }, spin = 300, color = L.g, light = 0.6 })
+end
+function DRESS_LOOK.cloud(L, p, fx, m, seconds)
+	local hot = m.prop ~= "puff"
+	Vfx.Impact(L, fx.position, m.radius * 0.7, { small = true })
+	if not hot then -- the fog: a low bank that rolls, and lighter wisps above it
+		Vfx.Emit("smoke", CF(fx.position + V(0, 1.1, 0)), { rate = 34, seconds = seconds, size = { 3, 6 }, life = { 0.6, 0.95 }, box = V(m.radius * 1.6, 0.3, m.radius * 1.6), disc = true, speed = 1, spin = 40, color = L.e.haze or L.l, fade = "soft" })
+		Vfx.Emit("swirl", CF(fx.position + V(0, 0.4, 0)), { n = 2, size = m.radius * 2.1, life = math.min(seconds, 3), flat = true, spin = 200, color = L.g, light = 0.3, fade = "come" })
+	end
+	Vfx.Emit(if hot then "fire" else "smoke", CF(fx.position + V(0, if hot then 1.6 else 2, 0)), { rate = 16, seconds = seconds, size = { 2, 4.5 }, life = { 0.5, 0.8 }, box = V(m.radius * 1.7, 0.3, m.radius * 1.7), disc = true, up = hot, speed = 1.5, color = if hot then L.g else L.e.haze or L.l, light = if hot then 0.5 else 0, fade = if hot then "none" else "soft" })
+end
+function DRESS_LOOK.strike(L, p, fx, m)
+	DRESS.claw(L, p, fx, setmetatable({ range = m.near, beats = 2, gap = 0.12 }, { __index = m }))
+end
+
+----------------------------------------------------------------------------------------------
 -- API
 ----------------------------------------------------------------------------------------------
 function M.Windup(fx: any, seconds: number)
@@ -1512,7 +1692,12 @@ function M.Move(fx: any): boolean
 	end
 	local fn = MOVE[m.kind] -- (none: its parts are drawn by M.On)
 	if fn then
-		fn(about(fx.attacker), fx, m)
+		local p = about(fx.attacker)
+		fn(p, fx, m)
+		local dress = DRESS[m.kind]
+		if dress and typeof(fx.position) == "Vector3" then
+			dress(vfx(p, m), p, fx, m)
+		end
 	end
 	return true
 end
@@ -1523,7 +1708,12 @@ function M.On(fx: any): boolean
 	end
 	local fn = LOOK[fx.what]
 	if fn then
-		fn(about(fx.attacker), fx, m, tonumber(fx.duration) or 0.6)
+		local p = about(fx.attacker)
+		fn(p, fx, m, tonumber(fx.duration) or 0.6)
+		local dress = DRESS_LOOK[fx.what]
+		if dress and typeof(fx.position) == "Vector3" then
+			dress(vfx(p, m), p, fx, m, tonumber(fx.duration) or 0.6)
+		end
 	end
 	return true
 end

@@ -72,7 +72,11 @@ type Carry = {
 local carrying: { [Player]: Carry } = {}
 local brokenAt: { [Player]: number } = {} -- when a hit broke this player's grab
 local holdStart: { [Player]: { plotId: number, tile: number, t: number } } = {}
-local plots: { [number]: { ownerId: number, wardUntil: number, wardReadyAt: number, protectedUntil: number, steals: number } } = {}
+-- wardUntil: the free shield. paidUntil: a bought one (D-147), whose seconds live in the owner's save.
+local plots: { [number]: { ownerId: number, wardUntil: number, wardReadyAt: number, paidUntil: number, protectedUntil: number, steals: number, keptAt: number? } } = {}
+local function upUntil(st: any): number
+	return math.max(st.wardUntil, st.paidUntil)
+end
 -- Ward timing belongs to the OWNER, not the lot: it is kept by UserId while this server
 -- lives, so leaving and coming back does not reset the Ward or its recharge. Not saved.
 local wardByUser: { [number]: { wardUntil: number, wardReadyAt: number } } = {}
@@ -95,7 +99,7 @@ local function plotState(plotId: number)
 			wardByUser[ownerId] = nil
 			kept = nil
 		end
-		p = { ownerId = ownerId, wardUntil = kept and kept.wardUntil or 0, wardReadyAt = kept and kept.wardReadyAt or 0, protectedUntil = 0, steals = 0 }
+		p = { ownerId = ownerId, wardUntil = kept and kept.wardUntil or 0, wardReadyAt = kept and kept.wardReadyAt or 0, paidUntil = 0, protectedUntil = 0, steals = 0 }
 		plots[plotId] = p
 		local lot = FarmPlots.GetLot(plotId)
 		if lot then
@@ -256,7 +260,7 @@ function Steal.IsHeld(plotId: number, tileIndex: number): boolean
 end
 
 function Steal.IsWarded(plotId: number): boolean
-	return plotState(plotId).wardUntil > os.clock()
+	return upUntil(plotState(plotId)) > os.clock()
 end
 
 function Steal.IsProtected(plotId: number): boolean
@@ -684,6 +688,38 @@ function Steal.Strike(attacker: Player): Result?
 	return nil -- stopThief told everyone
 end
 
+-- The bought shield (D-147): its seconds are in the save (store.shield) and run while the owner is here.
+local function keepPaid(player: Player, st: any, now: number)
+	if st.paidUntil > 0 then
+		local profile = Bridge.GetWritable(player)
+		if profile then
+			profile.store.shield = math.max(0, st.paidUntil - now)
+			if st.paidUntil <= now or now - (st.keptAt or 0) > 30 then
+				st.keptAt = now
+				Bridge.MarkDirty(player)
+			end
+		end
+		if st.paidUntil <= now then
+			st.paidUntil = 0
+			Net.MarkStateDirty(player)
+		end
+	end
+end
+function Steal.StartPaid(player: Player)
+	local plotId, profile = FarmPlots.PlotOf(player), Bridge.Get(player)
+	local left = profile and profile.store.shield or 0
+	if not plotId or left <= 0 then
+		return
+	end
+	local st = plotState(plotId)
+	st.paidUntil = os.clock() + left
+	local lot = FarmPlots.GetLot(plotId)
+	if lot then
+		lot:SetAttribute("WardUntil", workspace:GetServerTimeNow() + upUntil(st) - os.clock())
+	end
+	Net.MarkStateDirty(player)
+end
+
 function Steal.RaiseWard(actor: Player): Result
 	if not Net.Allow(actor, "ward") then
 		return fail("rate_limited", "Slow down a little.")
@@ -714,7 +750,7 @@ function Steal.RaiseWard(actor: Player): Result
 	end
 	local st = plotState(plotId)
 	local now = os.clock()
-	if st.wardUntil > now then
+	if upUntil(st) > now then
 		return fail("up", "Your Ward is already up.")
 	end
 	if st.wardReadyAt > now then
@@ -912,7 +948,11 @@ function Steal.Tick()
 	end
 	for plotId, st in pairs(plots) do
 		local lot = FarmPlots.GetLot(plotId)
-		local up = st.wardUntil > now
+		local keeper = if st.paidUntil > 0 then FarmPlots.OwnerOf(plotId) else nil
+		if keeper then
+			keepPaid(keeper, st, now)
+		end
+		local up = upUntil(st) > now
 		if lot then
 			local dome = lot:FindFirstChild("WardDome") :: BasePart?
 			if up and not dome then
@@ -930,6 +970,8 @@ function Steal.Tick()
 					d.Transparency = 0.2
 					d.Parent = lot
 				end
+			elseif up and dome then
+				dome.Color = if st.paidUntil > now then Color3.fromRGB(255, 206, 92) else Color3.fromRGB(120, 200, 255)
 			elseif not up and dome then
 				dome:Destroy()
 				lot:SetAttribute("WardUntil", nil)
@@ -989,7 +1031,8 @@ function Steal.PlotInfo(plotId: number?): { [string]: any }
 	local st = plotState(plotId)
 	local now = os.clock()
 	return {
-		wardLeft = math.max(0, st.wardUntil - now),
+		wardLeft = math.max(0, upUntil(st) - now),
+		paid = st.paidUntil > now,
 		wardReadyIn = math.max(0, st.wardReadyAt - now),
 		protectedLeft = math.max(0, st.protectedUntil - now),
 	}
@@ -1023,6 +1066,9 @@ function Steal.Forget(player: Player)
 			end
 		end
 		local st = plots[plotId]
+		if st and st.ownerId == player.UserId then
+			keepPaid(player, st, os.clock()) -- what is left of a bought shield waits for the next visit
+		end
 		if st and st.ownerId == player.UserId and st.wardReadyAt > os.clock() then
 			wardByUser[player.UserId] = { wardUntil = st.wardUntil, wardReadyAt = st.wardReadyAt }
 		end
@@ -1049,6 +1095,7 @@ function Steal.Joined(player: Player)
 	local plotId = FarmPlots.PlotOf(player)
 	if plotId then
 		plotState(plotId)
+		Steal.StartPaid(player)
 	end
 end
 

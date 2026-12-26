@@ -121,7 +121,7 @@ Rules:
 5. Anyone who hits you once makes you drop it, and it goes straight back to its owner's farm.
 
 The owner can:
-- Raise the **Ward**: nobody can enter the crop area for 60 s, then it recharges for 120 s.
+- Raise the **Ward**: nobody can enter the crop area for 60 s, then it recharges for 9 minutes (D-147; a 30-minute one is sold).
 - Chase the thief. A beam points to the thief while they carry the crop.
 - Steal back: for 5 minutes the thief's farm is marked on the owner's screen.
 
@@ -300,7 +300,7 @@ Owner plus up to 4 active helpers. Helpers can plant the owner's seeds, and harv
 
 **The line we do not cross:** nothing for sale is stronger than what can be earned by playing. Buying saves time and looks great. It does not buy a win.
 
-Never sold: Coins, random eggs, luck, theft, protection from theft, faster Bond bars, rating or trait cards, and no pet that only buyers can have with a higher bonus. The shop prices are starting points. Check them against similar games at Stage 24.
+Never sold (the Farm Shield, D-147, is the one protection that is): Coins, random eggs, luck, theft, faster Bond bars, rating or trait cards, and no pet that only buyers can have with a higher bonus. The shop prices are starting points. Check them against similar games at Stage 24.
 
 ## B10. Saving and safety
 

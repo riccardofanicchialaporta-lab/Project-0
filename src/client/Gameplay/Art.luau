@@ -20,6 +20,8 @@ local EGGS, EGG_SHEETS = "MeadowEgg DuskEgg ThicketEgg TideEgg StormEgg FrostEgg
 local CROPS, LOOKS, CROP_SHEETS = "Emberroot Duskgrain Thornberry Stormgourd Moonpepper Glassmelon Wyrmvine Voidbloom", "Normal Golden Rainbow Electric Frozen Moonlit", "87897547103269 107146476979192"
 local ICONS = "paw heart shield sword leaf basket coin star crown bolt lock x plus egg up swap bag shop robux plaza arena farm down back jump daily guide farmcrew top codes settings help fist luck clock field storm glow hand run alarm card merge seeds sprout bot pillar big sound music shake eye text keys stop party flag tick info gem trash sparkle"
 local ICON_SHEETS = "130466688179258 75211439834083 129456538890151"
+-- the three attacks of every fighting pet, one after the other, 36 on a sheet
+local FIGHTERS, ATTACK_SHEETS = "AshCrow BarkBadger BonehornElk BrandBull BriarViper BrookOtter BurrHedgehog CloudYak CometJackrabbit CopperGoat CoronaHawk CrescentStork DarksideGorilla DawnshieldElephant DiamondbackCobra DuneFennec DuneScorpion EchoBat EclipseWolf FlameStoat FrostjawWolf FurnaceLion GeodePangolin GlacierWalrus GraveRaven GravelHound HailHound HarborSeal IdolBaboon MirrorwingFalcon MoonshadeTiger MoonwatchMastiff NightHeron NightmareStallion NightwatchOwl ObeliskCrocodile OpalChameleon PermafrostMammoth PhantomFox RiptideEel RootbackTortoise ShadeFerret ShardhornRhino ShellguardCrab SilkwingMantis SlagbackArmadillo SleetMarten SmokePanther SnowveilLeopard SootWeasel SphinxLioness SquallJackal StalagmiteLizard StarhideBear StormhornRam StormtideGull SunspotCheetah ThornbackBoar VoltclawBear WildcrownLynx", "82091437444578 89549788415983 86141540360225 122097001483571 99500948272194"
 local SAME = { home = "farm", pets = "paw", level = "star", market = "shop", timer = "clock" }
 M.LEAF = "rbxassetid://117142436382430" -- the soft leaf pattern on every plate, a tile
 
@@ -31,6 +33,7 @@ local function places(names: string): { [string]: number }
 	return list
 end
 local petAt, eggAt, cropAt, lookAt, iconAt = places(PETS), places(EGGS), places(CROPS), places(LOOKS), places(ICONS)
+local fighterAt, attackSheets = places(FIGHTERS), string.split(ATTACK_SHEETS, " ")
 local petSheets: { [string]: { string } } = {}
 for look, ids in PET_SHEETS :: { [string]: string } do
 	petSheets[look] = string.split(ids, " ")
@@ -54,6 +57,10 @@ end
 function M.Icon(name: string): Sprite?
 	local i = iconAt[(SAME :: any)[name] or name]
 	return if i then cut(iconSheets, i, 5) else nil
+end
+function M.Attack(species: string, slot: number): Sprite?
+	local i = fighterAt[species]
+	return if i then cut(attackSheets, i * 3 + slot - 1, 6) else nil
 end
 function M.Put(o: any, s: Sprite?)
 	if s then

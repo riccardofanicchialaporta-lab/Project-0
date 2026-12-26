@@ -183,6 +183,7 @@ local function draw()
 	local onSale = type(store.available) == "table" and store.available.SellAnywhere == true
 	passButton.Visible = Players.LocalPlayer:GetAttribute("InTutorial") ~= true
 	passButton:FindFirstChild("Face").BackgroundColor3 = if onSale then UiKit.GREEN else UiKit.GREY
+	goButton.Visible = store.teleport == true -- a jump to the plaza: part of the Teleport Pass
 	goButton.Position = UDim2.new(1, if passButton.Visible then -262 else 0, 0, 0)
 end
 

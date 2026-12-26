@@ -1073,6 +1073,7 @@ local lastShopWindow = 0
 local lastDay = Social.Today()
 local lastNotesFlush = os.clock()
 local lastCountsFlush = os.clock()
+Shop.OnShield = Steal.StartPaid
 Shop.Init() -- Stage 24B: the one ProcessReceipt handler
 Season.Init()
 task.spawn(function()

@@ -422,6 +422,21 @@ function M.SetDim(id: string, dim: boolean)
 	end
 end
 
+-- a small lock on a button that needs a pass
+function M.SetLock(id: string, on: boolean)
+	local item = items[id]
+	if not item then
+		return
+	end
+	local lock = item.button:FindFirstChild("Lock") :: any
+	if on and not lock then
+		lock = Icons.Make(item.button, "lock", { Name = "Lock", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 4, 1, 4), Size = UDim2.fromScale(0.5, 0.5), ZIndex = 8 })
+		lock.Name = "Lock"
+	end
+	if lock then
+		lock.Visible = on
+	end
+end
 function M.SetCaption(id: string, text: string)
 	local item = items[id]
 	if item and item.caption then

@@ -26,7 +26,17 @@ def file_for(side, name):
 
 ok = set()
 calls = []
-for line in log.open():
+# a long session has a transcript of hundreds of MB: read on from a little before the last time (20 MB)
+mark = state.with_suffix(".offset")
+start = max(0, (int(mark.read_text()) if mark.exists() else log.stat().st_size) - 20_000_000)
+source = log.open("rb")
+source.seek(start)
+if start:
+    source.readline()
+for raw in source:
+    if b"_G.NG" not in raw and b"NG ok" not in raw:
+        continue
+    line = raw.decode()
     if "tool_use" not in line and "tool_result" not in line:
         continue
     try:
@@ -35,6 +45,7 @@ for line in log.open():
         continue
     for b in content if isinstance(content, list) else []:
         code = str(b.get("input", {}).get("code", "")) if b.get("type") == "tool_use" else ""
+        code = re.sub(r"\](=+)\]", "]====]", re.sub(r"\[(=+)\[", "[====[", code))  # any level of long brackets
         if "_G.NG{" in code:
             calls.append((b["id"], code))
         elif "return _G.NGR{" in code and calls:  # the last failed call again, with these pieces of text changed
@@ -72,3 +83,4 @@ for cid, code in calls:
     print(count, "operations in", ", ".join(p.name for p in texts))
     done.add(cid)
 state.write_text(json.dumps(sorted(done)))
+mark.write_text(str(source.tell()))

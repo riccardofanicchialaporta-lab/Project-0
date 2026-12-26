@@ -19,7 +19,7 @@ _G.Go = function(rarity, o, max, hold)
 	local closed, t, shown = 0, os.clock(), nil
 	local s = HS.Play({
 		egg = egg, species = pet.id, name = pet.name, title = (o.huge and "Huge " or "") .. (o.variant and o.variant .. " " or "") .. pet.name, rarity = rarity,
-		variant = o.variant or "Normal", huge = o.huge, charge = o.charge or 0, luck = o.luck or 1, baseLuck = o.luck or 1, lucky = o.lucky or {}, tier = o.tier or 1, isNew = true,
+		variant = o.variant or "Normal", huge = o.huge, charge = o.charge or 0, luck = o.luck or 1, baseLuck = (o.luck or 1) - 0.5 * #(o.lucky or {}), lucky = o.lucky or {}, tier = o.tier or 1, isNew = true,
 	}, {
 		low = o.low, reduceFlashing = o.calm, shake = true, skip = true, quick = o.quick,
 		rarityColor = function(r) for _, x in C.PetRarities do if x.id == r then return x.color end end end,

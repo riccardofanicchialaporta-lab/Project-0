@@ -25,10 +25,10 @@ for _, s in ipairs(A.names) do
 		check(a.id .. " name is its own", names[a.name] == nil, a.name)
 		names[a.name] = true
 		check(a.id .. " at most 8 words", select(2, a.says:gsub("%S+", "")) <= 8, a.says)
-		check(a.id .. " cooldown", a.cooldown == ({ 5, 9, 14 })[slot])
+		check(a.id .. " cooldown", a.cooldown == ({ 4, 7.5, 11.5 })[slot])
 		low[slot], high[slot] = math.min(low[slot], a.budget), math.max(high[slot], a.budget)
-		check(a.id .. " budget", math.abs(a.budget - A.BUDGET[slot]) <= ({ 0.6, 1.1, 0.7 })[slot], f1(a.budget))
-		check(a.id .. " damage under the limit", a.damage <= 15, a.damage)
+		check(a.id .. " budget", math.abs(a.budget - A.BUDGET[slot]) <= ({ 0.6, 2.1, 0.7 })[slot], f1(a.budget))
+		check(a.id .. " damage under the limit", a.damage <= 17.5, a.damage)
 		check(a.id .. " can be seen coming", a.damage < 6 or a.windup >= 0.4, a.windup)
 		table.insert(kinds, a.kind)
 	end

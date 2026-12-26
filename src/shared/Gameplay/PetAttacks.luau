@@ -28,8 +28,8 @@ export type Attack = {
 	[string]: any,
 }
 
-M.COOLDOWN = { 5, 9, 14 }
-M.BUDGET = { 5, 6.5, 12 }
+M.COOLDOWN = { 4, 7.5, 11.5 } -- (D-150: a little more often and a little stronger than at first)
+M.BUDGET = { 5.5, 7.5, 14 }
 local WINDUP = { 0.35, 0.45, 0.7 }
 
 -- What each kind is, before a pet changes it. ease: its damage counts this much (hard to land: more).

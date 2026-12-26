@@ -1046,7 +1046,7 @@ Config.Steal = {
 	carrySpeedRatio = 0.7, -- a thief carrying a crop is 30% slower, walking and running (user, 2026-12-20, D-102)
 	strikeRange = 9,
 	wardSeconds = 60,
-	wardRechargeSeconds = 120,
+	wardRechargeSeconds = 540, -- the free one: 60 seconds, about once every 10 minutes (D-147); the 30-minute one is in Config.Shop
 	stealsBeforeProtection = 2,
 	protectionSeconds = 300,
 	sameFarmCooldown = 900, -- same thief, same farm
@@ -1310,11 +1310,12 @@ Config.HarvestMoon = {
 -- The Robux shop (SUCCESS_PLAN B9). Guaranteed items only. Prices are B9's starting values.
 -- id = 0: not created on the Creator Dashboard yet. The shop shows "not available yet" and the
 -- server never prompts. The game's owner creates them: docs/CREATE_SHOP_PRODUCTS_TASK.md.
-export type ShopProduct = { id: number, robux: number, kind: string, rarity: string?, name: string }
+export type ShopProduct = { id: number, robux: number, kind: string, rarity: string?, name: string, seconds: number? }
 Config.Shop = {
 	passes = {
 		FifthPetSlot = { id = 0, robux = 299, kind = "slot", name = "Fifth pet slot" },
 		SellAnywhere = { id = 0, robux = 249, kind = "sell", name = "Sell Anywhere" }, -- the Bag sells from everywhere, at the stall's prices
+		TeleportPass = { id = 0, robux = 199, kind = "travel", name = "Teleport Pass" }, -- the Plaza and Arena buttons (D-148); your own farm stays free
 	} :: { [string]: ShopProduct },
 	-- one developer product per rarity: the player picks the exact pet before the prompt
 	products = {
@@ -1338,7 +1339,10 @@ Config.Shop = {
 		BundleFighter = { id = 0, robux = 299, kind = "bundle", name = "Fighter Look" },
 		BundleSupporter = { id = 0, robux = 249, kind = "bundle", name = "Supporter Pack" },
 		SeasonPass = { id = 0, robux = 399, kind = "season", name = "Season Pass" }, -- for the season that runs now
+		-- D-147: the long shield. The seconds are saved and only run while its owner is in the game; more of them add up
+		FarmShield = { id = 0, robux = 49, kind = "shield", seconds = 1800, name = "Farm Shield (30 minutes)" },
 	} :: { [string]: ShopProduct },
+	maxShieldSeconds = 4 * 3600, -- no new one while more than this is left
 	privateServerNote = "Private servers: 100 Robux a month, from the game page.",
 	maxReceipts = 500, -- purchase ids kept in a save to refuse a second grant
 	pendingSeconds = 600, -- a chosen pet waits this long for its receipt
@@ -1510,7 +1514,7 @@ Config.Combat = {
 	fairness = {
 		maxHelplessSeconds = 3.3, -- one whole combo with its stun (D-107, the user's choice; it was 2)
 		helplessGapSeconds = 0.4, -- free for less than this still counts as "in a row"
-		comboDamageCap = 45,
+		comboDamageCap = 50,
 		comboWindowSeconds = 1.5, -- hits closer together than this are one combo
 		releaseImmuneSeconds = 0.5,
 	},
@@ -1538,6 +1542,12 @@ Config.Combat = {
 	-- petAttack: a pet's attack that lands (or is well timed), once per use, for key 1, 2 and 3.
 	bond = { fourthHit = 0.2, perfectGuard = 0.15, stopThief = 0.25, petAttack = { 0.04, 0.06, 0.08 }, perDamageTaken = 0.003 },
 	rarityBonus = { Common = 0, Uncommon = 0.02, Rare = 0.04, Epic = 0.06, Legendary = 0.08, Mythic = 0.10 },
+	-- What an ultimate takes in all, the rarity bonus already in it (user, 2026-12-25, D-150). A player has about 100.
+	ultimateDamage = { Common = 25, Uncommon = 27, Rare = 29, Epic = 32, Legendary = 35, Mythic = 38 },
+	-- The cutscene of a rare ultimate (D-149): so many seconds everybody in this fight stands still, nobody can be
+	-- hit, and everybody sees it. Then its normal warning begins, so there is always time to dodge or block.
+	scenes = { Epic = 1.3, Legendary = 1.9, Mythic = 2.5 },
+	sceneReach = 60, -- studs
 
 	classOrder = { "Balanced", "Fast", "Heavy", "Reach" },
 	classes = {
@@ -1756,6 +1766,20 @@ for _, eggId in ipairs(Config.EggOrder) do
 			Config.Combat.pets[def.id] = { id = def.id, name = def.name, role = def.role, rarity = def.rarity, class = def.class, move = def.move, attacks = PetAttacks.of[def.id], ultimate = def.ultimate, color = def.color }
 			table.insert(Config.Combat.allPets, def.id)
 		end
+	end
+end
+-- The rarer the pet, the harder its ultimate hits (Combat.ultimateDamage). The numbers in `ultimates` say how the
+-- 25 of a Common one is shared over its beats; here they become the real ones.
+for _, pet in Config.Combat.pets do
+	local u = Config.Combat.ultimates[pet.ultimate] :: any
+	local k = Config.Combat.ultimateDamage[pet.rarity] / (1 + Config.Combat.rarityBonus[pet.rarity]) / 25
+	u.damage *= k
+	if u.beatDamage then
+		local beats = {}
+		for i, damage in u.beatDamage do
+			beats[i] = damage * k
+		end
+		u.beatDamage = beats
 	end
 end
 

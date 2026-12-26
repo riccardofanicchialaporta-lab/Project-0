@@ -23,7 +23,7 @@ local function build()
 	new("UITextSizeConstraint", { MaxTextSize = 21 }, names) -- two long names get smaller, never cut
 	local info = UiKit.Text(bar, "", 17, { Position = UDim2.fromOffset(16, 30), Size = UDim2.new(1, -130, 0, 18), TextColor3 = UiKit.GOLD })
 	UiKit.Button(bar, "Leave", UiKit.BLUE, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(108, 42) }, function()
-		(Remotes:WaitForChild("Travel") :: RemoteEvent):FireServer("spawn")
+		(Remotes:WaitForChild("Travel") :: RemoteEvent):FireServer("farm") -- (free for everybody)
 	end)
 	strip = { bar = bar, scale = scale, names = names, info = info }
 end

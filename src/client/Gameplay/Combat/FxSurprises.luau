@@ -12,6 +12,9 @@ local RunService = game:GetService("RunService")
 local Here = script.Parent
 local World = require(Here:WaitForChild("FxWorld"))
 local Shapes = require(Here:WaitForChild("FxShapes"))
+local Vfx = require(Here:WaitForChild("Vfx"))
+local Ults = require(Here:WaitForChild("UltLooks"))
+local Cutscene = require(Here:WaitForChild("Cutscene"))
 local Debris = require(Here:WaitForChild("FxDebris"))
 local Settings = require(Here.Parent:WaitForChild("ClientSettings"))
 local Looks = Here.Parent:WaitForChild("Looks")
@@ -32,6 +35,7 @@ local SKY_FAR = 300 -- studs from the camera to the things in the sky
 local shows = {} -- [attacker] = show
 local connection = nil
 local templates = {} -- [species] = a built pet, copied for every spirit
+local acting = nil -- the show whose step runs now
 M.Hold = nil -- for pictures: every surprise stands still at this second
 
 local function smooth(k)
@@ -94,6 +98,7 @@ local function step()
 				show.dimNow = show.dim * k
 				show.layer.TintColor, show.layer.Brightness = show.tintNow, show.dimNow
 			end
+			acting = show
 			for i = #show.acts, 1, -1 do
 				local ok, more = pcall(show.acts[i], t)
 				if not ok then
@@ -227,7 +232,14 @@ local function strip(show, from, way, distance, wide, color, warnAt, launch, sec
 		table.insert(parts, block(show, Vector3.new(0.3, 0.12, distance), CFrame.lookAlong(middle + right * wide * side, way), color:Lerp(WHITE, 0.45), 0.05))
 	end
 	local fill = block(show, Vector3.new(wide * 2, 0.07, 0.2), CFrame.lookAlong(at, way), color, 0.35)
+	local gone = false
 	act(show, function(t)
+		if t >= launch and not gone then -- what runs there drags its element along
+			gone = true
+			if show.L and t < launch + 0.3 then
+				Vfx.Travel(show.L, CFrame.lookAlong(at, way), distance, distance / math.max(seconds, 0.05), 0, wide)
+			end
+		end
 		local k = part(t, warnAt, launch)
 		fill.Size = Vector3.new(wide * 2, 0.07, math.max(0.2, distance * k))
 		fill.CFrame = CFrame.lookAlong(at + UP * 0.03 + way * distance * k / 2, way)
@@ -353,9 +365,17 @@ local function lantern(show, at, radius)
 	end
 end
 
+local lastBoom = 0
 local function boom(at, color, size)
-	Shapes.Ring(at, UP, color, 2, size, 0.4, 18)
-	Shapes.Sparks(at + UP * 2, UP, color, 18, 34, 0.9, 70)
+	local L = acting and acting.L
+	if L then -- one of many blows at once is smaller (each is one explosion of the drawn effects)
+		local now = os.clock()
+		Vfx.Impact(L, at, math.clamp(size * 0.5, 4, 20), { small = now - lastBoom < 0.12 or size < 9 })
+		lastBoom = now
+	else
+		Shapes.Ring(at, UP, color, 2, size, 0.4, 18)
+		Shapes.Sparks(at + UP * 2, UP, color, 18, 34, 0.9, 70)
+	end
 end
 
 -- runs once when its time comes
@@ -777,6 +797,20 @@ DRAW["KingsBlaze/roars"] = function(show, d)
 		local way = if i == 1 then d.way else -d.way
 		local warn = if i == 1 then 0 else d.first - 0.1
 		local area = slice(show, at, way, d.half, d.radius, rgb(255, 110, 50), 1)
+		when(show, land, function()
+			if show.L then
+				Vfx.Cone(show.L, CFrame.lookAlong(at + UP * 3, way), d.radius, math.rad(d.half))
+				for s = -1, 1 do
+					local a = math.rad(s * d.half * 0.65)
+					local out = way * math.cos(a) + way:Cross(UP) * math.sin(a)
+					for q = 1, 3 do
+						Vfx.After(q * 0.06, function()
+							Vfx.Rise(show.L, at + out * d.radius * q / 3.3, 5 + q, 3, 1)
+						end)
+					end
+				end
+			end
+		end)
 		act(show, function(t)
 			-- the second one is faintly there from the start, and glows after the first roar
 			local k = part(t, warn, land)
@@ -887,6 +921,11 @@ DRAW["DesertSting/cracks"] = function(show, d)
 		local warn, launch = if round == 1 then 0 else d.warn, if round == 1 then d.launch else d.again
 		local color = if round == 1 then rgb(255, 130, 40) else rgb(255, 70, 60)
 		for _, lane in ipairs(lanes) do
+			when(show, launch, function()
+				if show.L then
+					Vfx.Travel(show.L, CFrame.lookAlong(at + right * lane, d.way), d.distance, d.distance / math.max(d.seconds, 0.05), 0, d.wide)
+				end
+			end)
 			local parts = {}
 			-- a crooked glowing crack inside the area
 			for i = 0, 7 do
@@ -1018,10 +1057,11 @@ function M.OnServer(fx)
 	end
 	local camera = workspace.CurrentCamera
 	local draw = DRAW[tostring(fx.move) .. "/" .. tostring(fx.step)]
-	if not draw or type(fx.data) ~= "table" or not camera or (not show and typeof(fx.position) == "Vector3" and (camera.CFrame.Position - fx.position).Magnitude > SEE) then
+	if not draw or type(fx.data) ~= "table" or not camera or (not show and typeof(fx.position) == "Vector3" and (Cutscene.Eye() - fx.position).Magnitude > SEE) then
 		return
 	end
 	show = show or open(who, fx)
+	show.L = Ults.Vfx(tostring(fx.move))
 	local ok, err = pcall(draw, show, fx.data)
 	if not ok then
 		warn("[FxSurprises] " .. tostring(fx.move) .. ": " .. tostring(err))

@@ -420,7 +420,9 @@ end
 -- Teleport tiles (D-097, now in the top-left menu; Arena added in Stage 24A): the server
 -- decides if the trip is allowed and says why not.
 local TravelRemote = Remotes:WaitForChild("Travel") :: RemoteEvent
+local StoreRemote = Remotes:WaitForChild("Store") :: RemoteEvent
 local travelReadyAt = 0
+local hasTeleport = false -- the Teleport Pass (D-148)
 local TRAVEL = {
 	{ id = "farm", icon = "🏡", label = "Farm", tip = "Go to my farm", order = 1 },
 	{ id = "spawn", icon = "⛲", label = "Plaza", tip = "Go to the plaza", order = 2 },
@@ -434,6 +436,10 @@ for _, place in ipairs(TRAVEL) do
 		tip = place.tip,
 		order = place.order,
 		onClick = function()
+			if place.id ~= "farm" and not hasTeleport then -- Roblox's window for the pass; the server says so when it is not on sale
+				StoreRemote:FireServer("buy", "TeleportPass")
+				return
+			end
 			TravelRemote:FireServer(place.id)
 			if os.clock() >= travelReadyAt then
 				travelReadyAt = os.clock() + Config.Travel.cooldownSeconds -- looks only; the server keeps the real wait
@@ -1131,6 +1137,9 @@ local function refreshMenuText(s: { [string]: any })
 	local inBag = sum(s.inventory, "count")
 	TopMenu.SetCaption("bag", if limit and inBag >= limit then "Full!" elseif inBag > 0 then "Bag " .. inBag else "Bag")
 	TopMenu.SetCaption("pets", string.format("Pets %d", #(s.pets or {})))
+	hasTeleport = type(s.store) == "table" and s.store.teleport == true
+	TopMenu.SetLock("spawn", not hasTeleport)
+	TopMenu.SetLock("arena", not hasTeleport)
 	TopMenu.OnInput()
 end
 local function feedback(prev: { [string]: any }, s: { [string]: any })

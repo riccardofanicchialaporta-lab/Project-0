@@ -597,7 +597,10 @@ local function showDetail(parent: Frame, w: number, h: number, spec: any)
 		local says = Text(words, "", if SMALL then 13 else 17, { Name = "Says", Position = UDim2.fromOffset(left, at + side + (if SMALL then 1 else 4)), Size = UDim2.fromOffset(wide, if SMALL then 18 else 24), TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 6 })
 		local x0 = left + (wide - n * side - (n - 1) * gap) / 2
 		for i, l in ipairs(moves) do
-			local m = Button(words, "", if l[2] then UiKit.GOLD else UiKit.GREY, { Name = "Attack" .. l.key, Position = UDim2.fromOffset(x0 + (i - 1) * (side + gap), at), Size = UDim2.fromOffset(side, side), ZIndex = 6 }, nil, MOVE_ICON[i] or "star")
+			local m = Button(words, "", if l[2] then UiKit.GOLD else UiKit.GREY, { Name = "Attack" .. l.key, Position = UDim2.fromOffset(x0 + (i - 1) * (side + gap), at), Size = UDim2.fromOffset(side, side), ZIndex = 6 }, nil, if i < 4 and Art.Attack(spec.species, i) then nil else MOVE_ICON[i] or "star")
+			if i < 4 then -- the same drawn picture as on the fight bar
+				Art.Make(m, Art.Attack(spec.species, i), { Name = "Picture", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.8, 0.8), ZIndex = 7 })
+			end
 			Text(m, l.key, if SMALL then 14 else 22, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, if SMALL then -5 else -9, 1, if SMALL then -6 else -10), Size = UDim2.fromOffset(20, 22), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 8 }, true)
 			local function tell()
 				says.Text = string.format("%s: %s", l[1], l.says)

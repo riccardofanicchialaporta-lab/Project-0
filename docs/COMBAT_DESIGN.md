@@ -133,7 +133,7 @@ The **Bond bar** is the only extra bar on screen. It fills from landing fourth h
 2. **Press it again to use that animal's ultimate, once.** The spirit then fades. If you never press it, the ultimate is lost.
 
 Rules for every ultimate:
-- About **25 damage** if it hits fully, plus the small rarity bonus. A clear wind-up of at least 0.7 s with its own sound.
+- **25 damage for a Common pet up to 38 for a Mythic one** if it hits fully (D-150). Epic pets and up begin with a short cutscene in which nobody can move or be hit (D-149). A clear wind-up of at least 0.7 s with its own sound.
 - It can be dodged, and each one has a weakness the other player can learn.
 - It is a short show, at most 2.5 s. The camera is never taken away from the player being hit.
 - The 2-second and 45-damage limits still apply, whatever the rarity.

@@ -28,6 +28,8 @@ local Dummies = require(script.Parent:WaitForChild("FxDummies")) :: any
 local Frames = require(script.Parent:WaitForChild("FxFrames")) :: any
 local Predict = require(script.Parent:WaitForChild("FxPredict")) :: any
 local Reacts = require(script.Parent:WaitForChild("FightReacts"))
+local Vfx = require(script.Parent:WaitForChild("Vfx"))
+local Cutscene = require(script.Parent:WaitForChild("Cutscene"))
 local Shapes = require(script.Parent:WaitForChild("FxShapes")) :: any
 local World = require(script.Parent:WaitForChild("FxWorld")) :: any
 local PetActs = require(script.Parent:WaitForChild("PetMoveLooks")) :: any
@@ -641,6 +643,7 @@ function Fx.Init(o: Options?)
 	Debris.Prepare()
 	Body.Prepare()
 	Assets.Preload()
+	Vfx.Preload()
 	ready = true
 	local A = anims()
 	if A then
@@ -799,6 +802,10 @@ local function onWindup(fx: any, attacker: Model?, aRoot: BasePart?, mine: boole
 		if ult then
 			PetActs.Hide(fx.attacker, ult.windup + ult.show + 0.15)
 			Ults.Windup(id, fx.attacker, aRoot.Position, vector(fx.direction))
+			local my = World.RootOf(player.Character)
+			if mine or (player:GetAttribute("InFight") == true and my and (my.Position - aRoot.Position).Magnitude < 50) then
+				Cutscene.Banner(id, mine)
+			end
 		end
 	end
 
@@ -995,10 +1002,14 @@ function Fx.OnServer(fx: any)
 	local mine = attacker ~= nil and attacker == myCharacter
 	local onMe = target ~= nil and target == myCharacter
 	local camera = workspace.CurrentCamera
-	if not position or not camera or (camera.CFrame.Position - position).Magnitude > MAX_DISTANCE then
+	if not position or not camera or (Cutscene.Eye() - position).Magnitude > MAX_DISTANCE then
 		return
 	end
 	local at: Vector3 = position
+	if kind == "scene" then -- a rare ultimate begins: the fight stands still
+		Cutscene.On(fx)
+		return
+	end
 	if kind == "look" then -- where and when a part of a pet move or an ultimate happens
 		if not Ults.On(fx) then
 			PetActs.On(fx)

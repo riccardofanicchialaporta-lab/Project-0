@@ -261,6 +261,10 @@ local function onMessage(msg: any)
 			celebrate("Season Pass!", if msg.saved then "It is saved. It opens with the next season." else "The pass row is open. Take what you have reached!", looks({ "CometTrail", "CrystalFence", "FoxStatue" }), true)
 			return
 		end
+		if msg.shield then
+			celebrate("Farm Shield!", string.format("Nobody gets in for %d more minutes.", msg.shield // 60), {}, true)
+			return
+		end
 		local entries = looks(msg.looks or {})
 		if msg.boost then
 			table.insert(entries, { kind = "boost", words = time(msg.boost) .. " faster crops" })

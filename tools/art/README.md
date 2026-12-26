@@ -13,3 +13,11 @@ In the game `src/client/Gameplay/Art.luau` knows the picture sheets and their Ro
 
 Work in an empty folder outside the repo (set `ART` to it, or run from it). A new pet: add it at the END of the list in
 `atlas.py` and in `Art.luau`, render, upload the changed sheets (ask the user first) and put the new ids in `Art.luau`.
+
+## Attack pictures and fight effects (D-149)
+
+| Folder | What it does |
+|---|---|
+| `attacks/` | the 180 attack pictures: `atk.csv` says which shapes, `mkatk.py` turns it into models, `render_a.mjs` draws them with `render.html`, `atksheet.py` puts 36 on a sheet (`atk1` to `atk5`). The order is `FIGHTERS` in `Art.luau`: a new pet goes at the END |
+| `effects/` | `fx.py` draws the white effect sheets (fire, ice, bolts, rings, smoke ...) that `Combat/Vfx.luau` tints in the pet's colours. Their Roblox ids stand at the top of `Vfx.luau` |
+
