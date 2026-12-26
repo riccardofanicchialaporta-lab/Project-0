@@ -58,6 +58,9 @@ end
 ------------------------------------------------------------------------------------------
 local pill: TextLabel
 local pillIcon: any
+local pillPlate: any, pillWords: any = nil, nil
+local pillColor: Color3? = nil
+local pillLow: boolean? = nil
 local banner: TextLabel
 local rainPart: Part? = nil
 local emitter: ParticleEmitter? = nil
@@ -202,18 +205,20 @@ local function buildWorldHud()
 		Name = "WorldPill",
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -12, 0, 8), -- top right: the top left is the menu (Stage 24A)
-		Size = UDim2.new(0, 0, 0, 34),
-		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.new(0, 0, 0, 52),
 		Text = "",
-		Font = Enum.Font.GothamMedium,
-		TextSize = 15,
-		TextColor3 = Color3.new(1, 1, 1),
-		BackgroundColor3 = Color3.fromRGB(20, 24, 36),
-		BackgroundTransparency = 0.25,
+		TextTransparency = 1, -- the plate in it shows the words
+		BackgroundTransparency = 1,
 	}, ctx.gui)
-	ctx.corner(pill, 17)
-	make("UIPadding", { PaddingLeft = UDim.new(0, 38), PaddingRight = UDim.new(0, 14), PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5) }, pill)
-	pillIcon = Icons.Make(pill, "glow", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, -40, 0.5, 0), Size = UDim2.fromOffset(42, 42) })
+	pill:SetAttribute("Skip", true)
+	pillPlate = make("Frame", { Name = "Plate", Size = UDim2.fromScale(1, 1) }, pill)
+	UiKit.Plate(pillPlate, UiKit.BLUE, 17, 4)
+	pillWords = UiKit.Text(pillPlate, "", 22, { Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X }, true)
+	pillWords:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() -- as wide as its words
+		local s = math.max(0.01, pillWords.AbsoluteSize.Y / math.max(1, pill.Size.Y.Offset))
+		pill.Size = UDim2.fromOffset(math.floor(pillWords.AbsoluteSize.X / s + (if pillLow then 56 else 86) + 0.5), pill.Size.Y.Offset)
+	end)
+	pillIcon = Icons.Make(pillPlate, "glow", { AnchorPoint = Vector2.new(0.5, 0.5), Rotation = -8 })
 	banner = make("TextLabel", {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0.22, 0),
@@ -283,8 +288,21 @@ local function refreshPill()
 	else
 		text, icon = "Glow Time in " .. phaseLeft, "clock"
 	end
-	pill.Text = text
+	pill.Text, pillWords.Text = text, text
 	Icons.Set(pillIcon, icon)
+	local color = if icon == "party" then UiKit.GOLD elseif icon == "clock" then UiKit.BLUE elseif icon == "glow" then UiKit.PURPLE else Color3.fromRGB(255, 140, 30)
+	if color ~= pillColor then
+		pillColor = color
+		pillPlate.BackgroundColor3 = color
+	end
+	local low = ctx.gui.AbsoluteSize.Y < 480
+	if low ~= pillLow then -- small on a phone
+		pillLow = low
+		local side = if low then 46 else 70
+		pill.Size, pillWords.TextSize = UDim2.fromOffset(pill.Size.X.Offset, if low then 34 else 52), if low then 15 else 22
+		pillWords.Position = UDim2.fromOffset(if low then 42 else 64, 0)
+		pillIcon.Position, pillIcon.Size = UDim2.new(0, if low then 20 else 28, 0.5, -1), UDim2.fromOffset(side, side)
+	end
 	pill.Visible = not ctx.tutorialActive()
 end
 

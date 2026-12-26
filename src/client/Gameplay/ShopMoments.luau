@@ -78,7 +78,7 @@ function M.Draw(parent: Instance, e: any, props: any): (((number) -> ())?, Insta
 		f.Parent = parent
 		return nil, f
 	end
-	local v = new("ViewportFrame", { BackgroundTransparency = 1, Ambient = rgb(156, 156, 170), LightColor = rgb(255, 250, 238), LightDirection = Vector3.new(-0.5, -0.9, 0.6) }, nil)
+	local v = new("ViewportFrame", { BackgroundTransparency = 1, Ambient = rgb(196, 196, 206), LightColor = rgb(255, 250, 238), LightDirection = Vector3.new(-0.5, -0.9, 0.6) }, nil)
 	for k, x in pairs(props) do
 		v[k] = x
 	end

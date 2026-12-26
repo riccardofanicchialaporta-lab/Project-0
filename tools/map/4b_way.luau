@@ -1,6 +1,6 @@
 -- MAP: 4b_way
 -- datamodel: Edit. World v4, step 4b: the way from the plaza to the Arena, 28 wide and straight: an arch with a sign at the start, flags,
--- lamps, flower beds and trees on both sides, the same distances left and right. Safe to run again.
+-- lamps, flags and trees on both sides, the same distances left and right. Safe to run again.
 local K = _G.MK
 local rgb, V, CF, A = Color3.fromRGB, Vector3.new, CFrame.new, CFrame.Angles
 local M = Enum.Material
@@ -27,15 +27,13 @@ for _, s in { -1, 1 } do
 	K.words(p, if s > 0 then "ARENA" else "PLAZA", 140, rgb(255, 220, 110), if s > 0 then Enum.NormalId.Back else Enum.NormalId.Front, 7)
 end
 for _, k in { -1, 1 } do local q = a * CF(0, 28, 0) * A(0, 0, k * 0.75) P(V(1.2, 9, 0.7), q * CF(0, 1, 0), rgb(214, 226, 240), nil, NS) P(V(3.6, 0.9, 0.9), q * CF(0, -3.4, 0), GOLD, nil, NS) P(V(0.9, 2.4, 0.8), q * CF(0, -4.8, 0), K.DARK, nil, NS) end
--- both sides: lamp, bed, flag, bed, lamp ... and trees behind
+-- both sides: lamp, flag, lamp ... and trees behind
 local COL = { rgb(228, 72, 66), rgb(255, 196, 64), rgb(64, 150, 240) }
 for _, s in { -1, 1 } do
 	for i = 0, 2 do
 		K.cur = W
 		K.lamp(AF(108 + i * 33, s * 17, 0.3))
-		K.bed(rnd, AF(116.5 + i * 33, s * 17, 0.3) * A(0, math.pi / 2, 0), 11)
 		K.flag(AF(124.7 + i * 33, s * 17, 0.3) * A(0, if s < 0 then math.pi else 0, 0), 18, COL[i + 1], i + 1 + (s + 1) * 2, W) K.cur = W
-		if i < 2 then K.bed(rnd, AF(132.9 + i * 33, s * 17, 0.3) * A(0, math.pi / 2, 0), 11) end
 	end
 	for i = 0, 3 do K.tree(rnd, AF(123 + i * 17.5, s * (31 + i % 2 * 6), 0.3), 1.25 + i % 2 * 0.25) end
 end

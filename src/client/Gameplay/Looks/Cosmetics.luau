@@ -468,8 +468,86 @@ end
 ------------------------------------------------------------------------------------------
 -- Pictures
 ------------------------------------------------------------------------------------------
--- a small block farmer that runs on the spot or stands
+-- You: a copy of your own character that runs and stands with the game's own clips (user, 2026-12-26: no more blue block man)
+local KEEP = { "BasePart", "Motor6D", "Weld", "WeldConstraint", "Attachment", "Accessory", "Clothing", "ShirtGraphic", "BodyColors", "CharacterMesh", "DataModelMesh", "Decal", "SurfaceAppearance", "WrapTarget", "WrapLayer", "Bone", "Humanoid", "Animator", "HumanoidDescription", "AnimationConstraint" }
+local function you(parent: Instance): ((CFrame, number, boolean) -> ())?
+	local me = game:GetService("Players").LocalPlayer
+	local character = me and me.Character
+	local body = character and character:FindFirstChildOfClass("Humanoid")
+	if not character or not body or body.Health <= 0 or not character:FindFirstChild("HumanoidRootPart") then
+		return nil
+	end
+	local before = character.Archivable
+	character.Archivable = true
+	local copy = character:Clone()
+	character.Archivable = before
+	for _, d in ipairs(copy:GetDescendants()) do
+		local keep = false
+		for _, class in ipairs(KEEP) do
+			keep = keep or d:IsA(class)
+		end
+		if d:FindFirstAncestorWhichIsA("Tool") or d:IsA("Tool") or not keep then
+			if not d:IsA("Folder") or #d:GetChildren() == 0 then
+				d:Destroy()
+			end
+		elseif d:IsA("BasePart") then
+			d.Anchored = d.Name == "HumanoidRootPart"
+			d.CanCollide, d.CanQuery, d.CanTouch = false, false, false
+			d.LocalTransparencyModifier = 0
+		end
+	end
+	local human = copy:FindFirstChildOfClass("Humanoid") :: Humanoid
+	local root = copy:FindFirstChild("HumanoidRootPart") :: BasePart
+	if not human or not root then
+		copy:Destroy()
+		return nil
+	end
+	human.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	human.EvaluateStateMachine = false
+	local high = if human.RigType == Enum.HumanoidRigType.R6 then 3 else human.HipHeight + root.Size.Y / 2
+	local world = Instance.new("WorldModel")
+	copy:PivotTo(CF())
+	copy.Parent = world
+	world.Parent = parent
+	local animator = human:FindFirstChildOfClass("Animator") or Instance.new("Animator")
+	animator.Parent = human
+	local ids = game:GetService("ReplicatedStorage"):FindFirstChild("NightgardenAnimationIds")
+	local tracks: { [string]: AnimationTrack } = {}
+	for _, name in ipairs({ "Run", "Idle" }) do
+		local id = ids and ids:GetAttribute(name)
+		if type(id) == "string" and id ~= "" then
+			local a = Instance.new("Animation")
+			a.AnimationId = id
+			local ok, track = pcall(animator.LoadAnimation, animator, a)
+			if ok then
+				track.Looped = true
+				tracks[name] = track
+			end
+		end
+	end
+	local on = ""
+	return function(feet: CFrame, _t: number, runs: boolean)
+		local want = if runs then "Run" else "Idle"
+		if on ~= want then
+			on = want
+			for name, track in pairs(tracks) do
+				if name == want then
+					track:Play(0.1)
+				else
+					track:Stop(0.1)
+				end
+			end
+		end
+		copy:PivotTo(feet * CF(0, high, 0))
+	end
+end
+
+-- a small block farmer that runs on the spot or stands: only while your character is not there
 local function farmer(parent: Instance): (CFrame, number, boolean) -> ()
+	local mine = you(parent)
+	if mine then
+		return mine
+	end
 	local skin, shirt, trousers = rgb(255, 204, 158), rgb(70, 150, 236), rgb(62, 74, 120)
 	local torso, head, hair = part(V(2, 2, 1), CF(), shirt, SM, parent), part(V(1.25, 1.25, 1.25), CF(), skin, SM, parent), part(V(1.4, 0.5, 1.4), CF(), rgb(110, 66, 40), SM, parent)
 	local eyes = { part(V(0.18, 0.34, 0.1), CF(), rgb(30, 22, 30), SM, parent), part(V(0.18, 0.34, 0.1), CF(), rgb(30, 22, 30), SM, parent) }

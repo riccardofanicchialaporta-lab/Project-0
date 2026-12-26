@@ -1807,12 +1807,14 @@ local function refreshWard()
 	local small = gui ~= nil and gui.AbsoluteSize.Y < 480
 	if wardButton:GetAttribute("Small") ~= small then
 		wardButton:SetAttribute("Small", small)
-		wardButton.Size = if small then UDim2.fromOffset(62, 64) else UDim2.new(1, 0, 0, BUTTON_H + 4)
+		wardButton.Size = if small then UDim2.fromOffset(62, 64) else UDim2.new(1, 0, 0, 56)
+		wardButton.TextSize = if small then 15 else 21
 		wardButton.TextYAlignment = if small then Enum.TextYAlignment.Bottom else Enum.TextYAlignment.Center
-		wardPad.PaddingLeft, wardPad.PaddingRight, wardPad.PaddingBottom = UDim.new(0, if small then 0 else 44), UDim.new(0, if small then 0 else 6), UDim.new(0, if small then 5 else 0)
+		wardPad.PaddingLeft, wardPad.PaddingRight, wardPad.PaddingBottom = UDim.new(0, if small then 0 else 58), UDim.new(0, if small then 0 else 10), UDim.new(0, if small then 5 else 0)
 		wardIcon.AnchorPoint = Vector2.new(if small then 0.5 else 0, if small then 0 else 0.5)
-		wardIcon.Position = if small then UDim2.new(0.5, 0, 0, -3) else UDim2.new(0, -40, 0.5, 0)
-		wardIcon.Size = if small then UDim2.fromOffset(46, 46) else UDim2.fromOffset(36, 36)
+		wardIcon.Position = if small then UDim2.new(0.5, 0, 0, -3) else UDim2.new(0, -64, 0.5, -1)
+		wardIcon.Size = if small then UDim2.fromOffset(46, 46) else UDim2.fromOffset(72, 72)
+		wardIcon.Rotation = if small then 0 else -8
 		longShield.Size = if small then UDim2.fromOffset(120, BUTTON_H) else UDim2.new(1, 0, 0, BUTTON_H)
 	end
 	local text: string
@@ -1858,7 +1860,7 @@ local function buildWard()
 		Text = "Shield my farm",
 		Visible = false,
 	}, ctx.menu)
-	ctx.corner(wardButton, 8)
+	ctx.corner(wardButton, 14)
 	wardIcon = Icons.Make(wardButton, "shield", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, -40, 0.5, 0), Size = UDim2.fromOffset(36, 36) })
 	wardPad = make("UIPadding", { PaddingLeft = UDim.new(0, 44), PaddingRight = UDim.new(0, 6) }, wardButton)
 	wardButton.Activated:Connect(function()

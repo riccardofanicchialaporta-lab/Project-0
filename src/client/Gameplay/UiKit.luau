@@ -246,7 +246,7 @@ function M.Button(parent: Instance, text: string, color: Color3, props: any?, on
 		M.Coin(row, pic, icon).ZIndex = b.ZIndex
 	end
 	local shown = string.upper(text)
-	local size = math.clamp(math.floor(h * 0.42), 13, 36)
+	local size = math.clamp(math.floor(h * 0.42), 13, if string.find(text, "\u{E002}", 1, true) then 54 else 36) -- (a price may be big)
 	if b.Size.X.Offset > 0 then -- long words get smaller, never cut (a letter is about 0.7 of the text size wide)
 		local room = b.Size.X.Offset - 2 * e - 12 - (if icon then pic + 8 else 0)
 		size = math.clamp(math.floor(room / (math.max(1, utf8.len(shown) or #shown) * 0.64)), 10, size)
@@ -261,6 +261,18 @@ function M.Button(parent: Instance, text: string, color: Color3, props: any?, on
 			Sounds.Play("click")
 			onClick()
 		end)
+	end
+	return b
+end
+
+-- A price in Robux: always the same bright green pill. soon = not on sale yet: it says so on a small tag.
+function M.Price(parent: Instance, robux: number, props: any, soon: boolean?, onClick: () -> ()): TextButton
+	local b = M.Button(parent, "\u{E002} " .. tostring(robux), M.GREEN, props, onClick)
+	if soon then
+		local tag = M.Sticker(b, "SOON", M.GOLD, { Name = "Soon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -28, 0, 2), Rotation = 8, ZIndex = b.ZIndex + 2 })
+		if b.Size.Y.Offset < 70 then -- small on a phone, so it covers no words
+			new("UIScale", { Scale = 0.72 }, tag)
+		end
 	end
 	return b
 end
@@ -737,6 +749,128 @@ local function drawn(parent: Instance, props: any?): any
 		img.Rotation = if m > 0.5 then math.sin(t * 5.2) * 4 * m else math.sin(t * 1.3) * 1.6 * math.min(1, m * 8)
 	end
 	return pic
+end
+
+-- true while the finger on this card swipes the carousel it stands in
+function M.Swiped(card: Instance): boolean
+	local x: Instance? = card
+	while x and not x:GetAttribute("Carousel") do
+		x = x.Parent
+	end
+	return x ~= nil and x:GetAttribute("Moved") == true
+end
+-- Big cards, one at a time: arrows, dots, a swipe, and it turns by itself until you touch it.
+-- draw(frame, i) fills card i. keep = a table that remembers where it stood ({ at = 1 }). arrow = room at both sides.
+function M.Carousel(parent: Instance, props: any, n: number, keep: any, draw: (Frame, number) -> (), seconds: number?): Frame
+	local holder = new("Frame", { Name = "Carousel", BackgroundTransparency = 1, ClipsDescendants = true, Active = true }, nil)
+	for k, v in pairs(props) do
+		holder[k] = v
+	end
+	holder:SetAttribute("Carousel", true)
+	local w, h = holder.Size.X.Offset, holder.Size.Y.Offset
+	local small = h < 330
+	local z = holder.ZIndex
+	keep.at = math.clamp(keep.at or 1, 1, math.max(1, n))
+	local now: Frame? = nil
+	local dots: { Frame } = {}
+	local touched, calm = false, os.clock()
+	local function page(i: number): Frame
+		local f = new("Frame", { Name = "Page" .. i, BackgroundTransparency = 1, Size = UDim2.fromOffset(w, h), ZIndex = z }, holder)
+		draw(f, i)
+		return f
+	end
+	local function go(to: number, way: number)
+		if n < 2 then
+			return
+		end
+		local old = now
+		keep.at = (to - 1) % n + 1
+		now = page(keep.at);
+		(now :: Frame).Position = UDim2.fromOffset(w * way, 0)
+		M.Tween(now :: Frame, 0.34, { Position = UDim2.new() }, Enum.EasingStyle.Quart)
+		if old then
+			M.Tween(old, 0.34, { Position = UDim2.fromOffset(-w * way, 0) }, Enum.EasingStyle.Quart)
+			task.delay(0.36, function()
+				old:Destroy()
+			end)
+		end
+		for i, d in ipairs(dots) do
+			d.BackgroundColor3 = if i == keep.at then M.WHITE else M.INK
+			d.Size = UDim2.fromOffset(if i == keep.at then 34 else 16, 16)
+		end
+		calm = os.clock()
+	end
+	now = page(keep.at)
+	if n > 1 then
+		local aw, ah = if small then 60 else 72, if small then 84 else 120
+		for _, s in ipairs({ -1, 1 }) do
+			local b = M.Button(holder, "", M.GOLD, { Name = if s < 0 then "Left" else "Right", AnchorPoint = Vector2.new(if s < 0 then 0 else 1, 0.5), Size = UDim2.fromOffset(aw, ah), ZIndex = z + 6 }, function()
+				touched = true
+				go(keep.at + s, s)
+			end)
+			b.Position = UDim2.new(if s < 0 then 0 else 1, -s * 14, 0.5, 0)
+			M.Text(b, if s < 0 then "<" else ">", if small then 44 else 64, { Size = UDim2.new(1, 0, 1, -8), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = z + 7 }, true)
+		end
+		local line = new("Frame", { Name = "Dots", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, if small then -10 else -18), Size = UDim2.fromOffset(n * 24 + 18, 16), BackgroundTransparency = 1, ZIndex = z + 6 }, holder)
+		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, line)
+		for i = 1, n do
+			local d = new("Frame", { LayoutOrder = i, Size = UDim2.fromOffset(if i == keep.at then 34 else 16, 16), BackgroundColor3 = if i == keep.at then M.WHITE else M.INK, ZIndex = z + 6 }, line)
+			M.Round(d, 8)
+			new("UIStroke", { Color = M.INK, Thickness = 3 }, d)
+			dots[i] = d
+		end
+		-- a swipe with the finger (the cards are buttons and keep the touch, so the screen is asked)
+		local input = game:GetService("UserInputService")
+		local from: Vector3? = nil
+		local began = input.TouchStarted:Connect(function(touch)
+			local p, at, size = touch.Position, holder.AbsolutePosition, holder.AbsoluteSize
+			from = if p.X > at.X and p.X < at.X + size.X and p.Y > at.Y and p.Y < at.Y + size.Y then p else nil
+			calm = os.clock()
+			holder:SetAttribute("Moved", nil)
+		end)
+		local moved = input.TouchMoved:Connect(function(touch) -- a finger that moved is a swipe, not a press on the card
+			if from and math.abs(touch.Position.X - from.X) > 14 then
+				holder:SetAttribute("Moved", true)
+			end
+		end)
+		local ended = input.TouchEnded:Connect(function(touch)
+			if from then
+				local d = touch.Position - from
+				from = nil
+				if math.abs(d.X) > 40 and math.abs(d.X) > math.abs(d.Y) * 1.4 then
+					touched = true
+					go(keep.at + (if d.X < 0 then 1 else -1), if d.X < 0 then 1 else -1)
+				end
+			end
+		end)
+		holder.Destroying:Connect(function()
+			began:Disconnect()
+			moved:Disconnect()
+			ended:Disconnect()
+		end)
+		local over = false
+		holder.MouseEnter:Connect(function()
+			over = true
+		end)
+		holder.MouseLeave:Connect(function()
+			over = false
+			calm = os.clock()
+		end)
+		task.defer(function()
+			while holder.Parent and not touched do
+				task.wait(0.5)
+				local list = holder:FindFirstAncestorWhichIsA("ScrollingFrame")
+				if list and holder.AbsolutePosition.Y > list.AbsolutePosition.Y + list.AbsoluteSize.Y * 0.5 then
+					calm = os.clock() -- not in view yet: the first card waits
+				end
+				if holder.Parent and not touched and not over and os.clock() - calm > (seconds or 5) then
+					go(keep.at + 1, 1)
+				end
+			end
+		end)
+	end
+	holder.Parent = parent
+	return holder
 end
 
 -- pic.Show("Emberroot", "Golden", { black = true, zoom = 1 })

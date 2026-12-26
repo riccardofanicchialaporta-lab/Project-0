@@ -1,6 +1,6 @@
 --!nonstrict
--- The purse corner, as small as it can be: Coins as plain big words, the Level bar (tap: Level and
--- powers), the Egg Luck bar that fights fill (tap: the eggs), and one line with the next step.
+-- The purse corner (made new on 2026-12-26: user): plates in full colour with their picture standing out at the left.
+-- The next step, the Level bar (tap: Level and powers), the Egg Luck bar that fights fill (tap: the eggs), the Coins.
 -- At the bottom left; on a phone at the top left, away from the thumbstick (D-136).
 -- Only drawing. GameplayClient gives it the state.
 local Players = game:GetService("Players")
@@ -42,15 +42,28 @@ local function pop(scale: UIScale, big: number)
 	UiKit.Tween(scale, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
 end
 
--- a round badge with a thin bar behind it; the whole row is a button
+-- as wide as its words (a plate cannot size itself: its pattern would follow the padding)
+local function fitTo(frame: GuiObject, label: TextLabel, extra: () -> number)
+	local function fit()
+		local s = math.max(0.01, column.AbsoluteSize.X / math.max(1, column.Size.X.Offset))
+		frame.Size = UDim2.new(0, math.floor(label.AbsoluteSize.X / s + extra() + 0.5), 0, frame.Size.Y.Offset)
+	end
+	label:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	task.defer(fit)
+	return fit
+end
+
+-- a bright bar with its badge standing out at the left; the whole row is a button
 local function meter(parent: Instance, name: string, order: number, icon: string, fillColor: Color3): any
 	local row = new("TextButton", { Name = name, LayoutOrder = order, Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1, Text = "", AutoButtonColor = false }, nil)
-	local fill = UiKit.Bar(row, fillColor, { Position = UDim2.fromOffset(17, 5), Size = UDim2.new(1, -17, 0, 25) })
-	local words = Text(fill.Parent.Parent, "", 15, { Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -14, 1, 0), TextXAlignment = Enum.TextXAlignment.Center }, true)
-	local badge = Icons.Make(row, icon, { Position = UDim2.fromOffset(-5, -5), Size = UDim2.fromOffset(44, 44) })
-	local mark = Text(badge, "", 16, { Position = UDim2.fromScale(0, 0.04), Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center }, true)
+	local fill = UiKit.Bar(row, fillColor, { Position = UDim2.fromOffset(17, 5), Size = UDim2.new(1, -17, 0, 36) })
+	local back = fill.Parent.Parent
+	new("UIStroke", { Color = UiKit.LINE, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, BorderStrokePosition = Enum.BorderStrokePosition.Inner }, fill.Parent)
+	local words = Text(back, "", 19, { Position = UDim2.fromOffset(22, 0), Size = UDim2.new(1, -26, 1, 0), TextXAlignment = Enum.TextXAlignment.Center }, true)
+	local badge = Icons.Make(row, icon, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(20, 23), Size = UDim2.fromOffset(62, 62) })
+	local mark = Text(badge, "", 22, { Position = UDim2.fromScale(0, 0.04), Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center }, true)
 	row.Parent = parent
-	return { row = row, fill = fill, words = words, badge = badge, mark = mark, scale = new("UIScale", {}, badge) }
+	return { row = row, fill = fill, back = back, words = words, badge = badge, mark = mark, scale = new("UIScale", {}, badge) }
 end
 
 local lastCharge: number? = nil
@@ -58,7 +71,7 @@ local function drawLuck()
 	local full = Config.FightLuck.full
 	local c = tonumber(player:GetAttribute("FightLuck")) or 0
 	local lv = tonumber(player:GetAttribute("Level")) or 1
-	luck.words.Text = if c >= full then (if isLow then "Open egg!" else "Open an egg!") else string.format("Luck x%.1f", Config.LuckOf(lv, c))
+	luck.words.Text = if c >= full then "Open egg!" else string.format(if isLow then "Luck x%.1f" else "x%.1f", Config.LuckOf(lv, c))
 	local before = lastCharge
 	lastCharge = c
 	UiKit.Tween(luck.fill, if before == nil then 0 else 0.9, { Size = UDim2.fromScale(math.clamp(c / full, 0, 1), 1) })
@@ -146,11 +159,18 @@ function M.Build(frame: Frame, c: any)
 	panel:SetAttribute("Skip", true)
 	new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, panel)
 
-	purse = new("Frame", { Name = "Coins", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 50), BackgroundTransparency = 1 }, panel)
-	coin = UiKit.Coin(purse, 52)
-	coin.Position = UDim2.fromOffset(-8, 0)
+	purse = new("Frame", { Name = "Coins", LayoutOrder = 1, Size = UDim2.fromOffset(150, 54), BackgroundColor3 = WHITE }, panel)
+	UiKit.Round(purse, 18)
+	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(rgb(126, 72, 22), rgb(66, 32, 14)) }, purse)
+	new("UIStroke", { Color = INK, Thickness = 4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, purse)
+	new("UIStroke", { Color = UiKit.GOLD, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, BorderStrokePosition = Enum.BorderStrokePosition.Inner }, purse)
+	coin = UiKit.Coin(purse, 76)
+	coin.AnchorPoint, coin.Position, coin.Rotation = Vector2.new(0.5, 0.5), UDim2.new(0, 26, 0.5, 0), -10
 	coinScale = new("UIScale", {}, coin)
-	coinText = Text(purse, "0", 40, { Position = UDim2.fromOffset(48, 0), Size = UDim2.new(1, 60, 1, 0), TextColor3 = rgb(255, 224, 72) }, true)
+	coinText = Text(purse, "0", 38, { Position = UDim2.fromOffset(68, 0), Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, TextColor3 = rgb(255, 232, 92) }, true)
+	fitTo(purse, coinText, function()
+		return if isLow then 70 else 90
+	end)
 
 	meters = new("Frame", { Name = "Meters", LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, panel)
 	new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, meters)
@@ -183,11 +203,13 @@ function M.Build(frame: Frame, c: any)
 	boost = { row = boost, words = Text(boost, "", 18, { Position = UDim2.fromOffset(38, 0), Size = UDim2.new(1, -38, 1, 0), TextColor3 = rgb(255, 232, 110) }, true) }
 
 	-- the next step: a picture and a few words on a quiet dark strip
-	goal = new("Frame", { Name = "Goal", LayoutOrder = 5, Size = UDim2.new(0, 0, 0, 34), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = INK, BackgroundTransparency = 0.3 }, panel)
-	UiKit.Round(goal, 17)
-	new("UIPadding", { PaddingLeft = UDim.new(0, 38), PaddingRight = UDim.new(0, 14) }, goal)
-	goalIcon = Icons.Make(goal, "sprout", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, -19, 0.5, 0), Size = UDim2.fromOffset(42, 42) })
-	goalText = Text(goal, "", 17, { Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X })
+	goal = new("Frame", { Name = "Goal", LayoutOrder = 5, Size = UDim2.fromOffset(200, 50) }, panel)
+	UiKit.Plate(goal, UiKit.PURPLE, 17, 4)
+	goalIcon = Icons.Make(goal, "sprout", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 26, 0.5, -3), Size = UDim2.fromOffset(66, 66), Rotation = -8 })
+	goalText = Text(goal, "", 23, { Position = UDim2.fromOffset(64, 0), Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X }, true)
+	fitTo(goal, goalText, function()
+		return if isLow then 54 else 82
+	end)
 
 	player:GetAttributeChangedSignal("FightLuck"):Connect(luckChanged)
 	player:GetAttributeChangedSignal("Level"):Connect(luckChanged)
@@ -212,13 +234,24 @@ function M.Place(low: boolean)
 	isLow = low
 	purse.LayoutOrder = if low then 0 else 9
 	local list = meters:FindFirstChildOfClass("UIListLayout") :: UIListLayout
-	list.FillDirection = if low then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical
-	list.Padding = UDim.new(0, if low then 14 else 6)
+	local all = purse.Parent :: Frame
+	all.Size = UDim2.new(if low then 1 else 0, if low then 0 else 336, 0, 0);
+	(all:FindFirstChildOfClass("UIListLayout") :: UIListLayout).Padding = UDim.new(0, if low then 6 else 14)
+	list.FillDirection = Enum.FillDirection.Horizontal -- side by side: the corner stays under the three tiles
+	list.Padding = UDim.new(0, if low then 14 else 12)
 	for _, m in ipairs({ level, luck }) do -- on a phone short, but high enough for a thumb
-		m.row.Size = if low then UDim2.new(0.5, -7, 0, 46) else UDim2.new(1, 0, 0, 34)
-		local pad = m.row:FindFirstChildOfClass("UIPadding") or new("UIPadding", {}, m.row)
-		pad.PaddingTop = UDim.new(0, if low then 6 else 0)
+		m.row.Size = if low then UDim2.new(0.5, -7, 0, 46) else UDim2.new(if m == level then 0.58 else 0.42, -6, 0, 46)
+		m.back.Position, m.back.Size = UDim2.fromOffset(if low then 17 else 24, if low then 10 else 4), UDim2.new(1, if low then -17 else -24, 0, if low then 26 else 38)
+		m.words.TextSize = if low then 15 elseif m == level then 21 else 19
+		m.badge.Position, m.badge.Size = UDim2.fromOffset(if low then 17 else 26, 23), UDim2.fromOffset(if low then 46 else 66, if low then 46 else 66)
+		m.mark.TextSize = if low then 16 else 24
 	end
+	purse.Size = UDim2.fromOffset(purse.Size.X.Offset, if low then 40 else 54)
+	coin.Size, coin.Position = UDim2.fromOffset(if low then 54 else 76, if low then 54 else 76), UDim2.new(0, if low then 18 else 26, 0.5, 0)
+	coinText.TextSize, coinText.Position = if low then 29 else 38, UDim2.fromOffset(if low then 50 else 68, 0)
+	goal.Size = UDim2.fromOffset(goal.Size.X.Offset, if low then 34 else 50)
+	goalIcon.Size, goalIcon.Position = UDim2.fromOffset(if low then 44 else 66, if low then 44 else 66), UDim2.new(0, if low then 18 else 26, 0.5, -2)
+	goalText.TextSize, goalText.Position = if low then 16 else 23, UDim2.fromOffset(if low then 42 else 64, 0)
 	drawLuck()
 	drawLevel()
 	goal.LayoutOrder = if low then 5 else 0
@@ -235,8 +268,9 @@ function M.State(s: any, view: any)
 	end
 	if view.icon ~= lastGoal then
 		lastGoal = view.icon
-		goalIcon.Size = UDim2.fromOffset(62, 62)
-		UiKit.Tween(goalIcon, 0.4, { Size = UDim2.fromOffset(42, 42) }, Enum.EasingStyle.Back)
+		local side = if isLow then 44 else 66
+		goalIcon.Size = UDim2.fromOffset(side * 1.5, side * 1.5)
+		UiKit.Tween(goalIcon, 0.4, { Size = UDim2.fromOffset(side, side) }, Enum.EasingStyle.Back)
 	end
 	showCoins(tonumber(s.coins) or 0)
 

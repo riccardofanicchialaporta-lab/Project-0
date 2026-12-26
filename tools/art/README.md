@@ -21,3 +21,6 @@ Work in an empty folder outside the repo (set `ART` to it, or run from it). A ne
 | `attacks/` | the 180 attack pictures: `atk.csv` says which shapes, `mkatk.py` turns it into models, `render_a.mjs` draws them with `render.html`, `atksheet.py` puts 36 on a sheet (`atk1` to `atk5`). The order is `FIGHTERS` in `Art.luau`: a new pet goes at the END |
 | `effects/` | `fx.py` draws the white effect sheets (fire, ice, bolts, rings, smoke ...) that `Combat/Vfx.luau` tints in the pet's colours. Their Roblox ids stand at the top of `Vfx.luau` |
 
+## New icons (D-157)
+
+`icons2/icons.py OUT` draws 25 menu icons as a web page; headless Chrome at 1024 x 1024 with a see-through background makes the sheet (5 x 5, order of `ICONS2` in `Art.luau`). Not uploaded yet: `ICON_SHEETS2` is empty and the old icons are used.

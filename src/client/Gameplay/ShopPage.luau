@@ -27,11 +27,19 @@ local section = "Packs"
 local open: string? = nil -- the look shown big
 local scrolls: { [string]: number } = {}
 local SECTIONS = {
-	{ id = "Packs", color = rgb(255, 150, 40) },
-	{ id = "Looks", color = rgb(236, 82, 150) },
-	{ id = "Pets", color = rgb(58, 138, 244) },
-	{ id = "Mine", color = rgb(52, 176, 92) },
+	{ id = "Packs", color = rgb(255, 140, 30) },
+	{ id = "Looks", color = rgb(240, 70, 160) },
+	{ id = "Pets", color = rgb(150, 84, 246) },
+	{ id = "Mine", color = rgb(84, 214, 70) },
 }
+-- the section buttons stand at the top of the page (user, 2026-12-26); everything else starts under them
+local function top(): number
+	return if E.small then 64 else 86
+end
+local function view(): number
+	return E.page.Size.Y.Offset - top()
+end
+local keepPack = {}
 local SLOT_COLOR = {
 	trail = rgb(255, 146, 60), aura = rgb(150, 110, 255), title = rgb(255, 190, 50), hatch = rgb(255, 96, 140), pet = rgb(70, 170, 255),
 	fence = rgb(84, 190, 96), gate = rgb(84, 190, 96), yard = rgb(84, 190, 96), guard = rgb(84, 190, 96),
@@ -122,9 +130,12 @@ end
 -- a moving picture that only exists while it can be seen; calm ones move 20 times a second
 local function picture(cell: GuiObject, list: ScrollingFrame?, parent: Instance, entry: any, props: any): (boolean) -> ()
 	local step: ((number) -> ())? = nil
-	local frame: Instance? = nil
-	local over = false
 	local key = {}
+	local frame: Instance? = nil
+	cell.Destroying:Connect(function() -- a card that slides away stops moving
+		E.live[key] = nil
+	end)
+	local over = false
 	local waited = math.random() * 0.05
 	local function show()
 		if frame then
@@ -175,9 +186,9 @@ end
 
 local function scroller(name: string): (ScrollingFrame, number)
 	local room = E.page.Size.X.Offset
-	local list = E.scroller(E.page, { Name = "ShopList", Position = UDim2.fromOffset(-14, -12), Size = UDim2.new(1, 32, 1, 14), AutomaticCanvasSize = Enum.AutomaticSize.Y })
-	new("UIPadding", { PaddingTop = UDim.new(0, 12), PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 26), PaddingBottom = UDim.new(0, 20) }, list)
-	new("UIListLayout", { Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }, list)
+	local list = E.scroller(E.page, { Name = "ShopList", Position = UDim2.fromOffset(-14, top() - 8), Size = UDim2.new(1, 32, 1, 16 - top()), AutomaticCanvasSize = Enum.AutomaticSize.Y })
+	new("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 26), PaddingBottom = UDim.new(0, 12) }, list)
+	new("UIListLayout", { Padding = UDim.new(0, 14), SortOrder = Enum.SortOrder.LayoutOrder }, list)
 	local at = scrolls[name] or 0
 	task.defer(function()
 		if list.Parent then
@@ -207,110 +218,205 @@ end
 ------------------------------------------------------------------------------------------
 -- Packs
 ------------------------------------------------------------------------------------------
--- three pictures in a row with their names
-local function trio(cell: GuiObject, list: ScrollingFrame, inside: Instance, ids: { string }, w: number, y: number, h: number): { (boolean) -> () }
-	local out = {}
-	for i, id in ipairs(ids) do
-		local each = w / #ids
-		local box = new("Frame", { Position = UDim2.fromOffset((i - 1) * each, y), Size = UDim2.fromOffset(each, h), BackgroundTransparency = 1, ZIndex = 2 }, inside)
-		table.insert(out, picture(cell, list, box, { kind = "look", id = id }, { Size = UDim2.new(1, 0, 1, -24), ZIndex = 2 }))
-		Text(box, (if owns(id) then "✓ " else "") .. Facts.Items[id].name, if E.small then 16 else 19, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 24), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3, TextColor3 = if owns(id) then rgb(170, 255, 150) else WHITE })
-	end
-	return out
-end
-
-local function packCard(list: ScrollingFrame, parent: Instance, order: number, w: number, h: number, spec: any)
-	local b, inside = Card(parent, spec.color, { Name = spec.name, LayoutOrder = order, Size = UDim2.fromOffset(w, h), Selectable = spec.tap ~= nil })
-	local rays = new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(w, w), BackgroundTransparency = 1, Image = UiKit.RAYS, ImageTransparency = 0.78 }, inside)
+-- One pack fills the whole view: three moving pictures, what it is, the price. room at both sides for the arrows
+local function packCard(f: Frame, w: number, h: number, spec: any)
 	local small = E.small
-	Text(inside, spec.title, if small then 27 else 34, { Position = UDim2.fromOffset(14, if small then 4 else 8), Size = UDim2.new(1, -28, 0, 38), ZIndex = 4 }, true)
-	Text(inside, spec.says, if small then 18 else 19, { Position = UDim2.fromOffset(15, if small then 38 else 48), Size = UDim2.new(1, -30, 0, 22), ZIndex = 4 })
-	local top = if small then 60 else 74
-	local bottom = if small then 64 else 72
-	local wake = trio(b, list, inside, spec.looks, w - 24, top, h - 38 - top - bottom)
-	Text(inside, spec.note or "", if small then 17 else 18, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 15, 1, -6), Size = UDim2.new(1, if small then -215 else -250, 0, bottom - 8), TextWrapped = true, TextColor3 = rgb(255, 236, 150), ZIndex = 4 })
+	local b, inside = Card(f, spec.color, { Name = spec.name, Size = UDim2.fromOffset(w, h), Selectable = spec.tap ~= nil })
+	local side = if small then 74 else 104
+	local rays = new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromOffset(w * 1.2, w * 1.2), BackgroundTransparency = 1, Image = UiKit.RAYS, ImageTransparency = 0.66 }, inside)
+	UiKit.Sparkles(inside, { { 0.07, 0.12, 44 }, { 0.93, 0.16, 48 }, { 0.5, 0.1, 34 } })
+	local wide = math.floor((w - side * 2) * 0.33) -- (on a phone: the words stand left, the pictures beside them)
+	local title = Text(inside, spec.title, if small then 28 else 66, { Position = UDim2.fromOffset(side, if small then 10 else 14), Size = if small then UDim2.fromOffset(wide, 36) else UDim2.new(1, -side * 2, 0, 76), TextXAlignment = if small then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center, TextScaled = small, ZIndex = 4 }, true)
+	if small then
+		new("UITextSizeConstraint", { MaxTextSize = 30 }, title)
+	end
+	Text(inside, spec.says, if small then 16 else 27, { Position = UDim2.fromOffset(side, if small then 46 else 90), Size = if small then UDim2.fromOffset(wide, 40) else UDim2.new(1, -side * 2, 0, 34), TextWrapped = small, TextYAlignment = if small then Enum.TextYAlignment.Top else Enum.TextYAlignment.Center, TextXAlignment = if small then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center, ZIndex = 4 })
+	local y, foot = if small then 12 else 134, if small then 32 else 146
+	local x0 = if small then side + wide + 14 else side
+	local room, gap = w - x0 - side - 8, if small then 8 else 18
+	local each = math.floor((room - gap * 2) / 3)
+	local tall = h - 14 - y - foot
+	for i, id in ipairs(spec.looks) do
+		local box = new("Frame", { Position = UDim2.fromOffset(x0 + (i - 1) * (each + gap), y), Size = UDim2.fromOffset(each, tall), BackgroundColor3 = WHITE, BackgroundTransparency = 0.72, ZIndex = 2 }, inside)
+		UiKit.Round(box, if small then 14 else 24)
+		new("UIStroke", { Color = WHITE, Thickness = if small then 2 else 4, Transparency = 0.25, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, box)
+		picture(b, nil, box, { kind = "look", id = id }, { Size = UDim2.new(1, 0, 1, if small then -20 else -36), ZIndex = 3 })(true)
+		Text(box, (if owns(id) then "✓ " else "") .. Facts.Items[id].name, if small then 16 else 26, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, if small then -1 else -5), Size = UDim2.new(1, 0, 0, if small then 22 else 34), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 4, TextColor3 = if owns(id) then rgb(190, 255, 160) else WHITE }, true)
+	end
+	local bw, bh = if small then wide else 340, if small then 60 else 86
+	Text(inside, spec.note or "", if small then 14 else 23, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, side, 1, if small then -92 else -46), Size = if small then UDim2.fromOffset(wide, 48) else UDim2.new(1, -side * 2 - bw - 20, 0, bh - 8), TextWrapped = true, TextColor3 = rgb(255, 244, 170), ZIndex = 4 })
+	local props = { Name = "Buy", AnchorPoint = Vector2.new(if small then 0 else 1, 1), Position = UDim2.new(if small then 0 else 1, if small then side else -side, 1, if small then -28 else -44), Size = UDim2.fromOffset(bw, bh), ZIndex = 5 }
 	local act = spec.action
-	Button(inside, act.text, act.color, { Name = "Buy", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -8, 1, -4), Size = UDim2.fromOffset(if small then 180 else 220, if small then 60 else 64), ZIndex = 5 }, act.fn, act.icon)
-	UiKit.Lively(b, 1.02, function(on)
-		b.ZIndex = if on then 3 else 1
-		rays.ImageTransparency = if on then 0.5 else 0.78
-		for _, f in ipairs(wake) do
-			f(on)
-		end
+	if act.robux then
+		UiKit.Price(inside, act.robux, props, act.soon, act.fn)
+	else
+		Button(inside, act.text, act.color, props, act.fn, act.icon)
+	end
+	local key = {}
+	E.live[key] = function(_, t)
+		rays.Rotation = t * 9 % 360
+	end
+	b.Destroying:Connect(function()
+		E.live[key] = nil
 	end)
 	if spec.tap then
 		b.Activated:Connect(function()
+			if UiKit.Swiped(b) then
+				return
+			end
 			Sounds.Play("click")
 			spec.tap()
 		end)
 	end
 end
 
-local PACK_COLOR = { BundleStarter = rgb(84, 196, 92), BundleFarmer = rgb(56, 156, 240), BundleFighter = rgb(236, 70, 84), BundleSupporter = rgb(255, 184, 46) }
--- Sell Anywhere: a wide card on top. The picture: the bag, and Coins that jump out of it.
-local function sellCard(list: ScrollingFrame, w: number)
-	local small = E.small
-	local pass, mine, sells = Config.Shop.passes.SellAnywhere, E.store().sellAnywhere == true, E.available("SellAnywhere")
-	local h = if small then 108 else 138
-	local color = rgb(84, 190, 96)
-	local _, inside = Card(list, color, { Name = "SellAnywhere", LayoutOrder = 1, Size = UDim2.fromOffset(w, h), Selectable = false, Active = false })
-	local art = h - 8
-	new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(art * 0.7, h / 2), Size = UDim2.fromOffset(h * 2, h * 2), BackgroundTransparency = 1, Image = UiKit.RAYS, ImageTransparency = 0.78 }, inside)
-	local size = h * 0.2
-	for i, at in ipairs({ { 0.24, 0.28 }, { 1.16, 0.26 }, { 1.24, 0.62 }, { 0.14, 0.64 } }) do
-		local coin = UiKit.Coin(inside, size * (if i % 2 == 0 then 1.15 else 0.95))
-		coin.AnchorPoint, coin.Position, coin.ZIndex = Vector2.new(0.5, 0.5), UDim2.fromOffset(art * at[1], art * at[2]), 2
-	end
-	Icons.Make(inside, "bag", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(art * 0.7, h / 2), Size = UDim2.fromOffset(art * 0.9, art * 0.9), ZIndex = 3 })
-	local x, bw = math.floor(art * 1.42), if small then 180 else 220
-	Text(inside, pass.name, if small then 27 else 34, { Position = UDim2.fromOffset(x, if small then 14 else 20), Size = UDim2.new(1, -x - bw - 20, 0, 38), ZIndex = 4 }, true)
-	Text(inside, "Sell your crops from anywhere. Forever.", if small then 17 else 21, { Position = UDim2.fromOffset(x, if small then 50 else 62), Size = UDim2.new(1, -x - bw - 20, 0, 48), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 4 })
-	Button(inside, if mine then "Yours" else tostring(pass.robux), if sells and not mine then UiKit.GREEN else UiKit.GREY, { Name = "Buy", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, if mine or sells then 0 else -10), Size = UDim2.fromOffset(bw, if small then 60 else 64), ZIndex = 5 }, function()
-		if not mine then
-			StoreRemote:FireServer("buy", "SellAnywhere")
-		end
-	end, if mine then nil else "robux")
-	if not mine and not sells then
-		Text(inside, "Not available yet", 16, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -10, 1, -3), Size = UDim2.fromOffset(bw, 20), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = rgb(255, 236, 150), ZIndex = 5 })
+-- the button of something you can buy once or again
+local function buyButton(inside: Instance, key: string, robux: number, mine: boolean, props: any)
+	props.Name, props.ZIndex = "Buy", 6
+	if mine then
+		Button(inside, "Yours", UiKit.GREY, props, nil, "tick")
+	else
+		UiKit.Price(inside, robux, props, not E.available(key), function()
+			StoreRemote:FireServer("buy", key)
+		end)
 	end
 end
 
--- The Teleport Pass and the Farm Shield: two cards side by side under the packs.
-local function smallCard(parent: Instance, w: number, h: number, c: any)
+local PACK_COLOR = { BundleStarter = rgb(84, 196, 92), BundleFarmer = rgb(56, 156, 240), BundleFighter = rgb(236, 70, 84), BundleSupporter = rgb(255, 184, 46) }
+local FLYING = { "Emberroot", "Stormgourd", "Thornberry", "Moonpepper", "Duskgrain", "Glassmelon", "Wyrmvine", "Voidbloom" }
+-- Sell Anywhere: the first thing you see, over the whole view. Crops fly round a great Coin and turn into Coins.
+local function sellCard(list: ScrollingFrame, w: number, h: number)
 	local small = E.small
-	local mine, sells = c.mine, E.available(c.key)
-	local _, inside = Card(parent, c.color, { Name = c.key, LayoutOrder = c.order, Size = UDim2.fromOffset(w, h), Selectable = false, Active = false })
-	new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(h * 0.36, h * 0.42), Size = UDim2.fromOffset(h * 1.5, h * 1.5), BackgroundTransparency = 1, Image = UiKit.RAYS, ImageTransparency = 0.78 }, inside)
-	Icons.Make(inside, c.icon, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(h * 0.36, h * 0.42), Size = UDim2.fromOffset(h * 0.62, h * 0.62), ZIndex = 3 })
-	local x = math.floor(h * 0.72)
-	Text(inside, c.name, if small then 22 else 28, { Position = UDim2.fromOffset(x, if small then 8 else 12), Size = UDim2.new(1, -x - 8, 0, 32), TextScaled = true, ZIndex = 4 }, true)
-	Text(inside, c.says, 18, { Position = UDim2.fromOffset(x, if small then 38 else 48), Size = UDim2.new(1, -x - 10, 0, if small then 40 else 46), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 4 })
-	Button(inside, if mine then "Yours" else tostring(Config.Shop[c.where][c.key].robux), if sells and not mine then UiKit.GREEN else UiKit.GREY, { Name = "Buy", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -8, 1, if mine or sells then -6 else -24), Size = UDim2.fromOffset(if small then 140 else 170, if small then 56 else 54), ZIndex = 5 }, function()
-		if not mine then
-			StoreRemote:FireServer("buy", c.key)
+	local pass, mine = Config.Shop.passes.SellAnywhere, E.store().sellAnywhere == true
+	local _, inside = Card(list, rgb(255, 150, 30), { Name = "SellAnywhere", LayoutOrder = 1, Size = UDim2.fromOffset(w, h), Selectable = false, Active = false })
+	local cx, cy = w * 0.73, h * 0.47
+	local rays = new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(cx, cy), Size = UDim2.fromOffset(w * 1.3, w * 1.3), BackgroundTransparency = 1, Image = UiKit.RAYS, ImageTransparency = 0.5 }, inside)
+	new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(cx, cy), Size = UDim2.fromOffset(h * 1.5, h * 1.5), BackgroundTransparency = 1, Image = UiKit.GLOW, ImageTransparency = 0.1 }, inside)
+	UiKit.Sparkles(inside, { { 0.56, 0.16, 46 }, { 0.92, 0.2, 54 }, { 0.6, 0.82, 40 }, { 0.9, 0.8, 46 }, { 0.44, 0.1, 34 } })
+	local coin = UiKit.Coin(inside, h * 0.52)
+	coin.AnchorPoint, coin.Position, coin.ZIndex = Vector2.new(0.5, 0.5), UDim2.fromOffset(cx, cy), 5
+	local beat = new("UIScale", {}, coin)
+	local fly = {}
+	for i, id in ipairs(FLYING) do
+		local size = h * 0.25
+		fly[i] = UiKit.Art.Make(inside, UiKit.Art.Crop(id), { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(size, size), ZIndex = 4 })
+	end
+	local x, tw = if small then 22 else 50, w * 0.5
+	local words = string.split(string.upper(pass.name), " ")
+	Text(inside, words[1], if small then 54 else 128, { Position = UDim2.fromOffset(x, h * (if small then 0.03 else 0.05)), Size = UDim2.fromOffset(tw, if small then 56 else 128), ZIndex = 7 }, true)
+	Text(inside, words[2] or "", if small then 44 else 96, { Position = UDim2.fromOffset(x, h * 0.05 + (if small then 50 else 112)), Size = UDim2.fromOffset(tw, if small then 46 else 100), TextColor3 = rgb(255, 240, 110), ZIndex = 7 }, true)
+	Text(inside, if small then "Sell your bag wherever you stand. Forever." else "Your bag turns into Coins wherever you stand. No more walking back. Forever.", if small then 17 else 30, { Position = UDim2.fromOffset(x + 2, h * (if small then 0.49 else 0.49)), Size = UDim2.fromOffset(tw * 0.86, h * 0.22), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 7 })
+	buyButton(inside, "SellAnywhere", pass.robux, mine, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, x, 1, if small then -10 else -34), Size = UDim2.fromOffset(if small then 210 else 380, if small then 60 else 100) })
+	E.live.sell = function(_, t)
+		rays.Rotation = t * 10 % 360
+		beat.Scale = 1 + math.sin(t * 3) * 0.04
+		coin.Rotation = math.sin(t * 1.4) * 8
+		for i, c in ipairs(fly) do
+			local a = t * 0.9 + i / #fly * math.pi * 2
+			local deep = math.sin(a)
+			c.Position = UDim2.fromOffset(cx + math.cos(a) * w * 0.215, cy + deep * h * 0.24 + math.sin(t * 2 + i) * 6)
+			c.ZIndex = if deep > 0 then 6 else 4
+			c.Rotation = math.sin(t * 2 + i) * 14
+			local s = h * (0.2 + deep * 0.055)
+			c.Size = UDim2.fromOffset(s, s)
 		end
-	end, if mine then nil else "robux")
-	if not mine and not sells then
-		Text(inside, "Not available yet", 17, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -8, 1, -4), Size = UDim2.fromOffset(if small then 140 else 170, 18), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = rgb(255, 236, 150), ZIndex = 5 })
+	end
+end
+
+-- The Teleport Pass and the Farm Shield: two big cards side by side. scene(stage, size) -> step(t)
+local function bigCard(parent: Instance, order: number, w: number, h: number, c: any)
+	local small = E.small
+	local _, inside = Card(parent, c.color, { Name = c.key, LayoutOrder = order, Size = UDim2.fromOffset(w, h), Selectable = false, Active = false })
+	local art = if small then math.floor(w * 0.44) else w - 8
+	local ah = if small then h - 14 else math.floor(h * 0.54)
+	local at = UDim2.fromOffset(art / 2, ah / 2 + (if small then 0 else 6))
+	local rays = new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = at, Size = UDim2.fromOffset(h * 1.9, h * 1.9), BackgroundTransparency = 1, Image = UiKit.RAYS, ImageTransparency = 0.62 }, inside)
+	local stage = new("Frame", { Name = "Scene", AnchorPoint = Vector2.new(0.5, 0.5), Position = at, Size = UDim2.fromOffset(math.min(art, ah), math.min(art, ah)), BackgroundTransparency = 1, ZIndex = 2 }, inside)
+	local step = c.scene(stage, math.min(art, ah))
+	local x, tw = if small then art + 4 else 20, if small then w - art - 18 else w - 48
+	local align = if small then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center
+	local y = if small then 8 else ah + 4
+	local head = Text(inside, c.name, if small then 26 else 52, { Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(tw, if small then 32 else 60), TextScaled = true, TextXAlignment = align, ZIndex = 4 }, true)
+	new("UITextSizeConstraint", { MaxTextSize = if small then 28 else 54 }, head)
+	Text(inside, c.says, if small then 17 else 25, { Position = UDim2.fromOffset(x, y + (if small then 34 else 62)), Size = UDim2.fromOffset(tw, if small then 84 else 66), TextWrapped = true, TextXAlignment = align, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 4 })
+	buyButton(inside, c.key, Config.Shop[c.where][c.key].robux, c.mine, { AnchorPoint = Vector2.new(if small then 0 else 0.5, 1), Position = UDim2.new(if small then 0 else 0.5, if small then x else 0, 1, if small then -10 else -18), Size = UDim2.fromOffset(if small then math.min(tw, 190) else 320, if small then 60 else 84) })
+	E.live[c.key] = function(_, t)
+		rays.Rotation = t * 10 % 360
+		step(t)
+	end
+end
+local function ring(parent: Instance, size: number, a: Color3, b: Color3, z: number): Frame
+	local f = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(size, size), BackgroundColor3 = WHITE, ZIndex = z }, parent)
+	new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, f)
+	new("UIGradient", { Name = "Turn", Color = ColorSequence.new(a, b) }, f)
+	return f
+end
+-- a glowing portal that turns; a fox hops out of it
+local function portal(stage: Frame, size: number): (number) -> ()
+	local rim = ring(stage, size * 0.98, INK, INK, 2)
+	local rings = {}
+	for i, c in ipairs({ { rgb(255, 214, 80), rgb(255, 130, 30) }, { rgb(120, 250, 255), rgb(40, 100, 255) }, { rgb(70, 60, 220), rgb(180, 90, 255) }, { rgb(150, 240, 255), rgb(120, 60, 240) }, { rgb(255, 255, 255), rgb(120, 220, 255) } }) do
+		rings[i] = ring(stage, size * ({ 0.94, 0.8, 0.64, 0.44, 0.22 })[i], c[1], c[2], 2)
+	end
+	local pet = UiKit.Picture(stage, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.54), Size = UDim2.fromScale(0.8, 0.8), ZIndex = 4 })
+	pet.Show("pet", "LanternFox")
+	return function(t: number)
+		rim.Rotation = 0
+		for i, r in ipairs(rings) do
+			(r:FindFirstChild("Turn") :: any).Rotation = t * (if i % 2 == 0 then -110 else 90) * (0.6 + i * 0.12) % 360
+		end
+		local k = t % 2.6 / 2.6
+		local out = math.min(1, k * 3)
+		pet.Aim(nil, 0.35 + 0.65 * (1 - (1 - out) ^ 3))
+		pet.Pose(t, 1)
+	end
+end
+-- a farm full of crops under a bubble that pulses
+local function dome(stage: Frame, size: number): (number) -> ()
+	local bubble = ring(stage, size * 0.96, rgb(190, 250, 255), rgb(50, 160, 255), 2)
+	bubble.BackgroundTransparency = 0.45
+	new("UIStroke", { Color = WHITE, Thickness = size * 0.02, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, bubble)
+	for i, id in ipairs({ "Moonpepper", "Thornberry", "Stormgourd", "Emberroot" }) do
+		UiKit.Art.Make(stage, UiKit.Art.Crop(id), { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(({ 0.26, 0.74, 0.36, 0.66 })[i], ({ 0.62, 0.62, 0.74, 0.74 })[i]), Size = UDim2.fromScale(0.34, 0.34), ZIndex = 3 + i // 3 })
+	end
+	local shield = Icons.Make(stage, "shield", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(0.62, 0.62), ZIndex = 6 })
+	local shine = ring(stage, size * 0.16, WHITE, rgb(200, 245, 255), 7)
+	shine.Position, shine.BackgroundTransparency = UDim2.fromScale(0.25, 0.22), 0.3
+	return function(t: number)
+		local s = size * (0.96 + math.sin(t * 2.6) * 0.025)
+		bubble.Size = UDim2.fromOffset(s, s)
+		shield.Rotation = math.sin(t * 1.7) * 6
 	end
 end
 
 local function pagePacks()
 	local list, w = scroller("Packs")
 	picksLine(list)
-	sellCard(list, w)
-	local pair = new("Frame", { Name = "Extras", LayoutOrder = 2, BackgroundTransparency = 1, Size = UDim2.fromOffset(w, if E.small then 160 else 172) }, list)
-	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }, pair)
-	local each, tall = math.floor((w - 12) / 2), if E.small then 160 else 172
-	smallCard(pair, each, tall, { key = "TeleportPass", where = "passes", order = 1, icon = "plaza", color = rgb(86, 132, 246), name = "Teleport Pass", says = "Jump to the Plaza and the Arena. Forever.", mine = E.store().teleport == true })
-	smallCard(pair, each, tall, { key = "FarmShield", where = "products", order = 2, icon = "shield", color = rgb(240, 158, 40), name = "Farm Shield", says = "30 minutes. Nobody gets in. Runs only while you play.", mine = false })
-	local grid = new("Frame", { LayoutOrder = 3, BackgroundTransparency = 1, Size = UDim2.fromOffset(w, 0), AutomaticSize = Enum.AutomaticSize.Y }, list)
-	local cw, ch = math.floor((w - 12) / 2), if E.small then 256 else 344
-	new("UIGridLayout", { CellSize = UDim2.fromOffset(cw, ch), CellPadding = UDim2.fromOffset(12, 12), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
-	for i, bundle in ipairs(Facts.Bundles) do
+	local small = E.small
+	local h = view() - (if small then 20 else 44) -- (the top of the next one shows: there is more)
+	sellCard(list, w, h)
+	local pair = new("Frame", { Name = "Extras", LayoutOrder = 2, BackgroundTransparency = 1, Size = UDim2.fromOffset(w, h) }, list)
+	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 14), SortOrder = Enum.SortOrder.LayoutOrder }, pair)
+	local each = math.floor((w - 14) / 2)
+	bigCard(pair, 1, each, h, { key = "TeleportPass", where = "passes", color = rgb(150, 84, 246), name = "Teleport Pass", says = "Jump to the Plaza and the Arena in one tap. Forever.", mine = E.store().teleport == true, scene = portal })
+	bigCard(pair, 2, each, h, { key = "FarmShield", where = "products", color = rgb(50, 160, 246), name = "Farm Shield", says = "Nobody gets into your farm for 30 minutes. It only runs while you play.", mine = false, scene = dome })
+	-- the packs, one at a time
+	local specs = {}
+	local s = E.state().season
+	if type(s) == "table" and (s.id or 0) ~= 0 then
+		local function go()
+			E.go("Season")
+		end
+		table.insert(specs, {
+			name = "SeasonCard", title = "Season Pass", says = "17 more gifts in this season's row.", looks = { "CometTrail", "CrystalFence", "FoxStatue" }, color = rgb(166, 74, 246),
+			note = "Late is fine: it also opens the levels you already reached.",
+			action = { text = if s.pass then "Open" else "See it", color = UiKit.GOLD, fn = go },
+			tap = go,
+		})
+	end
+	for _, bundle in ipairs(Facts.Bundles) do
 		local product = Config.Shop.products[bundle.key]
 		local offer = (E.store().bundles or {})[bundle.key]
-		local sells = E.available(bundle.key)
 		local mine = {}
 		for _, id in ipairs(bundle.looks) do
 			if owns(id) and Facts.Items[id].price then
@@ -326,31 +432,19 @@ local function pagePacks()
 		elseif offer == "blocked" then
 			note = "You already own too much of it."
 		end
-		packCard(list, grid, i + 1, cw, ch, {
+		table.insert(specs, {
 			name = bundle.key, title = product.name, says = bundle.says, looks = bundle.looks, color = PACK_COLOR[bundle.key], note = note,
 			action = if offer == "owned"
-				then { text = "Owned", color = UiKit.GREY }
+				then { text = "Yours", color = UiKit.GREY, icon = "tick" }
 				elseif offer == "blocked" then { text = "Not for you", color = UiKit.GREY }
-				else { text = tostring(product.robux), icon = "robux", color = if sells then UiKit.GREEN else UiKit.GREY, fn = function()
+				else { robux = product.robux, soon = not E.available(bundle.key), fn = function()
 					StoreRemote:FireServer("buy", bundle.key)
 				end },
 		})
 	end
-	local s = E.state().season
-	if type(s) == "table" and (s.id or 0) ~= 0 then
-		local function go()
-			E.go("Season")
-		end
-		packCard(list, grid, if s.pass then 9 else 1, cw, ch, {
-			name = "SeasonCard", title = "Season Pass", says = "17 more gifts in this season's row.", looks = { "CometTrail", "CrystalFence", "FoxStatue" }, color = rgb(124, 84, 240),
-			note = "Late is fine: it also opens the levels you already reached.",
-			action = { text = if s.pass then "Open" else "See it", color = rgb(255, 150, 40), fn = go },
-			tap = go,
-		})
-	end
-	if not E.available("BundleStarter") then
-		Text(list, "Grey prices: not on sale yet.", 19, { LayoutOrder = 8 })
-	end
+	UiKit.Carousel(list, { Name = "Packs", LayoutOrder = 3, Size = UDim2.fromOffset(w, h) }, #specs, keepPack, function(f, i)
+		packCard(f, w, h, specs[i])
+	end, 6)
 	Text(list, "We never sell Coins, luck, random eggs or fighting power. " .. Config.Shop.privateServerNote, 18, { LayoutOrder = 9, TextWrapped = true, Size = UDim2.fromOffset(w, 26) })
 end
 
@@ -361,11 +455,20 @@ local function lookCard(list: ScrollingFrame, parent: Instance, order: number, w
 	local color = SLOT_COLOR[item.slot]
 	local on = worn(item.id)
 	local b, inside = Card(parent, if on then rgb(255, 224, 90) else color, { Name = item.id, LayoutOrder = order, Size = UDim2.fromOffset(w, h) })
-	local bh = 60
-	Text(inside, item.name, if E.small then 18 else 23, { Position = UDim2.fromOffset(10, 5), Size = UDim2.new(1, -18, 0, if E.small then 22 else 28), TextScaled = true, ZIndex = 4 }, true)
-	local wake = picture(b, list, inside, { kind = "look", id = item.id }, { Position = UDim2.fromOffset(0, 26), Size = UDim2.new(1, 0, 1, -30 - bh), ZIndex = 2 })
+	local bh = if E.small then 60 else 78
+	new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromOffset(h * 1.5, h * 1.5), BackgroundTransparency = 1, Image = UiKit.RAYS, ImageTransparency = 0.68 }, inside)
+	new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromOffset(w * 1.1, w * 1.1), BackgroundTransparency = 1, Image = UiKit.GLOW, ImageTransparency = 0.35 }, inside)
+	local name = Text(inside, item.name, if E.small then 21 else 34, { Position = UDim2.fromOffset(10, if E.small then 4 else 12), Size = UDim2.new(1, -20, 0, if E.small then 24 else 42), TextScaled = true, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 4 }, true)
+	new("UITextSizeConstraint", { MaxTextSize = if E.small then 22 else 36 }, name)
+	local head = if E.small then 26 else 54
+	local wake = picture(b, list, inside, { kind = "look", id = item.id }, { Position = UDim2.fromOffset(0, head), Size = UDim2.new(1, 0, 1, -head - 6 - bh), ZIndex = 2 })
 	local act = action(item.id)
-	Button(inside, act.text, act.color, { Name = "Act", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -5), Size = UDim2.fromOffset(w - 38, bh), ZIndex = 5 }, act.fn, act.icon)
+	local props = { Name = "Act", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, if E.small then -5 else -12), Size = UDim2.fromOffset(w - 38, bh), ZIndex = 5 }
+	if act.icon == "robux" then
+		UiKit.Price(inside, tonumber(act.text) or 0, props, act.soon, act.fn)
+	else
+		Button(inside, act.text, act.color, props, act.fn, act.icon)
+	end
 	UiKit.Lively(b, 1.05, function(over)
 		b.ZIndex = if over then 3 else 1
 		wake(over)
@@ -380,9 +483,9 @@ end
 local function pageLooks(mineOnly: boolean)
 	local list, w = scroller(section)
 	picksLine(list)
-	local columns = math.max(3, math.floor(w / (if E.small then 200 else 270)))
-	local cw = math.floor((w - (columns - 1) * 12) / columns)
-	local ch = if E.small then 218 else 296
+	local columns = 4 -- four big ones in view, then the next four (user, 2026-12-26)
+	local cw = math.floor((w - (columns - 1) * 14) / columns)
+	local ch = view() - (if E.small then 44 else 84)
 	local any = false
 	for p, place in ipairs(Facts.Places) do
 		local items = {}
@@ -395,7 +498,7 @@ local function pageLooks(mineOnly: boolean)
 			any = true
 			Text(list, place.name, if E.small then 24 else 32, { LayoutOrder = p * 10 }, true)
 			local grid = new("Frame", { LayoutOrder = p * 10 + 1, BackgroundTransparency = 1, Size = UDim2.fromOffset(w, 0), AutomaticSize = Enum.AutomaticSize.Y }, list)
-			new("UIGridLayout", { CellSize = UDim2.fromOffset(cw, ch), CellPadding = UDim2.fromOffset(12, 12), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
+			new("UIGridLayout", { CellSize = UDim2.fromOffset(cw, ch), CellPadding = UDim2.fromOffset(14, 14), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
 			for _, x in ipairs(items) do
 				lookCard(list, grid, x.order, cw, ch, x.item)
 			end
@@ -464,22 +567,36 @@ function M.Render(env: any)
 		pageOne(open)
 		return
 	end
-	local each = (E.foot.Size.X.Offset - 36) / 4
+	local each = math.floor((E.page.Size.X.Offset - 36) / 4)
 	for i, s in ipairs(SECTIONS) do
-		Button(E.foot, if s.id == "Mine" then "My looks" else s.id, if s.id == section then UiKit.BLUE else UiKit.GREY, { Name = "Section_" .. s.id, Position = UDim2.fromOffset((i - 1) * (each + 12), 2), Size = UDim2.fromOffset(each, 66) }, function()
+		local on = s.id == section
+		local b = Button(E.page, if s.id == "Mine" then "My looks" else s.id, s.color, { Name = "Section_" .. s.id, Position = UDim2.fromOffset((i - 1) * (each + 12), if E.small then -14 else -10), Size = UDim2.fromOffset(each, if E.small then 60 else 76), ZIndex = 3 }, function()
 			section = s.id
 			E.render(true)
 		end, SECTION_ICON[s.id])
+		local face = b:FindFirstChild("Face") :: any
+		if on then
+			new("UIStroke", { Name = "Chosen", Color = WHITE, Thickness = 4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+		else -- the others are quieter
+			local veil = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = INK, BackgroundTransparency = 0.62, ZIndex = 3 }, face)
+			UiKit.Round(veil, 20)
+			veil:SetAttribute("Plain", true)
+		end
 	end
 	if section == "Packs" then
 		pagePacks()
 	elseif section == "Pets" then
 		local list, w = scroller("Pets")
 		picksLine(list)
-		E.pets(list, w)
+		E.pets(list, w, view() - (if E.small then 20 else 44))
 	else
 		pageLooks(section == "Mine")
 	end
+end
+
+-- a look is shown big: "Back" stands at the bottom
+function M.One(): boolean
+	return open ~= nil
 end
 
 -- what must change for the page to be drawn again

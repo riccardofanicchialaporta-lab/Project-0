@@ -408,7 +408,8 @@ local function placeMenu()
 	corner3.AnchorPoint = Vector2.new(0, if low then 0 else 1)
 	corner3.Position = if low then UDim2.fromOffset(14, 6) else UDim2.new(0, 16, 1, -14)
 	menuCorner.AnchorPoint = Vector2.new(if low then 0 else 1, 0)
-	menuCorner.Position = if low then UDim2.fromOffset(508, 18) else UDim2.new(1, -12, 0, 50)
+	menuCorner.Position = if low then UDim2.fromOffset(508, 18) else UDim2.new(1, -14, 0, 76)
+	menuCorner.Size = UDim2.fromOffset(if low then 200 else 262, 0)
 end
 placeMenu()
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeMenu)
@@ -799,8 +800,6 @@ do
 		local holder = make("Frame", { Name = "WorldPillHolder", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, gui)
 		local pad = make("UIPadding", {}, holder)
 		pill.Parent = holder
-		pill.TextWrapped = true
-		pill.AutomaticSize = Enum.AutomaticSize.XY
 		local limit = make("UISizeConstraint", {}, pill)
 		local function fit()
 			local scale = math.max(0.01, uiScale.Scale)
@@ -1135,8 +1134,7 @@ local function refreshMenuText(s: { [string]: any })
 	local limit = type(s.harvester) == "table" and Config.Harvester and tonumber(Config.Harvester.bagLimit) or nil
 	local _ = keys -- the key shows on the tile's corner (TopMenu)
 	local inBag = sum(s.inventory, "count")
-	TopMenu.SetCaption("bag", if limit and inBag >= limit then "Full!" elseif inBag > 0 then "Bag " .. inBag else "Bag")
-	TopMenu.SetCaption("pets", string.format("Pets %d", #(s.pets or {})))
+	TopMenu.SetCaption("bag", if limit and inBag >= limit then "Full!" else "Bag") -- no numbers on the tiles (user, 2026-12-26)
 	hasTeleport = type(s.store) == "table" and s.store.teleport == true
 	TopMenu.SetLock("spawn", not hasTeleport)
 	TopMenu.SetLock("arena", not hasTeleport)

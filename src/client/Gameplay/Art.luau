@@ -54,7 +54,14 @@ end
 function M.Crop(id: string, look: string?): Sprite?
 	return if cropAt[id] then cut(cropSheets, cropAt[id] * 6 + (lookAt[look or "Normal"] or 0), 5) else nil
 end
+-- the glossy icons of 2026-12-26 (tools/art/icons2) go before the older ones; "" = not uploaded yet
+local ICONS2, ICON_SHEETS2 = "egg bag shop paw farm plaza coin star luck shield arena daily crown lock guide top settings seeds sprout bolt basket clock field tick heart", ""
+local icon2At = places(ICONS2)
 function M.Icon(name: string): Sprite?
+	local two = icon2At[(SAME :: any)[name] or name]
+	if two and ICON_SHEETS2 ~= "" then
+		return cut({ ICON_SHEETS2 }, two, 5)
+	end
 	local i = iconAt[(SAME :: any)[name] or name]
 	return if i then cut(iconSheets, i, 5) else nil
 end
