@@ -1,8 +1,8 @@
 # Nightgarden — Project Status
 
-## START HERE — where we are and what is next (2026-12-26, 14:35)
+## START HERE — where we are and what is next (2026-12-27, 18:45)
 
-> **Newest work, waiting for the user (S32, D-157):** his recorded walk through the game: new shop, season page, egg page, main screen plates and plaza stands. Built, tested on PC and on a simulated Galaxy A06. **Open:** his yes to upload the sheet with 25 new icons (until then the old house, fountain, egg, bag and shop pictures stay); a real phone; two players; real purchases (nothing is on sale yet).
+> **Newest work, waiting for the user (S32, D-157):** his recorded walk through the game: new shop, season page, egg page, main screen plates and plaza stands. Built, tested on PC and on a simulated Galaxy A06. The 25 new icons are uploaded and in the menus and on the stands (2026-12-27). **Open:** a real phone; two players; real purchases (nothing is on sale yet).
 
 > **Before that, also waiting (S31, D-155 and D-156):** Common crops grow in at most 30 seconds, Uncommon 45, Rare 60, and all crops also while the player is offline; the game is made for phones first (lighter plants, automatic low effects, always sideways, a tidier phone screen, tap to plant). Measured on a simulated Galaxy A06 with 16 full farms. **Open:** a real phone; the numbers of D-152 to D-156.
 
@@ -27,7 +27,7 @@
 | **Waiting for the user's approval** | Stages 2, 8, 9, 9A, 9B, 9C, 9D, 10–17, 22, 23, 24, map v2.1, D-111 |
 | **Next in the build order** | Stages 25 and 26 (full testing, Core Complete). Do not start before the user says so |
 | **Not before launch** | Stages 18–21 |
-| **Studio** | Saved, equal to the repo, **not published**. Save version 409 |
+| **Studio** | Saved, equal to the repo, **not published**. Save version 411 |
 | **ForgeGUI credits spent** | 6,400 (4 images). Account 1 has 1,106 left until 2027-01-13; one image costs 1,600 |
 | **Finish plan** | Everything in `docs/FINISH_PLAN.md` that Claude can do is built and tested (`docs/MISSING_LIST.md`). What is left needs the user, see below |
 

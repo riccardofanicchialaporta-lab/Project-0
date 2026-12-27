@@ -23,4 +23,4 @@ Work in an empty folder outside the repo (set `ART` to it, or run from it). A ne
 
 ## New icons (D-157)
 
-`icons2/icons.py OUT` draws 25 menu icons as a web page; headless Chrome at 1024 x 1024 with a see-through background makes the sheet (5 x 5, order of `ICONS2` in `Art.luau`). Not uploaded yet: `ICON_SHEETS2` is empty and the old icons are used.
+`icons2/icons.py OUT` draws 25 menu icons as a web page; headless Chrome at 1024 x 1024 with a see-through background makes the sheet (5 x 5, order of `ICONS2` in `Art.luau`). Uploaded 2026-12-27; its Roblox id is `ICON_SHEETS2`. `2c_stands.luau` takes the same pictures.

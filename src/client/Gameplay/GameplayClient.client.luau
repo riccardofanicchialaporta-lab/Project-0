@@ -806,7 +806,7 @@ do
 			local reserved = 0
 			local combat = player.PlayerGui:FindFirstChild("CombatHUD")
 			local hit = combat and combat:FindFirstChild("Strike")
-			if hit and hit:IsA("GuiObject") and hit.Visible and hit.AbsolutePosition.Y < 140 then
+			if hit and hit:IsA("GuiObject") and hit.Visible and hit.AbsolutePosition.Y < pill.AbsolutePosition.Y + pill.AbsoluteSize.Y + 12 then -- only when it is beside the pill
 				reserved = math.max(0, gui.AbsoluteSize.X - hit.AbsolutePosition.X) / scale
 			end
 			pad.PaddingRight = UDim.new(0, reserved)

@@ -4,10 +4,10 @@
 State: [ ] open, [x] done. "Cheap", "made by a 2 year old" and "under-stimulating" are his words. He offers more references if we ask.
 
 **Main screen**
-- [ ] Shop, Bag and Pets buttons: better pictures. **No number** behind Bag and Pets. Keep the red "!".
+- [x] Shop, Bag and Pets buttons: better pictures. **No number** behind Bag and Pets. Keep the red "!".
 - [x] Bottom left (next step, Level, Luck, Coins): make it new, all of it looks cheap.
 - [x] Top right (event time, Shield my farm): the same.
-- [ ] Top row: fountain picture new, house picture new; the swords one is better.
+- [x] Top row: fountain picture new, house picture new; the swords one is better.
 
 **Shop**
 - [x] The dark background is boring, "not like the references". Better colours everywhere, more exciting.
@@ -19,7 +19,7 @@ State: [ ] open, [x] done. "Cheap", "made by a 2 year old" and "under-stimulatin
 - [x] Pets for Robux: one big pet at a time to swipe through, then the Harvesters the same way. My looks is all right.
 
 **Eggs**
-- [ ] The egg picture "does not look like an egg".
+- [x] The egg picture "does not look like an egg".
 - [x] After the egg opens on a card the egg must go away; no "with your x1.2 luck" under the chance. He likes the animation.
 - [x] Take the Egg luck bar away; the "3 / 120 pets" bar and the row at the bottom look bad.
 - Keep: the row of eggs to swipe through, the header that takes the colour of the egg.
@@ -30,7 +30,7 @@ State: [ ] open, [x] done. "Cheap", "made by a 2 year old" and "under-stimulatin
 - [x] The signs on the roofs (seed, green arrow) look terrible. The stands should look cooler, less calm.
 - [x] The boxes with coloured blocks between the stands and at the fountain: take them away.
 
-**State 2026-12-26 (D-157):** everything ticked is in the game. The three open points are drawn (`tools/art/icons2/icons.py`, 25 icons on one sheet) and wait for the user's yes to upload the sheet; then put its id in `ICON_SHEETS2` in `Art.luau` and in the stand pictures. The numbers behind Bag and Pets are already gone.
+**State 2026-12-27 (D-157):** everything is in the game, also the 25 new icons (uploaded with the user's yes).
 
 **Now:** the wooden board is out (D-122). The newest sample is the **seventh look** in `docs/look_v7/`. Waiting for the go-ahead to build it in the game. Nothing in the game has changed yet.
 

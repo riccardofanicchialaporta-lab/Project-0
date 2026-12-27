@@ -366,3 +366,10 @@ Task: movement and fighting as shown in the user's videos. Branch main, this wor
 - **Not tested:** a real phone or controller; two players; a real purchase; teleporting with the pass; the saved server tests (server code unchanged).
 - **Pitfalls:** Studio's Play button stood on "Server & Clients, 2 players", which opened extra windows in his recording: set back to "Test". Right after a playtest stops, Edit cannot be reached for some seconds: a save sent then went out with the test store on (version 408, corrected in 409, nothing published).
 - **Studio:** saved as version 409, not published, test store off, digest 150 210692064 = repo. ForgeGUI credits 0.
+
+## 2026-12-27T18:30:59+0100 [Europe/Rome] COMPLETE: new icons in the game (S32, follow-up)
+- **Asked:** update Roblox Studio; yes to uploading the 25 new icons.
+- **Done:** Studio app already the newest version (0.751.0.7511605), place already equal to the repo. Icon sheet uploaded to the user's Roblox account, id in `Art.luau`; 54 pictures on three plaza stands changed to it. Fixed on the phone: the Glow Time plate lay over the Shield button, because it kept clear of the punch button although that sits lower.
+- **Tests really run (Studio, in-memory store):** new icons seen on PC (main screen, More list, Shop, Season, Eggs, stands Sell, Harvesters and More Land) and on a simulated Galaxy A06; phone layout 16/16; after the fix the plate touches neither Shield, punch button, top row nor tiles. No error in the output.
+- **Not tested:** a real phone; two players; other phone sizes after the plate fix.
+- **Studio:** saved as version 411, not published, test store off, digest 150 1425582436 = repo. ForgeGUI credits 0.
